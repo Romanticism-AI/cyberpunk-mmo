@@ -1,2 +1,89 @@
-# cyberpunk-mmo
-Cyberpunk-inspired Minecraft MMO featuring autonomous NPCs, persistent urban societies and emergent gameplay.
+# UNA CALLE VIVA · Fase 0 / 0.1.0-spike
+
+**Estado: código fuente experimental. NO es un mod compilado ni validado en Minecraft.**
+
+Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gradle 9.2.1. Versiones fijadas a partir del MDK oficial consultado. No se incluye el juego, ni dependencias de NPC, ni armas externas, ni assets de terceros. Los nombres C, A y B representan N06 Lio, A03 Cobre y B03 Aguja del GDD 01; no son nuevas identidades del censo.
+
+## 1. Qué se entrega
+
+- `src/main/java/dev/calleviva/core/`: política de estados, temporizadores, autorización y geometría estática, Java puro.
+- `src/main/java/dev/calleviva/game/`: entidad propia, adaptador Minecraft, arena, rutas nativas, percepción, incidentes, proyectil ficticio por segmentos, comandos y logs.
+- `src/main/java/dev/calleviva/client/`: renderer humanoide provisional, exclusivamente cliente.
+- `docs/INFORME_TECNICO.md`: investigación, decisiones, trazabilidad, resultados y límites.
+- `docs/PROTOCOLO_MINECRAFT.md`: pruebas manuales exactas, resultados esperados y tabla para evidencias.
+- `docs/GDD_01_referencia.md`: copia del documento original suministrado.
+- `evidence/`: salida real de los 59 controles offline, parseo Java y bloqueo de compilación completa.
+- `test-core.ps1` y `test-core.sh`: reproducir offline el núcleo con JDK 21, sin Gradle ni librerías.
+- `gradle-local.ps1` y `gradle-local.sh`: descargar Gradle 9.2.1 desde el servidor oficial, verificar SHA-256 y ejecutar las tareas del proyecto. No se incluye el wrapper binario porque el entorno no pudo descargarlo. Scripts de bootstrap no ejecutados aquí con éxito.
+
+## 2. Windows: reproducir
+
+1. Instala un **JDK 21** (no solamente JRE), por ejemplo Temurin desde https://adoptium.net/temurin/releases/?version=21. Abre PowerShell en el directorio extraído. `java -version` y `javac -version` deben indicar 21.
+2. Verifica el núcleo:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test-core.ps1
+```
+
+3. Compila el mod (necesita internet en el primer uso):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\gradle-local.ps1 build --stacktrace
+```
+
+Alternativa: instala Gradle 9.2.1 desde https://gradle.org/releases/ y ejecuta `gradle build --stacktrace`. Si se completa con éxito, el JAR previsto es `build/libs/calleviva-0.1.0-spike.jar`. No existe un JAR listo en este ZIP. `build` ejecuta también `coreCheck`.
+
+4. Ejecuta el cliente de desarrollo:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\gradle-local.ps1 runClient
+```
+
+5. Crea un mundo **nuevo**, plano, creativo, comandos habilitados. Nunca usar un mundo real: la herramienta construye un recinto fijo sobre X=0..31, Z=0..23, Y=100 y modifica bloques solo en esa caja inicialmente vacía. Introduce:
+
+```mcfunction
+/gamerule doMobSpawning false
+/tp @s 16 105 12
+/calleviva setup
+/calleviva status
+```
+
+Observa en vuelo; no te interpongas entre combatientes salvo en pruebas de trayectoria. Al principio los NPC tienen rutas pero no incidentes. Tras comprobar el desplazamiento, usa `/calleviva arm`. Los encuentros se inician automáticamente por sus reglas; no se invoca un combate con un clic del jugador.
+
+6. Sigue `docs/PROTOCOLO_MINECRAFT.md`. El log de cliente integrado debe aparecer en `runs/client/logs/latest.log`, y el de servidor dedicado en `runs/server/logs/latest.log`. Busca el prefijo `CV`.
+
+## 3. Linux/macOS
+
+`bash test-core.sh` y `bash gradle-local.sh build --stacktrace`. El bootstrap Bash usa `curl`, `unzip` y `sha256sum` (en macOS, usa Gradle instalado manualmente si no tienes GNU coreutils). Ejecuta `bash gradle-local.sh runClient` para el cliente.
+
+## 4. Servidor dedicado
+
+Abre otra terminal y ejecuta `gradle-local.ps1 runServer` usando el mismo prefijo de PowerShell del paso 3. El primer arranque puede cerrarse por la EULA. Lee https://www.minecraft.net/eula; solo si estás de acuerdo, modifica `runs/server/eula.txt` a `eula=true`. Usa un mundo nuevo. En `server.properties` del laboratorio, establece `level-type=minecraft:flat` antes de generar el mundo, `gamemode=creative` y `enable-command-block=false` (no se necesitan command blocks). El servidor local de desarrollo no sustituye a una prueba con clientes reales autenticados; no cambies `online-mode` para publicar un servidor. Para pruebas de dos jugadores con cuentas legítimas, instala el JAR compilado en servidor y ambos clientes NeoForge 21.1.267 y verifica que son idénticos mediante SHA-256. Concede OP temporalmente solo al administrador del laboratorio.
+
+## 5. Comandos administrativos (OP nivel 2)
+
+| Comando | Función |
+|---|---|
+| `/calleviva setup` | Crea recinto vacío y 3 NPC. No sobrescribe bloques existentes. |
+| `/calleviva reset` | Descarta NPC del laboratorio y reinicia censo, reloj y estado. No restaura paredes modificadas. |
+| `/calleviva arm` | Habilita encuentros por proximidad y visión. |
+| `/calleviva peace` | Deshabilita nuevos encuentros y termina el actual. |
+| `/calleviva status` | Estado, salud, posición, destino, memoria, cobertura, munición, ayuda simulada y métricas. |
+| `/calleviva noise` | Alerta sonora simulada desde posición del comando. No identifica autor. |
+| `/calleviva wound A 6` | Fija salud de prueba a 6/20. También B/C. |
+| `/calleviva ammo A 0 12` | Cargador vacío, reserva de 12; A o B. |
+| `/calleviva ammo B 0 0` | Sin munición. |
+| `/calleviva down B` | Incapacita administrativamente, sin botín, temporizador de reaparición. |
+| `/calleviva fixture wall` | Posiciona y detiene NPC para medir línea de visión con pared. |
+| `/calleviva fixture neutral` | Civil interpuesto entre A y B. |
+| `/calleviva fixture open` | Trayectoria despejada. |
+| `/calleviva probe` | Consulta línea de visión y autorización geométrica actuales; no dispara. |
+
+Los fixtures son teletransportes **administrativos explícitos**, registrados, y no forman parte de la IA. Usa `reset` para regresar al ensayo autónomo. Mantén los tres NPC dentro del recinto. Si reinicias el servidor, usa `reset`; la continuidad del reloj/munición e identidades lógicas en reinicios pertenece a fase 1. Nunca se fuerza la carga de chunks.
+
+## 6. Condición para continuar
+
+El núcleo pasa 59/59 comprobaciones Java; ello NO equivale a navegación real, compilación de NeoForge, arranque del cliente o funcionamiento multijugador. La fase 0 queda abierta hasta ejecutar la matriz de pruebas y adjuntar evidencia de juego. No incorporar más contenido antes de resolver los fallos de integración.
+
+## Incremento CI
+Consulta [AUTOMATIZACION.md](docs/AUTOMATIZACION.md) para el flujo de validación automática y los tres primeros GameTests. El workflow no se ha ejecutado remotamente; las pruebas de juego continúan pendientes.

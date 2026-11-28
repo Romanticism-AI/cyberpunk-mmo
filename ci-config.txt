@@ -1,0 +1,4 @@
+Workflow YAML parsed successfully (no GitHub runner execution).
+Template gzip decompression: OK, 23899 raw bytes.
+Template SHA256: 0ba8b1f2a90f365e0747aa86e263584950cb01b68a4d1e393f85607c4a146490
+No Gradle/Minecraft execution.

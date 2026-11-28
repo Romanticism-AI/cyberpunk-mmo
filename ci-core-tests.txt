@@ -1,0 +1,60 @@
+PASS 01 civil starts work
+PASS 02 civil flees on threat
+PASS 03 civil never attacks
+PASS 04 civil waits at safe before 400 ticks
+PASS 05 civil resumes exactly after 400 ticks
+PASS 06 fresh alarm extends civilian wait
+PASS 07 civil resumes after most recent alarm
+PASS 08 fighter patrols in peace
+PASS 09 warning precedes combat
+PASS 10 warning prevents shooting
+PASS 11 fighter selects cover in covered interval
+PASS 12 fighter moves out in exposure interval
+PASS 13 blocked trajectory prevents firing
+PASS 14 clear trajectory permits fire
+PASS 15 decision doesn't consume ammo
+PASS 16 validated shot commits once
+PASS 17 interval rejects duplicate/early shot
+PASS 18 one second interval accepted
+PASS 19 empty magazine seeks cover before reload
+PASS 20 reload begins behind cover
+PASS 21 reload not completed early
+PASS 22 reload transfers six from reserve
+PASS 23 partial reserve reload conserved
+PASS 24 total ammo exhausted -> retreat
+PASS 25 health exactly 30 percent -> retreat
+PASS 26 retreat priority overrides warning
+PASS 27 retreat starts safe recovery
+PASS 28 low HP keeps recovering after 30 seconds
+PASS 29 after health refill and rest period may resume
+PASS 30 no cover -> retreat
+PASS 31 blocked combat navigation -> retreat
+PASS 32 no cover for reload -> retreat
+PASS 33 incapacitated overrides combat
+PASS 34 no early respawn
+PASS 35 120s respawn authorization
+PASS 36 revived resets ammo and flags
+PASS 37 memory expires after 160 ticks
+PASS 38 pursuit limited by time and radius
+PASS 39 no invalid encounter
+PASS 40 valid encounter starts exactly once
+PASS 41 warning 100 ticks
+PASS 42 global 120s cooldown
+PASS 43 one alert per incident
+PASS 44 alert cooldown 45s
+PASS 45 simulated ally within 24 accepts
+PASS 46 distant or rival ally denied
+PASS 47 unavailable or sole guard denied
+PASS 48 route no retry before 5s
+PASS 49 route recalc at 5s
+PASS 50 route waits after second 5s
+PASS 51 route waits full 10s
+PASS 52 route retries after wait
+PASS 53 movement resets watchdog
+PASS 54 shot policy truth table: 504 combinations
+PASS 55 32x24 static ground: all route/home markers connected
+PASS 56 wall separates marked covers in 2D
+PASS 57 both covers occlude opposite exposure in 2D
+PASS 58 exposure markers have open 2D sight
+PASS 59 all homes protected
+RESULT 59/59 checks passed; policy only, not Minecraft.

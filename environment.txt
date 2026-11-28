@@ -1,0 +1,37 @@
+=== Java ===
+openjdk version "21.0.12.1" 2026-08-18
+OpenJDK Runtime Environment (build 21.0.12.1+1-1-deb13u1-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.12.1+1-1-deb13u1-Debian, mixed mode, sharing)
+javac 21.0.12.1
+=== Gradle ===
+bash: line 22: gradle: command not found
+gradle_exit=127
+=== NeoForge Maven ===
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0curl: (6) Could not resolve host: maven.neoforged.net
+curl_exit=6
+=== Gradle distributions ===
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:03 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:04 --:--:--     0curl: (6) Could not resolve host: services.gradle.org
+curl_exit=6
+=== Offline compilation of all mod sources ===
+src/main/java/dev/calleviva/CalleViva.java:5: error: package net.minecraft.core.registries does not exist
+import net.minecraft.core.registries.Registries;
+                                    ^
+src/main/java/dev/calleviva/CalleViva.java:6: error: package net.minecraft.world.entity does not exist
+import net.minecraft.world.entity.EntityType;
+                                 ^
+src/main/java/dev/calleviva/CalleViva.java:7: error: package net.minecraft.world.entity does not exist
+import net.minecraft.world.entity.MobCategory;
+                                 ^
+src/main/java/dev/calleviva/CalleViva.java:8: error: package net.neoforged.bus.api does not exist
+import net.neoforged.bus.api.IEventBus;
+                            ^
+src/main/java/dev/calleviva/CalleViva.java:9: error: package net.neoforged.fml.common does not exist
+import net.neoforged.fml.common.Mod;
+                               ^
+5 errors
+only showing the first 5 errors, of 275 total; use -Xmaxerrs if you would like to see more
+javac_exit=1
