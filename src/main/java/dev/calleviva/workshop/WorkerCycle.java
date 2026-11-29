@@ -59,7 +59,7 @@ final class WorkerCycle {
         // Native path recalculation is bounded by the controller's 20-tick cadence.
         if(target.equals(w.navigationTarget)&&!w.getNavigation().isDone())return false;
         w.navigationTarget=target;
-        var path=w.getNavigation().createPath(target,0);
+        var path=DistrictRoutes.nextPath(w,target);
         if(path!=null&&path.canReach())w.getNavigation().moveTo(path,1.0);
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
