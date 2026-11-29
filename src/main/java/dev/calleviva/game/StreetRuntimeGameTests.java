@@ -62,16 +62,28 @@ public final class StreetRuntimeGameTests {
      * Uses the same decision and native movement code as production. The small fixture
      * contains the civilian home and first waypoint only. No combat or real player.
      */
-    @GameTest(template="lab_flat",timeoutTicks=510)
+    @GameTest(template="lab_flat",timeoutTicks=620)
     public static void runtimeCivilFlee(GameTestHelper h) {
         StreetNpc c=spawn(h,Role.C,3,6);
         Vec3 initial=c.position();
         Vec3 home=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3,FEET_Y,3)));
         StreetRuntime runtime=StreetRuntime.isolatedFixture(h.getLevel(),
                 h.absolutePos(new BlockPos(0,FEET_Y-1,0)),c);
-        for(int t=1;t<=470;t++){
+        // Pause for 100 server ticks during flight; logical alert time must not advance.
+        Vec3[] pausedPosition=new Vec3[1];
+        for(int t=1;t<=570;t++){
             final int now=t;
             h.runAfterDelay(t,()->{
+                if(now>=51&&now<=150){
+                    runtime.step(false);
+                    h.assertTrue(c.getNavigation().isDone(),"Inactive controller must stop native navigation");
+                    if(now==70)pausedPosition[0]=c.position();
+                    if(now==150){
+                        h.assertTrue(c.position().distanceToSqr(pausedPosition[0])<0.25,"Civilian must remain stationary during pause");
+                        h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Pause must preserve flight state");
+                    }
+                    return;
+                }
                 runtime.step(true);
                 if(now==30){
                     h.assertTrue(runtime.actorState(Role.C)==State.WORK,"Civilian starts ordinary routine");
@@ -79,14 +91,15 @@ public final class StreetRuntimeGameTests {
                     runtime.recordNoise(c.position());
                 }
                 if(now==50)h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Nearby noise must interrupt routine");
-                if(now==200||now==410){
+                if(now==300||now==510){
                     h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Civilian must remain in flight/wait state before 20 s from last alert");
                     h.assertTrue(c.position().distanceToSqr(home)<1.5,"Civilian must physically reach and wait at refuge");
                 }
-                if(now==470){
+                if(now==570){
                     h.assertTrue(runtime.actorState(Role.C)==State.WORK,"Civilian must resume routine after the alert wait");
                     h.assertTrue(c.position().distanceToSqr(home)>1.5,"Civilian must physically leave the refuge");
                     h.assertTrue(c.isAlive()&&c.getHealth()==c.getMaxHealth(),"Civilian must remain unharmed");
+                    LogUtils.getLogger().info("CV_GT_PASS runtime_pause_resume");
                     LogUtils.getLogger().info("CV_GT_PASS runtime_civil_flee");
                     h.succeed();
                 }
