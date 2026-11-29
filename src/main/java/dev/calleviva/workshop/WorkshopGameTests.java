@@ -271,4 +271,23 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_retail");h.succeed();
     }
 
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopCombinedCargo(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.publishOffer(),"Initial demand reserved");
+        l.recordScrap();l.depositScrap();l.recordCollection();l.depositCollection();
+        h.assertTrue(l.loadSupplies()&&l.carrierScrap()==2&&l.carrierElectronics()==1,"One exclusive mixed cargo");
+        h.assertTrue(l.scrap()==4&&l.electronics()==2&&l.depotScrap()==0&&l.depotElectronics()==0,"Loading is not delivery");
+        h.assertTrue(!l.loadSupplies(),"Cannot load twice");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliverSupplies()&&!l.deliverSupplies(),"Mixed cargo delivers once after reload");
+        h.assertTrue(l.scrap()==6&&l.electronics()==3&&!l.available()&&l.published(),"Demand filled, but previous reservation remains");
+        UUID p=UUID.randomUUID();
+        h.assertTrue(l.accept(p)==WorkshopLedger.Result.ACCEPTED,"Published offer remains valid after new NPC supplies");
+        var inv=new SimpleContainer(36);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.deliver(p,inv,36)==WorkshopLedger.Result.DELIVERED&&l.scrap()==9&&l.electronics()==4&&l.credits(p)==70,"Reservation fits alongside NPC cargo");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_combined_cargo");h.succeed();
+    }
+
 }

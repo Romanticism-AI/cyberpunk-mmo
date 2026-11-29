@@ -17,7 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=300)
+    @GameTest(template="lab_flat",timeoutTicks=24600)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -79,7 +79,8 @@ public final class DistrictMapGameTests {
                 net.minecraft.nbt.NbtIo.writeCompressed(tag,output.resolve("tile_"+x+"_"+z+".nbt"));
             }
         }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
-        LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());h.succeed();
+        LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
+        physicalDay(h,g);
     }
     /** Test planner from each successive segment boundary, not physical traversal. */
     private static void checkRoute(GameTestHelper h,BlockPos from,BlockPos to,String label){
@@ -99,6 +100,70 @@ public final class DistrictMapGameTests {
             }
             h.assertTrue(cursor.equals(to),"Route must reach final destination: "+label);
         }finally{probe.discard();}
+    }
+
+    /**
+     * One unaccelerated logical day, real entity ticks and real scheduled resource ticks.
+     * Force chunks only in disposable test world; production never does this.
+     * No player required for this isolated controller test; no teleports after spawn.
+     */
+    private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g){
+        var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,true);
+        for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(var role:WorkerNpc.Role.values()){
+            var w=CalleViva.WORKER.get().create(level);h.assertTrue(w!=null,"Worker created "+role);
+            var p=g.homes().get(role);w.assign(role);w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            h.assertTrue(level.addFreshEntity(w),"Worker spawned "+role);workers.add(w);
+        }
+        // Allow chunk tickets to settle before starting the active clock.
+        boolean[] published={false};
+        java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
+            final int n=tick;
+            h.runAfterDelay(100+n,()->{
+                ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
+                if(n%20==0){
+                    published[0]|=ledger.published();
+                    for(var w:workers){
+                        h.assertTrue(w.isAlive(),"Worker alive: "+w.role());
+                        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
+                    }
+                }
+                if(n==WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.workshopKits()==0&&ledger.merchantKits()==2,"No work during rest");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Initial rest "+w.role());
+                }
+                if(n==2*WorkshopLedger.PHASE-20){
+                    h.assertTrue(away.size()==7,"All workers physically leave home: "+away);
+                    h.assertTrue(ledger.workshopKits()==2,"Morning two kits; actual Taro arrival");
+                    h.assertTrue(ledger.scrap()>0&&ledger.electronics()>0,"Both raw materials supplied by NPCs");
+                    h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No early market delivery");
+                    h.assertTrue(published[0],"Mara publishes an actual offer while at office");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at market");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.IVO.ordinal()),g.food()),"Ivo physically at food stall");
+                }
+                if(n==3*WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.merchantKits()==4&&ledger.workshopFunds()==64&&ledger.merchantBudget()==336,"Rook's physical delivery settled exactly two kits");
+                    h.assertTrue(ledger.carrierKits()==0,"No duplicated transit kits");
+                }
+                if(n==WorkshopLedger.DAY-20){
+                    h.assertTrue(!ledger.published(),"Market and fixer closed");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Physically returned home: "+w.role()+" pos="+w.blockPosition());
+                }
+                if(n==WorkshopLedger.DAY){
+                    h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
+                    h.assertTrue(ledger.rations()==30,"Bounded external food replenishment");
+                    h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
+                    for(var w:workers)w.discard();
+                    for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=7 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
+                    h.succeed();
+                }
+            });
+        }
     }
 
 }

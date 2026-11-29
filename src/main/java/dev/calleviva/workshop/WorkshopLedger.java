@@ -44,7 +44,7 @@ final class WorkshopLedger extends SavedData {
     boolean depositScrap(){if(collectorScrap==0||depotScrap+collectorScrap>8)return false;depotScrap+=collectorScrap;collectorScrap=0;setDirty();return true;}
     boolean hasSupplyCargo(){return carrierElectronics>0||carrierScrap>0;}
     private int reservedScrap(){return 3*reservedContract();}
-    boolean canLoadScrap(){return phase()==1&&!hasSupplyCargo()&&carrierKits==0&&scrapLoadedPhase<4&&depotScrap>0&&scrap+reservedScrap()<12;}
+    boolean canLoadScrap(){return phase()==1&&carrierScrap==0&&carrierKits==0&&scrapLoadedPhase<4&&depotScrap>0&&scrap+reservedScrap()<12;}
     boolean loadScrap(){
         if(!canLoadScrap())return false;
         int n=Math.min(4-scrapLoadedPhase,Math.min(depotScrap,12-scrap-reservedScrap()));
@@ -64,8 +64,20 @@ final class WorkshopLedger extends SavedData {
     // Called only after the physical recovery node has granted one electronics unit.
     void recordCollection(){if(!canCollect())throw new IllegalStateException("Invalid collector transfer");collectorCargo++;collectedPhase++;setDirty();}
     boolean depositCollection(){if(collectorCargo==0||depotElectronics+collectorCargo>4)return false;depotElectronics+=collectorCargo;collectorCargo=0;setDirty();return true;}
-    boolean canLoadElectronics(){return phase()==1&&!hasSupplyCargo()&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
+    boolean canLoadElectronics(){return phase()==1&&carrierElectronics==0&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
     private int reservedElectronics(){return reservedContract();}
+    /** One trip may carry both input types. Each location retains exclusive ownership. */
+    boolean loadSupplies(){
+        if(hasSupplyCargo()||carrierKits!=0)return false;
+        boolean el=loadElectronics();
+        boolean ch=loadScrap();
+        return el||ch;
+    }
+    boolean deliverSupplies(){
+        if(!hasSupplyCargo()||scrap+carrierScrap+reservedScrap()>12||electronics+carrierElectronics+reservedElectronics()>6)return false;
+        scrap+=carrierScrap;electronics+=carrierElectronics;
+        carrierScrap=0;carrierElectronics=0;setDirty();return true;
+    }
     boolean loadElectronics(){
         if(!canLoadElectronics())return false;
         int n=Math.min(2-loadedPhase,Math.min(depotElectronics,6-electronics-reservedElectronics()));
@@ -147,7 +159,10 @@ final class WorkshopLedger extends SavedData {
     boolean available(){return owner==null&&budget>=PAYMENT&&(scrap<6||electronics<3)&&scrap+carrierScrap+3<=12&&electronics+carrierElectronics+1<=6;}
     Result accept(UUID player){
         if(owner!=null)return Result.BUSY;
-        if(!available()||mapBound&&(!workHours()||!published()))return Result.NO_DEMAND;
+        // A published offer is a reserved commitment, not a fresh demand calculation.
+        if(mapBound){
+            if(!workHours()||!published()||budget<PAYMENT||scrap+carrierScrap+3>12||electronics+carrierElectronics+1>6)return Result.NO_DEMAND;
+        }else if(!available())return Result.NO_DEMAND;
         owner=player;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
     }
     Result cancel(UUID player){

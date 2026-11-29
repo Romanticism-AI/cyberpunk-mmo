@@ -64,7 +64,7 @@ final class WorkerCycle {
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
     }
-    private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role()))go(w,g.homes().get(w.role()),"Regreso a casa");}
+    private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
     static void step(ServerLevel level,WorkshopLedger l,Layout g,List<WorkerNpc> workers,boolean active){
         if(!active){for(WorkerNpc w:workers)w.getNavigation().stop();return;}
         if(l.activeTicks()%20!=0)return;
@@ -111,18 +111,15 @@ final class WorkerCycle {
             if(taro!=null&&taro.readyAtBench(ready&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
         }else {if(taro!=null)taro.readyAtBench(false);home(taro,g);}
         // Carrying goods takes precedence over the schedule. Cargo is persisted in the ledger.
-        if(l.carrierScrap()>0){
-            if(go(rook,g.workshop(),"Entregar chatarra")&&l.deliverScrap())LogUtils.getLogger().info("CV_WORK N08 delivered scrap");
-        }else if(l.carrierElectronics()>0){
-            if(go(rook,g.workshop(),"Entregar electrónica")&&l.deliverElectronics())LogUtils.getLogger().info("CV_WORK N08 delivered electronics");
+        if(l.hasSupplyCargo()){
+            int ch=l.carrierScrap(),el=l.carrierElectronics();
+            if(go(rook,g.workshop(),"Entregar insumos")&&l.deliverSupplies())LogUtils.getLogger().info("CV_WORK N08 delivered inputs CH={} EL={}",ch,el);
         }else if(l.carrierKits()>0){
             if(!l.workHours()||l.merchantKits()+l.carrierKits()>10||l.merchantBudget()<32*l.carrierKits()){
                 if(go(rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
             }else if(go(rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
-        }else if(l.canLoadElectronics()){
-            if(go(rook,g.depot(),"Recoger electrónica")&&l.loadElectronics())LogUtils.getLogger().info("CV_WORK N08 loaded electronics");
-        }else if(l.canLoadScrap()){
-            if(go(rook,g.depot(),"Recoger chatarra")&&l.loadScrap())LogUtils.getLogger().info("CV_WORK N08 loaded scrap");
+        }else if(l.canLoadElectronics()||l.canLoadScrap()){
+            if(go(rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
         }else if(l.canLoadKits()){
             if(go(rook,g.workshop(),"Recoger kits")&&l.loadKits())LogUtils.getLogger().info("CV_WORK N08 loaded kits");
         }else if(l.workHours())go(rook,g.workshop(),"Esperar carga");else home(rook,g);
