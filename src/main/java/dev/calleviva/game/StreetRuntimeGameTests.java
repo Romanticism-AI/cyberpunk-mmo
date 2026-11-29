@@ -3,6 +3,8 @@ package dev.calleviva.game;
 import com.mojang.logging.LogUtils;
 import dev.calleviva.CalleViva;
 import dev.calleviva.core.Rules.Role;
+import dev.calleviva.core.Rules.State;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -10,7 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Exercises the production controller's geometric authorization, not its tick loop. */
+/** Exercises production geometry and an isolated civilian tick-loop fixture. */
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class StreetRuntimeGameTests {
@@ -54,5 +56,41 @@ public final class StreetRuntimeGameTests {
             LogUtils.getLogger().info("CV_GT_PASS runtime_shot_safety");
             h.succeed();
         });
+    }
+
+    /**
+     * Uses the same decision and native movement code as production. The small fixture
+     * contains the civilian home and first waypoint only. No combat or real player.
+     */
+    @GameTest(template="lab_flat",timeoutTicks=510)
+    public static void runtimeCivilFlee(GameTestHelper h) {
+        StreetNpc c=spawn(h,Role.C,3,6);
+        Vec3 initial=c.position();
+        Vec3 home=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3,FEET_Y,3)));
+        StreetRuntime runtime=StreetRuntime.isolatedFixture(h.getLevel(),
+                h.absolutePos(new BlockPos(0,FEET_Y-1,0)),c);
+        for(int t=1;t<=470;t++){
+            final int now=t;
+            h.runAfterDelay(t,()->{
+                runtime.step(true);
+                if(now==30){
+                    h.assertTrue(runtime.actorState(Role.C)==State.WORK,"Civilian starts ordinary routine");
+                    h.assertTrue(c.position().distanceToSqr(initial)>0.5,"Controller must physically move the civilian before the alert");
+                    runtime.recordNoise(c.position());
+                }
+                if(now==50)h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Nearby noise must interrupt routine");
+                if(now==200||now==410){
+                    h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Civilian must remain in flight/wait state before 20 s from last alert");
+                    h.assertTrue(c.position().distanceToSqr(home)<1.5,"Civilian must physically reach and wait at refuge");
+                }
+                if(now==470){
+                    h.assertTrue(runtime.actorState(Role.C)==State.WORK,"Civilian must resume routine after the alert wait");
+                    h.assertTrue(c.position().distanceToSqr(home)>1.5,"Civilian must physically leave the refuge");
+                    h.assertTrue(c.isAlive()&&c.getHealth()==c.getMaxHealth(),"Civilian must remain unharmed");
+                    LogUtils.getLogger().info("CV_GT_PASS runtime_civil_flee");
+                    h.succeed();
+                }
+            });
+        }
     }
 }
