@@ -48,7 +48,9 @@ final class WorkerCycle {
     static boolean serviceOpen(ServerLevel level,WorkshopLedger l,Role role){
         if(!l.workHours())return false;
         Layout g=layout(l);
-        return at(unique(inhabitants(level,l)).get(role),switch(role){
+        WorkerNpc worker=unique(inhabitants(level,l)).get(role);
+        if(worker==null||worker.panicked(l.activeTicks()))return false;
+        return at(worker,switch(role){
             case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();default->g.origin();
         });
     }
@@ -69,6 +71,16 @@ final class WorkerCycle {
         if(!active){for(WorkerNpc w:workers)w.getNavigation().stop();return;}
         if(l.activeTicks()%20!=0)return;
         Map<Role,WorkerNpc> byRole=unique(workers);
+        if(l.mapBound()){
+            for(var entry:new java.util.ArrayList<>(byRole.entrySet())){
+                WorkerNpc w=entry.getValue();
+                if(w.panicked(l.activeTicks())){
+                    BlockPos refuge=DistrictFactions.civilRefuge(w);
+                    if(go(w,refuge,"Buscar refugio"))w.activity("Esperar seguridad");
+                    byRole.remove(entry.getKey());
+                }
+            }
+        }
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");go(ivo,g.food(),"Puesto de alimentos");

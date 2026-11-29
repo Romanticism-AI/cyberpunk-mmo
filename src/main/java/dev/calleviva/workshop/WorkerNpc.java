@@ -23,6 +23,13 @@ public final class WorkerNpc extends PathfinderMob {
     private String activity="";
     net.minecraft.core.BlockPos navigationTarget;
     private int benchTicks;
+    private long dangerUntil=-1;
+    boolean panicked(long tick){return dangerUntil>=tick;}
+    void frightened(long tick){dangerUntil=tick+dev.calleviva.core.Rules.CIVIL_WAIT;benchTicks=0;}
+    @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source,float amount){
+        if(level() instanceof net.minecraft.server.level.ServerLevel l&&DistrictFactions.enabled(l)&&DistrictFactions.inside(position()))return false;
+        return super.hurt(source,amount);
+    }
     boolean readyAtBench(boolean working){
         if(!working){benchTicks=0;return false;}
         benchTicks+=20;
@@ -48,6 +55,6 @@ public final class WorkerNpc extends PathfinderMob {
         }
         return InteractionResult.CONSUME;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("WorkshopRole",role.name());}
-    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Role.valueOf(tag.getString("WorkshopRole")));}catch(IllegalArgumentException ex){assign(Role.SIMA);}}
+    @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("WorkshopRole",role.name());tag.putLong("DistrictDangerUntil",dangerUntil);}
+    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Role.valueOf(tag.getString("WorkshopRole")));}catch(IllegalArgumentException ex){assign(Role.SIMA);}dangerUntil=tag.contains("DistrictDangerUntil")?tag.getLong("DistrictDangerUntil"):-1;}
 }

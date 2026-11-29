@@ -2,6 +2,7 @@ package dev.calleviva.workshop;
 
 import com.mojang.logging.LogUtils;
 import dev.calleviva.CalleViva;
+import dev.calleviva.core.Rules;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -17,7 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=24600)
+    @GameTest(template="lab_flat",timeoutTicks=43000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -158,9 +159,54 @@ public final class DistrictMapGameTests {
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
                     for(var w:workers)w.discard();
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
-                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
                     LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=7 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
-                    h.succeed();
+                    factionDay(h);
+                }
+            });
+        }
+    }
+
+    private static void factionDay(GameTestHelper h){
+        var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
+        var gang=new java.util.EnumMap<DistrictFactions.Person,dev.calleviva.game.StreetNpc>(DistrictFactions.Person.class);
+        for(var p:DistrictFactions.Person.values()){
+            var n=DistrictFactions.spawn(level,p,p.home);h.assertTrue(n!=null,"Spawn faction identity "+p.id);
+            state.identities.put(p,n.getUUID());gang.put(p,n);
+        }
+        var r=new DistrictFactions(level,state);
+        // Real street route: no teleport after initial home spawn. Accelerate rest to morning only.
+        final long start=WorkshopLedger.PHASE;
+        var civil=CalleViva.WORKER.get().create(level);h.assertTrue(civil!=null,"Civil created");
+        civil.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(48,30);civil.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(civil);
+        boolean[] warning={false},panic={false};long[] firstWarn={-1};
+        for(int tick=1;tick<=18000;tick++){
+            final int n=tick;
+            h.runAfterDelay(tick,()->{
+                long time=start+n;
+                r.step(time,java.util.List.of(civil));
+                if(r.warning()){warning[0]=true;if(firstWarn[0]<0)firstWarn[0]=time;}
+                if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
+                panic[0]|=civil.panicked(time);
+                if(n==5000){
+                    h.assertTrue(gang.get(DistrictFactions.Person.REMACHE).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.REMACHE.gate()))<2,"East guard at gate");
+                    h.assertTrue(gang.get(DistrictFactions.Person.HILO).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.HILO.gate()))<2,"West guard at gate");
+                }
+                if(n==11980){
+                    h.assertTrue(warning[0]&&r.starts>0,"Natural rival encounter in afternoon");
+                    h.assertTrue(panic[0],"Civil perceives actual warning");
+                    h.assertTrue(r.shots>0&&r.hits>0,"Physical encounter produces a valid simulated hit");
+                    h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"No civilian harm");
+                    h.assertTrue(state.identities.size()==8,"Eight persistent identity records");
+                    var saved=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+                    h.assertTrue(saved.identities.equals(state.identities)&&saved.incidentId==state.incidentId&&saved.lastEnd==state.lastEnd,"Persistent census and cooldown");
+                }
+                if(n==18000){
+                    h.assertTrue(!r.active(),"Incident ended before rest");
+                    h.assertTrue(r.ends>0,"Recorded incident end");
+                    h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"Civil survives entire encounter");
+                    for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
+                    civil.discard();for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);h.succeed();
                 }
             });
         }

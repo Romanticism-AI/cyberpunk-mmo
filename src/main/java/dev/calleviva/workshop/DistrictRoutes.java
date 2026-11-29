@@ -20,7 +20,7 @@ final class DistrictRoutes {
     private static boolean inside(BlockPos p){
         return p.getY()==65&&p.getX()>=0&&p.getX()<96&&p.getZ()>=64&&p.getZ()<128;
     }
-    static Path nextPath(WorkerNpc worker,BlockPos target){
+    static Path nextPath(net.minecraft.world.entity.PathfinderMob worker,BlockPos target){
         var nav=worker.getNavigation();
         Path direct=nav.createPath(target,0);
         if(direct!=null&&direct.canReach())return direct;
