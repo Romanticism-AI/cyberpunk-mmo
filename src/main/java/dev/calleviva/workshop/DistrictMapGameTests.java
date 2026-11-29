@@ -49,6 +49,27 @@ public final class DistrictMapGameTests {
         for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
         h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
+        // Actual vanilla furnishings, storage block entities and unobstructed entrances.
+        for(int n=1;n<=3;n++){
+            int y=65+5*n;
+            for(int x:new int[]{7,19}){
+                h.assertTrue(level.getBlockState(new BlockPos(x,y,69)).is(Blocks.CYAN_BED),"Upper bed foot");
+                h.assertTrue(level.getBlockState(new BlockPos(x,y,68)).is(Blocks.CYAN_BED),"Upper bed head");
+                h.assertTrue(level.getBlockEntity(new BlockPos(x+2,y,68)) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Usable native storage");
+                int door=x==7?10:20;
+                for(int dx=0;dx<2;dx++)for(int dy=0;dy<3;dy++)h.assertTrue(level.getBlockState(new BlockPos(door+dx,y+dy,77)).isAir(),"Clear residential entry");
+            }
+            int startZ=68+6*(n-1);
+            for(int i=0;i<5;i++)for(int x=26;x<=27;x++){
+                var p=new BlockPos(x,y-5+i,startZ+i);
+                h.assertTrue(level.getBlockState(p).is(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS),"Continuous stair tread");
+                h.assertTrue(level.getBlockState(p.above()).isAir()&&level.getBlockState(p.above(2)).isAir(),"Stair headroom");
+            }
+            h.assertTrue(DistrictMap.walkable(level,new BlockPos(26,y,startZ+5)),"Flat landing");
+        }
+        for(var p:java.util.List.of(new BlockPos(6,66,84),new BlockPos(37,66,84),new BlockPos(37,66,107),new BlockPos(68,66,108)))
+            h.assertTrue(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Native wayfinding sign");
+        LogUtils.getLogger().info("CV_GT_PASS district_habitable_interiors units=6 stairs=3 signs=4");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
