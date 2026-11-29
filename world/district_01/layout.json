@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "game": "1.21.1",
+  "origin": [
+    0,
+    64,
+    64
+  ],
+  "size": [
+    96,
+    23,
+    64
+  ],
+  "markers": [
+    {
+      "pos": [
+        74,
+        65,
+        114
+      ],
+      "vanilla": "minecraft:raw_iron_block",
+      "mod": "calleviva:scrap_node"
+    },
+    {
+      "pos": [
+        74,
+        65,
+        118
+      ],
+      "vanilla": "minecraft:raw_iron_block",
+      "mod": "calleviva:scrap_node"
+    },
+    {
+      "pos": [
+        78,
+        65,
+        114
+      ],
+      "vanilla": "minecraft:redstone_block",
+      "mod": "calleviva:electronics_node"
+    },
+    {
+      "pos": [
+        48,
+        65,
+        69
+      ],
+      "vanilla": "minecraft:lodestone",
+      "mod": "calleviva:workshop_terminal"
+    },
+    {
+      "pos": [
+        42,
+        65,
+        75
+      ],
+      "vanilla": "minecraft:waxed_cut_copper",
+      "mod": "calleviva:market_terminal"
+    },
+    {
+      "pos": [
+        54,
+        65,
+        75
+      ],
+      "vanilla": "minecraft:hay_block",
+      "mod": "calleviva:food_stall"
+    }
+  ],
+  "stations": {
+    "SIMA": [
+      78,
+      49
+    ],
+    "LIO": [
+      74,
+      49
+    ],
+    "depot": [
+      70,
+      47
+    ],
+    "collectorDrop": [
+      69,
+      47
+    ],
+    "mechanic": [
+      43,
+      47
+    ],
+    "workshop": [
+      48,
+      45
+    ],
+    "merchant": [
+      42,
+      12
+    ],
+    "market": [
+      43,
+      13
+    ],
+    "food": [
+      54,
+      12
+    ],
+    "homes": [
+      [
+        7,
+        9
+      ],
+      [
+        11,
+        9
+      ],
+      [
+        15,
+        9
+      ],
+      [
+        19,
+        9
+      ],
+      [
+        23,
+        9
+      ],
+      [
+        7,
+        7
+      ]
+    ],
+    "spawn": [
+      48,
+      32
+    ]
+  }
+}
