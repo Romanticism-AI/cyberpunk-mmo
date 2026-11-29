@@ -18,7 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=45000)
+    @GameTest(template="lab_flat",timeoutTicks=70000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -308,11 +308,88 @@ public final class DistrictMapGameTests {
                     h.assertTrue(!merchant.panicked(l.activeTicks())&&!carrier.panicked(l.activeTicks()),"Panic expires only at safety");
                     h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Merchant physically returns, reopens");
                     h.assertTrue(!l.hasSupplyCargo()&&l.scrap()==6&&l.electronics()==3,"Carrier resumes delivery once");
-                    merchant.discard();carrier.discard();for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
-                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");h.succeed();
+                    merchant.discard();carrier.discard();
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");identityAndJointDay(h);
                 }
             });
         }
     }
 
+
+    /** Verify duplicate quarantine, then run both controllers with the same day and real entity ticks. */
+    private static void identityAndJointDay(GameTestHelper h){
+        var level=h.getLevel();
+        var person=DistrictFactions.Person.TIZA;
+        var state=new DistrictFactions.State();state.enabled=true;
+        var original=DistrictFactions.spawn(level,person,person.home);
+        h.assertTrue(original!=null,"Canonical identity spawned");
+        state.identities.put(person,original.getUUID());
+        var runtime=new DistrictFactions(level,state);
+        runtime.step(0,java.util.List.of());
+        h.assertTrue(runtime.tracked(person),"Canonical actor tracked");
+        var duplicate=DistrictFactions.spawn(level,person,DistrictMap.at(84,11));
+        h.assertTrue(duplicate!=null,"Duplicate fixture spawned");
+        runtime.step(10,java.util.List.of());
+        h.assertTrue(!runtime.tracked(person),"Duplicate identity quarantined, no actor available");
+        duplicate.discard();
+        runtime.step(20,java.util.List.of());
+        h.assertTrue(runtime.tracked(person)&&state.identities.get(person).equals(original.getUUID()),"Canonical actor recovers without replacing UUID");
+        original.discard();
+        LogUtils.getLogger().info("CV_GT_PASS district_identity_quarantine");
+        jointDay(h);
+    }
+
+    private static void jointDay(GameTestHelper h){
+        var level=h.getLevel();var g=WorkerCycle.Layout.district();
+        var ledger=new WorkshopLedger();ledger.bindMap();
+        for(var m:DistrictMap.markers()){
+            level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+            level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
+        }
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(var role:WorkerNpc.Role.values()){
+            var w=CalleViva.WORKER.get().create(level);h.assertTrue(w!=null,"Joint worker "+role);
+            var p=g.homes().get(role);w.assign(role);w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            h.assertTrue(level.addFreshEntity(w),"Joint worker spawned "+role);workers.add(w);
+        }
+        var state=new DistrictFactions.State();state.enabled=true;
+        var gangs=new java.util.ArrayList<dev.calleviva.game.StreetNpc>();
+        for(var p:DistrictFactions.Person.values()){
+            var npc=DistrictFactions.spawn(level,p,p.home);
+            h.assertTrue(npc!=null,"Joint faction "+p.id);state.identities.put(p,npc.getUUID());gangs.add(npc);
+        }
+        var runtime=new DistrictFactions(level,state);
+        var away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        boolean[] market={false},offer={false},panic={false};
+        for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
+            final int n=tick;
+            h.runAfterDelay(n,()->{
+                ledger.advance(true,false);
+                runtime.step(ledger.activeTicks(),workers);
+                WorkerCycle.step(level,ledger,g,workers,true);
+                if(n%20==0){
+                    market[0]|=WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant())&&ledger.workHours();
+                    offer[0]|=ledger.published();
+                    for(var w:workers){
+                        h.assertTrue(w.isAlive()&&w.getHealth()==w.getMaxHealth(),"Civil unharmed in joint day "+w.role());
+                        panic[0]|=w.panicked(ledger.activeTicks());
+                        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
+                    }
+                    h.assertTrue(state.identities.size()==8,"Faction census unchanged");
+                    h.assertTrue(ledger.workshopFunds()%32==0&&ledger.merchantBudget()+ledger.workshopFunds()==400,"Conserved merchant/taller payment");
+                }
+                if(n==WorkshopLedger.DAY){
+                    h.assertTrue(away.size()==7&&market[0]&&offer[0],"All seven workers leave home, trade and publish");
+                    h.assertTrue(runtime.starts>0&&runtime.ends>0&&!runtime.active(),"Natural faction incident closes within joint day");
+                    h.assertTrue(ledger.workshopFunds()>0,"A physical kit delivery still succeeds with factions active");
+                    h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"Shared clock completes one day");
+                    workers.forEach(w->w.discard());
+                    for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_joint_day census=15 incidents={} commerce={} civilPanic={}",runtime.starts,ledger.workshopFunds(),panic[0]);
+                    h.succeed();
+                }
+            });
+        }
+    }
 }

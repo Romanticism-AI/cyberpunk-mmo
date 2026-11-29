@@ -191,7 +191,7 @@ public final class DistrictFactions {
         for(StreetNpc n:loaded){Person p=Person.of(n.districtIdentity());if(p!=null)counts.merge(p,1,Integer::sum);}
         for(Person p:Person.values()){
             Actor old=actors.get(p);
-            if(old!=null&&(old.npc.isRemoved()||!old.npc.isAlive()||counts.getOrDefault(p,0)!=1))actors.remove(p);
+            if(old!=null&&(old.npc.isRemoved()||!old.npc.isAlive()||!inside(old.npc.position())||!old.npc.getUUID().equals(state.identities.get(p))||counts.getOrDefault(p,0)!=1||!loaded.contains(old.npc))){old.npc.getNavigation().stop();actors.remove(p);}
             if(state.downUntil.containsKey(p)&&now>=state.downUntil.get(p)&&counts.getOrDefault(p,0)==0){
                 StreetNpc n=spawn(level,p,p.home);
                 if(n!=null){state.identities.put(p,n.getUUID());state.downUntil.remove(p);state.retreating.remove(p);state.magazine.put(p,Rules.MAG);state.reserve.put(p,Rules.RESERVE);state.setDirty();actors.put(p,new Actor(p,n,state));}
@@ -203,6 +203,7 @@ public final class DistrictFactions {
             actors.computeIfAbsent(p,k->new Actor(p,n,state));
         }
     }
+    boolean tracked(Person p){return actors.containsKey(p);}
     private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&!state.retreating.contains(p)&&now>=state.regroupUntil.getOrDefault(p,-1L);}
     private boolean at(Actor a,BlockPos p){return a.npc.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0;}
     private boolean visible(Actor a,Actor b){return a.npc.distanceToSqr(b.npc)<=Rules.SIGHT*Rules.SIGHT&&a.npc.hasLineOfSight(b.npc);}
