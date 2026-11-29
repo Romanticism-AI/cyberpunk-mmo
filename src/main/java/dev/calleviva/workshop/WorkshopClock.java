@@ -13,10 +13,15 @@ public final class WorkshopClock {
     public static void tick(ServerTickEvent.Post event){
         ServerLevel level=event.getServer().overworld();
         if(!level.hasChunkAt(TERMINAL)||!level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get()))return;
-        if(!level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&ACTIVE.contains(p.position())))return;
+        boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&ACTIVE.contains(p.position()));
+        if(!active){
+            for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
+            return;
+        }
         WorkshopLedger ledger=WorkshopLedger.get(level);
         var owner=ledger.owner();
         boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
         ledger.advance(true,online);
+        if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.Layout.real(),WorkerCycle.inhabitants(level),true);
     }
 }

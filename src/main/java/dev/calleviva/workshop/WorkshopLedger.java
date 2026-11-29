@@ -22,6 +22,42 @@ final class WorkshopLedger extends SavedData {
     static final int DAY=24000, PHASE=6000, CONTRACT_LIMIT=12000;
     private long activeTicks;
     private int contractTicks,workshopKits,workshopFunds;
+    // Exclusive logical inventories: material is held by exactly one location or in-transit lot.
+    private int collectorCargo,depotElectronics,carrierElectronics,carrierKits;
+    private int collectedPhase,producedPhase,deliveredPhase,loadedPhase;
+    int phase(){return (int)((activeTicks%DAY)/PHASE);}
+    boolean workHours(){return phase()==1||phase()==2;}
+    int collectorCargo(){return collectorCargo;} int depotElectronics(){return depotElectronics;}
+    int carrierElectronics(){return carrierElectronics;} int carrierKits(){return carrierKits;}
+    int producedPhase(){return producedPhase;}
+    boolean canCollect(){return workHours()&&collectedPhase<2&&collectorCargo==0&&depotElectronics<4;}
+    boolean canProduce(){return workHours()&&producedPhase<2&&workshopKits<6&&scrap>=2&&electronics>=1;}
+    // Called only after the physical recovery node has granted one electronics unit.
+    void recordCollection(){if(!canCollect())throw new IllegalStateException("Invalid collector transfer");collectorCargo++;collectedPhase++;setDirty();}
+    boolean depositCollection(){if(collectorCargo==0||depotElectronics+collectorCargo>4)return false;depotElectronics+=collectorCargo;collectorCargo=0;setDirty();return true;}
+    boolean canLoadElectronics(){return phase()==1&&carrierElectronics==0&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
+    private int reservedElectronics(){return owner==null?0:1;}
+    boolean loadElectronics(){
+        if(!canLoadElectronics())return false;
+        int n=Math.min(2-loadedPhase,Math.min(depotElectronics,6-electronics-reservedElectronics()));
+        depotElectronics-=n;carrierElectronics=n;loadedPhase+=n;setDirty();return true;
+    }
+    boolean deliverElectronics(){
+        if(carrierElectronics==0||electronics+carrierElectronics+reservedElectronics()>6)return false;
+        electronics+=carrierElectronics;carrierElectronics=0;setDirty();return true;
+    }
+    boolean canLoadKits(){return phase()==2&&carrierElectronics==0&&carrierKits==0&&workshopKits>0&&deliveredPhase<2&&merchantKits<10&&merchantBudget>=32;}
+    boolean loadKits(){
+        if(!canLoadKits())return false;
+        int n=Math.min(2-deliveredPhase,Math.min(workshopKits,Math.min(10-merchantKits,merchantBudget/32)));
+        workshopKits-=n;carrierKits=n;setDirty();return true;
+    }
+    boolean deliverKits(){
+        if(carrierKits==0||merchantKits+carrierKits>10||merchantBudget<32*carrierKits)return false;
+        int n=carrierKits;carrierKits=0;merchantKits+=n;merchantBudget-=32*n;workshopFunds+=32*n;deliveredPhase+=n;setDirty();return true;
+    }
+    // Return an undeliverable kit lot to its source; no new goods or credits.
+    boolean returnKits(){if(carrierKits==0||workshopKits+carrierKits>6)return false;workshopKits+=carrierKits;carrierKits=0;setDirty();return true;}
     private UUID owner;
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -41,27 +77,23 @@ final class WorkshopLedger extends SavedData {
     int workshopKits(){return workshopKits;}
     int workshopFunds(){return workshopFunds;}
     int contractTicks(){return contractTicks;}
-    /** Phase transitions run only on the active district clock; no offline catch-up.
-     * Physical worker/transport navigation is a later integration; these are explicit abstract flows.
+    /** Clock only. Local production and deliveries require a worker at the relevant station.
+     * Daily external trade remains an explicitly abstract GDD import/export.
      */
     void advance(boolean districtActive,boolean ownerOnline){
         if(!districtActive)return;
         activeTicks++;
         if(owner!=null&&ownerOnline&&++contractTicks>=CONTRACT_LIMIT){owner=null;contractTicks=0;}
         long phaseTick=activeTicks%DAY;
-        if(phaseTick==PHASE)produce();
-        if(phaseTick==2*PHASE){produce();transferKits();}
+        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;}
         if(phaseTick==0)dailyTrade();
         setDirty();
     }
-    private void produce(){
-        int count=Math.min(2,Math.min(6-workshopKits,Math.min(scrap/2,electronics)));
-        scrap-=count*2;electronics-=count;workshopKits+=count;
-    }
-    private void transferKits(){
-        int count=Math.min(2,Math.min(workshopKits,Math.min(10-merchantKits,merchantBudget/32)));
-        workshopKits-=count;merchantKits+=count;
-        merchantBudget-=32*count;workshopFunds+=32*count;
+    boolean produceOne(){
+        if(!canProduce())return false;
+        // Reserve room for a returning lot.
+        if(workshopKits+carrierKits>=6)return false;
+        scrap-=2;electronics--;workshopKits++;producedPhase++;setDirty();return true;
     }
     private void dailyTrade(){
         // Export only surplus and cap external income to 120 credits per active day.
@@ -82,7 +114,7 @@ final class WorkshopLedger extends SavedData {
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
     UUID owner(){return owner;}
-    boolean available(){return owner==null&&budget>=PAYMENT&&(scrap<6||electronics<3)&&scrap+3<=12&&electronics+1<=6;}
+    boolean available(){return owner==null&&budget>=PAYMENT&&(scrap<6||electronics<3)&&scrap+3<=12&&electronics+carrierElectronics+1<=6;}
     Result accept(UUID player){
         if(owner!=null)return Result.BUSY;
         if(!available())return Result.NO_DEMAND;
@@ -94,7 +126,7 @@ final class WorkshopLedger extends SavedData {
     }
     Result deliver(UUID player,Container inv,int slots){
         if(!player.equals(owner))return Result.NO_CONTRACT;
-        if(budget<PAYMENT||scrap+3>12||electronics+1>6)return Result.NO_DEMAND;
+        if(budget<PAYMENT||scrap+3>12||electronics+carrierElectronics+1>6)return Result.NO_DEMAND;
         int balance=Math.addExact(credits(player),PAYMENT);
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
@@ -135,6 +167,10 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
+        tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
+        tag.putInt("CarrierElectronics",carrierElectronics);tag.putInt("CarrierKits",carrierKits);
+        tag.putInt("CollectedPhase",collectedPhase);tag.putInt("ProducedPhase",producedPhase);
+        tag.putInt("DeliveredPhase",deliveredPhase);tag.putInt("LoadedPhase",loadedPhase);
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
@@ -154,6 +190,10 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
+        ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");
+        ledger.carrierElectronics=tag.getInt("CarrierElectronics");ledger.carrierKits=tag.getInt("CarrierKits");
+        ledger.collectedPhase=tag.getInt("CollectedPhase");ledger.producedPhase=tag.getInt("ProducedPhase");
+        ledger.deliveredPhase=tag.getInt("DeliveredPhase");ledger.loadedPhase=tag.getInt("LoadedPhase");
         CompoundTag reputation=tag.getCompound("Trust");
         for(String id:reputation.getAllKeys())ledger.trust.put(UUID.fromString(id),reputation.getInt(id));
         if(tag.hasUUID("Owner"))ledger.owner=tag.getUUID("Owner");

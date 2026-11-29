@@ -1,6 +1,7 @@
 package dev.calleviva.workshop;
 
 import net.minecraft.commands.CommandSourceStack;
+import dev.calleviva.CalleViva;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -24,6 +25,7 @@ public final class WorkshopCommands {
         var ledger=WorkshopLedger.get(s.getLevel());
         s.sendSuccess(()->Component.translatable("workshop.calleviva.status",ledger.credits(player.getUUID()),ledger.scrap(),ledger.electronics(),ledger.budget()),false);
         s.sendSuccess(()->Component.translatable("workshop.calleviva.production",ledger.activeTicks()/WorkshopLedger.DAY+1,(ledger.activeTicks()%WorkshopLedger.DAY)/WorkshopLedger.PHASE,ledger.workshopKits(),ledger.workshopFunds(),ledger.trust(player.getUUID())),false);
+        s.sendSuccess(()->Component.literal("NPC cargo: Sima="+ledger.collectorCargo()+" EL; depot="+ledger.depotElectronics()+" EL; Rook="+ledger.carrierElectronics()+" EL / "+ledger.carrierKits()+" KI"),false);
         return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
@@ -52,7 +54,18 @@ public final class WorkshopCommands {
         level.setBlock(new BlockPos(X+11,Y+1,Z+3),Blocks.CRAFTING_TABLE.defaultBlockState(),Block.UPDATE_ALL);
         level.setBlock(new BlockPos(X+12,Y+1,Z+8),WorkshopContent.MARKET.get().defaultBlockState(),Block.UPDATE_ALL);
         level.setBlock(new BlockPos(X+13,Y+1,Z+8),WorkshopContent.FOOD_STALL.get().defaultBlockState(),Block.UPDATE_ALL);
-        s.sendSuccess(()->Component.literal("Experimental workshop built. Enter from east at 55 101 5. Survival, empty hand: terminal accepts/delivers; scrap and electronics nodes recover materials."),false);
+        // The same fixed roster is created only on first empty-volume setup.
+        var layout=WorkerCycle.Layout.real();
+        int spawned=0;
+        for(var role:WorkerNpc.Role.values()){
+            var npc=CalleViva.WORKER.get().create(level);
+            if(npc==null)continue;
+            var p=layout.homes().get(role);
+            npc.assign(role);npc.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            if(level.addFreshEntity(npc))spawned++;
+        }
+        final int count=spawned;
+        s.sendSuccess(()->Component.literal("Experimental workshop built; workers "+count+"/5. Enter from east at 55 101 5. Survival: use the terminal and recovery nodes; merchants work by district schedule."),false);
         return 1;
     }
 }

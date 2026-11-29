@@ -1,0 +1,43 @@
+package dev.calleviva.workshop;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Persistent role, native pathfinder; the district controller owns work decisions. */
+public final class WorkerNpc extends PathfinderMob {
+    public enum Role {
+        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo");
+        final String label;
+        Role(String label){this.label=label;}
+    }
+    private Role role=Role.SIMA;
+    private String activity="";
+    public WorkerNpc(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
+    public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,32);}
+    @Override protected void registerGoals(){}
+    public Role role(){return role;}
+    public void assign(Role role){this.role=role;activity="";activity("Descanso");setCustomNameVisible(true);}
+    void activity(String value){if(!value.equals(activity)){activity=value;setCustomName(Component.literal(role.label+" · "+value));}}
+    @Override protected InteractionResult mobInteract(Player player,InteractionHand hand){
+        if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
+        if(level().isClientSide)return InteractionResult.SUCCESS;
+        if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
+        if(role==Role.NELA||role==Role.IVO){
+            MarketTerminalBlock.interactWorker(p,role);
+        }else{
+            p.sendSystemMessage(Component.literal(role.label+" · "+activity));
+        }
+        return InteractionResult.CONSUME;
+    }
+    @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("WorkshopRole",role.name());}
+    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Role.valueOf(tag.getString("WorkshopRole")));}catch(IllegalArgumentException ex){assign(Role.SIMA);}}
+}

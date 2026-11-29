@@ -120,11 +120,17 @@ public final class WorkshopGameTests {
         for(int i=0;i<5999;i++)ledger.advance(true,true);
         h.assertTrue(ledger.workshopKits()==0&&ledger.scrap()==7,"No premature phase production");
         ledger.advance(true,true);
+        h.assertTrue(ledger.scrap()==7&&ledger.electronics()==3&&ledger.workshopKits()==0,"Clock alone cannot produce");
+        h.assertTrue(ledger.produceOne()&&ledger.produceOne()&&!ledger.produceOne(),"Two morning kits maximum");
         h.assertTrue(ledger.scrap()==3&&ledger.electronics()==1&&ledger.workshopKits()==2,"Morning consumes exact inputs");
         h.assertTrue(ledger.available(),"Consumption creates new supply demand");
         ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
         h.assertTrue(ledger.activeTicks()==6000&&ledger.trust(worker)==5&&ledger.workshopKits()==2,"Clock, stock and trust persist");
         for(int i=0;i<6000;i++)ledger.advance(true,true);
+        h.assertTrue(ledger.workshopKits()==2&&ledger.merchantKits()==2,"No goods teleport at phase boundary");
+        h.assertTrue(ledger.produceOne()&&!ledger.produceOne(),"Afternoon limited by resources");
+        h.assertTrue(ledger.loadKits()&&ledger.carrierKits()==2&&ledger.merchantKits()==2,"Loading creates exclusive transit lot, not sale");
+        h.assertTrue(ledger.deliverKits()&&!ledger.deliverKits(),"Deliver lot once");
         h.assertTrue(ledger.scrap()==1&&ledger.electronics()==0&&ledger.workshopKits()==1,"Afternoon production and delivery conserve materials");
         h.assertTrue(ledger.merchantKits()==4&&ledger.merchantBudget()==336&&ledger.workshopFunds()==64,"Transport transfers stock and payment once");
         for(int i=0;i<12000;i++)ledger.advance(true,true);
@@ -151,6 +157,63 @@ public final class WorkshopGameTests {
         h.assertTrue(ledger.owner()==null&&ledger.contractTicks()==0&&ledger.credits(worker)==0&&ledger.budget()==600,"Expiry releases reservation without payment or material loss");
         h.assertTrue(ledger.accept(other)==WorkshopLedger.Result.ACCEPTED,"Another worker can take available contract");
         LogUtils.getLogger().info("CV_GT_PASS workshop_contract_expiry");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=1800)
+    public static void workshopWorkerCycle(GameTestHelper h){
+        var level=h.getLevel();var ledger=new WorkshopLedger();
+        java.util.function.BiFunction<Integer,Integer,BlockPos> p=(x,z)->h.absolutePos(new BlockPos(x,2,z));
+        var roles=WorkerNpc.Role.values();
+        var homes=new java.util.EnumMap<WorkerNpc.Role,BlockPos>(WorkerNpc.Role.class);
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(int i=0;i<roles.length;i++){
+            homes.put(roles[i],p.apply(1+i*2,9));
+            var w=h.spawn(CalleViva.WORKER.get(),new BlockPos(1+i*2,2,9));w.assign(roles[i]);workers.add(w);
+        }
+        var g=new WorkerCycle.Layout(p.apply(0,0),p.apply(2,2),p.apply(2,3),p.apply(4,3),p.apply(7,2),p.apply(7,4),p.apply(9,6),p.apply(8,6),p.apply(10,8),homes);
+        level.setBlockAndUpdate(g.node(),WorkshopContent.ELECTRONICS_NODE.get().defaultBlockState());
+        // An actual obstacle in the transport route. No fixture teleport after spawn.
+        for(int z=4;z<=7;z++)for(int y=2;y<=4;y++)h.setBlock(5,y,z,net.minecraft.world.level.block.Blocks.STONE_BRICKS);
+        for(int t=1;t<=1600;t++){
+            final int now=t;
+            h.runAfterDelay(t,()->{
+                if(now==20){
+                    h.assertTrue(ledger.workshopKits()==0&&ledger.merchantKits()==2,"No work in rest phase");
+                    for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+                    h.assertTrue(ledger.workshopKits()==0,"No production without physical workers");
+                }
+                if(now==700){
+                    h.assertTrue(ledger.workshopKits()==2&&ledger.scrap()==0,"Taro physically reached work and made exactly two kits");
+                    h.assertTrue(ledger.electronics()==1&&ledger.collectorCargo()==0&&ledger.depotElectronics()==0&&ledger.carrierElectronics()==0,"Sima recovered one electronic and Rook delivered it");
+                    h.assertTrue(level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED),"NPC uses actual shared node");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at merchant station");
+                    while(ledger.phase()!=2)ledger.advance(true,false);
+                    h.assertTrue(ledger.merchantKits()==2,"No abstract transfer at afternoon boundary");
+                }
+                if(now==1200){
+                    h.assertTrue(ledger.merchantKits()==4&&ledger.workshopKits()==0&&ledger.carrierKits()==0,"Rook physically delivers kits to Nela");
+                    h.assertTrue(ledger.merchantBudget()==336&&ledger.workshopFunds()==64,"Merchant pays workshop exact amount");
+                    while(ledger.phase()!=3)ledger.advance(true,false);
+                }
+                ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
+                if(now==1600){
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,homes.get(w.role())),"Worker must return home: "+w.role());
+                    h.assertTrue(h.getBlockState(new BlockPos(5,2,5)).is(net.minecraft.world.level.block.Blocks.STONE_BRICKS),"Workers never break the obstacle");
+                    LogUtils.getLogger().info("CV_GT_PASS workshop_worker_cycle");h.succeed();
+                }
+            });
+        }
+    }
+    @GameTest(template="lab_flat",timeoutTicks=200)
+    public static void workshopWorkerAbsence(GameTestHelper h){
+        var ledger=new WorkshopLedger();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+        var g=WorkerCycle.Layout.real();
+        for(int i=0;i<120;i++){ledger.advance(true,false);WorkerCycle.step(h.getLevel(),ledger,g,java.util.List.of(),true);}
+        h.assertTrue(ledger.workshopKits()==0&&ledger.scrap()==4&&ledger.electronics()==2,"No mechanic means no production");
+        h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No transporter means no trade");
+        h.assertTrue(ledger.collectorCargo()==0&&ledger.depotElectronics()==0,"No collector means no resources");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_worker_absence");h.succeed();
     }
 
 }

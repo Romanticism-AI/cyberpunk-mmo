@@ -25,6 +25,7 @@ final class MarketTerminalBlock extends Block {
         if(level.isClientSide)return ItemInteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return ItemInteractionResult.FAIL;
         WorkshopLedger ledger=WorkshopLedger.get((ServerLevel)level);
+        if(!WorkerCycle.serviceOpen((ServerLevel)level,ledger,WorkerNpc.Role.NELA)){closed(p);return ItemInteractionResult.CONSUME;}
         var result=ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem());
         report(p,ledger,result);return ItemInteractionResult.CONSUME;
     }
@@ -32,10 +33,24 @@ final class MarketTerminalBlock extends Block {
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         WorkshopLedger ledger=WorkshopLedger.get((ServerLevel)level);
-        if(food)report(p,ledger,ledger.buyRation(p.getUUID(),p.getInventory(),36));
+        // Night food terminal remains a basic emergency service, as in the GDD.
+        if(food){
+            if(ledger.workHours()&&!WorkerCycle.serviceOpen((ServerLevel)level,ledger,WorkerNpc.Role.IVO)){closed(p);return InteractionResult.CONSUME;}
+            report(p,ledger,ledger.buyRation(p.getUUID(),p.getInventory(),36));
+        }
+        else if(!WorkerCycle.serviceOpen((ServerLevel)level,ledger,WorkerNpc.Role.NELA))closed(p);
         else p.sendSystemMessage(Component.translatable("workshop.calleviva.market.offer",ledger.merchantBudget(),ledger.merchantScrap(),ledger.merchantElectronics(),ledger.merchantKits()));
         return InteractionResult.CONSUME;
     }
+    static void interactWorker(ServerPlayer p,WorkerNpc.Role role){
+        ServerLevel level=(ServerLevel)p.level();WorkshopLedger ledger=WorkshopLedger.get(level);
+        if(!WorkerCycle.serviceOpen(level,ledger,role)){closed(p);return;}
+        if(role==WorkerNpc.Role.IVO){report(p,ledger,ledger.buyRation(p.getUUID(),p.getInventory(),36));return;}
+        var stack=p.getMainHandItem();
+        if(stack.isEmpty())p.sendSystemMessage(Component.translatable("workshop.calleviva.market.offer",ledger.merchantBudget(),ledger.merchantScrap(),ledger.merchantElectronics(),ledger.merchantKits()));
+        else report(p,ledger,ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem()));
+    }
+    private static void closed(ServerPlayer p){p.sendSystemMessage(Component.translatable("workshop.calleviva.market.closed"));}
     private static void report(ServerPlayer p,WorkshopLedger ledger,WorkshopLedger.Trade result){
         p.sendSystemMessage(Component.translatable("workshop.calleviva.trade."+result.name().toLowerCase(Locale.ROOT)));
         p.sendSystemMessage(Component.translatable("workshop.calleviva.market.balance",ledger.credits(p.getUUID()),ledger.rations()));

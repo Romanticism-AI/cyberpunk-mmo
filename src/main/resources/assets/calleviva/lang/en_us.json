@@ -29,5 +29,7 @@
   "workshop.calleviva.trade.no_funds": "Insufficient funds.",
   "workshop.calleviva.trade.full": "Storage or inventory full. Transaction cancelled.",
   "workshop.calleviva.trade.invalid": "Item not accepted at this stall.",
-  "workshop.calleviva.production": "Active day %s | Phase %s (0 rest, 1 morning, 2 afternoon, 3 night) | Workshop kits: %s | Workshop funds: %s | Trust: %s"
+  "workshop.calleviva.production": "Active day %s | Phase %s (0 rest, 1 morning, 2 afternoon, 3 night) | Workshop kits: %s | Workshop funds: %s | Trust: %s",
+  "entity.calleviva.worker": "District worker",
+  "workshop.calleviva.market.closed": "Stall closed or merchant absent."
 }
