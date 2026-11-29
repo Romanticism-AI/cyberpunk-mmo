@@ -290,4 +290,17 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_combined_cargo");h.succeed();
     }
 
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopServiceAdvice(GameTestHelper h){
+        var l=new WorkshopLedger();
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.TARO,l).contains("Cerrado"),"Mechanic reports closure");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.TARO,l).contains("Producción disponible"),"Mechanic reports live production");
+        l.recordCollection();l.depositCollection();l.loadSupplies();
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ROOK,l).contains("1 EL"),"Carrier reports actual cargo");
+        h.assertTrue(l.deliverSupplies(),"Delivery");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ROOK,l).contains("0 EL"),"Advice reflects completed delivery");
+        h.assertTrue(l.credits(java.util.UUID.randomUUID())==0,"Advice creates no credits");
+        h.succeed();
+    }
 }

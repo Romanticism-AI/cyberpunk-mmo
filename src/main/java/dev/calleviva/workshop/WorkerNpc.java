@@ -45,8 +45,19 @@ public final class WorkerNpc extends PathfinderMob {
             WorkshopTerminalBlock.interactFixer(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
+            var ledger=WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level());
+            p.sendSystemMessage(Component.literal(serviceAdvice(role,ledger)));
         }
         return InteractionResult.CONSUME;
+    }
+    static String serviceAdvice(Role role,WorkshopLedger l){
+        return switch(role){
+            case TARO -> "Receta: 2 chatarra + 1 electrónica por kit. Taller: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(!l.workHours()?"Cerrado":l.canProduce()?"Producción disponible":"Sin capacidad o insumos");
+            case ROOK -> "Carga en tránsito: "+l.carrierScrap()+" CH, "+l.carrierElectronics()+" EL, "+l.carrierKits()+" kits. Entregas al taller y mercado.";
+            case LIO -> "Chatarra: busca los nodos de recuperación del depósito. Carga reservada: "+l.collectorScrap()+".";
+            case SIMA -> "Electrónica: busca el nodo de recuperación del depósito. Carga reservada: "+l.collectorCargo()+".";
+            default -> "Consulta el puesto de servicio correspondiente.";
+        };
     }
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("WorkshopRole",role.name());}
     @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Role.valueOf(tag.getString("WorkshopRole")));}catch(IllegalArgumentException ex){assign(Role.SIMA);}}
