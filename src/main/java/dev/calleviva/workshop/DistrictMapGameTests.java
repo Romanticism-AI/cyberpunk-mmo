@@ -18,7 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=43000)
+    @GameTest(template="lab_flat",timeoutTicks=45000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -199,14 +199,75 @@ public final class DistrictMapGameTests {
                     h.assertTrue(state.identities.size()==8,"Eight persistent identity records");
                     var saved=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
                     h.assertTrue(saved.identities.equals(state.identities)&&saved.incidentId==state.incidentId&&saved.lastEnd==state.lastEnd,"Persistent census and cooldown");
+                    h.assertTrue(java.util.List.copyOf(saved.history).equals(java.util.List.copyOf(state.history)),"Persistent incident history");
                 }
                 if(n==18000){
                     h.assertTrue(!r.active(),"Incident ended before rest");
                     h.assertTrue(r.ends>0,"Recorded incident end");
                     h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"Civil survives entire encounter");
                     for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
-                    civil.discard();for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
-                    LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);h.succeed();
+                    civil.discard();
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);
+                    civilRecovery(h);
+                }
+            });
+        }
+    }
+
+    /** Real collision, protected damage, closed services and resumption of mixed cargo. */
+    private static void civilRecovery(GameTestHelper h){
+        var level=h.getLevel();var g=WorkerCycle.Layout.district();
+        var state=DistrictFactions.State.get(level);state.enabled=true;state.setDirty();
+        var r=new DistrictFactions(level,new DistrictFactions.State());
+        var a=DistrictFactions.spawn(level,DistrictFactions.Person.TIZA,DistrictMap.at(40,32));
+        var b=DistrictFactions.spawn(level,DistrictFactions.Person.VELO,DistrictMap.at(50,32));
+        h.assertTrue(a!=null&&b!=null,"Safety fixture fighters");
+        h.assertTrue(r.shotClear(a,b),"Open rival path permits fictional hit");
+        var neutral=CalleViva.WORKER.get().create(level);h.assertTrue(neutral!=null,"Neutral fixture");
+        neutral.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(45,32);neutral.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(neutral);
+        h.assertTrue(!r.shotClear(a,b),"Neutral physically blocks projectile trajectory");
+        h.assertTrue(!neutral.hurt(level.damageSources().mobAttack(a),Rules.DAMAGE)&&neutral.getHealth()==neutral.getMaxHealth(),"Civil damage refused");
+        neutral.discard();
+        level.setBlockAndUpdate(pos,Blocks.STONE_BRICKS.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.STONE_BRICKS.defaultBlockState());
+        h.assertTrue(!r.shotClear(a,b),"Physical wall blocks projectile");
+        level.setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.AIR.defaultBlockState());
+        h.assertTrue(r.shotClear(a,b),"Restored open path");
+        b.discard();
+        var protectedRival=DistrictFactions.spawn(level,DistrictFactions.Person.VELO,DistrictMap.at(48,20));
+        h.assertTrue(protectedRival!=null,"Protected rival fixture");
+        h.assertTrue(!r.shotClear(a,protectedRival),"No combat inside market");
+        h.assertTrue(!protectedRival.testHit(a)&&protectedRival.getHealth()==protectedRival.getMaxHealth(),"Actual damage event cancels protected attack");
+        protectedRival.discard();a.discard();
+        state.enabled=false;state.setDirty();
+        LogUtils.getLogger().info("CV_GT_PASS district_faction_safety");
+        var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var merchant=CalleViva.WORKER.get().create(level);var carrier=CalleViva.WORKER.get().create(level);
+        h.assertTrue(merchant!=null&&carrier!=null,"Civil routine fixture");
+        merchant.assign(WorkerNpc.Role.NELA);carrier.assign(WorkerNpc.Role.ROOK);
+        var market=g.merchant();merchant.moveTo(market.getX()+.5,market.getY(),market.getZ()+.5,0,0);
+        var street=DistrictMap.at(48,32);carrier.moveTo(street.getX()+.5,street.getY(),street.getZ()+.5,0,0);
+        h.assertTrue(level.addFreshEntity(merchant)&&level.addFreshEntity(carrier),"Civilians spawned");
+        h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Market initially staffed");
+        l.recordScrap();l.depositScrap();l.recordCollection();l.depositCollection();
+        h.assertTrue(l.loadSupplies(),"Carrier holds mixed goods");
+        merchant.frightened(l.activeTicks());carrier.frightened(l.activeTicks());
+        h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Panic immediately closes staffed market");
+        for(int tick=1;tick<=1200;tick++){
+            final int n=tick;
+            h.runAfterDelay(tick,()->{
+                l.advance(true,false);WorkerCycle.step(level,l,g,java.util.List.of(merchant,carrier),true);
+                if(n==250){
+                    h.assertTrue(merchant.panicked(l.activeTicks())&&carrier.panicked(l.activeTicks()),"Twenty-second alert hold");
+                    h.assertTrue(DistrictFactions.protectedZone(carrier.position()),"Carrier physically reaches neutral refuge");
+                    h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Market remains closed");
+                    h.assertTrue(l.carrierScrap()==2&&l.carrierElectronics()==1&&l.scrap()==4&&l.electronics()==2,"No goods teleported during panic");
+                }
+                if(n==1200){
+                    h.assertTrue(!merchant.panicked(l.activeTicks())&&!carrier.panicked(l.activeTicks()),"Panic expires only at safety");
+                    h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Merchant physically returns, reopens");
+                    h.assertTrue(!l.hasSupplyCargo()&&l.scrap()==6&&l.electronics()==3,"Carrier resumes delivery once");
+                    merchant.discard();carrier.discard();for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");h.succeed();
                 }
             });
         }

@@ -21,8 +21,14 @@ public final class StreetNpc extends PathfinderMob {
     @Override protected void registerGoals() {} // Runtime is the sole decision owner.
     public Rules.Role role(){return role;}
     public void assign(Rules.Role r){role=r;setCustomName(Component.literal(switch(r){case C->"C · Lio";case A->"A · Cobre";case B->"B · Aguja";}));setCustomNameVisible(true);}
+    @Override protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
+        if(districtIdentity.isEmpty()||hand!=net.minecraft.world.InteractionHand.MAIN_HAND)return super.mobInteract(player,hand);
+        if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
+        if(player instanceof net.minecraft.server.level.ServerPlayer p)dev.calleviva.workshop.DistrictFactions.interact(this,p);
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
     @Override public boolean hurt(DamageSource source,float amount){return authorizedDamage && super.hurt(source,amount);}
     public boolean testHit(StreetNpc from){if(!from.role().rival(role)||getHealth()<=0||isInvisible())return false; authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),Rules.DAMAGE);}finally{authorizedDamage=false;}}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("StreetRole",role.name());tag.putString("DistrictIdentity",districtIdentity);}
-    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Rules.Role.valueOf(tag.getString("StreetRole")));}catch(IllegalArgumentException e){assign(Rules.Role.C);}districtIdentity=tag.getString("DistrictIdentity");}
+    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);Component savedName=getCustomName();try{assign(Rules.Role.valueOf(tag.getString("StreetRole")));}catch(IllegalArgumentException e){assign(Rules.Role.C);}districtIdentity=tag.getString("DistrictIdentity");if(!districtIdentity.isEmpty()&&savedName!=null)setCustomName(savedName);}
 }

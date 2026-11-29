@@ -24,7 +24,11 @@ public final class WorkerNpc extends PathfinderMob {
     net.minecraft.core.BlockPos navigationTarget;
     private int benchTicks;
     private long dangerUntil=-1;
-    boolean panicked(long tick){return dangerUntil>=tick;}
+    boolean panicked(long tick){
+        if(dangerUntil<0)return false;
+        if(tick<=dangerUntil||!DistrictFactions.protectedZone(position()))return true;
+        dangerUntil=-1;return false;
+    }
     void frightened(long tick){dangerUntil=tick+dev.calleviva.core.Rules.CIVIL_WAIT;benchTicks=0;}
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source,float amount){
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&DistrictFactions.enabled(l)&&DistrictFactions.inside(position()))return false;
