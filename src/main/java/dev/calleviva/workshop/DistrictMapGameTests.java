@@ -200,6 +200,7 @@ public final class DistrictMapGameTests {
                     var saved=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
                     h.assertTrue(saved.identities.equals(state.identities)&&saved.incidentId==state.incidentId&&saved.lastEnd==state.lastEnd,"Persistent census and cooldown");
                     h.assertTrue(java.util.List.copyOf(saved.history).equals(java.util.List.copyOf(state.history)),"Persistent incident history");
+                    h.assertTrue(saved.regroupUntil.equals(state.regroupUntil)&&saved.lastSupport.equals(state.lastSupport)&&saved.openShots==state.openShots&&saved.openHits==state.openHits,"Persistent regroup, support cooldown and interrupted counters");
                 }
                 if(n==18000){
                     h.assertTrue(!r.active(),"Incident ended before rest");
@@ -215,7 +216,41 @@ public final class DistrictMapGameTests {
                     for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
                     civil.discard();
                     LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);
-                    civilRecovery(h);
+                    supportRecovery(h);
+                }
+            });
+        }
+    }
+
+    /** Explicit support fixture, followed by the existing safety and economic recovery tests. */
+    private static void supportRecovery(GameTestHelper h){
+        var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
+        var caller=DistrictFactions.Person.TIZA;var ally=DistrictFactions.Person.COBRE;var guard=DistrictFactions.Person.REMACHE;var rival=DistrictFactions.Person.VELO;
+        var roster=java.util.Map.of(caller,DistrictMap.at(50,32),ally,DistrictMap.at(66,32),guard,DistrictMap.at(54,32),rival,DistrictMap.at(40,32));
+        var entities=new java.util.EnumMap<DistrictFactions.Person,dev.calleviva.game.StreetNpc>(DistrictFactions.Person.class);
+        for(var e:roster.entrySet()){
+            var npc=DistrictFactions.spawn(level,e.getKey(),e.getValue());h.assertTrue(npc!=null,"Support fixture spawn "+e.getKey());
+            entities.put(e.getKey(),npc);state.identities.put(e.getKey(),npc.getUUID());
+        }
+        var runtime=new DistrictFactions(level,state);long start=WorkshopLedger.PHASE;
+        runtime.step(start,java.util.List.of());
+        h.assertTrue(runtime.active()&&runtime.warning(),"Existing rivals trigger warning");
+        h.assertTrue(runtime.requestSupport(caller)==ally&&runtime.supporting(ally),"One nearby same-faction eligible responder");
+        h.assertTrue(!runtime.supporting(guard)&&!runtime.supporting(rival)&&runtime.requestSupport(caller)==null,"Guard/rival excluded, alert cannot duplicate");
+        for(int tick=1;tick<=80;tick++){
+            final int n=tick;h.runAfterDelay(tick,()->{
+                runtime.step(start+n,java.util.List.of());
+                if(n==80){
+                    h.assertTrue(entities.get(ally).position().distanceToSqr(Vec3.atBottomCenterOf(ally.patrolOuter()))<2,"Support physically reaches its outer street post");
+                    h.assertTrue(runtime.shots==0,"Support does not fire during warning");
+                    // Round-trip an interrupted incident with nonzero counters; do not pretend this is a full server restart.
+                    state.openShots=2;state.openHits=1;
+                    var loaded=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+                    var restarted=new DistrictFactions(level,loaded);restarted.step(start+81,java.util.List.of());restarted.step(start+82,java.util.List.of());
+                    h.assertTrue(loaded.history.size()==1&&loaded.history.getLast().shots()==2&&loaded.history.getLast().hits()==1,"Interrupted incident logged once with saved counters");
+                    h.assertTrue(loaded.unfinished<0&&loaded.regroupUntil.get(caller)==start+81+Rules.RETREAT_WAIT&&loaded.lastSupport.get(caller.faction)==start,"Saved support cooldown and regroup after interruption");
+                    entities.values().forEach(e->e.discard());
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_support_restart");civilRecovery(h);
                 }
             });
         }
