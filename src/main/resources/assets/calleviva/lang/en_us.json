@@ -21,15 +21,17 @@
   "item.calleviva.ration": "Basic ration",
   "block.calleviva.market_terminal": "Material merchant",
   "block.calleviva.food_stall": "Ration stall",
-  "workshop.calleviva.market.offer": "Buying: scrap 6, electronics 18, kit 32 credits. Hold the item and interact. Budget: %s | Stock CH/EL/KI: %s/%s/%s",
+  "workshop.calleviva.market.offer": "Buying: scrap 6, electronics 18, kit 32 credits. Hold the item and interact. Budget: %s | Stock CH/EL/KI: %s/%s/%s | Buy by selecting a menu option.",
   "workshop.calleviva.market.balance": "Balance: %s credits | Available rations: %s",
   "workshop.calleviva.trade.sold": "Material sold.",
-  "workshop.calleviva.trade.bought": "Ration bought for 5 credits.",
+  "workshop.calleviva.trade.bought": "Purchase completed.",
   "workshop.calleviva.trade.no_stock": "No stock for this operation.",
   "workshop.calleviva.trade.no_funds": "Insufficient funds.",
   "workshop.calleviva.trade.full": "Storage or inventory full. Transaction cancelled.",
   "workshop.calleviva.trade.invalid": "Item not accepted at this stall.",
   "workshop.calleviva.production": "Active day %s | Phase %s (0 rest, 1 morning, 2 afternoon, 3 night) | Workshop kits: %s | Workshop funds: %s | Trust: %s",
   "entity.calleviva.worker": "District worker",
-  "workshop.calleviva.market.closed": "Stall closed or merchant absent."
+  "workshop.calleviva.market.closed": "Stall closed or merchant absent.",
+  "workshop.calleviva.buy": "Buy %s — %s credits",
+  "workshop.calleviva.fixer.visit": "Visit Mara at the market office to accept a new contract."
 }

@@ -26,6 +26,15 @@ final class WorkshopLedger extends SavedData {
     private int collectorCargo,depotElectronics,carrierElectronics,carrierKits;
     private int collectedPhase,producedPhase,deliveredPhase,loadedPhase;
     private boolean mapBound;
+    // In the mapped district, a fixer publishes and reserves a real offer before acceptance.
+    private long offerUntil;
+    boolean published(){return mapBound&&owner==null&&offerUntil>activeTicks;}
+    boolean publishOffer(){
+        if(!mapBound||!workHours()||published()||!available())return false;
+        offerUntil=activeTicks+PHASE;setDirty();return true;
+    }
+    void closeOffer(){if(offerUntil!=0){offerUntil=0;setDirty();}}
+    private int reservedContract(){return owner!=null||published()?1:0;}
     private int collectorScrap,depotScrap,carrierScrap,scrapNodesPhase,scrapLoadedPhase;
     boolean mapBound(){return mapBound;}
     void bindMap(){mapBound=true;setDirty();}
@@ -34,7 +43,7 @@ final class WorkshopLedger extends SavedData {
     void recordScrap(){if(!canCollectScrap())throw new IllegalStateException("Invalid scrap collection");collectorScrap=2;scrapNodesPhase++;setDirty();}
     boolean depositScrap(){if(collectorScrap==0||depotScrap+collectorScrap>8)return false;depotScrap+=collectorScrap;collectorScrap=0;setDirty();return true;}
     boolean hasSupplyCargo(){return carrierElectronics>0||carrierScrap>0;}
-    private int reservedScrap(){return owner==null?0:3;}
+    private int reservedScrap(){return 3*reservedContract();}
     boolean canLoadScrap(){return phase()==1&&!hasSupplyCargo()&&carrierKits==0&&scrapLoadedPhase<4&&depotScrap>0&&scrap+reservedScrap()<12;}
     boolean loadScrap(){
         if(!canLoadScrap())return false;
@@ -56,7 +65,7 @@ final class WorkshopLedger extends SavedData {
     void recordCollection(){if(!canCollect())throw new IllegalStateException("Invalid collector transfer");collectorCargo++;collectedPhase++;setDirty();}
     boolean depositCollection(){if(collectorCargo==0||depotElectronics+collectorCargo>4)return false;depotElectronics+=collectorCargo;collectorCargo=0;setDirty();return true;}
     boolean canLoadElectronics(){return phase()==1&&!hasSupplyCargo()&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
-    private int reservedElectronics(){return owner==null?0:1;}
+    private int reservedElectronics(){return reservedContract();}
     boolean loadElectronics(){
         if(!canLoadElectronics())return false;
         int n=Math.min(2-loadedPhase,Math.min(depotElectronics,6-electronics-reservedElectronics()));
@@ -103,6 +112,7 @@ final class WorkshopLedger extends SavedData {
     void advance(boolean districtActive,boolean ownerOnline){
         if(!districtActive)return;
         activeTicks++;
+        if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))offerUntil=0;
         if(owner!=null&&ownerOnline&&++contractTicks>=CONTRACT_LIMIT){owner=null;contractTicks=0;}
         long phaseTick=activeTicks%DAY;
         if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;}
@@ -137,8 +147,8 @@ final class WorkshopLedger extends SavedData {
     boolean available(){return owner==null&&budget>=PAYMENT&&(scrap<6||electronics<3)&&scrap+carrierScrap+3<=12&&electronics+carrierElectronics+1<=6;}
     Result accept(UUID player){
         if(owner!=null)return Result.BUSY;
-        if(!available())return Result.NO_DEMAND;
-        owner=player;contractTicks=0;setDirty();return Result.ACCEPTED;
+        if(!available()||mapBound&&(!workHours()||!published()))return Result.NO_DEMAND;
+        owner=player;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
     }
     Result cancel(UUID player){
         if(!player.equals(owner))return Result.NO_CONTRACT;
@@ -170,6 +180,33 @@ final class WorkshopLedger extends SavedData {
         else merchantKits++;
         merchantBudget-=price;balances.put(player,balance);setDirty();return Trade.SOLD;
     }
+    /** Purchase from N03 at GDD retail prices; source stock and money move together. */
+    Trade buyMaterial(UUID player,Container inv,int slots,Item item){
+        int price,stock;
+        if(item==WorkshopContent.SCRAP.get()){price=10;stock=merchantScrap;}
+        else if(item==WorkshopContent.ELECTRONICS.get()){price=28;stock=merchantElectronics;}
+        else if(item==WorkshopContent.REPAIR_KIT.get()){price=55;stock=merchantKits;}
+        else return Trade.INVALID;
+        if(stock<=0)return Trade.NO_STOCK;
+        if(credits(player)<price)return Trade.NO_FUNDS;
+        var plan=InventoryOps.planAdd(inv,slots,item,1);
+        if(plan==null)return Trade.FULL;
+        int funds=Math.addExact(merchantBudget,price);
+        InventoryOps.apply(inv,plan);
+        if(item==WorkshopContent.SCRAP.get())merchantScrap--;
+        else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics--;
+        else merchantKits--;
+        balances.put(player,credits(player)-price);merchantBudget=funds;setDirty();return Trade.BOUGHT;
+    }
+    Trade sellRation(UUID player,Container inv,int slots){
+        var item=WorkshopContent.RATION.get();
+        if(rations>=30)return Trade.FULL;
+        if(foodBudget<2)return Trade.NO_FUNDS;
+        if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
+        int balance=Math.addExact(credits(player),2);
+        InventoryOps.take(inv,slots,item,1);inv.setChanged();
+        balances.put(player,balance);foodBudget-=2;rations++;setDirty();return Trade.SOLD;
+    }
     /** Buy one basic ration for 5 credits. Never debit unless full delivery is possible. */
     Trade buyRation(UUID player,Container inv,int slots){
         if(rations<=0)return Trade.NO_STOCK;
@@ -187,7 +224,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("MapBound",mapBound);
+        tag.putBoolean("MapBound",mapBound);tag.putLong("OfferUntil",offerUntil);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
         tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
@@ -213,7 +250,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

@@ -19,14 +19,15 @@ final class WorkerCycle {
         }
         static Layout district(){
             Map<Role,BlockPos> homes=new EnumMap<>(Role.class);
-            int[][] points={{7,9},{11,9},{15,9},{19,9},{23,9},{7,7}};
+            int[][] points={{7,9},{11,9},{15,9},{19,9},{23,9},{7,7},{11,7}};
             for(Role r:Role.values())homes.put(r,DistrictMap.at(points[r.ordinal()][0],points[r.ordinal()][1]));
             return new Layout(DistrictMap.at(0,0),DistrictMap.at(78,50),DistrictMap.at(78,49),DistrictMap.at(70,47),DistrictMap.at(43,47),DistrictMap.at(48,45),DistrictMap.at(42,12),DistrictMap.at(43,13),DistrictMap.at(54,12),homes,List.of(DistrictMap.at(74,50),DistrictMap.at(74,54)));
         }
+        BlockPos fixer(){return origin.offset(48,0,6);}
         static Layout real(){
             BlockPos o=new BlockPos(40,101,0);
             Map<Role,BlockPos> homes=new EnumMap<>(Role.class);
-            for(Role r:Role.values())if(r!=Role.LIO)homes.put(r,o.offset(2+r.ordinal()*2,0,10));
+            for(Role r:Role.values())if(r!=Role.LIO&&r!=Role.MARA)homes.put(r,o.offset(2+r.ordinal()*2,0,10));
             return new Layout(o,o.offset(5,0,5),o.offset(5,0,4),o.offset(7,0,5),o.offset(10,0,3),o.offset(10,0,5),o.offset(12,0,7),o.offset(11,0,8),o.offset(13,0,7),homes);
         }
     }
@@ -47,7 +48,9 @@ final class WorkerCycle {
     static boolean serviceOpen(ServerLevel level,WorkshopLedger l,Role role){
         if(!l.workHours())return false;
         Layout g=layout(l);
-        return at(unique(inhabitants(level,l)).get(role),role==Role.NELA?g.merchant():g.food());
+        return at(unique(inhabitants(level,l)).get(role),switch(role){
+            case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();default->g.origin();
+        });
     }
     private static boolean go(WorkerNpc w,BlockPos target,String activity){
         if(w==null)return false;
@@ -70,6 +73,13 @@ final class WorkerCycle {
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");go(ivo,g.food(),"Puesto de alimentos");
         }else{home(nela,g);home(ivo,g);}
+        WorkerNpc mara=byRole.get(Role.MARA);
+        if(l.mapBound()){
+            if(l.workHours()){
+                boolean arrived=go(mara,g.fixer(),"Oficina de encargos");
+                if(arrived&&l.activeTicks()%600==0&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 published supply contract");
+            }else {l.closeOffer();home(mara,g);}
+        }
         WorkerNpc lio=byRole.get(Role.LIO);
         if(lio!=null&&!g.scrapNodes().isEmpty()){
             BlockPos target=null;

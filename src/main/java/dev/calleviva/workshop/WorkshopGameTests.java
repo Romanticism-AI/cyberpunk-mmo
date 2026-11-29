@@ -234,4 +234,41 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_scrap_supply");h.succeed();
     }
 
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopFixerOffers(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var player=UUID.randomUUID();
+        h.assertTrue(!l.publishOffer()&&l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"No new work in rest phase");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"Demand alone does not publish a contract");
+        h.assertTrue(l.publishOffer()&&l.published()&&!l.publishOffer(),"One published offer reserves capacity");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.published()&&l.accept(player)==WorkshopLedger.Result.ACCEPTED&&!l.published(),"Persisted offer can be accepted once");
+        h.assertTrue(l.accept(UUID.randomUUID())==WorkshopLedger.Result.BUSY,"Cannot double reserve");
+        h.assertTrue(l.cancel(player)==WorkshopLedger.Result.CANCELLED&&l.publishOffer(),"Cancellation releases offer capacity");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(!l.published()&&l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"Unaccepted offer expires");
+        h.assertTrue(l.publishOffer()&&l.accept(player)==WorkshopLedger.Result.ACCEPTED,"Afternoon offer");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var inv=new SimpleContainer(36);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.deliver(player,inv,36)==WorkshopLedger.Result.DELIVERED&&l.credits(player)==70,"Existing contract can settle at night");
+        h.assertTrue(!l.publishOffer()&&!l.published(),"No nighttime publication");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_fixer_offers");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopRetail(GameTestHelper h){
+        var l=new WorkshopLedger();var player=UUID.randomUUID();var inv=new SimpleContainer(36);
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var ki=WorkshopContent.REPAIR_KIT.get();
+        h.assertTrue(l.buyMaterial(player,inv,36,ch)==WorkshopLedger.Trade.NO_FUNDS,"Zero balance cannot buy");
+        inv.setItem(0,new ItemStack(ch,3));inv.setItem(1,new ItemStack(el));
+        h.assertTrue(l.accept(player)==WorkshopLedger.Result.ACCEPTED&&l.deliver(player,inv,36)==WorkshopLedger.Result.DELIVERED,"Earn funds");
+        h.assertTrue(l.buyMaterial(player,inv,36,ki)==WorkshopLedger.Trade.BOUGHT&&l.credits(player)==15&&l.merchantBudget()==455&&l.merchantKits()==1,"Buy exact kit at retail");
+        h.assertTrue(l.sell(player,inv,36,ki)==WorkshopLedger.Trade.SOLD&&l.credits(player)==47&&l.merchantKits()==2&&l.merchantBudget()==423,"Round trip cannot create credits");
+        h.assertTrue(l.buyMaterial(player,inv,36,el)==WorkshopLedger.Trade.BOUGHT&&l.credits(player)==19&&l.merchantElectronics()==2,"Buy electronics");
+        h.assertTrue(l.buyRation(player,inv,36)==WorkshopLedger.Trade.BOUGHT&&l.sellRation(player,inv,36)==WorkshopLedger.Trade.SOLD,"Food buy and sell");
+        h.assertTrue(l.credits(player)==16&&l.rations()==20&&l.foodBudget()==103,"Food round trip costs three credits");
+        var full=new SimpleContainer(36);for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.STONE,64));
+        h.assertTrue(l.buyMaterial(player,full,36,ch)==WorkshopLedger.Trade.FULL&&l.credits(player)==16&&l.merchantScrap()==6,"Full inventory does not debit");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_retail");h.succeed();
+    }
+
 }

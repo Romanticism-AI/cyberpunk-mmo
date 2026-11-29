@@ -17,11 +17,24 @@ final class WorkshopTerminalBlock extends Block {
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         WorkshopLedger ledger=WorkshopLedger.get((ServerLevel)level);
+        if(ledger.mapBound()&&!p.isShiftKeyDown()&&!p.getUUID().equals(ledger.owner())){
+            p.sendSystemMessage(Component.translatable("workshop.calleviva.fixer.visit"));return InteractionResult.CONSUME;
+        }
+        settle(p,ledger);
+        return InteractionResult.CONSUME;
+    }
+    static void interactFixer(ServerPlayer p){
+        ServerLevel level=(ServerLevel)p.level();WorkshopLedger ledger=WorkshopLedger.get(level);
+        if(!WorkerCycle.serviceOpen(level,ledger,WorkerNpc.Role.MARA)){
+            p.sendSystemMessage(Component.translatable("workshop.calleviva.market.closed"));return;
+        }
+        settle(p,ledger);
+    }
+    private static void settle(ServerPlayer p,WorkshopLedger ledger){
         var id=p.getUUID();
         WorkshopLedger.Result result=p.isShiftKeyDown()?ledger.cancel(id):
                 id.equals(ledger.owner())?ledger.deliver(id,p.getInventory(),36):ledger.accept(id);
         p.sendSystemMessage(Component.translatable("workshop.calleviva.contract."+result.name().toLowerCase(java.util.Locale.ROOT)));
         p.sendSystemMessage(Component.translatable("workshop.calleviva.status",ledger.credits(id),ledger.scrap(),ledger.electronics(),ledger.budget()));
-        return InteractionResult.CONSUME;
     }
 }

@@ -21,15 +21,17 @@
   "item.calleviva.ration": "Ración básica",
   "block.calleviva.market_terminal": "Puesto de compra de materiales",
   "block.calleviva.food_stall": "Puesto de raciones",
-  "workshop.calleviva.market.offer": "Compra: chatarra 6, electrónica 18, kit 32 créditos. Sostén el artículo y haz clic. Presupuesto: %s | Stock CH/EL/KI: %s/%s/%s",
+  "workshop.calleviva.market.offer": "Compra: chatarra 6, electrónica 18, kit 32 créditos. Sostén el artículo y haz clic. Presupuesto: %s | Stock CH/EL/KI: %s/%s/%s | Compra seleccionando una opción del menú.",
   "workshop.calleviva.market.balance": "Saldo: %s créditos | Raciones disponibles: %s",
   "workshop.calleviva.trade.sold": "Material vendido.",
-  "workshop.calleviva.trade.bought": "Ración comprada por 5 créditos.",
+  "workshop.calleviva.trade.bought": "Compra realizada.",
   "workshop.calleviva.trade.no_stock": "No hay existencias para esta operación.",
   "workshop.calleviva.trade.no_funds": "Fondos insuficientes.",
   "workshop.calleviva.trade.full": "Almacén o inventario lleno. Operación cancelada.",
   "workshop.calleviva.trade.invalid": "Este artículo no se admite en el puesto.",
   "workshop.calleviva.production": "Día activo %s | Fase %s (0 descanso, 1 mañana, 2 tarde, 3 noche) | Kits taller: %s | Fondos taller: %s | Confianza: %s",
   "entity.calleviva.worker": "Trabajador del distrito",
-  "workshop.calleviva.market.closed": "Puesto cerrado o comerciante ausente."
+  "workshop.calleviva.market.closed": "Puesto cerrado o comerciante ausente.",
+  "workshop.calleviva.buy": "Comprar %s — %s créditos",
+  "workshop.calleviva.fixer.visit": "Visita a Mara en la oficina del mercado para aceptar un nuevo encargo."
 }

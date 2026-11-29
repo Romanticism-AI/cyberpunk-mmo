@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent role, native pathfinder; the district controller owns work decisions. */
 public final class WorkerNpc extends PathfinderMob {
     public enum Role {
-        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio");
+        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara");
         final String label;
         Role(String label){this.label=label;}
     }
@@ -41,6 +41,8 @@ public final class WorkerNpc extends PathfinderMob {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         if(role==Role.NELA||role==Role.IVO){
             MarketTerminalBlock.interactWorker(p,role);
+        }else if(role==Role.MARA){
+            WorkshopTerminalBlock.interactFixer(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
         }

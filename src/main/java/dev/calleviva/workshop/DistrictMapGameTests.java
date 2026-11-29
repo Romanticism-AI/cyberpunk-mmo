@@ -49,6 +49,19 @@ public final class DistrictMapGameTests {
         for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
         h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
+        // Actual vanilla navigation graph for every home-to-work route, not just a geometric flood fill.
+        var g=WorkerCycle.Layout.district();
+        var probe=CalleViva.WORKER.get().create(level);
+        h.assertTrue(probe!=null,"Pathfinder probe created");
+        var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
+        for(var entry:targets.entrySet()){
+            var from=g.homes().get(entry.getKey());probe.moveTo(from.getX()+.5,from.getY(),from.getZ()+.5,0,0);
+            var route=probe.getNavigation().createPath(entry.getValue(),0);
+            h.assertTrue(route!=null&&route.canReach(),"Native route from home to work: "+entry.getKey());
+            probe.getNavigation().stop();
+        }
+        probe.discard();
+        LogUtils.getLogger().info("CV_MAP native home-to-work routes 7/7");
         // Native Minecraft structures, exported from the actual placed world, not reconstructed NBT guesses.
         try{
             var output=Path.of(System.getProperty("calleviva.map.export"));
