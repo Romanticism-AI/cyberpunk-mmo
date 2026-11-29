@@ -62,6 +62,18 @@ public final class DistrictMapGameTests {
         checkRoute(h,g.scrapNodes().get(0).north(),g.depot().south(),"scrap to depot");
         checkRoute(h,g.depot(),g.workshop(),"loaded carrier to workshop");
         checkRoute(h,g.workshop(),g.market(),"loaded carrier to market");
+        // Primitive BFS must preserve shortest routes, contiguous cells and fresh geometry.
+        BlockPos routeStart=DistrictMap.at(48,32),routeEnd=DistrictMap.at(48,34);
+        var straight=DistrictRoutes.streetRoute(level,routeStart,routeEnd);
+        h.assertTrue(straight.size()==3&&straight.getFirst().equals(routeStart)&&straight.getLast().equals(routeEnd),"Shortest two-step street itinerary");
+        h.assertTrue(DistrictRoutes.streetRoute(level,routeStart,routeStart).equals(java.util.List.of(routeStart)),"Zero-length route retains origin");
+        BlockPos obstruction=DistrictMap.at(48,33);
+        level.setBlockAndUpdate(obstruction,Blocks.STONE_BRICKS.defaultBlockState());
+        var detour=DistrictRoutes.streetRoute(level,routeStart,routeEnd);
+        h.assertTrue(detour.size()==5&&!detour.contains(obstruction),"Fresh obstacle requires shortest detour");
+        for(int i=1;i<detour.size();i++)h.assertTrue(detour.get(i-1).distManhattan(detour.get(i))==1&&DistrictMap.walkable(level,detour.get(i)),"Every route step is adjacent and walkable");
+        level.setBlockAndUpdate(obstruction,Blocks.AIR.defaultBlockState());
+        h.assertTrue(DistrictRoutes.streetRoute(level,routeStart,routeEnd).equals(straight),"Removing obstacle immediately restores route");
         // A closed destination must not be considered reachable by the street itinerary.
         BlockPos blocked=g.food();
         level.setBlockAndUpdate(blocked,Blocks.STONE_BRICKS.defaultBlockState());
@@ -364,7 +376,13 @@ public final class DistrictMapGameTests {
         for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
             final int n=tick;
             h.runAfterDelay(n,()->{
+                int beforeBudget=ledger.merchantBudget(),beforeFunds=ledger.workshopFunds();
+                int beforeKits=ledger.merchantKits(),beforeEl=ledger.merchantElectronics(),beforeCh=ledger.merchantScrap();
                 ledger.advance(true,false);
+                // External merchant income is the bounded export at midnight.
+                int export=32*(beforeKits-ledger.merchantKits())+18*(beforeEl-ledger.merchantElectronics())+6*(beforeCh-ledger.merchantScrap());
+                h.assertTrue(export>=0&&export<=120&&(n==WorkshopLedger.DAY||export==0),"Bounded export occurs only at midnight");
+                h.assertTrue(ledger.merchantBudget()-beforeBudget==export,"Export proceeds match actual goods removed");
                 runtime.step(ledger.activeTicks(),workers);
                 WorkerCycle.step(level,ledger,g,workers,true);
                 if(n%20==0){
@@ -376,7 +394,7 @@ public final class DistrictMapGameTests {
                         if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
                     }
                     h.assertTrue(state.identities.size()==8,"Faction census unchanged");
-                    h.assertTrue(ledger.workshopFunds()%32==0&&ledger.merchantBudget()+ledger.workshopFunds()==400,"Conserved merchant/taller payment");
+                    h.assertTrue(ledger.workshopFunds()%32==0&&ledger.merchantBudget()+ledger.workshopFunds()==beforeBudget+beforeFunds+export,"Conserved merchant/taller payment including declared exports");
                 }
                 if(n==WorkshopLedger.DAY){
                     h.assertTrue(away.size()==7&&market[0]&&offer[0],"All seven workers leave home, trade and publish");

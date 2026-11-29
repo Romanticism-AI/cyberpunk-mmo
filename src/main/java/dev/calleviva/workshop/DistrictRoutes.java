@@ -1,10 +1,7 @@
 package dev.calleviva.workshop;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +14,10 @@ import net.minecraft.world.level.pathfinder.Path;
  */
 final class DistrictRoutes {
     private DistrictRoutes(){}
+    private static final int WIDTH=96, DEPTH=64, Z_MIN=64, CELLS=WIDTH*DEPTH;
+    private static final int UNSEEN=-1, BLOCKED=-2;
+    private static int index(BlockPos p){return (p.getZ()-Z_MIN)*WIDTH+p.getX();}
+    private static BlockPos position(int i){return new BlockPos(i%WIDTH,65,Z_MIN+i/WIDTH);}
     private static boolean inside(BlockPos p){
         return p.getY()==65&&p.getX()>=0&&p.getX()<96&&p.getZ()>=64&&p.getZ()<128;
     }
@@ -40,23 +41,29 @@ final class DistrictRoutes {
     }
     static List<BlockPos> streetRoute(ServerLevel level,BlockPos start,BlockPos target){
         if(!inside(start)||!inside(target)||!DistrictMap.walkable(level,start)||!DistrictMap.walkable(level,target))return List.of();
-        Map<BlockPos,BlockPos> parent=new HashMap<>();
-        ArrayDeque<BlockPos> queue=new ArrayDeque<>();
-        parent.put(start,start);queue.add(start);
-        while(!queue.isEmpty()){
-            BlockPos p=queue.remove();
-            if(p.equals(target)){
+        // Each cell enters the bounded queue at most once. Blocked cells are
+        // remembered only for this search, never cached across world edits.
+        int[] parent=new int[CELLS],queue=new int[CELLS];
+        java.util.Arrays.fill(parent,UNSEEN);
+        int from=index(start),to=index(target),read=0,write=0;
+        parent[from]=from;queue[write++]=from;
+        while(read<write){
+            int current=queue[read++];
+            if(current==to){
                 ArrayList<BlockPos> result=new ArrayList<>();
-                for(BlockPos q=target;;q=parent.get(q)){
-                    result.add(q);if(q.equals(start))break;
+                for(int q=to;;q=parent[q]){
+                    result.add(position(q));if(q==from)break;
                 }
                 java.util.Collections.reverse(result);return result;
             }
+            BlockPos p=position(current);
             for(Direction d:Direction.Plane.HORIZONTAL){
                 BlockPos next=p.relative(d);
-                if(inside(next)&&!parent.containsKey(next)&&DistrictMap.walkable(level,next)){
-                    parent.put(next,p);queue.add(next);
-                }
+                if(!inside(next))continue;
+                int n=index(next);
+                if(parent[n]!=UNSEEN)continue;
+                if(!DistrictMap.walkable(level,next)){parent[n]=BLOCKED;continue;}
+                parent[n]=current;queue[write++]=n;
             }
         }
         return List.of();
