@@ -60,9 +60,8 @@ jobs:
           python3 tools/prepare_modpack.py experimental --export-jar build/libs/calleviva-0.1.0-spike.jar
       - name: Export standalone vanilla district datapack
         run: |
-          mkdir -p build/world
-          cd world/district_01
-          zip -q -r ../../build/world/district-01-vanilla.zip pack.mcmeta data
+          python3 world/district_01/export_pack.py
+          test -f build/world/district-01-vanilla.zip
       - name: Upload evidence, even on failure
         if: always()
         uses: actions/upload-artifact@v4

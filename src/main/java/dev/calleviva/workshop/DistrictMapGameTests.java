@@ -47,7 +47,20 @@ public final class DistrictMapGameTests {
             }
         }
         for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
-        h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.DEEPSLATE_TILES),"Residential roof");
+        h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
+        h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
+        // Native Minecraft structures, exported from the actual placed world, not reconstructed NBT guesses.
+        try{
+            var output=Path.of(System.getProperty("calleviva.map.export"));
+            Files.createDirectories(output);
+            for(int z=0;z<2;z++)for(int x=0;x<3;x++){
+                var template=new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate();
+                template.fillFromWorld(level,new BlockPos(x*32,64,64+z*32),new net.minecraft.core.Vec3i(32,23,32),false,Blocks.STRUCTURE_VOID);
+                var tag=template.save(new net.minecraft.nbt.CompoundTag());
+                // Includes air to preserve exact geometry; use only in a fresh disposable map area.
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,output.resolve("tile_"+x+"_"+z+".nbt"));
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
         LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());h.succeed();
     }
 }

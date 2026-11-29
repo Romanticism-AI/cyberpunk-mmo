@@ -34,6 +34,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', 'calleviva'
             systemProperty 'calleviva.pack.expected', packIds
             systemProperty 'calleviva.map.geometry', project.file('world/district_01/data/calleviva_map/function/geometry.mcfunction').absolutePath
+            systemProperty 'calleviva.map.export', project.file("build/world/native-${packProfile}").absolutePath
         }
     }
     mods { calleviva { sourceSet sourceSets.main } }
