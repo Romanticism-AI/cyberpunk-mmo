@@ -33,6 +33,7 @@ neoForge {
             gameDirectory = project.file("${runRoot}/gametest")
             systemProperty 'neoforge.enabledGameTestNamespaces', 'calleviva'
             systemProperty 'calleviva.pack.expected', packIds
+            systemProperty 'calleviva.map.geometry', project.file('world/district_01/data/calleviva_map/function/geometry.mcfunction').absolutePath
         }
     }
     mods { calleviva { sourceSet sourceSets.main } }

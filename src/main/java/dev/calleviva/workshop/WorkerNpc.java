@@ -15,14 +15,22 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent role, native pathfinder; the district controller owns work decisions. */
 public final class WorkerNpc extends PathfinderMob {
     public enum Role {
-        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo");
+        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio");
         final String label;
         Role(String label){this.label=label;}
     }
     private Role role=Role.SIMA;
     private String activity="";
+    net.minecraft.core.BlockPos navigationTarget;
+    private int benchTicks;
+    boolean readyAtBench(boolean working){
+        if(!working){benchTicks=0;return false;}
+        benchTicks+=20;
+        if(benchTicks<100)return false;
+        benchTicks=0;return true;
+    }
     public WorkerNpc(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
-    public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,32);}
+    public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,96);}
     @Override protected void registerGoals(){}
     public Role role(){return role;}
     public void assign(Role role){this.role=role;activity="";activity("Descanso");setCustomNameVisible(true);}

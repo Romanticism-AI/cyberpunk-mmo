@@ -12,16 +12,21 @@ public final class WorkshopClock {
     private static final AABB ACTIVE=new AABB(39,96,-1,57,110,13);
     public static void tick(ServerTickEvent.Post event){
         ServerLevel level=event.getServer().overworld();
-        if(!level.hasChunkAt(TERMINAL)||!level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get()))return;
-        boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&ACTIVE.contains(p.position()));
+        // No chunk loading or simulation for a world without an activated terminal.
+        boolean mapped=level.hasChunkAt(DistrictMap.TERMINAL)&&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());
+        boolean legacy=level.hasChunkAt(TERMINAL)&&level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get());
+        if(!mapped&&!legacy)return;
+        WorkshopLedger ledger=WorkshopLedger.get(level);
+        if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
+        boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&area.contains(p.position()));
         if(!active){
             for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
             return;
         }
-        WorkshopLedger ledger=WorkshopLedger.get(level);
         var owner=ledger.owner();
         boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
         ledger.advance(true,online);
-        if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.Layout.real(),WorkerCycle.inhabitants(level),true);
+        if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
     }
 }

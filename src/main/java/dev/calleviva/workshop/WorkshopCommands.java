@@ -17,6 +17,7 @@ public final class WorkshopCommands {
     public static void register(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("calleworkshop")
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
+                .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
                 .then(Commands.literal("status").executes(c->status(c.getSource()))));
     }
     private static int status(CommandSourceStack s){
@@ -31,6 +32,7 @@ public final class WorkshopCommands {
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
     private static int setup(CommandSourceStack s){
         ServerLevel level=s.getLevel();
+        if(WorkshopLedger.get(level).mapBound())return fail(s,"District map already bound");
         if(level!=s.getServer().overworld()||s.getPosition().distanceToSqr(X+8,Y+2,Z+6)>32*32)
             return fail(s,"New flat Overworld only, near 48 102 6");
         for(int x=X;x<X+W;x++)for(int z=Z;z<Z+D;z++){
@@ -58,6 +60,7 @@ public final class WorkshopCommands {
         var layout=WorkerCycle.Layout.real();
         int spawned=0;
         for(var role:WorkerNpc.Role.values()){
+            if(!layout.homes().containsKey(role))continue;
             var npc=CalleViva.WORKER.get().create(level);
             if(npc==null)continue;
             var p=layout.homes().get(role);

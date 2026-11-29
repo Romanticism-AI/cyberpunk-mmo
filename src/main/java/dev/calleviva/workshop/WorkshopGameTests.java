@@ -163,7 +163,7 @@ public final class WorkshopGameTests {
     public static void workshopWorkerCycle(GameTestHelper h){
         var level=h.getLevel();var ledger=new WorkshopLedger();
         java.util.function.BiFunction<Integer,Integer,BlockPos> p=(x,z)->h.absolutePos(new BlockPos(x,2,z));
-        var roles=WorkerNpc.Role.values();
+        var roles=new WorkerNpc.Role[]{WorkerNpc.Role.SIMA,WorkerNpc.Role.ROOK,WorkerNpc.Role.TARO,WorkerNpc.Role.NELA,WorkerNpc.Role.IVO};
         var homes=new java.util.EnumMap<WorkerNpc.Role,BlockPos>(WorkerNpc.Role.class);
         var workers=new java.util.ArrayList<WorkerNpc>();
         for(int i=0;i<roles.length;i++){
@@ -214,6 +214,24 @@ public final class WorkshopGameTests {
         h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No transporter means no trade");
         h.assertTrue(ledger.collectorCargo()==0&&ledger.depotElectronics()==0,"No collector means no resources");
         LogUtils.getLogger().info("CV_GT_PASS workshop_worker_absence");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopScrapSupply(GameTestHelper h){
+        var ledger=new WorkshopLedger();var level=h.getLevel();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+        var node=WorkshopContent.SCRAP_NODE.get();var inv=new SimpleContainer(1);
+        var p=h.absolutePos(new BlockPos(2,2,3));level.setBlockAndUpdate(p,node.defaultBlockState());
+        h.assertTrue(ledger.canCollectScrap()&&node.extract(level,p,inv,1)==RecoveryNodeBlock.Result.EXTRACTED,"Physical scrap recovery");
+        ledger.recordScrap();
+        h.assertTrue(ledger.collectorScrap()==2&&ledger.depotScrap()==0&&ledger.scrap()==4,"Cargo not duplicated");
+        h.assertTrue(ledger.depositScrap()&&ledger.loadScrap(),"Move recovered scrap to carrier");
+        h.assertTrue(ledger.collectorScrap()==0&&ledger.depotScrap()==0&&ledger.carrierScrap()==2&&ledger.scrap()==4,"Exclusive in-transit lot");
+        ledger.bindMap();
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),level.registryAccess()),level.registryAccess());
+        h.assertTrue(ledger.mapBound()&&ledger.carrierScrap()==2,"Map and cargo persist");
+        h.assertTrue(ledger.deliverScrap()&&!ledger.deliverScrap()&&ledger.scrap()==6&&ledger.carrierScrap()==0,"Deliver exactly once");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_scrap_supply");h.succeed();
     }
 
 }
