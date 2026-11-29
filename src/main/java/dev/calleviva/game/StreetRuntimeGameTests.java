@@ -106,4 +106,44 @@ public final class StreetRuntimeGameTests {
             });
         }
     }
+    /** Real tick body: peaceful start, warning, no early fire and withdrawal. */
+    @GameTest(template="lab_flat",timeoutTicks=220)
+    public static void runtimeIncidentWarning(GameTestHelper h) {
+        // Shift the logical street so the small flat template contains the southern encounter.
+        StreetNpc a=spawn(h,Role.A,2,5), b=spawn(h,Role.B,9,5), c=spawn(h,Role.C,6,8);
+        BlockPos floor=h.absolutePos(new BlockPos(-10,FEET_Y-1,-14));
+        StreetRuntime runtime=StreetRuntime.isolatedFixture(h.getLevel(),floor,a,b,c);
+        Vec3 pa=a.position(),pb=b.position();
+        for(int t=1;t<=145;t++){
+            final int now=t;
+            h.runAfterDelay(t,()->{
+                // Keep the fixture's initial encounter reproducible until armed; warning itself stops navigation.
+                if(now<=10){
+                    a.getNavigation().stop(); b.getNavigation().stop();
+                    a.moveTo(pa.x,pa.y,pa.z,0,0); b.moveTo(pb.x,pb.y,pb.z,0,0);
+                    a.setDeltaMovement(Vec3.ZERO); b.setDeltaMovement(Vec3.ZERO);
+                }
+                if(now==11)runtime.armEncounter();
+                if(now==121){
+                    b.setHealth(6);
+                }
+                runtime.step(true);
+                if(now==10)h.assertTrue(!runtime.incidentActive()&&runtime.shotCount()==0,"Unarmed runtime must remain peaceful");
+                if(now==20)h.assertTrue(runtime.incidentActive()&&runtime.incidentStarted()==20,"Armed visible encounter must start on evaluation tick");
+                if(now>=26&&now<120){
+                    h.assertTrue(runtime.incidentActive()&&runtime.incidentId()==1,"Only one incident during warning");
+                    h.assertTrue(runtime.actorState(Role.A)==State.WARNING&&runtime.actorState(Role.B)==State.WARNING,"Both rivals must warn before combat");
+                    h.assertTrue(runtime.shotCount()==0,"No shots during 100 tick warning");
+                    h.assertTrue(a.getHealth()==a.getMaxHealth()&&b.getHealth()==b.getMaxHealth(),"No rival damage during warning");
+                }
+                if(now==40)h.assertTrue(runtime.actorState(Role.C)==State.FLEE,"Visible incident must interrupt civilian routine");
+                if(now==145){
+                    h.assertTrue(!runtime.incidentActive()&&runtime.incidentId()==1,"Withdrawal must terminate incident without immediate restart");
+                    h.assertTrue(c.isAlive()&&c.getHealth()==c.getMaxHealth(),"Civilian must remain unharmed");
+                    LogUtils.getLogger().info("CV_GT_PASS runtime_incident_warning");
+                    h.succeed();
+                }
+            });
+        }
+    }
 }

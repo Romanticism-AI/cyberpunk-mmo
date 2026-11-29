@@ -72,6 +72,12 @@ public final class StreetRuntime {
         return runtime;
     }
     State actorState(Role role){return actors.get(role).brain.state;}
+    // Package-private fixture controls and read-only observations; no alternate decision logic.
+    void armEncounter(){armed=true;}
+    int incidentId(){return incident.id;}
+    boolean incidentActive(){return incident.active();}
+    long incidentStarted(){return incident.started;}
+    long shotCount(){return shots;}
     void recordNoise(Vec3 position){noise=position;lastNoise=tick;}
 
     public static void stopped(ServerStoppedEvent e){LABS.clear();}
@@ -144,7 +150,7 @@ public final class StreetRuntime {
         advanceBolts();long ns=System.nanoTime()-start;elapsedNanos+=ns;maxNanos=Math.max(maxNanos,ns);samples[(int)((tick-1)%samples.length)]=ns;sampleCount=Math.min(samples.length,sampleCount+1);
         if(tick%200==0)LOG.info("CV metrics tick={} actors={} decisions={} paths={} failures={} shots={} hits={} runtimeMeanUs={} runtimeMaxUs={}",tick,actors.values().stream().filter(x->x.npc!=null).count(),decisions,routeCalls,routeFailures,shots,hits,elapsedNanos/tick/1000,maxNanos/1000);
     }
-    private boolean available(Actor a){return a.npc!=null&&a.npc.isAlive()&&!a.brain.withdrawing;}
+    private boolean available(Actor a){return a!=null&&a.npc!=null&&a.npc.isAlive()&&!a.brain.withdrawing;}
     private Actor enemy(Actor a){return actors.get(a.role==Role.A?Role.B:Role.A);}
     private boolean pursue(Actor a){return a.npc!=null&&Rules.pursuit(tick,a.brain.lastSeen,a.npc.position().distanceTo(incidentOrigin));}
     private boolean visible(StreetNpc a,StreetNpc b){return a.distanceToSqr(b)<=SIGHT*SIGHT&&a.hasLineOfSight(b);}
