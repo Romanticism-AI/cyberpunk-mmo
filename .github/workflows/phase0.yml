@@ -37,7 +37,7 @@ jobs:
       - name: Reject a false green if required tests were not executed
         run: |
           set -e
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning; do
+          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation; do
             grep -F "CV_GT_PASS $test" ci-evidence/gametest.log >/dev/null
           done
       - name: Upload evidence, even on failure

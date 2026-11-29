@@ -146,4 +146,30 @@ public final class StreetRuntimeGameTests {
             });
         }
     }
+    /** Native pathfinding and real occupancy: cached reservations must be invalidated immediately. */
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void runtimeCoverReservation(GameTestHelper h) {
+        StreetNpc a=spawn(h,Role.A,2,5), b=spawn(h,Role.B,9,5);
+        // Logical markers (13,12)/(17,12) map to (3,5)/(7,5).
+        StreetRuntime runtime=StreetRuntime.isolatedFixture(h.getLevel(),
+                h.absolutePos(new BlockPos(-10,FEET_Y-1,-7)),a,b);
+        Vec3 left=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3,FEET_Y,5)));
+        Vec3 right=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7,FEET_Y,5)));
+        for(int y=FEET_Y;y<FEET_Y+3;y++)for(int z=2;z<=8;z++)h.setBlock(5,y,z,Blocks.STONE_BRICKS);
+        h.runAfterDelay(5,()->{
+            h.assertTrue(!a.hasLineOfSight(b),"Wall must occlude the rivals");
+            // Inject the previously observed threat position; actual occlusion, occupancy and paths are production code.
+            h.assertTrue(left.equals(runtime.selectCover(Role.A,b.getEyePosition())),"A must reserve the reachable occluded left marker");
+            h.assertTrue(right.equals(runtime.selectCover(Role.B,a.getEyePosition())),"B must reserve the distinct reachable right marker");
+            h.assertTrue(left.equals(runtime.selectCover(Role.A,b.getEyePosition())),"A may reuse a still-valid cached marker");
+            spawn(h,Role.C,3,5);
+            h.assertTrue(runtime.selectCover(Role.A,b.getEyePosition())==null,"A must release an occupied marker even before cache expiry and with no path budget");
+            h.assertTrue(right.equals(runtime.selectCover(Role.B,a.getEyePosition())),"Invalidating A must not release B's valid marker");
+            for(int y=FEET_Y;y<FEET_Y+3;y++)for(int z=2;z<=8;z++)h.setBlock(5,y,z,Blocks.AIR);
+            h.assertTrue(runtime.selectCover(Role.B,a.getEyePosition())==null,"Removing the wall must invalidate cached cover immediately");
+            LogUtils.getLogger().info("CV_GT_PASS runtime_cover_reservation");
+            h.succeed();
+        });
+    }
+
 }

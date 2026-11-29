@@ -160,23 +160,32 @@ public final class StreetRuntime {
     private boolean shotClear(StreetNpc n,StreetNpc target){return shotClear(n,target,inProtectedZone(n.position())||inProtectedZone(target.position()));}
     // Shared production validation; explicit zone input allows isolated GameTest worlds.
     boolean shotClear(StreetNpc n,StreetNpc target,boolean inProtectedZone){double d=n.distanceTo(target);Vec3 from=n.getEyePosition(),to=target.getBoundingBox().getCenter();return Rules.validShot(n.role(),target.role(),d,visible(n,target),blockClear(from,to,n)&&firstLiving(from,to,n)==target,inProtectedZone);}
-    private boolean checkCover(Actor a){
-        if(a.lastKnownEye==null){a.coverPos=null;a.coverOK=false;return false;}
-        if(tick-a.coverChecked<40)return a.coverOK;
-        if(pathBudget==0)return a.coverOK;
+    private boolean usableCover(Actor a,Vec3 c,Vec3 threatEye){
+        Actor rival=enemy(a);
+        if(threatEye==null||(rival!=null&&c.equals(rival.coverPos))||!covered(a.npc,c,threatEye))return false;
+        return level.getEntitiesOfClass(LivingEntity.class,new AABB(c.add(-.7,0,-.7),c.add(.7,2,.7)),
+                e->e!=a.npc&&e.isAlive()&&!e.isSpectator()).isEmpty();
+    }
+    // Production selection. The observation is supplied by the caller, never read from an unseen rival.
+    Vec3 selectCover(Role role,Vec3 threatEye){
+        Actor a=actors.get(role);
+        if(a==null||a.npc==null||role==Role.C)return null;
+        if(threatEye==null){a.coverPos=null;a.coverOK=false;a.coverChecked=-10000;return null;}
+        // Geometry and occupancy are cheap; never trust a stale positive cache for these.
+        if(a.coverPos!=null&&!usableCover(a,a.coverPos,threatEye)){
+            a.coverPos=null;a.coverOK=false;a.coverChecked=-10000;
+        }
+        if(tick-a.coverChecked<40||pathBudget==0)return a.coverOK?a.coverPos:null;
         a.coverChecked=tick;a.coverOK=false;a.coverPos=null;
-        // Both marked candidates, sorted by distance; the other actor's reservation is exclusive.
         List<Vec3> candidates=new ArrayList<>(List.of(world(cover(Role.A)),world(cover(Role.B))));
         candidates.sort(Comparator.comparingDouble(c->a.npc.position().distanceToSqr(c)));
         for(Vec3 c:candidates){
-            if(c.equals(enemy(a).coverPos)||!covered(a.npc,c,a.lastKnownEye))continue;
-            boolean occupied=!level.getEntitiesOfClass(LivingEntity.class,new AABB(c.add(-.7,0,-.7),c.add(.7,2,.7)),e->e!=a.npc&&!e.isSpectator()).isEmpty();
-            if(occupied)continue;
+            if(!usableCover(a,c,threatEye))continue;
             if(pathBudget==0)break;
             Path path=path(a.npc,c);
             if(path!=null&&path.canReach()){a.coverOK=true;a.coverPos=c;break;}
         }
-        return a.coverOK;
+        return a.coverPos;
     }
     private Vec3 exposureFor(Actor a){return world(world(cover(Role.B)).equals(a.coverPos)?exposure(Role.B):exposure(Role.A));}
     private void decide(Actor a){
@@ -192,7 +201,7 @@ public final class StreetRuntime {
         if(safe&&!threat){if(a.homeSince<0)a.homeSince=tick;if(tick-a.homeSince>=RESTOCK){n.setHealth(n.getMaxHealth());a.brain.refill();}}else a.homeSince=-1;
         boolean fight=incident.active()&&a.role!=Role.C;
         // Use live threat position only on sight; otherwise the last observed position is for diagnostics, not tracking.
-        boolean canCover=!fight||incident.warning(tick)||checkCover(a);
+        boolean canCover=!fight||incident.warning(tick)||selectCover(a.role,a.lastKnownEye)!=null;
         boolean isCovered=fight&&a.coverPos!=null&&arrived(n,a.coverPos)&&covered(n,n.position(),a.lastKnownEye);
         boolean allowed=!fight||incident.warning(tick)||seen||pursue(a);
         Decision d=a.brain.decide(new Input(tick,n.getHealth()/n.getMaxHealth(),fight,fight&&incident.warning(tick),threat,seen,safe,isCovered,canCover,arrived(n,exposureFor(a)),foe!=null&&seen&&shotClear(n,foe),a.routeFailed,allowed,0));
