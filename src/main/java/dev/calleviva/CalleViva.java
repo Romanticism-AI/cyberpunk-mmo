@@ -4,6 +4,7 @@ import dev.calleviva.game.StreetNpc;
 import dev.calleviva.game.StreetRuntime;
 import dev.calleviva.workshop.WorkshopContent;
 import dev.calleviva.workshop.WorkshopCommands;
+import dev.calleviva.workshop.WorkshopClock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -19,6 +20,6 @@ public final class CalleViva {
     public static final String ID="calleviva";
     public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(Registries.ENTITY_TYPE,ID);
     public static final DeferredHolder<EntityType<?>,EntityType<StreetNpc>> NPC=TYPES.register("npc",()->EntityType.Builder.<StreetNpc>of(StreetNpc::new,MobCategory.MISC).sized(.6f,1.8f).noSummon().clientTrackingRange(8).updateInterval(2).build(ID+":npc"));
-    public CalleViva(IEventBus bus){TYPES.register(bus);WorkshopContent.register(bus);NeoForge.EVENT_BUS.addListener(WorkshopCommands::register);bus.addListener(this::attributes);NeoForge.EVENT_BUS.addListener(StreetRuntime::commands);NeoForge.EVENT_BUS.addListener(StreetRuntime::tick);NeoForge.EVENT_BUS.addListener(StreetRuntime::stopped);}
+    public CalleViva(IEventBus bus){TYPES.register(bus);WorkshopContent.register(bus);NeoForge.EVENT_BUS.addListener(WorkshopCommands::register);NeoForge.EVENT_BUS.addListener(WorkshopClock::tick);bus.addListener(this::attributes);NeoForge.EVENT_BUS.addListener(StreetRuntime::commands);NeoForge.EVENT_BUS.addListener(StreetRuntime::tick);NeoForge.EVENT_BUS.addListener(StreetRuntime::stopped);}
     private void attributes(EntityAttributeCreationEvent e){e.put(NPC.get(),StreetNpc.attributes().build());}
 }

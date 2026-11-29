@@ -23,6 +23,7 @@ public final class WorkshopCommands {
         if(player==null)return fail(s,"Player required");
         var ledger=WorkshopLedger.get(s.getLevel());
         s.sendSuccess(()->Component.translatable("workshop.calleviva.status",ledger.credits(player.getUUID()),ledger.scrap(),ledger.electronics(),ledger.budget()),false);
+        s.sendSuccess(()->Component.translatable("workshop.calleviva.production",ledger.activeTicks()/WorkshopLedger.DAY+1,(ledger.activeTicks()%WorkshopLedger.DAY)/WorkshopLedger.PHASE,ledger.workshopKits(),ledger.workshopFunds(),ledger.trust(player.getUUID())),false);
         return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}

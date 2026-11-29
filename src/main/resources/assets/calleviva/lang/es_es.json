@@ -28,5 +28,6 @@
   "workshop.calleviva.trade.no_stock": "No hay existencias para esta operación.",
   "workshop.calleviva.trade.no_funds": "Fondos insuficientes.",
   "workshop.calleviva.trade.full": "Almacén o inventario lleno. Operación cancelada.",
-  "workshop.calleviva.trade.invalid": "Este artículo no se admite en el puesto."
+  "workshop.calleviva.trade.invalid": "Este artículo no se admite en el puesto.",
+  "workshop.calleviva.production": "Día activo %s | Fase %s (0 descanso, 1 mañana, 2 tarde, 3 noche) | Kits taller: %s | Fondos taller: %s | Confianza: %s"
 }

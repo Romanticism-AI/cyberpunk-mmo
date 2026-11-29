@@ -107,4 +107,50 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_crafting");h.succeed();
     }
 
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopProduction(GameTestHelper h){
+        var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);UUID worker=UUID.randomUUID();
+        inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),4));
+        inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED&&ledger.deliver(worker,inv,36)==WorkshopLedger.Result.DELIVERED,"Complete contract before production");
+        h.assertTrue(ledger.trust(worker)==5&&ledger.credits(worker)==70,"Trust reward once");
+        h.assertTrue(ledger.deliver(worker,inv,36)==WorkshopLedger.Result.NO_CONTRACT&&ledger.trust(worker)==5,"Duplicate cannot grant trust");
+        for(int i=0;i<6000;i++)ledger.advance(false,true);
+        h.assertTrue(ledger.activeTicks()==0&&ledger.workshopKits()==0,"No offline production");
+        for(int i=0;i<5999;i++)ledger.advance(true,true);
+        h.assertTrue(ledger.workshopKits()==0&&ledger.scrap()==7,"No premature phase production");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.scrap()==3&&ledger.electronics()==1&&ledger.workshopKits()==2,"Morning consumes exact inputs");
+        h.assertTrue(ledger.available(),"Consumption creates new supply demand");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.activeTicks()==6000&&ledger.trust(worker)==5&&ledger.workshopKits()==2,"Clock, stock and trust persist");
+        for(int i=0;i<6000;i++)ledger.advance(true,true);
+        h.assertTrue(ledger.scrap()==1&&ledger.electronics()==0&&ledger.workshopKits()==1,"Afternoon production and delivery conserve materials");
+        h.assertTrue(ledger.merchantKits()==4&&ledger.merchantBudget()==336&&ledger.workshopFunds()==64,"Transport transfers stock and payment once");
+        for(int i=0;i<12000;i++)ledger.advance(true,true);
+        // Export 3 kits for 96, 1 electronics for 18, 1 scrap for 6, exactly cap 120.
+        h.assertTrue(ledger.merchantKits()==1&&ledger.merchantElectronics()==2&&ledger.merchantScrap()==5&&ledger.merchantBudget()==456,"Bounded external exports preserve minimum inventory");
+        h.assertTrue(ledger.budget()==600&&ledger.rations()==30&&ledger.foodBudget()==70&&ledger.activeTicks()==24000,"Daily grants and paid ration imports");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.merchantBudget()==456&&ledger.rations()==30,"No repeated day boundary");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_production");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopContractExpiry(GameTestHelper h){
+        var ledger=new WorkshopLedger();UUID worker=UUID.randomUUID(),other=UUID.randomUUID();
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED,"Initial reservation");
+        for(int i=0;i<11999;i++)ledger.advance(true,true);
+        h.assertTrue(worker.equals(ledger.owner())&&ledger.contractTicks()==11999,"Not expired early");
+        for(int i=0;i<200;i++)ledger.advance(false,true);
+        for(int i=0;i<200;i++)ledger.advance(true,false);
+        h.assertTrue(worker.equals(ledger.owner())&&ledger.contractTicks()==11999,"Deadline pauses without district activity or owner online");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.contractTicks()==11999,"Remaining deadline persisted");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.owner()==null&&ledger.contractTicks()==0&&ledger.credits(worker)==0&&ledger.budget()==600,"Expiry releases reservation without payment or material loss");
+        h.assertTrue(ledger.accept(other)==WorkshopLedger.Result.ACCEPTED,"Another worker can take available contract");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_contract_expiry");h.succeed();
+    }
+
 }

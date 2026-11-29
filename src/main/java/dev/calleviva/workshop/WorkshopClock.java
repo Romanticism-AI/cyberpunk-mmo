@@ -1,0 +1,22 @@
+package dev.calleviva.workshop;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** Production only when an opt-in workshop exists and someone is in the loaded district. */
+public final class WorkshopClock {
+    private WorkshopClock(){}
+    private static final BlockPos TERMINAL=new BlockPos(52,101,5);
+    private static final AABB ACTIVE=new AABB(39,96,-1,57,110,13);
+    public static void tick(ServerTickEvent.Post event){
+        ServerLevel level=event.getServer().overworld();
+        if(!level.hasChunkAt(TERMINAL)||!level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get()))return;
+        if(!level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&ACTIVE.contains(p.position())))return;
+        WorkshopLedger ledger=WorkshopLedger.get(level);
+        var owner=ledger.owner();
+        boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
+        ledger.advance(true,online);
+    }
+}
