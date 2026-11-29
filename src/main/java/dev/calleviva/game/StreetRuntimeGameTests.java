@@ -172,4 +172,16 @@ public final class StreetRuntimeGameTests {
         });
     }
 
+    /** Assert actual NeoForge mod loading, not merely the presence of a downloaded file. */
+    @GameTest(template="lab_flat",timeoutTicks=40)
+    public static void runtimePackLoaded(GameTestHelper h) {
+        var mods=net.neoforged.fml.ModList.get();
+        h.assertTrue(mods.isLoaded("calleviva"),"Our mod must be loaded");
+        for(String id:System.getProperty("calleviva.pack.expected","").split(",")){
+            if(!id.isBlank())h.assertTrue(mods.isLoaded(id),"Expected pack mod not loaded: "+id);
+        }
+        LogUtils.getLogger().info("CV_GT_PASS runtime_pack_loaded expected={}",System.getProperty("calleviva.pack.expected",""));
+        h.succeed();
+    }
+
 }

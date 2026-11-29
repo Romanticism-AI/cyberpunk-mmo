@@ -1,4 +1,4 @@
-name: Phase 0 - NeoForge validation
+name: MMO modpack - NeoForge validation
 on:
   push:
   pull_request:
@@ -37,9 +37,27 @@ jobs:
       - name: Reject a false green if required tests were not executed
         run: |
           set -e
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation; do
+          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded; do
             grep -F "CV_GT_PASS $test" ci-evidence/gametest.log >/dev/null
           done
+      - name: Resolve and inspect experimental profile
+        run: |
+          set -o pipefail
+          python3 -m py_compile tools/prepare_modpack.py
+          python3 tools/prepare_modpack.py baseline
+          python3 tools/prepare_modpack.py experimental | tee ci-evidence/pack-resolution.log
+      - name: Run the same Minecraft regressions with external mods
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain -PpackProfile=experimental runGameTestServer --stacktrace 2>&1 | tee ci-evidence/pack-gametest.log
+          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded; do
+            grep -F "CV_GT_PASS $test" ci-evidence/pack-gametest.log >/dev/null
+          done
+          grep -F "CV_GT_PASS runtime_pack_loaded expected=framedblocks" ci-evidence/pack-gametest.log
+      - name: Export private launcher packs
+        run: |
+          python3 tools/prepare_modpack.py baseline --export-jar build/libs/calleviva-0.1.0-spike.jar
+          python3 tools/prepare_modpack.py experimental --export-jar build/libs/calleviva-0.1.0-spike.jar
       - name: Upload evidence, even on failure
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,6 +67,10 @@ jobs:
             ci-evidence/
             runs/gametest/logs/
             runs/gametest/crash-reports/
+            runs/pack-experimental/gametest/logs/
+            runs/pack-experimental/gametest/crash-reports/
+            build/modpack/*/resolved.json
+            build/modpack/*/*.mrpack
             build/libs/*.jar
           if-no-files-found: warn
           retention-days: 7

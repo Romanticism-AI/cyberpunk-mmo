@@ -6,15 +6,33 @@ group = 'dev.calleviva'
 version = '0.1.0-spike'
 base { archivesName = 'calleviva' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// Optional, pinned external modpack runtime. Baseline remains dependency-free.
+def packProfile = providers.gradleProperty('packProfile').orElse('baseline').get()
+if (!(packProfile ==~ /[a-z][a-z0-9-]*/)) throw new GradleException('Invalid pack profile')
+def packManifest = new groovy.json.JsonSlurper().parse(file("modpack/profiles/${packProfile}.json"))
+def packIds = packManifest.mods.collect { it.modId }.join(',')
+def packDir = file("build/modpack/${packProfile}")
+if (packManifest.mods) {
+    def resolvedFile = new File(packDir, 'resolved.json')
+    if (!resolvedFile.isFile()) throw new GradleException("Run python tools/prepare_modpack.py ${packProfile} first")
+    def resolved = new groovy.json.JsonSlurper().parse(resolvedFile)
+    if (resolved.files.collect { it.mod } != packManifest.mods) throw new GradleException('Resolved pack differs from manifest')
+    dependencies {
+        runtimeOnly files(resolved.files.collect { new File(packDir, it.path) })
+    }
+}
+def runRoot = packProfile == 'baseline' ? 'runs' : "runs/pack-${packProfile}"
+
 neoForge {
     version = '21.1.267'
     runs {
-        client { client(); gameDirectory = project.file('runs/client') }
-        server { server(); gameDirectory = project.file('runs/server'); programArgument '--nogui' }
+        client { client(); gameDirectory = project.file("${runRoot}/client") }
+        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui' }
         gameTestServer {
             type = 'gameTestServer'
-            gameDirectory = project.file('runs/gametest')
+            gameDirectory = project.file("${runRoot}/gametest")
             systemProperty 'neoforge.enabledGameTestNamespaces', 'calleviva'
+            systemProperty 'calleviva.pack.expected', packIds
         }
     }
     mods { calleviva { sourceSet sourceSets.main } }
