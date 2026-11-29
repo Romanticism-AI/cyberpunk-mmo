@@ -1,0 +1,54 @@
+package dev.calleviva.workshop;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/** Opt-in, empty-volume administrative fixture next to the existing street. */
+public final class WorkshopCommands {
+    private WorkshopCommands(){}
+    private static final int X=40,Y=100,Z=0,W=16,D=12;
+    public static void register(RegisterCommandsEvent event){
+        event.getDispatcher().register(Commands.literal("calleworkshop")
+                .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
+                .then(Commands.literal("status").executes(c->status(c.getSource()))));
+    }
+    private static int status(CommandSourceStack s){
+        var player=s.getPlayer();
+        if(player==null)return fail(s,"Player required");
+        var ledger=WorkshopLedger.get(s.getLevel());
+        s.sendSuccess(()->Component.translatable("workshop.calleviva.status",ledger.credits(player.getUUID()),ledger.scrap(),ledger.electronics(),ledger.budget()),false);
+        return 1;
+    }
+    private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
+    private static int setup(CommandSourceStack s){
+        ServerLevel level=s.getLevel();
+        if(level!=s.getServer().overworld()||s.getPosition().distanceToSqr(X+8,Y+2,Z+6)>32*32)
+            return fail(s,"New flat Overworld only, near 48 102 6");
+        for(int x=X;x<X+W;x++)for(int z=Z;z<Z+D;z++){
+            if(!level.hasChunkAt(new BlockPos(x,Y,z)))return fail(s,"Load all workshop chunks first");
+            for(int y=Y;y<=Y+4;y++)if(!level.getBlockState(new BlockPos(x,y,z)).isAir())
+                return fail(s,"Workshop volume must be entirely empty; never overwrite an existing world");
+        }
+        for(int x=0;x<W;x++)for(int z=0;z<D;z++){
+            var floor=(x<7?Blocks.DEEPSLATE_TILES:Blocks.SMOOTH_STONE);
+            level.setBlock(new BlockPos(X+x,Y,Z+z),floor.defaultBlockState(),Block.UPDATE_ALL);
+            if(z==0||z==D-1||x==0||x==W-1&&z!=5&&z!=6)
+                for(int y=1;y<=3;y++)level.setBlock(new BlockPos(X+x,Y+y,Z+z),Blocks.DEEPSLATE_BRICKS.defaultBlockState(),Block.UPDATE_ALL);
+        }
+        // Two scrap nodes and one electronics node: exactly the GDD's first recovery route.
+        for(int z:new int[]{3,8})level.setBlock(new BlockPos(X+3,Y+1,Z+z),WorkshopContent.SCRAP_NODE.get().defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+5,Y+1,Z+5),WorkshopContent.ELECTRONICS_NODE.get().defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+12,Y+1,Z+5),WorkshopContent.TERMINAL.get().defaultBlockState(),Block.UPDATE_ALL);
+        for(int x:new int[]{2,13})for(int z:new int[]{2,9})level.setBlock(new BlockPos(X+x,Y+1,Z+z),Blocks.SEA_LANTERN.defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+12,Y+1,Z+3),Blocks.SMITHING_TABLE.defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+13,Y+1,Z+3),Blocks.BLAST_FURNACE.defaultBlockState(),Block.UPDATE_ALL);
+        s.sendSuccess(()->Component.literal("Experimental workshop built. Enter from east at 55 101 5. Survival, empty hand: terminal accepts/delivers; scrap and electronics nodes recover materials."),false);
+        return 1;
+    }
+}

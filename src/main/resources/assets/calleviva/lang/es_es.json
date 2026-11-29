@@ -1,1 +1,20 @@
-{"entity.calleviva.npc":"NPC del laboratorio"}
+{
+  "entity.calleviva.npc": "NPC del laboratorio",
+  "item.calleviva.scrap": "Chatarra recuperada",
+  "item.calleviva.electronics": "Electrónica recuperada",
+  "block.calleviva.scrap_node": "Nodo de chatarra",
+  "block.calleviva.electronics_node": "Nodo de electrónica",
+  "block.calleviva.workshop_terminal": "Terminal de encargos",
+  "workshop.calleviva.node.extracted": "Material recuperado.",
+  "workshop.calleviva.node.depleted": "Nodo agotado. Volverá a estar disponible.",
+  "workshop.calleviva.node.full": "Inventario lleno. No se ha consumido el nodo.",
+  "workshop.calleviva.node.invalid": "Nodo no disponible.",
+  "workshop.calleviva.contract.accepted": "Encargo aceptado: entrega 3 chatarra y 1 electrónica por 70 créditos.",
+  "workshop.calleviva.contract.delivered": "Encargo liquidado. +70 créditos.",
+  "workshop.calleviva.contract.cancelled": "Encargo cancelado. Reserva liberada.",
+  "workshop.calleviva.contract.busy": "Otro trabajador tiene el encargo reservado.",
+  "workshop.calleviva.contract.no_demand": "El taller no necesita otro lote o no tiene presupuesto.",
+  "workshop.calleviva.contract.insufficient": "Faltan materiales. Entrega 3 chatarra y 1 electrónica.",
+  "workshop.calleviva.contract.no_contract": "No tienes un encargo reservado.",
+  "workshop.calleviva.status": "Saldo: %s créditos | Taller: %s chatarra, %s electrónica | Presupuesto: %s"
+}
