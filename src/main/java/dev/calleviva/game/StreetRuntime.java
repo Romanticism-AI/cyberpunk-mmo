@@ -57,7 +57,7 @@ public final class StreetRuntime {
         Actor(Role r,StreetNpc n){role=r;npc=n;uuid=n.getUUID();brain=new Brain(r);}
     }
     private record Bolt(Role owner,Role target,Vec3 pos,Vec3 velocity,int age,int incidentId){}
-    private StreetRuntime(ServerLevel l){level=l;}
+    StreetRuntime(ServerLevel l){level=l;}
     public static void stopped(ServerStoppedEvent e){LABS.clear();}
     public static void tick(ServerTickEvent.Post e){for(StreetRuntime lab:List.copyOf(LABS.values()))lab.step();}
     public static void commands(RegisterCommandsEvent e){
@@ -132,7 +132,9 @@ public final class StreetRuntime {
     private boolean blockClear(Vec3 from,Vec3 to,StreetNpc context){return level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,context)).getType()==HitResult.Type.MISS;}
     private boolean covered(StreetNpc n,Vec3 pos,Vec3 lastEye){return lastEye!=null&&!blockClear(lastEye,pos.add(0,n.getEyeHeight(),0),n);}
     private LivingEntity firstLiving(Vec3 from,Vec3 to,StreetNpc owner){LivingEntity first=null;double best=Double.POSITIVE_INFINITY;for(LivingEntity e:level.getEntitiesOfClass(LivingEntity.class,new AABB(from,to).inflate(1),x->x!=owner&&x.isAlive()&&!x.isSpectator())){var hit=e.getBoundingBox().inflate(.12).clip(from,to);if(e.getBoundingBox().contains(from)||hit.isPresent()){double d=e.getBoundingBox().contains(from)?0:from.distanceToSqr(hit.orElse(from));if(d<best){first=e;best=d;}}}return first;}
-    private boolean shotClear(StreetNpc n,StreetNpc target){double d=n.distanceTo(target);Vec3 from=n.getEyePosition(),to=target.getBoundingBox().getCenter();return Rules.validShot(n.role(),target.role(),d,visible(n,target),blockClear(from,to,n)&&firstLiving(from,to,n)==target,protectedZone(n.position())||protectedZone(target.position()));}
+    private boolean shotClear(StreetNpc n,StreetNpc target){return shotClear(n,target,protectedZone(n.position())||protectedZone(target.position()));}
+    // Shared production validation; explicit zone input allows isolated GameTest worlds.
+    boolean shotClear(StreetNpc n,StreetNpc target,boolean inProtectedZone){double d=n.distanceTo(target);Vec3 from=n.getEyePosition(),to=target.getBoundingBox().getCenter();return Rules.validShot(n.role(),target.role(),d,visible(n,target),blockClear(from,to,n)&&firstLiving(from,to,n)==target,inProtectedZone);}
     private boolean checkCover(Actor a){
         if(a.lastKnownEye==null){a.coverPos=null;a.coverOK=false;return false;}
         if(tick-a.coverChecked<40)return a.coverOK;
