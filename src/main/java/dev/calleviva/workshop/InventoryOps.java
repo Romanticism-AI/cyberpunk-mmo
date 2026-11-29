@@ -39,7 +39,7 @@ final class InventoryOps {
         if(count(inv,slots,ch)<3||count(inv,slots,el)<1)return false;
         take(inv,slots,ch,3);take(inv,slots,el,1);inv.setChanged();return true;
     }
-    private static void take(Container inv,int slots,Item item,int remaining){
+    static void take(Container inv,int slots,Item item,int remaining){
         for(int i=0;i<slots&&remaining>0;i++)if(inv.getItem(i).is(item)){
             ItemStack s=inv.getItem(i).copy();
             int n=Math.min(remaining,s.getCount());s.shrink(n);

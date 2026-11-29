@@ -16,5 +16,17 @@
   "workshop.calleviva.contract.no_demand": "Workshop has no demand or insufficient budget.",
   "workshop.calleviva.contract.insufficient": "Missing materials: 3 scrap and 1 electronics required.",
   "workshop.calleviva.contract.no_contract": "You have no reserved contract.",
-  "workshop.calleviva.status": "Balance: %s credits | Workshop: %s scrap, %s electronics | Budget: %s"
+  "workshop.calleviva.status": "Balance: %s credits | Workshop: %s scrap, %s electronics | Budget: %s",
+  "item.calleviva.repair_kit": "Repair kit",
+  "item.calleviva.ration": "Basic ration",
+  "block.calleviva.market_terminal": "Material merchant",
+  "block.calleviva.food_stall": "Ration stall",
+  "workshop.calleviva.market.offer": "Buying: scrap 6, electronics 18, kit 32 credits. Hold the item and interact. Budget: %s | Stock CH/EL/KI: %s/%s/%s",
+  "workshop.calleviva.market.balance": "Balance: %s credits | Available rations: %s",
+  "workshop.calleviva.trade.sold": "Material sold.",
+  "workshop.calleviva.trade.bought": "Ration bought for 5 credits.",
+  "workshop.calleviva.trade.no_stock": "No stock for this operation.",
+  "workshop.calleviva.trade.no_funds": "Insufficient funds.",
+  "workshop.calleviva.trade.full": "Storage or inventory full. Transaction cancelled.",
+  "workshop.calleviva.trade.invalid": "Item not accepted at this stall."
 }

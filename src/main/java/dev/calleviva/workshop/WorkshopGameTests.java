@@ -67,4 +67,44 @@ public final class WorkshopGameTests {
             LogUtils.getLogger().info("CV_GT_PASS workshop_restock");h.succeed();
         });
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopMarket(GameTestHelper h){
+        var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);UUID worker=UUID.randomUUID(),other=UUID.randomUUID();
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var ration=WorkshopContent.RATION.get();
+        h.assertTrue(ledger.buyRation(worker,inv,36)==WorkshopLedger.Trade.NO_FUNDS,"Zero credit player cannot buy");
+        inv.setItem(0,new ItemStack(ch,4));inv.setItem(1,new ItemStack(el,1));
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED&&ledger.deliver(worker,inv,36)==WorkshopLedger.Result.DELIVERED,"Earn 70 with real materials");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.SOLD,"Sell surplus scrap for six credits");
+        h.assertTrue(ledger.credits(worker)==76&&ledger.merchantBudget()==394&&ledger.merchantScrap()==7,"Conservation of credits and goods");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.NO_STOCK,"Cannot sell same scrap twice");
+        h.assertTrue(ledger.buyRation(other,inv,36)==WorkshopLedger.Trade.NO_FUNDS,"Another account cannot spend worker's credits");
+        var full=new SimpleContainer(36);for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.STONE,64));
+        h.assertTrue(ledger.buyRation(worker,full,36)==WorkshopLedger.Trade.FULL&&ledger.credits(worker)==76&&ledger.rations()==20,"Full inventory cannot charge or remove stock");
+        h.assertTrue(ledger.buyRation(worker,inv,36)==WorkshopLedger.Trade.BOUGHT,"Purchase usable ration");
+        h.assertTrue(ledger.credits(worker)==71&&ledger.foodBudget()==105&&ledger.rations()==19&&InventoryOps.count(inv,36,ration)==1,"Exact food sale accounting");
+        h.assertTrue(ledger.sell(worker,inv,36,ration)==WorkshopLedger.Trade.INVALID,"Food cannot be sold to material merchant");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.credits(worker)==71&&ledger.merchantBudget()==394&&ledger.merchantScrap()==7&&ledger.foodBudget()==105&&ledger.rations()==19,"Merchant state round-trip");
+        inv.setItem(0,new ItemStack(ch,64));
+        for(int i=7;i<30;i++)h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.SOLD,"Merchant accepts until capacity");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.FULL&&ledger.merchantScrap()==30&&InventoryOps.count(inv,36,ch)==41,"Storage cap preserves unsold stock");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_market");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopCrafting(GameTestHelper h){
+        var level=h.getLevel();
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var kit=WorkshopContent.REPAIR_KIT.get();
+        var input=net.minecraft.world.item.crafting.CraftingInput.of(3,1,java.util.List.of(new ItemStack(ch),new ItemStack(ch),new ItemStack(el)));
+        var recipe=level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,level);
+        h.assertTrue(recipe.isPresent(),"Native recipe must be registered and match exact components");
+        var output=recipe.get().value().assemble(input,level.registryAccess());
+        h.assertTrue(output.is(kit)&&output.getCount()==1,"Exactly one kit output");
+        var wrong=net.minecraft.world.item.crafting.CraftingInput.of(3,1,java.util.List.of(new ItemStack(ch),new ItemStack(ch),new ItemStack(Items.REDSTONE)));
+        var incorrect=level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,wrong,level);
+        h.assertTrue(incorrect.isEmpty()||!incorrect.get().value().assemble(wrong,level.registryAccess()).is(kit),"Vanilla redstone is not an electronics substitute");
+        var inv=new SimpleContainer(36);inv.setItem(0,output);var ledger=new WorkshopLedger();UUID worker=UUID.randomUUID();
+        h.assertTrue(ledger.sell(worker,inv,36,kit)==WorkshopLedger.Trade.SOLD&&ledger.credits(worker)==32&&ledger.merchantKits()==3&&ledger.merchantBudget()==368,"Crafted kit enters finite market");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_crafting");h.succeed();
+    }
+
 }

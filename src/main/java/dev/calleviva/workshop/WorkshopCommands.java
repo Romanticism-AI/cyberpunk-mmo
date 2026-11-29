@@ -48,6 +48,9 @@ public final class WorkshopCommands {
         for(int x:new int[]{2,13})for(int z:new int[]{2,9})level.setBlock(new BlockPos(X+x,Y+1,Z+z),Blocks.SEA_LANTERN.defaultBlockState(),Block.UPDATE_ALL);
         level.setBlock(new BlockPos(X+12,Y+1,Z+3),Blocks.SMITHING_TABLE.defaultBlockState(),Block.UPDATE_ALL);
         level.setBlock(new BlockPos(X+13,Y+1,Z+3),Blocks.BLAST_FURNACE.defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+11,Y+1,Z+3),Blocks.CRAFTING_TABLE.defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+12,Y+1,Z+8),WorkshopContent.MARKET.get().defaultBlockState(),Block.UPDATE_ALL);
+        level.setBlock(new BlockPos(X+13,Y+1,Z+8),WorkshopContent.FOOD_STALL.get().defaultBlockState(),Block.UPDATE_ALL);
         s.sendSuccess(()->Component.literal("Experimental workshop built. Enter from east at 55 101 5. Survival, empty hand: terminal accepts/delivers; scrap and electronics nodes recover materials."),false);
         return 1;
     }
