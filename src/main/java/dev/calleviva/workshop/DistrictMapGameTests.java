@@ -204,6 +204,13 @@ public final class DistrictMapGameTests {
                 if(n==18000){
                     h.assertTrue(!r.active(),"Incident ended before rest");
                     h.assertTrue(r.ends>0,"Recorded incident end");
+                    h.assertTrue(state.history.size()==r.ends,"Every finished encounter retained");
+                    long previous=-Rules.GLOBAL_COOLDOWN;
+                    for(var entry:state.history){
+                        h.assertTrue(entry.start()-previous>=Rules.GLOBAL_COOLDOWN,"Global cooldown between encounters");
+                        h.assertTrue(entry.end()-entry.start()<=DistrictFactions.MAX_INCIDENT_TICKS,"Bounded encounter duration");
+                        previous=entry.end();
+                    }
                     h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"Civil survives entire encounter");
                     for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
                     civil.discard();

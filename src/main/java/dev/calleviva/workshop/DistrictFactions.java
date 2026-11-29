@@ -25,6 +25,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 public final class DistrictFactions {
     private static final Map<ServerLevel,DistrictFactions> LIVE=new IdentityHashMap<>();
     private static final AABB AREA=WorkerCycle.DISTRICT_AREA;
+    // Experimental upper bound for a stalled encounter, including its warning.
+    static final int MAX_INCIDENT_TICKS=1200;
     enum Duty { LEADER, GUARD, PATROL, SCOUT }
     enum Person {
         BRONCE("A01","Bronce",Rules.Role.A,Duty.LEADER,69,10),
@@ -99,7 +101,7 @@ public final class DistrictFactions {
     }
     private static final class Actor {
         final Person person; final StreetNpc npc;final Rules.Brain brain;
-        BlockPos destination,cover,exposure;Vec3 progress;long retry,homeSince=-1;
+        BlockPos destination,cover,exposure;Vec3 progress;long retry,homeSince=-1,regroupUntil=-1;
         final Rules.RouteWatch watch=new Rules.RouteWatch();
         Actor(Person p,StreetNpc n,State state){person=p;npc=n;brain=new Rules.Brain(p.faction);brain.magazine=state.magazine.getOrDefault(p,Rules.MAG);brain.reserve=state.reserve.getOrDefault(p,Rules.RESERVE);}
     }
@@ -190,7 +192,7 @@ public final class DistrictFactions {
             actors.computeIfAbsent(p,k->new Actor(p,n,state));
         }
     }
-    private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&!state.retreating.contains(p);}
+    private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&!state.retreating.contains(p)&&now>=a.regroupUntil;}
     private boolean at(Actor a,BlockPos p){return a.npc.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0;}
     private boolean visible(Actor a,Actor b){return a.npc.distanceToSqr(b.npc)<=Rules.SIGHT*Rules.SIGHT&&a.npc.hasLineOfSight(b.npc);}
     private boolean clear(Vec3 a,Vec3 b,StreetNpc n){return level.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,n)).getType()==HitResult.Type.MISS;}
@@ -219,12 +221,15 @@ public final class DistrictFactions {
         }
         if(now%10==0){
             refresh();
+            boolean rest=now%WorkshopLedger.DAY<WorkshopLedger.PHASE;
             if(incident.active()){
                 Actor a=actors.get(east),b=actors.get(west);
-                if(!allowed(a)||!allowed(b)||!available(east)||!available(west)){end();}
-                else if(!warning()&&!Rules.pursuit(now,a.brain.lastSeen,a.npc.position().distanceTo(origin))&&!Rules.pursuit(now,b.brain.lastSeen,b.npc.position().distanceTo(origin))){end();}
+                if(rest){end("cierre por descanso");}
+                else if(now-incident.started>=MAX_INCIDENT_TICKS){end("duración máxima del incidente");}
+                else if(!allowed(a)||!allowed(b)||!available(east)||!available(west)){end();}
+                else if(!warning()&&(!Rules.pursuit(now,a.brain.lastSeen,a.npc.position().distanceTo(origin))||!Rules.pursuit(now,b.brain.lastSeen,b.npc.position().distanceTo(origin)))){end("límite de persecución");}
             }
-            if(!active()&&now-state.lastEnd>=Rules.GLOBAL_COOLDOWN){
+            if(!rest&&!active()&&now-state.lastEnd>=Rules.GLOBAL_COOLDOWN){
                 outer:for(Person p:Person.values())for(Person q:Person.values()){
                     if(!p.east()||q.east()||!eligible(p)||!eligible(q)||!available(p)||!available(q))continue;
                     Actor a=actors.get(p),b=actors.get(q);
@@ -305,6 +310,7 @@ public final class DistrictFactions {
             }else{a.homeSince=-1;move(a,a.person.home,1.3);}
             return;
         }
+        if(now<a.regroupUntil&&now%WorkshopLedger.DAY>=WorkshopLedger.PHASE){move(a,a.person.scoutGate(),1.15);return;}
         if(!active()||a.person!=east&&a.person!=west){a.cover=null;a.exposure=null;move(a,routine(a),1);return;}
         Actor foe=actors.get(a.person==east?west:east);if(foe==null){end();return;}
         boolean seen=visible(a,foe);if(seen)a.brain.lastSeen=now;
@@ -356,6 +362,7 @@ public final class DistrictFactions {
     private void end(String reason){
         if(!active())return;
         state.report(new Report(incident.id,east.id,west.id,incident.started,now,shots-startShots,hits-startHits,reason));
+        for(Person p:List.of(east,west)){Actor a=actors.get(p);if(a!=null)a.regroupUntil=now+Rules.RETREAT_WAIT;}
         incident.end(now);state.lastEnd=now;state.closeOpen();ends++;bolts.clear();
         for(Actor a:actors.values()){a.cover=null;a.exposure=null;a.brain.reloadUntil=-1;stop(a);}
         LogUtils.getLogger().info("CV_FACTION incident ended tick={}",now);
