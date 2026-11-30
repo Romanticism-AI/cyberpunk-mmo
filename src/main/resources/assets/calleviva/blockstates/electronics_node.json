@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "depleted=false": {
+      "model": "calleviva:block/electronics_node"
+    },
+    "depleted=true": {
+      "model": "calleviva:block/electronics_node_depleted"
+    }
+  }
+}

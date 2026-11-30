@@ -1,0 +1,34 @@
+package dev.calleviva.workshop;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** Production only when an opt-in workshop exists and someone is in the loaded district. */
+public final class WorkshopClock {
+    private WorkshopClock(){}
+    private static final BlockPos TERMINAL=new BlockPos(52,101,5);
+    private static final AABB ACTIVE=new AABB(39,96,-1,57,110,13);
+    public static void tick(ServerTickEvent.Post event){
+        ServerLevel level=event.getServer().overworld();
+        // No chunk loading or simulation for a world without an activated terminal.
+        boolean mapped=level.hasChunkAt(DistrictMap.TERMINAL)&&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());
+        boolean legacy=level.hasChunkAt(TERMINAL)&&level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get());
+        if(!mapped&&!legacy)return;
+        WorkshopLedger ledger=WorkshopLedger.get(level);
+        if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
+        boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&area.contains(p.position()));
+        if(!active){
+            for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
+            if(ledger.mapBound())DistrictFactions.pause(level);
+            return;
+        }
+        var owner=ledger.owner();
+        boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
+        ledger.advance(true,online);
+        if(ledger.mapBound())DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));
+        if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
+    }
+}

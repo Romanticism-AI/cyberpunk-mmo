@@ -1,0 +1,77 @@
+package dev.calleviva.workshop;
+
+import dev.calleviva.cyberware.CyberwareRuntime;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+
+/** Non-destructive shared extraction. Start by interacting, remain in range/line of sight.
+ * No forced chunks, item creation before atomic finish, or client-supplied duration.
+ */
+public final class RecoveryWork {
+    private RecoveryWork(){}
+    private record Node(ServerLevel level,BlockPos pos){}
+    private record Job(Node node,RecoveryNodeBlock block,long start,int duration){}
+    private static final Map<UUID,Job> jobs=new HashMap<>();
+    private static final Map<Node,UUID> owners=new HashMap<>();
+    static boolean reserved(ServerLevel level,BlockPos pos){return owners.containsKey(new Node(level,pos));}
+    static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
+        var key=new Node(level,pos.immutable());
+        if(jobs.containsKey(player)||owners.containsKey(key)||duration<20||duration>40)return false;
+        jobs.put(player,new Job(key,block,start,duration));owners.put(key,player);return true;
+    }
+    static void release(UUID player){var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
+    private static boolean visible(ServerPlayer p,BlockPos pos,double distance){
+        var eye=p.getEyePosition();var target=Vec3.atCenterOf(pos);
+        if(eye.distanceToSqr(target)>distance*distance||!p.serverLevel().hasChunkAt(pos))return false;
+        var hit=p.serverLevel().clip(new ClipContext(eye,target,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
+        return hit instanceof BlockHitResult&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
+    }
+    static void begin(ServerPlayer p,BlockPos pos,RecoveryNodeBlock block){
+        var level=p.serverLevel();var state=level.getBlockState(pos);
+        if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
+        if(state.getValue(RecoveryNodeBlock.DEPLETED)){message(p,"depleted");return;}
+        int ticks=CyberwareRuntime.profile(p).recoveryTicks();
+        if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
+        p.displayClientMessage(Component.literal("Recuperando componentes · "+ticks/20.0+" s"),true);
+    }
+    private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable("workshop.calleviva.node."+key),true);}
+    public static void tick(ServerTickEvent.Post event){
+        var server=event.getServer();
+        for(var id:new ArrayList<>(jobs.keySet())){
+            var job=jobs.get(id);var p=server.getPlayerList().getPlayer(id);var key=job.node();
+            if(p==null||p.serverLevel()!=key.level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,key.pos(),4.5)){
+                release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
+            }
+            var state=key.level().getBlockState(key.pos());
+            if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
+            long elapsed=key.level().getGameTime()-job.start();
+            if(elapsed>=job.duration()){
+                release(id);var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36);
+                message(p,result.name().toLowerCase(Locale.ROOT));
+                if(result==RecoveryNodeBlock.Result.EXTRACTED)key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
+            }else if(elapsed%5==0){
+                int filled=(int)(10*elapsed/job.duration());p.displayClientMessage(Component.literal("RECUPERANDO ["+"=".repeat(filled)+"-".repeat(10-filled)+"]"),true);
+            }
+        }
+    }
+    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();}
+    public static void scan(ServerPlayer p){
+        int seen=0;var level=p.serverLevel();
+        for(var m:DistrictMap.markers()){
+            var pos=m.pos();if(!visible(p,pos,16))continue;var s=level.getBlockState(pos);
+            if(s.getBlock() instanceof RecoveryNodeBlock){
+                seen++;p.sendSystemMessage(Component.literal("SABUESO · "+(s.is(WorkshopContent.SCRAP_NODE.get())?"Chatarra":"Electrónica")+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
+            }
+        }
+        if(seen==0)p.sendSystemMessage(Component.literal("SABUESO · ninguna fuente visible en alcance."));
+    }
+}
