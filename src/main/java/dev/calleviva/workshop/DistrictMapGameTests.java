@@ -24,6 +24,7 @@ public final class DistrictMapGameTests {
         for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.getChunk(x,z);
         // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
+        testPreflight(h,source);
         try{
             var path=Path.of(System.getProperty("calleviva.map.geometry",""));
             for(String line:Files.readAllLines(path)){
@@ -103,6 +104,41 @@ public final class DistrictMapGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
         physicalDay(h,g);
     }
+
+    /** Real command semantics of the shared guard, replacing return fail with an isolated failure marker.
+     * This verifies coverage without placing a single block of geometry in an occupied volume.
+     * The entry point's positive-return wiring is also checked from its source.
+     */
+    private static void testPreflight(GameTestHelper h,net.minecraft.commands.CommandSourceStack source){
+        var level=h.getLevel();var marker=new BlockPos(0,90,64);
+        try{
+            var dir=Path.of(System.getProperty("calleviva.map.geometry")).getParent();
+            var lines=Files.readAllLines(dir.resolve("preflight.mcfunction"));
+            h.assertTrue(Files.readString(dir.resolve("build.mcfunction")).contains("execute if function calleviva_map:preflight run function calleviva_map:build_checked"),"Positive preflight gate");
+            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless block ")).count()==1024,"Reference slice covers every cell");
+            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless blocks ")).count()==137,"All remaining slices compared");
+            for(var obstacle:java.util.List.of(new BlockPos(31,64,95),new BlockPos(95,86,127))){
+                level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+                for(String line:lines)if(line.endsWith("run return fail")){
+                    String cmd=line.replace("run return fail","run setblock 0 90 64 minecraft:redstone_block");
+                    level.getServer().getCommands().performPrefixedCommand(source,cmd);
+                }
+                h.assertTrue(level.getBlockState(marker).is(Blocks.REDSTONE_BLOCK),"Preflight rejects occupied cell "+obstacle);
+                h.assertTrue(level.getBlockState(obstacle).is(Blocks.STONE),"Guard never overwrites obstacle");
+                level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());
+            }
+            level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+            for(String line:lines)if(line.endsWith("run return fail")){
+                String cmd=line.replace("run return fail","run setblock 0 90 64 minecraft:redstone_block");
+                level.getServer().getCommands().performPrefixedCommand(source,cmd);
+            }
+            h.assertTrue(level.getBlockState(marker).isAir(),"Preflight accepts empty volume");
+            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312");
+        }catch(java.io.IOException ex){throw new IllegalStateException("Missing preflight source",ex);}
+        finally{level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());}
+    }
+
     /** Test planner from each successive segment boundary, not physical traversal. */
     private static void checkRoute(GameTestHelper h,BlockPos from,BlockPos to,String label){
         var level=h.getLevel();var probe=CalleViva.WORKER.get().create(level);
