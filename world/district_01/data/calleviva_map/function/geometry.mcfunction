@@ -108,7 +108,6 @@ fill 10 65 68 11 65 69 minecraft:cyan_wool keep
 fill 14 65 68 15 65 69 minecraft:cyan_wool keep
 fill 18 65 68 19 65 69 minecraft:cyan_wool keep
 fill 22 65 68 23 65 69 minecraft:cyan_wool keep
-fill 26 65 68 27 65 68 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 fill 38 65 68 44 65 69 minecraft:barrel keep
 fill 46 65 68 46 65 71 minecraft:deepslate_bricks keep
 fill 50 65 68 50 65 71 minecraft:deepslate_bricks keep
@@ -248,7 +247,6 @@ fill 66 66 67 66 66 87 minecraft:polished_blackstone_bricks keep
 fill 91 66 67 91 66 87 minecraft:polished_blackstone_bricks keep
 fill 46 66 68 46 66 71 minecraft:deepslate_bricks keep
 fill 50 66 68 50 66 71 minecraft:deepslate_bricks keep
-fill 26 66 69 27 66 69 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 fill 39 66 70 43 66 70 minecraft:orange_stained_glass keep
 fill 53 66 70 57 66 70 minecraft:lime_stained_glass keep
 setblock 5 66 76 minecraft:deepslate_bricks keep
@@ -375,7 +373,6 @@ fill 66 67 67 66 67 87 minecraft:polished_blackstone_bricks keep
 fill 91 67 67 91 67 87 minecraft:polished_blackstone_bricks keep
 fill 46 67 68 46 67 71 minecraft:deepslate_bricks keep
 fill 50 67 68 50 67 71 minecraft:deepslate_bricks keep
-fill 26 67 70 27 67 70 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 5 67 76 minecraft:deepslate_bricks keep
 setblock 8 67 76 minecraft:deepslate_bricks keep
 setblock 12 67 76 minecraft:deepslate_bricks keep
@@ -490,7 +487,6 @@ fill 35 68 67 35 68 86 minecraft:gray_concrete keep
 fill 60 68 67 60 68 86 minecraft:gray_concrete keep
 fill 66 68 67 66 68 87 minecraft:polished_blackstone_bricks keep
 fill 91 68 67 91 68 87 minecraft:polished_blackstone_bricks keep
-fill 26 68 71 27 68 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 6 68 72 minecraft:sea_lantern keep
 setblock 10 68 72 minecraft:sea_lantern keep
 setblock 14 68 72 minecraft:sea_lantern keep
@@ -558,8 +554,6 @@ fill 66 69 67 66 69 87 minecraft:polished_blackstone_bricks keep
 fill 91 69 67 91 69 87 minecraft:polished_blackstone_bricks keep
 fill 5 69 68 25 69 86 minecraft:smooth_stone keep
 fill 28 69 68 28 69 86 minecraft:smooth_stone keep
-fill 26 69 72 27 69 72 minecraft:polished_blackstone_brick_stairs[facing=south] keep
-fill 26 69 73 27 69 86 minecraft:smooth_stone keep
 fill 4 69 87 29 69 87 minecraft:waxed_oxidized_cut_copper keep
 setblock 35 69 87 minecraft:polished_blackstone_bricks keep
 fill 36 69 87 59 69 87 minecraft:gray_concrete keep
@@ -607,7 +601,6 @@ fill 35 70 67 35 70 86 minecraft:gray_concrete keep
 fill 60 70 67 60 70 86 minecraft:gray_concrete keep
 fill 66 70 67 66 70 87 minecraft:polished_blackstone_bricks keep
 fill 91 70 67 91 70 87 minecraft:polished_blackstone_bricks keep
-fill 26 70 72 27 70 72 minecraft:polished_blackstone_brick_stairs[facing=north] keep
 setblock 4 70 87 minecraft:polished_blackstone_bricks keep
 fill 5 70 87 28 70 87 minecraft:deepslate_bricks keep
 setblock 29 70 87 minecraft:polished_blackstone_bricks keep
@@ -659,7 +652,6 @@ fill 35 71 67 35 71 86 minecraft:gray_concrete keep
 fill 60 71 67 60 71 86 minecraft:gray_concrete keep
 fill 66 71 67 66 71 87 minecraft:polished_blackstone_bricks keep
 fill 91 71 67 91 71 87 minecraft:polished_blackstone_bricks keep
-fill 26 71 71 27 71 71 minecraft:polished_blackstone_brick_stairs[facing=north] keep
 setblock 37 71 85 minecraft:sea_lantern keep
 setblock 43 71 85 minecraft:sea_lantern keep
 setblock 49 71 85 minecraft:sea_lantern keep
@@ -727,7 +719,6 @@ fill 35 72 67 35 72 86 minecraft:deepslate_tiles keep
 fill 60 72 67 60 72 86 minecraft:deepslate_tiles keep
 fill 66 72 67 66 72 87 minecraft:polished_blackstone_bricks keep
 fill 91 72 67 91 72 87 minecraft:polished_blackstone_bricks keep
-fill 26 72 70 27 72 70 minecraft:polished_blackstone_brick_stairs[facing=north] keep
 setblock 68 72 85 minecraft:sea_lantern keep
 setblock 74 72 85 minecraft:sea_lantern keep
 setblock 80 72 85 minecraft:sea_lantern keep
@@ -783,7 +774,6 @@ fill 91 73 67 91 73 86 minecraft:deepslate_tiles keep
 fill 38 73 68 39 73 69 minecraft:waxed_oxidized_cut_copper keep
 fill 45 73 68 46 73 69 minecraft:waxed_oxidized_cut_copper keep
 fill 52 73 68 53 73 69 minecraft:waxed_oxidized_cut_copper keep
-fill 26 73 69 27 73 69 minecraft:polished_blackstone_brick_stairs[facing=north] keep
 setblock 4 73 87 minecraft:polished_blackstone_bricks keep
 fill 5 73 87 28 73 87 minecraft:deepslate_bricks keep
 setblock 29 73 87 minecraft:polished_blackstone_bricks keep
@@ -813,7 +803,6 @@ fill 4 74 67 4 74 86 minecraft:deepslate_bricks keep
 fill 5 74 67 28 74 67 minecraft:smooth_stone keep
 fill 29 74 67 29 74 86 minecraft:deepslate_bricks keep
 fill 5 74 68 25 74 86 minecraft:smooth_stone keep
-fill 26 74 68 27 74 68 minecraft:polished_blackstone_brick_stairs[facing=north] keep
 fill 28 74 68 28 74 86 minecraft:smooth_stone keep
 setblock 38 74 68 minecraft:iron_bars keep
 setblock 45 74 68 minecraft:iron_bars keep
@@ -821,7 +810,6 @@ setblock 52 74 68 minecraft:iron_bars keep
 fill 69 74 68 70 74 69 minecraft:waxed_oxidized_cut_copper keep
 fill 76 74 68 77 74 69 minecraft:waxed_oxidized_cut_copper keep
 fill 83 74 68 84 74 69 minecraft:waxed_oxidized_cut_copper keep
-fill 26 74 73 27 74 86 minecraft:smooth_stone keep
 fill 4 74 87 29 74 87 minecraft:waxed_oxidized_cut_copper keep
 setblock 35 74 104 minecraft:polished_blackstone_bricks keep
 fill 36 74 104 59 74 125 minecraft:deepslate_tiles keep
@@ -838,7 +826,6 @@ fill 5 75 66 28 75 66 minecraft:deepslate_bricks keep
 setblock 29 75 66 minecraft:polished_blackstone_bricks keep
 fill 4 75 67 4 75 86 minecraft:deepslate_bricks keep
 fill 29 75 67 29 75 86 minecraft:deepslate_bricks keep
-fill 26 75 68 27 75 68 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 69 75 68 minecraft:iron_bars keep
 setblock 76 75 68 minecraft:iron_bars keep
 setblock 83 75 68 minecraft:iron_bars keep
@@ -868,7 +855,6 @@ setblock 28 76 66 minecraft:deepslate_bricks keep
 setblock 29 76 66 minecraft:polished_blackstone_bricks keep
 fill 4 76 67 4 76 86 minecraft:deepslate_bricks keep
 fill 29 76 67 29 76 86 minecraft:deepslate_bricks keep
-fill 26 76 69 27 76 69 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 4 76 87 minecraft:polished_blackstone_bricks keep
 setblock 5 76 87 minecraft:deepslate_bricks keep
 fill 6 76 87 7 76 87 minecraft:cyan_stained_glass keep
@@ -904,7 +890,6 @@ setblock 28 77 66 minecraft:deepslate_bricks keep
 setblock 29 77 66 minecraft:polished_blackstone_bricks keep
 fill 4 77 67 4 77 86 minecraft:deepslate_bricks keep
 fill 29 77 67 29 77 86 minecraft:deepslate_bricks keep
-fill 26 77 70 27 77 70 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 4 77 87 minecraft:polished_blackstone_bricks keep
 setblock 5 77 87 minecraft:deepslate_bricks keep
 fill 6 77 87 7 77 87 minecraft:cyan_stained_glass keep
@@ -925,7 +910,6 @@ fill 5 78 66 28 78 66 minecraft:deepslate_bricks keep
 setblock 29 78 66 minecraft:polished_blackstone_bricks keep
 fill 4 78 67 4 78 86 minecraft:deepslate_bricks keep
 fill 29 78 67 29 78 86 minecraft:deepslate_bricks keep
-fill 26 78 71 27 78 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
 setblock 4 78 87 minecraft:polished_blackstone_bricks keep
 fill 5 78 87 28 78 87 minecraft:deepslate_bricks keep
 setblock 29 78 87 minecraft:polished_blackstone_bricks keep
@@ -935,8 +919,6 @@ fill 5 79 67 28 79 67 minecraft:smooth_stone keep
 fill 29 79 67 29 79 86 minecraft:deepslate_bricks keep
 fill 5 79 68 25 79 86 minecraft:smooth_stone keep
 fill 28 79 68 28 79 86 minecraft:smooth_stone keep
-fill 26 79 72 27 79 72 minecraft:polished_blackstone_brick_stairs[facing=south] keep
-fill 26 79 73 27 79 86 minecraft:smooth_stone keep
 fill 4 79 87 29 79 87 minecraft:waxed_oxidized_cut_copper keep
 setblock 4 80 66 minecraft:polished_blackstone_bricks keep
 fill 5 80 66 28 80 66 minecraft:deepslate_bricks keep
@@ -1035,3 +1017,473 @@ fill 21 85 68 22 85 69 minecraft:waxed_oxidized_cut_copper keep
 setblock 7 86 68 minecraft:iron_bars keep
 setblock 14 86 68 minecraft:iron_bars keep
 setblock 21 86 68 minecraft:iron_bars keep
+
+# Habitable interiors and continuous residential stairs (original vanilla blocks).
+setblock 26 65 68 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 65 68 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 66 69 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 66 69 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 67 70 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 67 70 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 68 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 68 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 69 72 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 69 72 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 69 73 minecraft:smooth_stone keep
+setblock 27 69 73 minecraft:smooth_stone keep
+setblock 26 70 74 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 70 74 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 71 75 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 71 75 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 72 76 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 72 76 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 73 77 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 73 77 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 74 78 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 74 78 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 74 79 minecraft:smooth_stone keep
+setblock 27 74 79 minecraft:smooth_stone keep
+setblock 26 75 80 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 75 80 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 76 81 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 76 81 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 77 82 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 77 82 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 78 83 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 78 83 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 79 84 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 27 79 84 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 26 79 85 minecraft:smooth_stone keep
+setblock 27 79 85 minecraft:smooth_stone keep
+setblock 26 69 74 minecraft:smooth_stone keep
+setblock 27 69 74 minecraft:smooth_stone keep
+setblock 26 69 75 minecraft:smooth_stone keep
+setblock 27 69 75 minecraft:smooth_stone keep
+setblock 26 69 76 minecraft:smooth_stone keep
+setblock 27 69 76 minecraft:smooth_stone keep
+setblock 26 69 77 minecraft:smooth_stone keep
+setblock 27 69 77 minecraft:smooth_stone keep
+setblock 26 69 78 minecraft:smooth_stone keep
+setblock 27 69 78 minecraft:smooth_stone keep
+setblock 26 69 79 minecraft:smooth_stone keep
+setblock 27 69 79 minecraft:smooth_stone keep
+setblock 26 69 80 minecraft:smooth_stone keep
+setblock 27 69 80 minecraft:smooth_stone keep
+setblock 26 69 81 minecraft:smooth_stone keep
+setblock 27 69 81 minecraft:smooth_stone keep
+setblock 26 69 82 minecraft:smooth_stone keep
+setblock 27 69 82 minecraft:smooth_stone keep
+setblock 26 69 83 minecraft:smooth_stone keep
+setblock 27 69 83 minecraft:smooth_stone keep
+setblock 26 69 84 minecraft:smooth_stone keep
+setblock 27 69 84 minecraft:smooth_stone keep
+setblock 26 69 85 minecraft:smooth_stone keep
+setblock 27 69 85 minecraft:smooth_stone keep
+setblock 26 69 86 minecraft:smooth_stone keep
+setblock 27 69 86 minecraft:smooth_stone keep
+setblock 26 74 68 minecraft:smooth_stone keep
+setblock 27 74 68 minecraft:smooth_stone keep
+setblock 26 74 69 minecraft:smooth_stone keep
+setblock 27 74 69 minecraft:smooth_stone keep
+setblock 26 74 70 minecraft:smooth_stone keep
+setblock 27 74 70 minecraft:smooth_stone keep
+setblock 26 74 71 minecraft:smooth_stone keep
+setblock 27 74 71 minecraft:smooth_stone keep
+setblock 26 74 72 minecraft:smooth_stone keep
+setblock 27 74 72 minecraft:smooth_stone keep
+setblock 26 74 73 minecraft:smooth_stone keep
+setblock 27 74 73 minecraft:smooth_stone keep
+setblock 26 74 80 minecraft:smooth_stone keep
+setblock 27 74 80 minecraft:smooth_stone keep
+setblock 26 74 81 minecraft:smooth_stone keep
+setblock 27 74 81 minecraft:smooth_stone keep
+setblock 26 74 82 minecraft:smooth_stone keep
+setblock 27 74 82 minecraft:smooth_stone keep
+setblock 26 74 83 minecraft:smooth_stone keep
+setblock 27 74 83 minecraft:smooth_stone keep
+setblock 26 74 84 minecraft:smooth_stone keep
+setblock 27 74 84 minecraft:smooth_stone keep
+setblock 26 74 85 minecraft:smooth_stone keep
+setblock 27 74 85 minecraft:smooth_stone keep
+setblock 26 74 86 minecraft:smooth_stone keep
+setblock 27 74 86 minecraft:smooth_stone keep
+setblock 26 79 68 minecraft:smooth_stone keep
+setblock 27 79 68 minecraft:smooth_stone keep
+setblock 26 79 69 minecraft:smooth_stone keep
+setblock 27 79 69 minecraft:smooth_stone keep
+setblock 26 79 70 minecraft:smooth_stone keep
+setblock 27 79 70 minecraft:smooth_stone keep
+setblock 26 79 71 minecraft:smooth_stone keep
+setblock 27 79 71 minecraft:smooth_stone keep
+setblock 26 79 72 minecraft:smooth_stone keep
+setblock 27 79 72 minecraft:smooth_stone keep
+setblock 26 79 73 minecraft:smooth_stone keep
+setblock 27 79 73 minecraft:smooth_stone keep
+setblock 26 79 74 minecraft:smooth_stone keep
+setblock 27 79 74 minecraft:smooth_stone keep
+setblock 26 79 75 minecraft:smooth_stone keep
+setblock 27 79 75 minecraft:smooth_stone keep
+setblock 26 79 76 minecraft:smooth_stone keep
+setblock 27 79 76 minecraft:smooth_stone keep
+setblock 26 79 77 minecraft:smooth_stone keep
+setblock 27 79 77 minecraft:smooth_stone keep
+setblock 26 79 78 minecraft:smooth_stone keep
+setblock 27 79 78 minecraft:smooth_stone keep
+setblock 26 79 79 minecraft:smooth_stone keep
+setblock 27 79 79 minecraft:smooth_stone keep
+setblock 26 79 86 minecraft:smooth_stone keep
+setblock 27 79 86 minecraft:smooth_stone keep
+setblock 5 70 77 minecraft:deepslate_bricks keep
+setblock 5 71 77 minecraft:deepslate_bricks keep
+setblock 5 72 77 minecraft:deepslate_bricks keep
+setblock 6 70 77 minecraft:deepslate_bricks keep
+setblock 6 71 77 minecraft:deepslate_bricks keep
+setblock 6 72 77 minecraft:deepslate_bricks keep
+setblock 7 70 77 minecraft:deepslate_bricks keep
+setblock 7 71 77 minecraft:deepslate_bricks keep
+setblock 7 72 77 minecraft:deepslate_bricks keep
+setblock 8 70 77 minecraft:deepslate_bricks keep
+setblock 8 71 77 minecraft:deepslate_bricks keep
+setblock 8 72 77 minecraft:deepslate_bricks keep
+setblock 9 70 77 minecraft:deepslate_bricks keep
+setblock 9 71 77 minecraft:deepslate_bricks keep
+setblock 9 72 77 minecraft:deepslate_bricks keep
+setblock 12 70 77 minecraft:deepslate_bricks keep
+setblock 12 71 77 minecraft:deepslate_bricks keep
+setblock 12 72 77 minecraft:deepslate_bricks keep
+setblock 13 70 77 minecraft:deepslate_bricks keep
+setblock 13 71 77 minecraft:deepslate_bricks keep
+setblock 13 72 77 minecraft:deepslate_bricks keep
+setblock 14 70 77 minecraft:deepslate_bricks keep
+setblock 14 71 77 minecraft:deepslate_bricks keep
+setblock 14 72 77 minecraft:deepslate_bricks keep
+setblock 15 70 77 minecraft:deepslate_bricks keep
+setblock 15 71 77 minecraft:deepslate_bricks keep
+setblock 15 72 77 minecraft:deepslate_bricks keep
+setblock 16 70 77 minecraft:deepslate_bricks keep
+setblock 16 71 77 minecraft:deepslate_bricks keep
+setblock 16 72 77 minecraft:deepslate_bricks keep
+setblock 17 70 77 minecraft:deepslate_bricks keep
+setblock 17 71 77 minecraft:deepslate_bricks keep
+setblock 17 72 77 minecraft:deepslate_bricks keep
+setblock 18 70 77 minecraft:deepslate_bricks keep
+setblock 18 71 77 minecraft:deepslate_bricks keep
+setblock 18 72 77 minecraft:deepslate_bricks keep
+setblock 19 70 77 minecraft:deepslate_bricks keep
+setblock 19 71 77 minecraft:deepslate_bricks keep
+setblock 19 72 77 minecraft:deepslate_bricks keep
+setblock 22 70 77 minecraft:deepslate_bricks keep
+setblock 22 71 77 minecraft:deepslate_bricks keep
+setblock 22 72 77 minecraft:deepslate_bricks keep
+setblock 23 70 77 minecraft:deepslate_bricks keep
+setblock 23 71 77 minecraft:deepslate_bricks keep
+setblock 23 72 77 minecraft:deepslate_bricks keep
+setblock 24 70 77 minecraft:deepslate_bricks keep
+setblock 24 71 77 minecraft:deepslate_bricks keep
+setblock 24 72 77 minecraft:deepslate_bricks keep
+setblock 25 70 77 minecraft:deepslate_bricks keep
+setblock 25 71 77 minecraft:deepslate_bricks keep
+setblock 25 72 77 minecraft:deepslate_bricks keep
+setblock 15 70 67 minecraft:deepslate_bricks keep
+setblock 15 70 68 minecraft:deepslate_bricks keep
+setblock 15 70 69 minecraft:deepslate_bricks keep
+setblock 15 70 70 minecraft:deepslate_bricks keep
+setblock 15 70 71 minecraft:deepslate_bricks keep
+setblock 15 70 72 minecraft:deepslate_bricks keep
+setblock 15 70 73 minecraft:deepslate_bricks keep
+setblock 15 70 74 minecraft:deepslate_bricks keep
+setblock 15 70 75 minecraft:deepslate_bricks keep
+setblock 15 70 76 minecraft:deepslate_bricks keep
+setblock 15 71 67 minecraft:deepslate_bricks keep
+setblock 15 71 68 minecraft:deepslate_bricks keep
+setblock 15 71 69 minecraft:deepslate_bricks keep
+setblock 15 71 70 minecraft:deepslate_bricks keep
+setblock 15 71 71 minecraft:deepslate_bricks keep
+setblock 15 71 72 minecraft:deepslate_bricks keep
+setblock 15 71 73 minecraft:deepslate_bricks keep
+setblock 15 71 74 minecraft:deepslate_bricks keep
+setblock 15 71 75 minecraft:deepslate_bricks keep
+setblock 15 71 76 minecraft:deepslate_bricks keep
+setblock 15 72 67 minecraft:deepslate_bricks keep
+setblock 15 72 68 minecraft:deepslate_bricks keep
+setblock 15 72 69 minecraft:deepslate_bricks keep
+setblock 15 72 70 minecraft:deepslate_bricks keep
+setblock 15 72 71 minecraft:deepslate_bricks keep
+setblock 15 72 72 minecraft:deepslate_bricks keep
+setblock 15 72 73 minecraft:deepslate_bricks keep
+setblock 15 72 74 minecraft:deepslate_bricks keep
+setblock 15 72 75 minecraft:deepslate_bricks keep
+setblock 15 72 76 minecraft:deepslate_bricks keep
+setblock 15 73 67 minecraft:deepslate_bricks keep
+setblock 15 73 68 minecraft:deepslate_bricks keep
+setblock 15 73 69 minecraft:deepslate_bricks keep
+setblock 15 73 70 minecraft:deepslate_bricks keep
+setblock 15 73 71 minecraft:deepslate_bricks keep
+setblock 15 73 72 minecraft:deepslate_bricks keep
+setblock 15 73 73 minecraft:deepslate_bricks keep
+setblock 15 73 74 minecraft:deepslate_bricks keep
+setblock 15 73 75 minecraft:deepslate_bricks keep
+setblock 15 73 76 minecraft:deepslate_bricks keep
+setblock 7 70 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 7 70 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 9 70 68 minecraft:barrel[facing=up] keep
+setblock 10 70 68 minecraft:crafting_table keep
+setblock 8 70 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 9 70 71 minecraft:dark_oak_planks keep
+setblock 10 70 71 minecraft:flower_pot keep
+setblock 9 73 73 minecraft:sea_lantern keep
+setblock 9 72 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-03"}','{"text":"HABITANTES"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 19 70 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 19 70 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 21 70 68 minecraft:barrel[facing=up] keep
+setblock 22 70 68 minecraft:crafting_table keep
+setblock 20 70 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 21 70 71 minecraft:dark_oak_planks keep
+setblock 22 70 71 minecraft:flower_pot keep
+setblock 21 73 73 minecraft:sea_lantern keep
+setblock 21 72 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-04"}','{"text":"HABITANTES"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 5 75 77 minecraft:deepslate_bricks keep
+setblock 5 76 77 minecraft:deepslate_bricks keep
+setblock 5 77 77 minecraft:deepslate_bricks keep
+setblock 6 75 77 minecraft:deepslate_bricks keep
+setblock 6 76 77 minecraft:deepslate_bricks keep
+setblock 6 77 77 minecraft:deepslate_bricks keep
+setblock 7 75 77 minecraft:deepslate_bricks keep
+setblock 7 76 77 minecraft:deepslate_bricks keep
+setblock 7 77 77 minecraft:deepslate_bricks keep
+setblock 8 75 77 minecraft:deepslate_bricks keep
+setblock 8 76 77 minecraft:deepslate_bricks keep
+setblock 8 77 77 minecraft:deepslate_bricks keep
+setblock 9 75 77 minecraft:deepslate_bricks keep
+setblock 9 76 77 minecraft:deepslate_bricks keep
+setblock 9 77 77 minecraft:deepslate_bricks keep
+setblock 12 75 77 minecraft:deepslate_bricks keep
+setblock 12 76 77 minecraft:deepslate_bricks keep
+setblock 12 77 77 minecraft:deepslate_bricks keep
+setblock 13 75 77 minecraft:deepslate_bricks keep
+setblock 13 76 77 minecraft:deepslate_bricks keep
+setblock 13 77 77 minecraft:deepslate_bricks keep
+setblock 14 75 77 minecraft:deepslate_bricks keep
+setblock 14 76 77 minecraft:deepslate_bricks keep
+setblock 14 77 77 minecraft:deepslate_bricks keep
+setblock 15 75 77 minecraft:deepslate_bricks keep
+setblock 15 76 77 minecraft:deepslate_bricks keep
+setblock 15 77 77 minecraft:deepslate_bricks keep
+setblock 16 75 77 minecraft:deepslate_bricks keep
+setblock 16 76 77 minecraft:deepslate_bricks keep
+setblock 16 77 77 minecraft:deepslate_bricks keep
+setblock 17 75 77 minecraft:deepslate_bricks keep
+setblock 17 76 77 minecraft:deepslate_bricks keep
+setblock 17 77 77 minecraft:deepslate_bricks keep
+setblock 18 75 77 minecraft:deepslate_bricks keep
+setblock 18 76 77 minecraft:deepslate_bricks keep
+setblock 18 77 77 minecraft:deepslate_bricks keep
+setblock 19 75 77 minecraft:deepslate_bricks keep
+setblock 19 76 77 minecraft:deepslate_bricks keep
+setblock 19 77 77 minecraft:deepslate_bricks keep
+setblock 22 75 77 minecraft:deepslate_bricks keep
+setblock 22 76 77 minecraft:deepslate_bricks keep
+setblock 22 77 77 minecraft:deepslate_bricks keep
+setblock 23 75 77 minecraft:deepslate_bricks keep
+setblock 23 76 77 minecraft:deepslate_bricks keep
+setblock 23 77 77 minecraft:deepslate_bricks keep
+setblock 24 75 77 minecraft:deepslate_bricks keep
+setblock 24 76 77 minecraft:deepslate_bricks keep
+setblock 24 77 77 minecraft:deepslate_bricks keep
+setblock 25 75 77 minecraft:deepslate_bricks keep
+setblock 25 76 77 minecraft:deepslate_bricks keep
+setblock 25 77 77 minecraft:deepslate_bricks keep
+setblock 15 75 67 minecraft:deepslate_bricks keep
+setblock 15 75 68 minecraft:deepslate_bricks keep
+setblock 15 75 69 minecraft:deepslate_bricks keep
+setblock 15 75 70 minecraft:deepslate_bricks keep
+setblock 15 75 71 minecraft:deepslate_bricks keep
+setblock 15 75 72 minecraft:deepslate_bricks keep
+setblock 15 75 73 minecraft:deepslate_bricks keep
+setblock 15 75 74 minecraft:deepslate_bricks keep
+setblock 15 75 75 minecraft:deepslate_bricks keep
+setblock 15 75 76 minecraft:deepslate_bricks keep
+setblock 15 76 67 minecraft:deepslate_bricks keep
+setblock 15 76 68 minecraft:deepslate_bricks keep
+setblock 15 76 69 minecraft:deepslate_bricks keep
+setblock 15 76 70 minecraft:deepslate_bricks keep
+setblock 15 76 71 minecraft:deepslate_bricks keep
+setblock 15 76 72 minecraft:deepslate_bricks keep
+setblock 15 76 73 minecraft:deepslate_bricks keep
+setblock 15 76 74 minecraft:deepslate_bricks keep
+setblock 15 76 75 minecraft:deepslate_bricks keep
+setblock 15 76 76 minecraft:deepslate_bricks keep
+setblock 15 77 67 minecraft:deepslate_bricks keep
+setblock 15 77 68 minecraft:deepslate_bricks keep
+setblock 15 77 69 minecraft:deepslate_bricks keep
+setblock 15 77 70 minecraft:deepslate_bricks keep
+setblock 15 77 71 minecraft:deepslate_bricks keep
+setblock 15 77 72 minecraft:deepslate_bricks keep
+setblock 15 77 73 minecraft:deepslate_bricks keep
+setblock 15 77 74 minecraft:deepslate_bricks keep
+setblock 15 77 75 minecraft:deepslate_bricks keep
+setblock 15 77 76 minecraft:deepslate_bricks keep
+setblock 15 78 67 minecraft:deepslate_bricks keep
+setblock 15 78 68 minecraft:deepslate_bricks keep
+setblock 15 78 69 minecraft:deepslate_bricks keep
+setblock 15 78 70 minecraft:deepslate_bricks keep
+setblock 15 78 71 minecraft:deepslate_bricks keep
+setblock 15 78 72 minecraft:deepslate_bricks keep
+setblock 15 78 73 minecraft:deepslate_bricks keep
+setblock 15 78 74 minecraft:deepslate_bricks keep
+setblock 15 78 75 minecraft:deepslate_bricks keep
+setblock 15 78 76 minecraft:deepslate_bricks keep
+setblock 7 75 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 7 75 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 9 75 68 minecraft:barrel[facing=up] keep
+setblock 10 75 68 minecraft:crafting_table keep
+setblock 8 75 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 9 75 71 minecraft:dark_oak_planks keep
+setblock 10 75 71 minecraft:flower_pot keep
+setblock 9 78 73 minecraft:sea_lantern keep
+setblock 9 77 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-05"}','{"text":"RESIDENCIA"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 19 75 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 19 75 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 21 75 68 minecraft:barrel[facing=up] keep
+setblock 22 75 68 minecraft:crafting_table keep
+setblock 20 75 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 21 75 71 minecraft:dark_oak_planks keep
+setblock 22 75 71 minecraft:flower_pot keep
+setblock 21 78 73 minecraft:sea_lantern keep
+setblock 21 77 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-06"}','{"text":"RESIDENCIA"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 5 80 77 minecraft:deepslate_bricks keep
+setblock 5 81 77 minecraft:deepslate_bricks keep
+setblock 5 82 77 minecraft:deepslate_bricks keep
+setblock 6 80 77 minecraft:deepslate_bricks keep
+setblock 6 81 77 minecraft:deepslate_bricks keep
+setblock 6 82 77 minecraft:deepslate_bricks keep
+setblock 7 80 77 minecraft:deepslate_bricks keep
+setblock 7 81 77 minecraft:deepslate_bricks keep
+setblock 7 82 77 minecraft:deepslate_bricks keep
+setblock 8 80 77 minecraft:deepslate_bricks keep
+setblock 8 81 77 minecraft:deepslate_bricks keep
+setblock 8 82 77 minecraft:deepslate_bricks keep
+setblock 9 80 77 minecraft:deepslate_bricks keep
+setblock 9 81 77 minecraft:deepslate_bricks keep
+setblock 9 82 77 minecraft:deepslate_bricks keep
+setblock 12 80 77 minecraft:deepslate_bricks keep
+setblock 12 81 77 minecraft:deepslate_bricks keep
+setblock 12 82 77 minecraft:deepslate_bricks keep
+setblock 13 80 77 minecraft:deepslate_bricks keep
+setblock 13 81 77 minecraft:deepslate_bricks keep
+setblock 13 82 77 minecraft:deepslate_bricks keep
+setblock 14 80 77 minecraft:deepslate_bricks keep
+setblock 14 81 77 minecraft:deepslate_bricks keep
+setblock 14 82 77 minecraft:deepslate_bricks keep
+setblock 15 80 77 minecraft:deepslate_bricks keep
+setblock 15 81 77 minecraft:deepslate_bricks keep
+setblock 15 82 77 minecraft:deepslate_bricks keep
+setblock 16 80 77 minecraft:deepslate_bricks keep
+setblock 16 81 77 minecraft:deepslate_bricks keep
+setblock 16 82 77 minecraft:deepslate_bricks keep
+setblock 17 80 77 minecraft:deepslate_bricks keep
+setblock 17 81 77 minecraft:deepslate_bricks keep
+setblock 17 82 77 minecraft:deepslate_bricks keep
+setblock 18 80 77 minecraft:deepslate_bricks keep
+setblock 18 81 77 minecraft:deepslate_bricks keep
+setblock 18 82 77 minecraft:deepslate_bricks keep
+setblock 19 80 77 minecraft:deepslate_bricks keep
+setblock 19 81 77 minecraft:deepslate_bricks keep
+setblock 19 82 77 minecraft:deepslate_bricks keep
+setblock 22 80 77 minecraft:deepslate_bricks keep
+setblock 22 81 77 minecraft:deepslate_bricks keep
+setblock 22 82 77 minecraft:deepslate_bricks keep
+setblock 23 80 77 minecraft:deepslate_bricks keep
+setblock 23 81 77 minecraft:deepslate_bricks keep
+setblock 23 82 77 minecraft:deepslate_bricks keep
+setblock 24 80 77 minecraft:deepslate_bricks keep
+setblock 24 81 77 minecraft:deepslate_bricks keep
+setblock 24 82 77 minecraft:deepslate_bricks keep
+setblock 25 80 77 minecraft:deepslate_bricks keep
+setblock 25 81 77 minecraft:deepslate_bricks keep
+setblock 25 82 77 minecraft:deepslate_bricks keep
+setblock 15 80 67 minecraft:deepslate_bricks keep
+setblock 15 80 68 minecraft:deepslate_bricks keep
+setblock 15 80 69 minecraft:deepslate_bricks keep
+setblock 15 80 70 minecraft:deepslate_bricks keep
+setblock 15 80 71 minecraft:deepslate_bricks keep
+setblock 15 80 72 minecraft:deepslate_bricks keep
+setblock 15 80 73 minecraft:deepslate_bricks keep
+setblock 15 80 74 minecraft:deepslate_bricks keep
+setblock 15 80 75 minecraft:deepslate_bricks keep
+setblock 15 80 76 minecraft:deepslate_bricks keep
+setblock 15 81 67 minecraft:deepslate_bricks keep
+setblock 15 81 68 minecraft:deepslate_bricks keep
+setblock 15 81 69 minecraft:deepslate_bricks keep
+setblock 15 81 70 minecraft:deepslate_bricks keep
+setblock 15 81 71 minecraft:deepslate_bricks keep
+setblock 15 81 72 minecraft:deepslate_bricks keep
+setblock 15 81 73 minecraft:deepslate_bricks keep
+setblock 15 81 74 minecraft:deepslate_bricks keep
+setblock 15 81 75 minecraft:deepslate_bricks keep
+setblock 15 81 76 minecraft:deepslate_bricks keep
+setblock 15 82 67 minecraft:deepslate_bricks keep
+setblock 15 82 68 minecraft:deepslate_bricks keep
+setblock 15 82 69 minecraft:deepslate_bricks keep
+setblock 15 82 70 minecraft:deepslate_bricks keep
+setblock 15 82 71 minecraft:deepslate_bricks keep
+setblock 15 82 72 minecraft:deepslate_bricks keep
+setblock 15 82 73 minecraft:deepslate_bricks keep
+setblock 15 82 74 minecraft:deepslate_bricks keep
+setblock 15 82 75 minecraft:deepslate_bricks keep
+setblock 15 82 76 minecraft:deepslate_bricks keep
+setblock 15 83 67 minecraft:deepslate_bricks keep
+setblock 15 83 68 minecraft:deepslate_bricks keep
+setblock 15 83 69 minecraft:deepslate_bricks keep
+setblock 15 83 70 minecraft:deepslate_bricks keep
+setblock 15 83 71 minecraft:deepslate_bricks keep
+setblock 15 83 72 minecraft:deepslate_bricks keep
+setblock 15 83 73 minecraft:deepslate_bricks keep
+setblock 15 83 74 minecraft:deepslate_bricks keep
+setblock 15 83 75 minecraft:deepslate_bricks keep
+setblock 15 83 76 minecraft:deepslate_bricks keep
+setblock 7 80 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 7 80 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 9 80 68 minecraft:barrel[facing=up] keep
+setblock 10 80 68 minecraft:crafting_table keep
+setblock 8 80 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 9 80 71 minecraft:dark_oak_planks keep
+setblock 10 80 71 minecraft:flower_pot keep
+setblock 9 83 73 minecraft:sea_lantern keep
+setblock 9 82 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-07"}','{"text":"RESIDENCIA"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 19 80 69 minecraft:cyan_bed[facing=north,part=foot] keep
+setblock 19 80 68 minecraft:cyan_bed[facing=north,part=head] keep
+setblock 21 80 68 minecraft:barrel[facing=up] keep
+setblock 22 80 68 minecraft:crafting_table keep
+setblock 20 80 71 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 21 80 71 minecraft:dark_oak_planks keep
+setblock 22 80 71 minecraft:flower_pot keep
+setblock 21 83 73 minecraft:sea_lantern keep
+setblock 21 82 78 minecraft:oak_hanging_sign[rotation=0,attached=false]{front_text:{messages:['{"text":"H01-08"}','{"text":"RESIDENCIA"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 7 65 81 minecraft:lectern keep
+setblock 8 65 81 minecraft:dark_oak_planks keep
+setblock 9 65 81 minecraft:barrel keep
+setblock 20 65 81 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 21 65 81 minecraft:dark_oak_planks keep
+setblock 22 65 81 minecraft:polished_blackstone_brick_stairs[facing=south] keep
+setblock 39 65 79 minecraft:polished_blackstone_brick_stairs[facing=east] keep
+setblock 40 65 79 minecraft:dark_oak_planks keep
+setblock 41 65 79 minecraft:polished_blackstone_brick_stairs[facing=west] keep
+setblock 55 65 79 minecraft:polished_blackstone_brick_stairs[facing=east] keep
+setblock 56 65 79 minecraft:dark_oak_planks keep
+setblock 57 65 79 minecraft:polished_blackstone_brick_stairs[facing=west] keep
+setblock 37 65 117 minecraft:cauldron keep
+setblock 38 65 117 minecraft:smithing_table keep
+setblock 39 65 117 minecraft:grindstone[face=floor,facing=north] keep
+setblock 58 65 109 minecraft:barrel keep
+setblock 58 66 109 minecraft:lantern keep
+setblock 68 65 112 minecraft:cauldron keep
+setblock 68 65 113 minecraft:crafting_table keep
+setblock 6 65 84 minecraft:polished_blackstone_bricks keep
+setblock 6 66 84 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"H01"}','{"text":"VIVIENDAS"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 37 65 84 minecraft:polished_blackstone_bricks keep
+setblock 37 66 84 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"M01"}','{"text":"MERCADO"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 37 65 107 minecraft:polished_blackstone_bricks keep
+setblock 37 66 107 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"W01"}','{"text":"TALLER"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 68 65 108 minecraft:polished_blackstone_bricks keep
+setblock 68 66 108 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"S01"}','{"text":"DESGUACE"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
