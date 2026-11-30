@@ -71,4 +71,18 @@ public final class CyberwareGameTests {
         h.assertTrue(!CyberwareRuntime.patch(player)&&player.getInventory().getItem(0).getCount()==1,"No payment for undamaged item");
         LogUtils.getLogger().info("CV_GT_PASS cyberware_catalog_repair variants={}",Cyberware.CATALOG.size());h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workerWardrobe(GameTestHelper h){
+        var npc=CalleViva.WORKER.get().create(h.getLevel());
+        h.assertTrue(npc!=null,"worker created");
+        for(var role:dev.calleviva.workshop.WorkerNpc.Role.values()){
+            npc.assign(role);
+            h.assertTrue(npc.outfit().equals(dev.calleviva.gear.DistrictGear.outfitForRole(role.name())),"Correct occupation outfit "+role);
+            h.assertTrue(npc.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(),"NPC appearance does not generate loot");
+        }
+        h.assertTrue(dev.calleviva.gear.DistrictGear.outfitForRole("VERA").equals("caretaker")&&dev.calleviva.gear.DistrictGear.outfitForRole("ADA").equals("mechanic"),"Future civil role mapping");
+        h.assertTrue(dev.calleviva.gear.DistrictGear.TRAUMA.get().getDefense()==4&&dev.calleviva.gear.DistrictGear.VENDOR.get().getDefense()==0,"Clinical vest and civilian fabric differ");
+        npc.discard();LogUtils.getLogger().info("CV_GT_PASS district_worker_wardrobe");h.succeed();
+    }
 }
