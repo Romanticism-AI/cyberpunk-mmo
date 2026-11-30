@@ -17,7 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=24600)
+    @GameTest(template="lab_flat",timeoutTicks=26000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -245,11 +245,63 @@ public final class DistrictMapGameTests {
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
                     for(var w:workers)w.discard();
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
-                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
                     LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=7 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
-                    h.succeed();
+                    verticalWalk(h);
                 }
         });
     }
 
+
+    /** Physical round trip on the existing first stair flight; no synthetic movement. */
+    private static void verticalWalk(GameTestHelper h){
+        var level=h.getLevel();
+        var foot=new BlockPos(26,65,67);
+        var landing=new BlockPos(26,70,73);
+        var npc=CalleViva.WORKER.get().create(level);
+        try{
+            h.assertTrue(npc!=null,"Vertical probe created");
+            h.assertTrue(DistrictMap.walkable(level,foot),"Stair foot walkable");
+            npc.assign(WorkerNpc.Role.ROOK);
+            npc.moveTo(26.5,65,67.5,0,0);
+            h.assertTrue(level.addFreshEntity(npc),"Vertical probe spawned");
+        }catch(RuntimeException e){
+            if(npc!=null)npc.discard();
+            for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+            throw e;
+        }
+        long start=level.getGameTime();
+        boolean[] returning={false},done={false};
+        long[] last={-1};
+        h.onEachTick(()->{
+            if(done[0]||last[0]==level.getGameTime())return;
+            last[0]=level.getGameTime();
+            try{
+                h.assertTrue(npc.isAlive(),"Vertical probe alive");
+                h.assertTrue(last[0]-start<1000,"Vertical round trip timeout at "+npc.position()+" returning="+returning[0]);
+                BlockPos target=returning[0]?foot:landing;
+                if(npc.position().distanceToSqr(Vec3.atBottomCenterOf(target))<.64){
+                    npc.getNavigation().stop();
+                    if(returning[0]){
+                        done[0]=true;
+                        LogUtils.getLogger().info("CV_GT_PASS district_vertical_walk landing=70 roundtrip=true ticks={}",last[0]-start);
+                        h.succeed();
+                        return;
+                    }
+                    returning[0]=true;
+                    target=foot;
+                }
+                if(npc.getNavigation().isDone()){
+                    var path=npc.getNavigation().createPath(target,0);
+                    h.assertTrue(path!=null&&path.canReach(),"Native vertical path to "+target+" from "+npc.position());
+                    npc.getNavigation().moveTo(path,1.0);
+                }
+            }catch(RuntimeException e){done[0]=true;throw e;}
+            finally{
+                if(done[0]){
+                    npc.discard();
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                }
+            }
+        });
+    }
 }
