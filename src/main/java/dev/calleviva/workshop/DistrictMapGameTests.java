@@ -21,7 +21,13 @@ public final class DistrictMapGameTests {
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
-        for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.getChunk(x,z);
+        // The native 'execute if loaded' predicate requires a fully loaded chunk, not merely a
+        // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->buildDistrict(h));
+    }
+    private static void buildDistrict(GameTestHelper h){
+        var level=h.getLevel();
         // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
         testPreflight(h,source);
@@ -129,9 +135,15 @@ public final class DistrictMapGameTests {
                 level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());
             }
             level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+            // Directly certify the fixture's input before exercising the actual command conditions.
+            for(int x=0;x<96;x++)for(int z=64;z<128;z++)for(int y=64;y<87;y++)
+                h.assertTrue(level.getBlockState(new BlockPos(x,y,z)).isAir(),"Preflight fixture contains block at "+x+","+y+","+z);
             for(String line:lines)if(line.endsWith("run return fail")){
                 String cmd=line.replace("run return fail","run setblock 0 90 64 minecraft:redstone_block");
+                var parse=level.getServer().getCommands().getDispatcher().parse(cmd,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid guard command: "+line);
                 level.getServer().getCommands().performPrefixedCommand(source,cmd);
+                h.assertTrue(level.getBlockState(marker).isAir(),"Empty volume rejected by guard: "+line);
             }
             h.assertTrue(level.getBlockState(marker).isAir(),"Preflight accepts empty volume");
             LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312");
