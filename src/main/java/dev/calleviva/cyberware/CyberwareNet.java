@@ -55,6 +55,7 @@ public final class CyberwareNet {
         return Map.copyOf(out);
     }
     public static void open(ServerPlayer p){send(p,true);}
+    public static void refresh(ServerPlayer p){send(p,false);}
     private static void send(ServerPlayer p,boolean open){
         var profile=CyberwareRuntime.profile(p);long now=p.serverLevel().getServer().overworld().getGameTime();
         PacketDistributor.sendToPlayer(p,new Snapshot(encode(profile.installed().values()),Math.max(0,profile.readyAt()-now),open));
