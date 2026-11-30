@@ -15,6 +15,8 @@ final class DistrictMap {
     private DistrictMap(){}
     static BlockPos at(int x,int z){return new BlockPos(x,65,z+64);}
     static final BlockPos TERMINAL=at(48,5);
+    static final BlockPos CLINIC=new BlockPos(40,65,84);
+    static final BlockPos CLINIC_OPERATOR=new BlockPos(40,65,83);
     record Marker(BlockPos pos,Block vanilla,Block replacement){}
     static List<Marker> markers(){return List.of(
         new Marker(at(74,50),Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
@@ -67,6 +69,8 @@ final class DistrictMap {
             changed.add(m);
         }
         ledger.bindMap();
+        // New maps contain C01; older maps can still use the administrative bind command.
+        if(level.getBlockState(CLINIC).is(Blocks.SMITHING_TABLE)&&walkable(level,CLINIC_OPERATOR))ledger.setClinicStation(CLINIC);
         s.sendSuccess(()->Component.literal("Distrito 01 vinculado: nueve habitantes. El mapa se conserva; solo se sustituyeron seis marcadores."),false);
         return 1;
     }

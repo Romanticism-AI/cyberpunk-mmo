@@ -458,4 +458,108 @@ public final class WorkshopGameTests {
         h.assertTrue(!loaded.completeDelivery(id,p,"workshop")&&loaded.credits(p)==53,"Cannot replay settlement after restart");
         LogUtils.getLogger().info("CV_GT_PASS district_unified_ledger");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSharedRecoveryLease(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,2,3));
+        var node=WorkshopContent.SCRAP_NODE.get();level.setBlockAndUpdate(pos,node.defaultBlockState());
+        var a=UUID.randomUUID();var b=UUID.randomUUID();long now=level.getGameTime();
+        try{
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC holds shared node");
+            h.assertTrue(!RecoveryWork.reserveNpc(b,level,pos,now)&&!RecoveryWork.reserve(b,level,pos,node,now,40),"No competing NPC or player");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.BUSY,"Reservation prevents early extraction");
+            RecoveryWork.releaseNpc(b,level,pos);
+            h.assertTrue(RecoveryWork.npcOwns(a,level,pos,now),"Wrong owner cannot release");
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now+20)&&RecoveryWork.npcOwns(a,level,pos,now+59),"Renewal preserves ownership");
+            h.assertTrue(!RecoveryWork.npcOwns(a,level,pos,now+60),"Abandoned lease expires");
+            h.assertTrue(RecoveryWork.reserve(b,level,pos,node,now,40)&&!RecoveryWork.reserveNpc(a,level,pos,now),"Player gets same exclusive lock");
+            RecoveryWork.release(b);
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC reacquires");
+            RecoveryWork.releaseNpc(a,level,pos);
+            var bag=new SimpleContainer(1);
+            h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.EXTRACTED&&bag.getItem(0).getCount()==2,"One real lot");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.DEPLETED,"No duplicate");
+            LogUtils.getLogger().info("CV_GT_PASS district_shared_recovery_lease");h.succeed();
+        }finally{RecoveryWork.release(b);RecoveryWork.releaseNpc(a,level,pos);RecoveryWork.releaseNpc(b,level,pos);}
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryStations(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var g=WorkerCycle.Layout.district();
+        var n=CalleViva.WORKER.get().create(h.getLevel());h.assertTrue(n!=null,"Attendant");
+        try{
+            n.assign(WorkerNpc.Role.NELA);var pos=g.merchant();n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+            var near=net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"Closed service");
+            for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+            h.assertTrue(DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"At actual merchant");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near.add(10,0,0)),"No remote pickup");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.DELIVER,g,n,near),"No settlement at origin");
+            var p=UUID.randomUUID();var id=UUID.randomUUID();
+            h.assertTrue(l.reserveDelivery(id,p,2)&&!l.reserveDelivery(UUID.randomUUID(),p,1),"Only one active delivery");
+            h.assertTrue(l.activeDelivery(p).id().equals(id)&&l.pickUpDelivery(id,p,"merchant"),"Actual cargo");
+            h.assertTrue(l.returnDelivery(id,p,"merchant",2)&&l.activeDelivery(p)==null,"Return clears active cargo");
+            n.frightened(l.activeTicks());h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"No service during danger");
+            LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_stations");h.succeed();
+        }finally{n.discard();}
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEnvironmentalProtection(GameTestHelper h){
+        var inside=new BlockPos(0,64,64);var outside=new BlockPos(-1,64,64);
+        var upper=new BlockPos(95,87,127);var above=new BlockPos(95,88,127);
+        var mixed=new java.util.ArrayList<>(java.util.List.of(outside,inside,upper,above));
+        DistrictProtection.filterExplosion(false,mixed);h.assertTrue(mixed.size()==4,"Unbound world unchanged");
+        DistrictProtection.filterExplosion(true,mixed);h.assertTrue(mixed.equals(java.util.List.of(outside,above)),"Explosion retains only outside positions");
+        h.assertTrue(DistrictProtection.anyRestricted(true,java.util.List.of(outside,inside),false),"Multi-place crossing boundary denied");
+        h.assertTrue(!DistrictProtection.anyRestricted(true,java.util.List.of(outside,inside),true),"Creative administrator exemption for placement");
+        h.assertTrue(DistrictProtection.pistonTouches(true,new BlockPos(-3,64,64),new BlockPos(-2,64,64),java.util.List.of(outside),java.util.List.of(),net.minecraft.core.Direction.EAST),"Push from outside into district denied");
+        h.assertTrue(DistrictProtection.pistonTouches(true,new BlockPos(-3,64,64),new BlockPos(-2,64,64),java.util.List.of(inside),java.util.List.of(),net.minecraft.core.Direction.WEST),"Pull across boundary denied");
+        h.assertTrue(DistrictProtection.pistonTouches(true,outside,outside,java.util.List.of(),java.util.List.of(inside),net.minecraft.core.Direction.EAST),"Piston destruction denied");
+        h.assertTrue(!DistrictProtection.pistonTouches(true,new BlockPos(-4,64,64),new BlockPos(-3,64,64),java.util.List.of(new BlockPos(-2,64,64)),java.util.List.of(),net.minecraft.core.Direction.EAST),"Unrelated mechanisms permitted");
+        h.assertTrue(!DistrictProtection.restricted(true,above,false)&&DistrictProtection.restricted(true,upper,false),"Vertical boundary exact");
+        LogUtils.getLogger().info("CV_GT_PASS district_environmental_protection");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryExpiryAndDemand(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();var second=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.deliveryOffer()==4,"Real workshop demand");
+        h.assertTrue(l.reserveDelivery(id,a,4)&&l.deliveryOffer()==0,"Reserved lot consumes target capacity and budget");
+        h.assertTrue(l.reservedDeliveryUnits()==4&&l.reservedDeliveryBudget()==32,"Reserved capacity and credits");
+        h.assertTrue(!l.reserveDelivery(second,b,5),"Competing request cannot overbook capacity");
+        h.assertTrue(l.reserveDelivery(second,b,2)&&l.pickUpDelivery(second,b,"merchant"),"Second nonoverlapping lot");
+        long remaining=l.deliveryRemaining(id);
+        for(int i=0;i<100;i++)l.advance(false,false);
+        h.assertTrue(l.deliveryRemaining(id)==remaining,"Inactive clock does not expire a lot");
+        for(int i=0;i<100;i++)l.advance(true,false);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryRemaining(id)==remaining-100,"Reload preserves deadline");
+        for(int i=0;i<remaining-100;i++)l.advance(true,false);
+        h.assertTrue(l.activeDelivery(a)==null&&l.deliveryReservation(id).state()==DeliveryLot.State.CANCELLED,"Uncollected lot expires once");
+        h.assertTrue(l.activeDelivery(b)!=null&&l.transitMerchantScrap()==2&&l.reservedDeliveryBudget()==16,"Picked-up cargo never expires");
+        h.assertTrue(!l.pickUpDelivery(id,a,"merchant")&&!l.cancelDeliveryReservation(id,a),"Expired id cannot replay");
+        h.assertTrue(l.returnDelivery(second,b,"merchant",2)&&l.reservedDeliveryBudget()==0,"Return releases money and capacity");
+        h.assertTrue(l.credits(a)==0&&l.credits(b)==0,"No payment on expiry or return");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_expiry_demand");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtProfessionalProgress(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        var skill=WorkshopLedger.Profession.RECOVERY;var logistics=WorkshopLedger.Profession.LOGISTICS;
+        l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==0,"No progression outside bound map");
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        for(int i=0;i<20;i++)l.awardProfession(a,skill,5);
+        h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,skill).level()==2&&l.profession(a,skill).recoveryDuration(40)==39,"Practice, daily cap, bounded speed");
+        h.assertTrue(l.profession(b,skill).xp()==0&&l.profession(a,logistics).xp()==0,"Player and skill isolation");
+        var id=UUID.randomUUID();h.assertTrue(l.reserveDelivery(id,a,4)&&l.pickUpDelivery(id,a,"merchant")&&l.completeDelivery(id,a,"workshop"),"Real delivery");
+        h.assertTrue(l.profession(a,logistics).xp()==16&&!l.completeDelivery(id,a,"workshop")&&l.profession(a,logistics).xp()==16,"Only successful settlement earns XP");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        l.awardProfession(a,skill,5);h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,logistics).xp()==16,"Persist XP and daily cap");
+        for(int i=0;i<WorkshopLedger.DAY-WorkshopLedger.PHASE;i++)l.advance(true,false);
+        l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==110&&l.profession(a,skill).level()==3,"New active day unlocks practice");
+        h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==38,"No bypass hard floor");
+        LogUtils.getLogger().info("CV_GT_PASS district_professional_progress");h.succeed();
+    }
 }

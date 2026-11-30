@@ -88,6 +88,7 @@ final class WorkerCycle {
             for(var entry:new java.util.ArrayList<>(byRole.entrySet())){
                 WorkerNpc w=entry.getValue();
                 if(w.panicked(l.activeTicks())){
+                    w.readyAtRecovery(null,false);w.readyAtBench(false);
                     BlockPos refuge=DistrictFactions.civilRefuge(w);
                     if(go(w,refuge,"Buscar refugio"))w.activity("Esperar seguridad");
                     byRole.remove(entry.getKey());

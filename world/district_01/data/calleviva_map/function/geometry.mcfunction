@@ -1487,3 +1487,34 @@ setblock 37 65 107 minecraft:polished_blackstone_bricks keep
 setblock 37 66 107 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"W01"}','{"text":"TALLER"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
 setblock 68 65 108 minecraft:polished_blackstone_bricks keep
 setblock 68 66 108 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"S01"}','{"text":"DESGUACE"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+# H1: two clinical service bays inside neutral market; open entrances, preserve street and original stations.
+fill 38 65 81 39 67 81 minecraft:polished_deepslate keep
+fill 42 65 81 44 67 81 minecraft:polished_deepslate keep
+fill 38 65 82 38 67 85 minecraft:polished_deepslate keep
+fill 44 65 82 44 67 85 minecraft:polished_deepslate keep
+fill 39 65 85 43 65 85 minecraft:polished_deepslate keep
+fill 39 66 85 43 66 85 minecraft:cyan_stained_glass keep
+fill 39 67 85 43 67 85 minecraft:polished_deepslate keep
+fill 40 67 81 41 67 81 minecraft:cyan_stained_glass keep
+setblock 39 68 81 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"MATASANOS"}','{"text":"CIRUGIA"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+fill 52 65 81 53 67 81 minecraft:white_concrete keep
+fill 56 65 81 58 67 81 minecraft:white_concrete keep
+fill 52 65 82 52 67 85 minecraft:white_concrete keep
+fill 58 65 82 58 67 85 minecraft:white_concrete keep
+fill 53 65 85 57 65 85 minecraft:white_concrete keep
+fill 53 66 85 57 66 85 minecraft:red_stained_glass keep
+fill 53 67 85 57 67 85 minecraft:white_concrete keep
+fill 54 67 81 55 67 81 minecraft:red_stained_glass keep
+setblock 53 68 81 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"TRAUMA TEAM"}','{"text":"TRIAJE"}','{"text":""}','{"text":""}'],has_glowing_text:1b}} keep
+setblock 39 65 83 minecraft:barrel[facing=up] keep
+setblock 40 65 84 minecraft:smithing_table keep
+setblock 39 65 84 minecraft:grindstone[face=floor,facing=north] keep
+setblock 43 65 84 minecraft:cauldron keep
+setblock 42 65 84 minecraft:polished_deepslate keep
+setblock 42 66 84 minecraft:lantern keep
+setblock 53 65 83 minecraft:barrel[facing=up] keep
+setblock 53 65 84 minecraft:lectern keep
+setblock 57 65 83 minecraft:white_bed[facing=south,part=foot] keep
+setblock 57 65 84 minecraft:white_bed[facing=south,part=head] keep
+setblock 56 65 84 minecraft:red_concrete keep
+setblock 56 66 84 minecraft:lantern keep
