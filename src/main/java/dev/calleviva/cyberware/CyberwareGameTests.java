@@ -31,6 +31,10 @@ public final class CyberwareGameTests {
         h.assertTrue(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED)-modified)<1e-6,"No stacking on repeated reconciliation");
         CyberwareRuntime.apply(player,p.remove(Cyberware.Slot.LEG_RIGHT).profile());
         h.assertTrue(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED)-baseline)<1e-6,"Removal restores baseline");
+        h.assertTrue(CyberwareNet.decode(CyberwareNet.encode(p.installed().values())).equals(p.installed()),"Wire profile round trip");
+        h.assertTrue(CyberwareNet.decode(CyberwareNet.encode(p.appearance().values())).equals(p.appearance()),"Public appearance contains only visible pieces");
+        h.assertTrue(Cyberware.Profile.empty().install("arm_r1").profile().recoveryTicks()<40,"Recovery bonus is not vanilla mining");
+        h.assertTrue(Cyberware.Profile.empty().install("eye_scrap").profile().activate("eye_l1",0).result()==Cyberware.Result.NO_ABILITY,"Cannot activate uninstalled variant");
         LogUtils.getLogger().info("CV_GT_PASS cyberware_persistence_attributes");
         h.succeed();
     }

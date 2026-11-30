@@ -33,5 +33,8 @@
   "entity.calleviva.worker": "District worker",
   "workshop.calleviva.market.closed": "Stall closed or merchant absent.",
   "workshop.calleviva.buy": "Buy %s — %s credits",
-  "workshop.calleviva.fixer.visit": "Visit Mara at the market office to accept a new contract."
+  "workshop.calleviva.fixer.visit": "Visit Mara at the market office to accept a new contract.",
+  "workshop.calleviva.node.busy": "Node reserved by another worker.",
+  "key.calleviva.cyberware": "Cyberware",
+  "key.categories.calleviva": "Calle Viva"
 }

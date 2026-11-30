@@ -24,12 +24,13 @@ final class RecoveryNodeBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(DEPLETED,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(DEPLETED);}
-    enum Result { EXTRACTED, DEPLETED, FULL, INVALID }
+    enum Result { EXTRACTED, DEPLETED, FULL, INVALID, BUSY }
     int cooldown(){return electronic?3600:1800;}
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots){
         BlockState state=level.getBlockState(pos);
         if(!state.is(this))return Result.INVALID;
         if(state.getValue(DEPLETED))return Result.DEPLETED;
+        if(RecoveryWork.reserved(level,pos))return Result.BUSY;
         var plan=InventoryOps.planAdd(inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2);
         if(plan==null)return Result.FULL;
         if(!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
@@ -42,8 +43,7 @@ final class RecoveryNodeBlock extends Block {
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isSpectator()||p.isCreative())return InteractionResult.PASS;
-        Result result=extract((ServerLevel)level,pos,p.getInventory(),36);
-        p.displayClientMessage(Component.translatable("workshop.calleviva.node."+result.name().toLowerCase(java.util.Locale.ROOT)),true);
+        RecoveryWork.begin(p,pos,this);
         return InteractionResult.CONSUME;
     }
 }

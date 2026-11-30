@@ -290,4 +290,20 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_combined_cargo");h.succeed();
     }
 
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtRecoveryReservation(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,2,3));var node=WorkshopContent.SCRAP_NODE.get();
+        level.setBlockAndUpdate(pos,node.defaultBlockState());
+        var a=java.util.UUID.randomUUID();var b=java.util.UUID.randomUUID();var bag=new SimpleContainer(1);
+        h.assertTrue(RecoveryWork.reserve(a,level,pos,node,0,40),"One player reserves node");
+        h.assertTrue(!RecoveryWork.reserve(b,level,pos,node,0,40),"Second player cannot reserve same node");
+        h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.BUSY&&bag.isEmpty(),"NPC cannot take reserved lot");
+        RecoveryWork.release(a);
+        h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.EXTRACTED&&bag.getItem(0).getCount()==2,"One physical lot after release");
+        h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.DEPLETED,"No duplicated lot");
+        h.assertTrue(DistrictProtection.restricted(true,new BlockPos(48,65,96),false),"Mapped public environment protected");
+        h.assertTrue(!DistrictProtection.restricted(false,new BlockPos(48,65,96),false)&&!DistrictProtection.restricted(true,new BlockPos(48,65,96),true)&&!DistrictProtection.restricted(true,new BlockPos(96,65,96),false),"Unbound, admin and outside not blocked");
+        LogUtils.getLogger().info("CV_GT_PASS district_recovery_reservation");h.succeed();
+    }
 }

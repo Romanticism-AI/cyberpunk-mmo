@@ -27,6 +27,17 @@ public final class CyberwareTest {
         try{p.installed().clear();throw new AssertionError("mutable");}catch(UnsupportedOperationException ok){checks++;}
         try{new Cyberware.Profile(Map.of(Cyberware.Slot.EYES,"arm_r1"),0,0);throw new AssertionError("wrong slot");}catch(IllegalArgumentException ok){checks++;}
         try{new Cyberware.Profile(Map.of(Cyberware.Slot.EYES,"eye_l1",Cyberware.Slot.ARM_RIGHT,"arm_r1",Cyberware.Slot.LEG_RIGHT,"leg_r1"),0,0);throw new AssertionError("over capacity");}catch(IllegalArgumentException ok){checks++;}
+        check(Cyberware.CATALOG.stream().map(Cyberware.Part::maker).distinct().count()==5,"five manufacturers");
+        check(Cyberware.CATALOG.stream().map(Cyberware.Part::id).distinct().count()==Cyberware.CATALOG.size(),"unique identifiers");
+        check(Cyberware.Profile.empty().recoveryTicks()==40&&p.recoveryTicks()==34,"timed recovery");
+        var scan=Cyberware.Profile.empty().install("eye_scrap").profile();
+        check(scan.activate("eye_l1",0).result()==Cyberware.Result.NO_ABILITY,"different optics");
+        check(scan.activate("eye_scrap",0).profile().readyAt()==400,"scanner cooldown");
+        var brace=Cyberware.Profile.empty().install("skeleton_mil").profile();
+        check(brace.stat(Cyberware.Stat.MOVE_SPEED)==-.05&&brace.stat(Cyberware.Stat.ARMOR)==1,"tradeoff");
+        var rush=Cyberware.Profile.empty().install("circulatory_chem").profile();
+        check(rush.install("circulatory_trauma").result()==Cyberware.Result.OCCUPIED,"circulatory exclusion");
+        check(rush.activate("circulatory_chem",100).profile().readyAt()==1000,"chemical cooldown");
         System.out.println("CV_CORE_PASS cyberware checks="+checks);
     }
 }

@@ -25,7 +25,9 @@ public final class CyberwareRuntime {
         event.getDispatcher().register(Commands.literal("callecyberware")
             .then(Commands.literal("status").executes(c->status(c.getSource())))
             .then(Commands.literal("catalog").executes(c->catalog(c.getSource())))
-            .then(Commands.literal("activate").executes(c->activate(c.getSource())))
+            .then(Commands.literal("open").executes(c->{CyberwareNet.open(c.getSource().getPlayerOrException());return 1;}))
+            .then(Commands.literal("activate").executes(c->activate(c.getSource(),null))
+                .then(Commands.argument("part",StringArgumentType.word()).executes(c->activate(c.getSource(),StringArgumentType.getString(c,"part")))))
             .then(Commands.literal("test_install").requires(s->s.hasPermission(2))
                 .then(Commands.argument("part",StringArgumentType.word()).suggests((c,b)->{Cyberware.CATALOG.forEach(p->b.suggest(p.id()));return b.buildFuture();})
                     .executes(c->change(c.getSource(),StringArgumentType.getString(c,"part"),true))))
@@ -34,7 +36,7 @@ public final class CyberwareRuntime {
                     .executes(c->change(c.getSource(),StringArgumentType.getString(c,"slot"),false)))));
     }
     private static int catalog(CommandSourceStack s){
-        for(var part:Cyberware.CATALOG)s.sendSuccess(()->Component.literal(part.id()+" · "+part.label()+" | "+part.slot()+" | capacidad "+part.capacity()+" | precio provisional "+part.price()),false);
+        for(var part:Cyberware.CATALOG)s.sendSuccess(()->Component.literal(part.id()+" · "+part.label()+" / "+part.maker().label+" | "+part.slot()+" | capacidad "+part.capacity()+" | precio provisional "+part.price()),false);
         return 1;
     }
     private static int status(CommandSourceStack s)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
@@ -49,21 +51,42 @@ public final class CyberwareRuntime {
         try{change=install?old.install(value):old.remove(Cyberware.Slot.valueOf(value));}
         catch(IllegalArgumentException ex){return fail(s,"Unknown slot");}
         if(change.result()!=Cyberware.Result.OK)return fail(s,change.result().name());
-        store.put(p.getUUID(),change.profile());apply(p,change.profile());return status(s);
+        store.put(p.getUUID(),change.profile());apply(p,change.profile());CyberwareNet.publishAppearance(p);return status(s);
     }
-    private static int activate(CommandSourceStack s)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
-        var p=s.getPlayerOrException();if(!p.isAlive()||p.isSpectator())return fail(s,"Invalid player");
-        var store=CyberwareStore.get(p.serverLevel());long now=p.serverLevel().getServer().overworld().getGameTime();
-        var change=store.profile(p.getUUID()).activate(now);
-        if(change.result()!=Cyberware.Result.OK)return fail(s,change.result().name());
-        if(!p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,200,0,false,false)))return fail(s,"Optical effect already active or rejected");
+    public static Cyberware.Profile profile(ServerPlayer p){return CyberwareStore.get(p.serverLevel()).profile(p.getUUID());}
+    private static int activate(CommandSourceStack s,String id)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+        return activatePart(s.getPlayerOrException(),id)?1:0;
+    }
+    static boolean activatePart(ServerPlayer p,String id){
+        if(!p.isAlive()||p.isSpectator())return false;
+        var store=CyberwareStore.get(p.serverLevel());var profile=store.profile(p.getUUID());
+        long now=p.serverLevel().getServer().overworld().getGameTime();
+        String chosen=id;
+        if(chosen==null)chosen=profile.installed().values().stream().sorted().filter(k->Cyberware.find(k).orElseThrow().ability()!=Cyberware.Ability.NONE).findFirst().orElse("");
+        var change=profile.activate(chosen,now);
+        if(change.result()!=Cyberware.Result.OK){p.displayClientMessage(Component.literal("Cyberware: "+change.result()),true);return false;}
+        var part=Cyberware.find(chosen).orElseThrow();
+        int duration=part.pulse().duration();
+        boolean success=switch(part.ability()){
+            case LOW_LIGHT -> p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,duration,0,false,false));
+            case RUSH -> p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,duration,1,false,true));
+            case BRACE -> p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,duration,0,false,true));
+            case STABILIZE -> p.getHealth()<p.getMaxHealth()/2&&p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.REGENERATION,duration,0,false,true));
+            case SALVAGE_SCAN -> {dev.calleviva.workshop.RecoveryWork.scan(p);yield true;}
+            case NONE -> false;
+        };
+        if(!success){p.displayClientMessage(Component.literal("Condiciones de activación no satisfechas."),true);return false;}
+        if(part.pulse().exhaustion()>0)p.causeFoodExhaustion(part.pulse().exhaustion());
         store.put(p.getUUID(),change.profile());
-        s.sendSuccess(()->Component.literal("Óptica: 10 s de baja luz; recarga 30 s."),false);return 1;
+        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,p.getX(),p.getY()+1,p.getZ(),8,.25,.35,.25,.03);
+        p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+part.pulse().cooldown()/20+" s"),true);
+        return true;
     }
     private static int fail(CommandSourceStack s,String msg){s.sendFailure(Component.literal(msg));return 0;}
     /** Transient stable IDs: no stacking on reconnect or respawn; no global time changes. */
     static void apply(LivingEntity entity,Cyberware.Profile profile){
-        modifier(entity,Attributes.BLOCK_BREAK_SPEED,"work_speed",profile.stat(Cyberware.Stat.WORK_SPEED),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        // Remove legacy mining modifier; extraction speed is now a domain stat.
+        modifier(entity,Attributes.BLOCK_BREAK_SPEED,"work_speed",0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.MOVEMENT_SPEED,"move_speed",profile.stat(Cyberware.Stat.MOVE_SPEED),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.ARMOR,"armor",profile.stat(Cyberware.Stat.ARMOR),AttributeModifier.Operation.ADD_VALUE);
     }
