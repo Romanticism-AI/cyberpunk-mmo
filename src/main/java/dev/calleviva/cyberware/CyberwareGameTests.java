@@ -51,4 +51,24 @@ public final class CyberwareGameTests {
         h.assertTrue(!dev.calleviva.gear.DistrictGear.openForearm(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE)),"Unknown armor not assumed open");
         LogUtils.getLogger().info("CV_GT_PASS district_gear_separate_slots");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void cyberwareCatalogAndRepair(GameTestHelper h){
+        for(var slot:Cyberware.Slot.values())h.assertTrue(Cyberware.CATALOG.stream().filter(p->p.slot()==slot).count()>=3,"Three variants: "+slot);
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        double fall=player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        var leg=Cyberware.Profile.empty().install("leg_r2").profile();
+        CyberwareRuntime.apply(player,leg);
+        h.assertTrue(Math.abs(player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE)-fall-2)<1e-6,"Custom fall allowance");
+        CyberwareRuntime.apply(player,Cyberware.Profile.empty());
+        h.assertTrue(Math.abs(player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE)-fall)<1e-6,"Removed modifier");
+        var vest=new net.minecraft.world.item.ItemStack(dev.calleviva.gear.DistrictGear.SCRAPPER_VEST.get());
+        vest.setDamageValue(50);player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,vest);
+        h.assertTrue(!CyberwareRuntime.patch(player)&&vest.getDamageValue()==50,"No free repair");
+        player.getInventory().setItem(0,new net.minecraft.world.item.ItemStack(dev.calleviva.workshop.WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(CyberwareRuntime.patch(player)&&vest.getDamageValue()<50&&player.getInventory().getItem(0).getCount()==1,"Repair consumes exactly one real kit");
+        vest.setDamageValue(0);
+        h.assertTrue(!CyberwareRuntime.patch(player)&&player.getInventory().getItem(0).getCount()==1,"No payment for undamaged item");
+        LogUtils.getLogger().info("CV_GT_PASS cyberware_catalog_repair variants={}",Cyberware.CATALOG.size());h.succeed();
+    }
 }

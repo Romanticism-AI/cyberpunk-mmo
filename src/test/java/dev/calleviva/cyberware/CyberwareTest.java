@@ -38,6 +38,16 @@ public final class CyberwareTest {
         var rush=Cyberware.Profile.empty().install("circulatory_chem").profile();
         check(rush.install("circulatory_trauma").result()==Cyberware.Result.OCCUPIED,"circulatory exclusion");
         check(rush.activate("circulatory_chem",100).profile().readyAt()==1000,"chemical cooldown");
+        for(var slot:Cyberware.Slot.values())check(Cyberware.CATALOG.stream().filter(v->v.slot()==slot).count()>=3,"variants "+slot);
+        for(var part:Cyberware.CATALOG){
+            var install=Cyberware.Profile.empty().install(part.id());
+            check(install.result()==Cyberware.Result.OK&&install.profile().used()==part.capacity(),"install "+part.id());
+            check(install.profile().remove(part.slot()).profile().installed().isEmpty(),"remove "+part.id());
+            if(part.ability()!=Cyberware.Ability.NONE)check(install.profile().activate(part.id(),0).result()==Cyberware.Result.OK,"activate "+part.id());
+        }
+        var focus=Cyberware.Profile.empty().install("cortex_mil").profile().install("eye_scrap").profile();
+        check(focus.scanRange()==19&&focus.activate("eye_scrap",0).profile().readyAt()==320,"cortex synergy");
+        check(focus.install("leg_r1").result()==Cyberware.Result.CAPACITY,"capacity still enforced");
         System.out.println("CV_CORE_PASS cyberware checks="+checks);
     }
 }

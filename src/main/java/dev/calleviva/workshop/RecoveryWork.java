@@ -64,10 +64,23 @@ public final class RecoveryWork {
         }
     }
     public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();}
-    public static void scan(ServerPlayer p){
+    /** Only shorten an existing reservation; never extract directly or extend ownership. */
+    static int acceleratedDuration(int duration,long elapsed){
+        return (int)Math.max(Math.max(20,elapsed+1),duration-10);
+    }
+    public static boolean accelerate(ServerPlayer p){
+        var id=p.getUUID();var job=jobs.get(id);
+        if(job==null||p.serverLevel()!=job.node().level()||!visible(p,job.node().pos(),4.5))return false;
+        long elapsed=p.serverLevel().getGameTime()-job.start();
+        if(elapsed<0||elapsed>=job.duration())return false;
+        int next=acceleratedDuration(job.duration(),elapsed);
+        if(next>=job.duration())return false;
+        jobs.put(id,new Job(job.node(),job.block(),job.start(),next));return true;
+    }
+    public static void scan(ServerPlayer p,double range){
         int seen=0;var level=p.serverLevel();
         for(var m:DistrictMap.markers()){
-            var pos=m.pos();if(!visible(p,pos,16))continue;var s=level.getBlockState(pos);
+            var pos=m.pos();if(!visible(p,pos,range))continue;var s=level.getBlockState(pos);
             if(s.getBlock() instanceof RecoveryNodeBlock){
                 seen++;p.sendSystemMessage(Component.literal("SABUESO · "+(s.is(WorkshopContent.SCRAP_NODE.get())?"Chatarra":"Electrónica")+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
             }
