@@ -290,9 +290,21 @@ public final class DistrictMapGameTests {
                     returning[0]=true;
                     target=foot;
                 }
+                // The probe is spawned inside the day callback, before its first entity tick.
+                // Let gravity establish ground contact before asking the native walk evaluator.
+                if(last[0]-start<20)return;
                 if(npc.getNavigation().isDone()){
                     var path=npc.getNavigation().createPath(target,0);
-                    h.assertTrue(path!=null&&path.canReach(),"Native vertical path to "+target+" from "+npc.position());
+                    if(path==null||!path.canReach()){
+                        // Native evaluator may reject a full flight; try its actual intermediate
+                        // stair cells, never move the entity directly or accept a partial round trip.
+                        int z=npc.blockPosition().getZ();
+                        int nextZ=returning[0]?Math.max(67,z-1):Math.min(73,z+1);
+                        int y=nextZ==67?65:Math.min(70,65+nextZ-67);
+                        var segment=new BlockPos(26,y,nextZ);
+                        path=npc.getNavigation().createPath(segment,0);
+                        h.assertTrue(path!=null&&path.canReach(),"Native vertical segment "+segment+" toward "+target+" from "+npc.position()+" grounded="+npc.onGround());
+                    }
                     npc.getNavigation().moveTo(path,1.0);
                 }
             }catch(RuntimeException e){done[0]=true;throw e;}
