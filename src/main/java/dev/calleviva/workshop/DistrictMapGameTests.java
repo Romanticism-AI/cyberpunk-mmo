@@ -78,6 +78,20 @@ public final class DistrictMapGameTests {
         for(var p:java.util.List.of(new BlockPos(6,66,84),new BlockPos(37,66,84),new BlockPos(37,66,107),new BlockPos(68,66,108)))
             h.assertTrue(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Native wayfinding sign");
         LogUtils.getLogger().info("CV_GT_PASS district_habitable_interiors units=6 stairs=3 signs=4");
+        // New neutral service bays are placed by the actual source map, not an isolated mock.
+        var surgery=new BlockPos(40,65,84);
+        h.assertTrue(level.getBlockState(surgery).is(Blocks.SMITHING_TABLE),"Matasanos surgery station");
+        for(var storage:java.util.List.of(new BlockPos(39,65,83),new BlockPos(53,65,83)))
+            h.assertTrue(level.getBlockEntity(storage) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Clinical stock container");
+        for(var sign:java.util.List.of(new BlockPos(39,68,81),new BlockPos(53,68,81)))
+            h.assertTrue(level.getBlockEntity(sign) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Service identification");
+        h.assertTrue(level.getBlockState(new BlockPos(57,65,83)).is(Blocks.WHITE_BED)&&level.getBlockState(new BlockPos(57,65,84)).is(Blocks.WHITE_BED),"Trauma triage bed");
+        var clinical=java.util.List.of(new BlockPos(40,65,81),new BlockPos(41,65,83),new BlockPos(40,65,83),new BlockPos(54,65,81),new BlockPos(55,65,82),new BlockPos(54,65,83),new BlockPos(54,65,84));
+        for(var p:clinical){h.assertTrue(visited.contains(p)&&DistrictMap.walkable(level,p),"Connected open clinical station "+p);}
+        checkRoute(h,DistrictMap.at(48,32),new BlockPos(40,65,83),"Matasanos from street");
+        checkRoute(h,new BlockPos(40,65,83),new BlockPos(54,65,83),"Between medical services");
+        LogUtils.getLogger().info("CV_GT_PASS district_clinical_sites sites=2 connected={}",clinical.size());
+
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
