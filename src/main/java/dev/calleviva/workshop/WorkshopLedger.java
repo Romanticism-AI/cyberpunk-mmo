@@ -19,6 +19,21 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
+    enum Profession { RECOVERY, LOGISTICS }
+    private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
+    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return skill==Profession.RECOVERY?recoveryProgress:logisticsProgress;}
+    ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
+    void awardProfession(UUID id,Profession skill,int amount){
+        if(!mapBound)return;
+        var old=profession(id,skill);var next=old.earn(amount,activeTicks/DAY);
+        if(!next.equals(old)){progressMap(skill).put(id,next);setDirty();}
+    }
+    private static CompoundTag saveProgress(Map<UUID,ProfessionalProgress> source){
+        var tag=new CompoundTag();source.forEach((id,p)->{var row=new CompoundTag();row.putInt("XP",p.xp());row.putInt("Today",p.earnedToday());row.putLong("Day",p.day());tag.put(id.toString(),row);});return tag;
+    }
+    private void loadProgress(CompoundTag tag,Profession skill){
+        for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(row.getInt("XP"),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
+    }
     // One prepaid occupancy per UUID. No automatic eviction or transfer of private contents.
     static final int RENT=45;
     private final Map<Integer,UUID> occupants=new HashMap<>();
@@ -226,7 +241,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);deliveryReservations.put(id,next);setDirty();return true;
+        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -305,7 +320,7 @@ final class WorkshopLedger extends SavedData {
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -382,6 +397,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
+        tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
@@ -456,6 +472,8 @@ final class WorkshopLedger extends SavedData {
         ledger.clinicFunds=tag.getInt("ClinicFunds");
         if(ledger.clinicFunds<0)throw new IllegalStateException("Negative clinic funds");
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
+        ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
+        ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         return ledger;
     }
 }

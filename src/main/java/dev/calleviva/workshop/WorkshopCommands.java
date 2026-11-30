@@ -20,6 +20,7 @@ public final class WorkshopCommands {
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
                 .then(Commands.literal("factions").requires(s->s.hasPermission(2)).then(Commands.literal("enable").executes(c->DistrictFactions.enable(c.getSource()))).then(Commands.literal("status").executes(c->DistrictFactions.status(c.getSource()))))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
+                .then(Commands.literal("skills").executes(c->skills(c.getSource())))
                 .then(Commands.literal("transport")
                     .executes(c->DeliveryService.status(c.getSource().getPlayerOrException()))
                     .then(Commands.literal("accept").then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,4))
@@ -33,6 +34,16 @@ public final class WorkshopCommands {
                     .executes(c->HousingService.rent(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"unit")))))
                 .then(Commands.literal("buy").then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.word())
                     .executes(c->MarketTerminalBlock.buyMaterial(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))));
+    }
+    private static int skills(CommandSourceStack s){
+        var p=s.getPlayer();if(p==null)return fail(s,"Player required");
+        var ledger=WorkshopLedger.get(s.getServer().overworld());
+        for(var skill:WorkshopLedger.Profession.values()){
+            var progress=ledger.profession(p.getUUID(),skill);
+            String name=skill==WorkshopLedger.Profession.RECOVERY?"Recuperación":"Logística";
+            p.sendSystemMessage(Component.literal(name+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria disponible "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
+        }
+        return 1;
     }
     private static int status(CommandSourceStack s){
         var player=s.getPlayer();

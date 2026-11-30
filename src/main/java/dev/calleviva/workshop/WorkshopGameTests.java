@@ -543,4 +543,23 @@ public final class WorkshopGameTests {
         h.assertTrue(l.credits(a)==0&&l.credits(b)==0,"No payment on expiry or return");
         LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_expiry_demand");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtProfessionalProgress(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        var skill=WorkshopLedger.Profession.RECOVERY;var logistics=WorkshopLedger.Profession.LOGISTICS;
+        l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==0,"No progression outside bound map");
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        for(int i=0;i<20;i++)l.awardProfession(a,skill,5);
+        h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,skill).level()==2&&l.profession(a,skill).recoveryDuration(40)==39,"Practice, daily cap, bounded speed");
+        h.assertTrue(l.profession(b,skill).xp()==0&&l.profession(a,logistics).xp()==0,"Player and skill isolation");
+        var id=UUID.randomUUID();h.assertTrue(l.reserveDelivery(id,a,4)&&l.pickUpDelivery(id,a,"merchant")&&l.completeDelivery(id,a,"workshop"),"Real delivery");
+        h.assertTrue(l.profession(a,logistics).xp()==16&&!l.completeDelivery(id,a,"workshop")&&l.profession(a,logistics).xp()==16,"Only successful settlement earns XP");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        l.awardProfession(a,skill,5);h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,logistics).xp()==16,"Persist XP and daily cap");
+        for(int i=0;i<WorkshopLedger.DAY-WorkshopLedger.PHASE;i++)l.advance(true,false);
+        l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==110&&l.profession(a,skill).level()==3,"New active day unlocks practice");
+        h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==38,"No bypass hard floor");
+        LogUtils.getLogger().info("CV_GT_PASS district_professional_progress");h.succeed();
+    }
 }

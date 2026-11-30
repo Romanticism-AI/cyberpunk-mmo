@@ -62,8 +62,13 @@ public final class RecoveryWork {
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
         if(state.getValue(RecoveryNodeBlock.DEPLETED)){message(p,"depleted");return;}
         int ticks=CyberwareRuntime.profile(p).recoveryTicks();
+        if(professionalNode(level,pos))ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         p.displayClientMessage(Component.literal("Recuperando componentes · "+ticks/20.0+" s"),true);
+    }
+    static boolean professionalNode(ServerLevel level,BlockPos pos){
+        if(level!=level.getServer().overworld()||!WorkshopLedger.get(level).mapBound())return false;
+        return DistrictMap.markers().stream().anyMatch(m->m.pos().equals(pos)&&m.replacement() instanceof RecoveryNodeBlock);
     }
     private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable("workshop.calleviva.node."+key),true);}
     public static void tick(ServerTickEvent.Post event){
@@ -80,7 +85,15 @@ public final class RecoveryWork {
             if(elapsed>=job.duration()){
                 release(id);var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36);
                 message(p,result.name().toLowerCase(Locale.ROOT));
-                if(result==RecoveryNodeBlock.Result.EXTRACTED)key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
+                if(result==RecoveryNodeBlock.Result.EXTRACTED){
+                    if(professionalNode(key.level(),key.pos())){
+                        var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5);
+                        var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
+                        if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recuperación · nivel "+next.level()+" alcanzado."));
+                    }
+                    key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
+                }
             }else if(elapsed%5==0){
                 int filled=(int)(10*elapsed/job.duration());p.displayClientMessage(Component.literal("RECUPERANDO ["+"=".repeat(filled)+"-".repeat(10-filled)+"]"),true);
             }
