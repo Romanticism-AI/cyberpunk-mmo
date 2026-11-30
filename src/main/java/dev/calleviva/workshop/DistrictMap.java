@@ -30,7 +30,7 @@ final class DistrictMap {
     static List<BlockPos> stations(){
         var g=WorkerCycle.Layout.district();
         var p=new ArrayList<>(g.homes().values());
-        p.addAll(List.of(g.collect(),g.depot(),g.depot().west(),g.depot().south(),g.mechanic(),g.workshop(),g.merchant(),g.market(),g.food(),g.fixer(),at(48,32),at(74,49),at(74,53)));
+        p.addAll(List.of(g.collect(),g.depot(),g.depot().west(),g.depot().south(),g.mechanic(),g.workshop(),g.merchant(),g.market(),g.food(),g.fixer(),g.reception(),g.inspection(),g.assistant(),g.dispatch(),at(48,32),at(74,49),at(74,53)));
         return p;
     }
     static String validate(ServerLevel level){
@@ -67,7 +67,7 @@ final class DistrictMap {
             changed.add(m);
         }
         ledger.bindMap();
-        s.sendSuccess(()->Component.literal("Distrito 01 vinculado: siete habitantes. El mapa se conserva; solo se sustituyeron seis marcadores."),false);
+        s.sendSuccess(()->Component.literal("Distrito 01 vinculado: nueve habitantes. El mapa se conserva; solo se sustituyeron seis marcadores."),false);
         return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
