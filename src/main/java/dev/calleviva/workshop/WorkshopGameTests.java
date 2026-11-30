@@ -334,4 +334,23 @@ public final class WorkshopGameTests {
         h.assertTrue(saved.implantProfile(p,legacy).installed().size()==1&&saved.clinicStock("arm_r1")==0,"Removed piece cannot resurrect or mint stock");
         LogUtils.getLogger().info("CV_GT_PASS district_clinic_economy");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtClinicQuotes(GameTestHelper h){
+        var empty=dev.calleviva.cyberware.Cyberware.Profile.empty();
+        var part=dev.calleviva.cyberware.Cyberware.find("arm_r1").orElseThrow();
+        var quote=new dev.calleviva.cyberware.ClinicView(true,true,120,java.util.Map.of("arm_r1",1));
+        h.assertTrue(dev.calleviva.cyberware.ClinicView.decode(quote.encode()).equals(quote),"Private quote round trip");
+        h.assertTrue(quote.allowed(empty,part)&&quote.price(empty,part)==90,"Quote matches installation");
+        var installed=empty.install("arm_r1").profile();
+        h.assertTrue(quote.allowed(installed,part)&&quote.price(installed,part)==15,"Quote matches removal");
+        var occupied=empty.install("arm_r2").profile();
+        h.assertTrue(quote.price(occupied,part)==105,"Replacement includes surgery fee");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,false,120,java.util.Map.of("arm_r1",1)).allowed(empty,part),"Closed clinic disabled");
+        h.assertTrue(!dev.calleviva.cyberware.ClinicView.absent().allowed(empty,part),"Outside clinic disabled");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,true,89,java.util.Map.of("arm_r1",1)).allowed(empty,part),"Cannot afford");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,true,120,java.util.Map.of("arm_r1",0)).allowed(empty,part),"No stock");
+        try{dev.calleviva.cyberware.ClinicView.decode("1;120;arm_r1=1;arm_r1=2");throw new AssertionError("Duplicate stock accepted");}catch(IllegalArgumentException ok){}
+        LogUtils.getLogger().info("CV_GT_PASS district_clinic_quotes");h.succeed();
+    }
 }

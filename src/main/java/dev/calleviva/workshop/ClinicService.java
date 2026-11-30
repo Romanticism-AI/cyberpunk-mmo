@@ -27,6 +27,20 @@ public final class ClinicService {
         if(!p.hasPermissions(2)||!near(p,l.clinicStation()))return msg(p,"Requiere operador en estación clínica.",false);
         var result=l.fabricateImplant(id);return msg(p,"Fabricación clínica: "+result,result==WorkshopLedger.Clinic.OK);
     }
+    public static dev.calleviva.cyberware.ClinicView view(ServerPlayer p){
+        var l=accounts(p.serverLevel());
+        if(p.isCreative()||!near(p,l.clinicStation()))return dev.calleviva.cyberware.ClinicView.absent();
+        var stock=new java.util.HashMap<String,Integer>();
+        for(String id:WorkshopLedger.CLINIC_PARTS)stock.put(id,l.clinicStock(id));
+        return new dev.calleviva.cyberware.ClinicView(true,l.workHours(),l.credits(p.getUUID()),stock);
+    }
+    public static void interact(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
+        if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
+        var l=accounts(p.serverLevel());
+        if(!e.getPos().equals(l.clinicStation())||!near(p,l.clinicStation())||p.isCreative())return;
+        e.setCanceled(true);e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        dev.calleviva.cyberware.CyberwareNet.open(p);
+    }
     public static int status(ServerPlayer p){
         var l=accounts(p.serverLevel());var station=l.clinicStation();
         if(station==null)return msg(p,"Clínica todavía no vinculada.",false);

@@ -28,9 +28,9 @@ public final class CyberwareClient {
     public static void receive(CyberwareNet.Snapshot data){
         var mc=Minecraft.getInstance();if(mc.player==null)return;
         try{
-            var profile=new Cyberware.Profile(CyberwareNet.decode(data.ids()),0,0);
-            if(mc.screen instanceof CyberwareScreen screen)screen.update(profile,data.remaining());
-            else if(data.open())mc.setScreen(new CyberwareScreen(profile,data.remaining()));
+            var profile=new Cyberware.Profile(CyberwareNet.decode(data.ids()),0,data.revision());
+            if(mc.screen instanceof CyberwareScreen screen)screen.update(profile,data.remaining(),ClinicView.decode(data.clinic()));
+            else if(data.open())mc.setScreen(new CyberwareScreen(profile,data.remaining(),ClinicView.decode(data.clinic())));
         }catch(RuntimeException invalid){/* Reject unknown catalogue/version, no client mutation. */}
     }
     public static void appearance(CyberwareNet.Appearance data){

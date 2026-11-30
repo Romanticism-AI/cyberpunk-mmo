@@ -53,14 +53,14 @@ final class WorkshopLedger extends SavedData {
         var next=old;int cost;
         if(remove!=null){
             var change=old.remove(remove);if(change.result()!=dev.calleviva.cyberware.Cyberware.Result.OK)return Clinic.MISSING;
-            next=change.profile();cost=15;
+            next=change.profile();cost=dev.calleviva.cyberware.Cyberware.REMOVAL_FEE;
         }else{
             if(!CLINIC_PARTS.contains(partId))return Clinic.UNKNOWN;
             var part=dev.calleviva.cyberware.Cyberware.find(partId).orElseThrow();
             if(partId.equals(old.installed().get(part.slot())))return Clinic.OCCUPIED;
             if(old.installed().containsKey(part.slot()))next=old.remove(part.slot()).profile();
             var change=next.install(partId);if(change.result()!=dev.calleviva.cyberware.Cyberware.Result.OK)return Clinic.CAPACITY;
-            next=change.profile();cost=part.price()+(old.installed().containsKey(part.slot())?15:0);
+            next=change.profile();cost=dev.calleviva.cyberware.Cyberware.surgeryPrice(part,old.installed().containsKey(part.slot()));
             if(clinicStock(partId)<=0)return Clinic.NO_STOCK;
         }
         if(credits(id)<cost)return Clinic.NO_FUNDS;
