@@ -1,0 +1,423 @@
+package dev.calleviva.workshop;
+
+import com.mojang.logging.LogUtils;
+import dev.calleviva.CalleViva;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(CalleViva.ID)
+@PrefixGameTestTemplate(false)
+public final class WorkshopGameTests {
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopLoop(GameTestHelper h){
+        var level=h.getLevel();var scrap=WorkshopContent.SCRAP_NODE.get();var el=WorkshopContent.ELECTRONICS_NODE.get();
+        BlockPos a=h.absolutePos(new BlockPos(2,2,3)),b=h.absolutePos(new BlockPos(4,2,3)),c=h.absolutePos(new BlockPos(6,2,3));
+        level.setBlockAndUpdate(a,scrap.defaultBlockState());level.setBlockAndUpdate(b,scrap.defaultBlockState());level.setBlockAndUpdate(c,el.defaultBlockState());
+        UUID worker=UUID.randomUUID(),rival=UUID.randomUUID();
+        var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);var other=new SimpleContainer(36);
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED,"Contract available because stock is below target");
+        h.assertTrue(ledger.accept(rival)==WorkshopLedger.Result.BUSY,"One reservation only");
+        h.assertTrue(ledger.deliver(rival,other,36)==WorkshopLedger.Result.NO_CONTRACT,"Non-owner cannot deliver");
+        h.assertTrue(scrap.extract(level,a,inv,36)==RecoveryNodeBlock.Result.EXTRACTED,"First physical scrap node");
+        h.assertTrue(level.getBlockState(a).getValue(RecoveryNodeBlock.DEPLETED),"Node visually depleted");
+        h.assertTrue(scrap.extract(level,a,other,36)==RecoveryNodeBlock.Result.DEPLETED,"Contender cannot duplicate extraction");
+        h.assertTrue(ledger.deliver(worker,inv,36)==WorkshopLedger.Result.INSUFFICIENT,"Partial delivery rejected");
+        h.assertTrue(InventoryOps.count(inv,36,WorkshopContent.SCRAP.get())==2&&ledger.credits(worker)==0,"Failed delivery changes nothing");
+        h.assertTrue(scrap.extract(level,b,inv,36)==RecoveryNodeBlock.Result.EXTRACTED,"Second scrap node");
+        for(int i=0;i<36;i++)other.setItem(i,new ItemStack(Items.STONE,64));
+        h.assertTrue(el.extract(level,c,other,36)==RecoveryNodeBlock.Result.FULL,"Full inventory rejects extraction");
+        h.assertTrue(!level.getBlockState(c).getValue(RecoveryNodeBlock.DEPLETED),"Full inventory cannot waste node");
+        h.assertTrue(el.extract(level,c,inv,36)==RecoveryNodeBlock.Result.EXTRACTED,"Electronics recovered");
+        // Round-trip the accepted state through the same NBT codec before settlement.
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),level.registryAccess()),level.registryAccess());
+        h.assertTrue(worker.equals(ledger.owner()),"Reservation survives saved-data round-trip");
+        h.assertTrue(ledger.deliver(worker,inv,36)==WorkshopLedger.Result.DELIVERED,"Valid delivery settles");
+        h.assertTrue(ledger.credits(worker)==70&&ledger.budget()==530&&ledger.scrap()==7&&ledger.electronics()==3,"Exact balance, budget and stock");
+        h.assertTrue(InventoryOps.count(inv,36,WorkshopContent.SCRAP.get())==1&&InventoryOps.count(inv,36,WorkshopContent.ELECTRONICS.get())==0,"Exact items consumed");
+        h.assertTrue(ledger.deliver(worker,inv,36)==WorkshopLedger.Result.NO_CONTRACT,"Repeated delivery cannot pay twice");
+        h.assertTrue(ledger.accept(rival)==WorkshopLedger.Result.NO_DEMAND,"No artificial work while supplied");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),level.registryAccess()),level.registryAccess());
+        h.assertTrue(ledger.credits(worker)==70&&ledger.budget()==530&&ledger.owner()==null,"Settled state survives NBT round-trip");
+        var cancellation=new WorkshopLedger();
+        h.assertTrue(cancellation.accept(worker)==WorkshopLedger.Result.ACCEPTED&&cancellation.cancel(rival)==WorkshopLedger.Result.NO_CONTRACT&&cancellation.cancel(worker)==WorkshopLedger.Result.CANCELLED&&cancellation.accept(rival)==WorkshopLedger.Result.ACCEPTED,"Cancellation releases only owner's reservation");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_loop");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=3700)
+    public static void workshopRestock(GameTestHelper h){
+        var level=h.getLevel();var scrap=WorkshopContent.SCRAP_NODE.get();var el=WorkshopContent.ELECTRONICS_NODE.get();
+        BlockPos a=h.absolutePos(new BlockPos(2,2,3)),b=h.absolutePos(new BlockPos(4,2,3));
+        level.setBlockAndUpdate(a,scrap.defaultBlockState());level.setBlockAndUpdate(b,el.defaultBlockState());
+        var inv=new SimpleContainer(36);
+        h.assertTrue(scrap.extract(level,a,inv,36)==RecoveryNodeBlock.Result.EXTRACTED&&el.extract(level,b,inv,36)==RecoveryNodeBlock.Result.EXTRACTED,"Extract both");
+        h.runAfterDelay(1790,()->h.assertTrue(level.getBlockState(a).getValue(RecoveryNodeBlock.DEPLETED),"No premature scrap replenishment"));
+        h.runAfterDelay(1810,()->{
+            h.assertTrue(!level.getBlockState(a).getValue(RecoveryNodeBlock.DEPLETED),"Scrap replenished by real scheduled tick");
+            h.assertTrue(level.getBlockState(b).getValue(RecoveryNodeBlock.DEPLETED),"Electronics still depleted");
+        });
+        h.runAfterDelay(3610,()->{
+            h.assertTrue(!level.getBlockState(b).getValue(RecoveryNodeBlock.DEPLETED),"Electronics replenished by real scheduled tick");
+            LogUtils.getLogger().info("CV_GT_PASS workshop_restock");h.succeed();
+        });
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopMarket(GameTestHelper h){
+        var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);UUID worker=UUID.randomUUID(),other=UUID.randomUUID();
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var ration=WorkshopContent.RATION.get();
+        h.assertTrue(ledger.buyRation(worker,inv,36)==WorkshopLedger.Trade.NO_FUNDS,"Zero credit player cannot buy");
+        inv.setItem(0,new ItemStack(ch,4));inv.setItem(1,new ItemStack(el,1));
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED&&ledger.deliver(worker,inv,36)==WorkshopLedger.Result.DELIVERED,"Earn 70 with real materials");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.SOLD,"Sell surplus scrap for six credits");
+        h.assertTrue(ledger.credits(worker)==76&&ledger.merchantBudget()==394&&ledger.merchantScrap()==7,"Conservation of credits and goods");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.NO_STOCK,"Cannot sell same scrap twice");
+        h.assertTrue(ledger.buyRation(other,inv,36)==WorkshopLedger.Trade.NO_FUNDS,"Another account cannot spend worker's credits");
+        var full=new SimpleContainer(36);for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.STONE,64));
+        h.assertTrue(ledger.buyRation(worker,full,36)==WorkshopLedger.Trade.FULL&&ledger.credits(worker)==76&&ledger.rations()==20,"Full inventory cannot charge or remove stock");
+        h.assertTrue(ledger.buyRation(worker,inv,36)==WorkshopLedger.Trade.BOUGHT,"Purchase usable ration");
+        h.assertTrue(ledger.credits(worker)==71&&ledger.foodBudget()==105&&ledger.rations()==19&&InventoryOps.count(inv,36,ration)==1,"Exact food sale accounting");
+        h.assertTrue(ledger.sell(worker,inv,36,ration)==WorkshopLedger.Trade.INVALID,"Food cannot be sold to material merchant");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.credits(worker)==71&&ledger.merchantBudget()==394&&ledger.merchantScrap()==7&&ledger.foodBudget()==105&&ledger.rations()==19,"Merchant state round-trip");
+        inv.setItem(0,new ItemStack(ch,64));
+        for(int i=7;i<30;i++)h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.SOLD,"Merchant accepts until capacity");
+        h.assertTrue(ledger.sell(worker,inv,36,ch)==WorkshopLedger.Trade.FULL&&ledger.merchantScrap()==30&&InventoryOps.count(inv,36,ch)==41,"Storage cap preserves unsold stock");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_market");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopCrafting(GameTestHelper h){
+        var level=h.getLevel();
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var kit=WorkshopContent.REPAIR_KIT.get();
+        var input=net.minecraft.world.item.crafting.CraftingInput.of(3,1,java.util.List.of(new ItemStack(ch),new ItemStack(ch),new ItemStack(el)));
+        var recipe=level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,level);
+        h.assertTrue(recipe.isPresent(),"Native recipe must be registered and match exact components");
+        var output=recipe.get().value().assemble(input,level.registryAccess());
+        h.assertTrue(output.is(kit)&&output.getCount()==1,"Exactly one kit output");
+        var wrong=net.minecraft.world.item.crafting.CraftingInput.of(3,1,java.util.List.of(new ItemStack(ch),new ItemStack(ch),new ItemStack(Items.REDSTONE)));
+        var incorrect=level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,wrong,level);
+        h.assertTrue(incorrect.isEmpty()||!incorrect.get().value().assemble(wrong,level.registryAccess()).is(kit),"Vanilla redstone is not an electronics substitute");
+        var inv=new SimpleContainer(36);inv.setItem(0,output);var ledger=new WorkshopLedger();UUID worker=UUID.randomUUID();
+        h.assertTrue(ledger.sell(worker,inv,36,kit)==WorkshopLedger.Trade.SOLD&&ledger.credits(worker)==32&&ledger.merchantKits()==3&&ledger.merchantBudget()==368,"Crafted kit enters finite market");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_crafting");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopProduction(GameTestHelper h){
+        var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);UUID worker=UUID.randomUUID();
+        inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),4));
+        inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED&&ledger.deliver(worker,inv,36)==WorkshopLedger.Result.DELIVERED,"Complete contract before production");
+        h.assertTrue(ledger.trust(worker)==5&&ledger.credits(worker)==70,"Trust reward once");
+        h.assertTrue(ledger.deliver(worker,inv,36)==WorkshopLedger.Result.NO_CONTRACT&&ledger.trust(worker)==5,"Duplicate cannot grant trust");
+        for(int i=0;i<6000;i++)ledger.advance(false,true);
+        h.assertTrue(ledger.activeTicks()==0&&ledger.workshopKits()==0,"No offline production");
+        for(int i=0;i<5999;i++)ledger.advance(true,true);
+        h.assertTrue(ledger.workshopKits()==0&&ledger.scrap()==7,"No premature phase production");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.scrap()==7&&ledger.electronics()==3&&ledger.workshopKits()==0,"Clock alone cannot produce");
+        h.assertTrue(ledger.produceOne()&&ledger.produceOne()&&!ledger.produceOne(),"Two morning kits maximum");
+        h.assertTrue(ledger.scrap()==3&&ledger.electronics()==1&&ledger.workshopKits()==2,"Morning consumes exact inputs");
+        h.assertTrue(ledger.available(),"Consumption creates new supply demand");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.activeTicks()==6000&&ledger.trust(worker)==5&&ledger.workshopKits()==2,"Clock, stock and trust persist");
+        for(int i=0;i<6000;i++)ledger.advance(true,true);
+        h.assertTrue(ledger.workshopKits()==2&&ledger.merchantKits()==2,"No goods teleport at phase boundary");
+        h.assertTrue(ledger.produceOne()&&!ledger.produceOne(),"Afternoon limited by resources");
+        h.assertTrue(ledger.loadKits()&&ledger.carrierKits()==2&&ledger.merchantKits()==2,"Loading creates exclusive transit lot, not sale");
+        h.assertTrue(ledger.deliverKits()&&!ledger.deliverKits(),"Deliver lot once");
+        h.assertTrue(ledger.scrap()==1&&ledger.electronics()==0&&ledger.workshopKits()==1,"Afternoon production and delivery conserve materials");
+        h.assertTrue(ledger.merchantKits()==4&&ledger.merchantBudget()==336&&ledger.workshopFunds()==64,"Transport transfers stock and payment once");
+        for(int i=0;i<12000;i++)ledger.advance(true,true);
+        // Export 3 kits for 96, 1 electronics for 18, 1 scrap for 6, exactly cap 120.
+        h.assertTrue(ledger.merchantKits()==1&&ledger.merchantElectronics()==2&&ledger.merchantScrap()==5&&ledger.merchantBudget()==456,"Bounded external exports preserve minimum inventory");
+        h.assertTrue(ledger.budget()==600&&ledger.rations()==30&&ledger.foodBudget()==70&&ledger.activeTicks()==24000,"Daily grants and paid ration imports");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.merchantBudget()==456&&ledger.rations()==30,"No repeated day boundary");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_production");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopContractExpiry(GameTestHelper h){
+        var ledger=new WorkshopLedger();UUID worker=UUID.randomUUID(),other=UUID.randomUUID();
+        h.assertTrue(ledger.accept(worker)==WorkshopLedger.Result.ACCEPTED,"Initial reservation");
+        for(int i=0;i<11999;i++)ledger.advance(true,true);
+        h.assertTrue(worker.equals(ledger.owner())&&ledger.contractTicks()==11999,"Not expired early");
+        for(int i=0;i<200;i++)ledger.advance(false,true);
+        for(int i=0;i<200;i++)ledger.advance(true,false);
+        h.assertTrue(worker.equals(ledger.owner())&&ledger.contractTicks()==11999,"Deadline pauses without district activity or owner online");
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(ledger.contractTicks()==11999,"Remaining deadline persisted");
+        ledger.advance(true,true);
+        h.assertTrue(ledger.owner()==null&&ledger.contractTicks()==0&&ledger.credits(worker)==0&&ledger.budget()==600,"Expiry releases reservation without payment or material loss");
+        h.assertTrue(ledger.accept(other)==WorkshopLedger.Result.ACCEPTED,"Another worker can take available contract");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_contract_expiry");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=1800)
+    public static void workshopWorkerCycle(GameTestHelper h){
+        var level=h.getLevel();var ledger=new WorkshopLedger();
+        java.util.function.BiFunction<Integer,Integer,BlockPos> p=(x,z)->h.absolutePos(new BlockPos(x,2,z));
+        var roles=new WorkerNpc.Role[]{WorkerNpc.Role.SIMA,WorkerNpc.Role.ROOK,WorkerNpc.Role.TARO,WorkerNpc.Role.NELA,WorkerNpc.Role.IVO};
+        var homes=new java.util.EnumMap<WorkerNpc.Role,BlockPos>(WorkerNpc.Role.class);
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(int i=0;i<roles.length;i++){
+            homes.put(roles[i],p.apply(1+i*2,9));
+            var w=h.spawn(CalleViva.WORKER.get(),new BlockPos(1+i*2,2,9));w.assign(roles[i]);workers.add(w);
+        }
+        var g=new WorkerCycle.Layout(p.apply(0,0),p.apply(2,2),p.apply(2,3),p.apply(4,3),p.apply(7,2),p.apply(7,4),p.apply(9,6),p.apply(8,6),p.apply(10,8),homes);
+        level.setBlockAndUpdate(g.node(),WorkshopContent.ELECTRONICS_NODE.get().defaultBlockState());
+        // An actual obstacle in the transport route. No fixture teleport after spawn.
+        for(int z=4;z<=7;z++)for(int y=2;y<=4;y++)h.setBlock(5,y,z,net.minecraft.world.level.block.Blocks.STONE_BRICKS);
+        for(int t=1;t<=1600;t++){
+            final int now=t;
+            h.runAfterDelay(t,()->{
+                if(now==20){
+                    h.assertTrue(ledger.workshopKits()==0&&ledger.merchantKits()==2,"No work in rest phase");
+                    for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+                    h.assertTrue(ledger.workshopKits()==0,"No production without physical workers");
+                }
+                if(now==700){
+                    h.assertTrue(ledger.workshopKits()==2&&ledger.scrap()==0,"Taro physically reached work and made exactly two kits");
+                    h.assertTrue(ledger.electronics()==1&&ledger.collectorCargo()==0&&ledger.depotElectronics()==0&&ledger.carrierElectronics()==0,"Sima recovered one electronic and Rook delivered it");
+                    h.assertTrue(level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED),"NPC uses actual shared node");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at merchant station");
+                    while(ledger.phase()!=2)ledger.advance(true,false);
+                    h.assertTrue(ledger.merchantKits()==2,"No abstract transfer at afternoon boundary");
+                }
+                if(now==1200){
+                    h.assertTrue(ledger.merchantKits()==4&&ledger.workshopKits()==0&&ledger.carrierKits()==0,"Rook physically delivers kits to Nela");
+                    h.assertTrue(ledger.merchantBudget()==336&&ledger.workshopFunds()==64,"Merchant pays workshop exact amount");
+                    while(ledger.phase()!=3)ledger.advance(true,false);
+                }
+                ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
+                if(now==1600){
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,homes.get(w.role())),"Worker must return home: "+w.role());
+                    h.assertTrue(h.getBlockState(new BlockPos(5,2,5)).is(net.minecraft.world.level.block.Blocks.STONE_BRICKS),"Workers never break the obstacle");
+                    LogUtils.getLogger().info("CV_GT_PASS workshop_worker_cycle");h.succeed();
+                }
+            });
+        }
+    }
+    @GameTest(template="lab_flat",timeoutTicks=200)
+    public static void workshopWorkerAbsence(GameTestHelper h){
+        var ledger=new WorkshopLedger();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+        var g=WorkerCycle.Layout.real();
+        for(int i=0;i<120;i++){ledger.advance(true,false);WorkerCycle.step(h.getLevel(),ledger,g,java.util.List.of(),true);}
+        h.assertTrue(ledger.workshopKits()==0&&ledger.scrap()==4&&ledger.electronics()==2,"No mechanic means no production");
+        h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No transporter means no trade");
+        h.assertTrue(ledger.collectorCargo()==0&&ledger.depotElectronics()==0,"No collector means no resources");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_worker_absence");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopScrapSupply(GameTestHelper h){
+        var ledger=new WorkshopLedger();var level=h.getLevel();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+        var node=WorkshopContent.SCRAP_NODE.get();var inv=new SimpleContainer(1);
+        var p=h.absolutePos(new BlockPos(2,2,3));level.setBlockAndUpdate(p,node.defaultBlockState());
+        h.assertTrue(ledger.canCollectScrap()&&node.extract(level,p,inv,1)==RecoveryNodeBlock.Result.EXTRACTED,"Physical scrap recovery");
+        ledger.recordScrap();
+        h.assertTrue(ledger.collectorScrap()==2&&ledger.depotScrap()==0&&ledger.scrap()==4,"Cargo not duplicated");
+        h.assertTrue(ledger.depositScrap()&&ledger.loadScrap(),"Move recovered scrap to carrier");
+        h.assertTrue(ledger.collectorScrap()==0&&ledger.depotScrap()==0&&ledger.carrierScrap()==2&&ledger.scrap()==4,"Exclusive in-transit lot");
+        ledger.bindMap();
+        ledger=WorkshopLedger.load(ledger.save(new CompoundTag(),level.registryAccess()),level.registryAccess());
+        h.assertTrue(ledger.mapBound()&&ledger.carrierScrap()==2,"Map and cargo persist");
+        h.assertTrue(ledger.deliverScrap()&&!ledger.deliverScrap()&&ledger.scrap()==6&&ledger.carrierScrap()==0,"Deliver exactly once");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_scrap_supply");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopFixerOffers(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var player=UUID.randomUUID();
+        h.assertTrue(!l.publishOffer()&&l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"No new work in rest phase");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"Demand alone does not publish a contract");
+        h.assertTrue(l.publishOffer()&&l.published()&&!l.publishOffer(),"One published offer reserves capacity");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.published()&&l.accept(player)==WorkshopLedger.Result.ACCEPTED&&!l.published(),"Persisted offer can be accepted once");
+        h.assertTrue(l.accept(UUID.randomUUID())==WorkshopLedger.Result.BUSY,"Cannot double reserve");
+        h.assertTrue(l.cancel(player)==WorkshopLedger.Result.CANCELLED&&l.publishOffer(),"Cancellation releases offer capacity");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(!l.published()&&l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"Unaccepted offer expires");
+        h.assertTrue(l.publishOffer()&&l.accept(player)==WorkshopLedger.Result.ACCEPTED,"Afternoon offer");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var inv=new SimpleContainer(36);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.deliver(player,inv,36)==WorkshopLedger.Result.DELIVERED&&l.credits(player)==70,"Existing contract can settle at night");
+        h.assertTrue(!l.publishOffer()&&!l.published(),"No nighttime publication");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_fixer_offers");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopRetail(GameTestHelper h){
+        var l=new WorkshopLedger();var player=UUID.randomUUID();var inv=new SimpleContainer(36);
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var ki=WorkshopContent.REPAIR_KIT.get();
+        h.assertTrue(l.buyMaterial(player,inv,36,ch)==WorkshopLedger.Trade.NO_FUNDS,"Zero balance cannot buy");
+        inv.setItem(0,new ItemStack(ch,3));inv.setItem(1,new ItemStack(el));
+        h.assertTrue(l.accept(player)==WorkshopLedger.Result.ACCEPTED&&l.deliver(player,inv,36)==WorkshopLedger.Result.DELIVERED,"Earn funds");
+        h.assertTrue(l.buyMaterial(player,inv,36,ki)==WorkshopLedger.Trade.BOUGHT&&l.credits(player)==15&&l.merchantBudget()==455&&l.merchantKits()==1,"Buy exact kit at retail");
+        h.assertTrue(l.sell(player,inv,36,ki)==WorkshopLedger.Trade.SOLD&&l.credits(player)==47&&l.merchantKits()==2&&l.merchantBudget()==423,"Round trip cannot create credits");
+        h.assertTrue(l.buyMaterial(player,inv,36,el)==WorkshopLedger.Trade.BOUGHT&&l.credits(player)==19&&l.merchantElectronics()==2,"Buy electronics");
+        h.assertTrue(l.buyRation(player,inv,36)==WorkshopLedger.Trade.BOUGHT&&l.sellRation(player,inv,36)==WorkshopLedger.Trade.SOLD,"Food buy and sell");
+        h.assertTrue(l.credits(player)==16&&l.rations()==20&&l.foodBudget()==103,"Food round trip costs three credits");
+        var full=new SimpleContainer(36);for(int i=0;i<36;i++)full.setItem(i,new ItemStack(Items.STONE,64));
+        h.assertTrue(l.buyMaterial(player,full,36,ch)==WorkshopLedger.Trade.FULL&&l.credits(player)==16&&l.merchantScrap()==6,"Full inventory does not debit");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_retail");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopCombinedCargo(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.publishOffer(),"Initial demand reserved");
+        l.recordScrap();l.depositScrap();l.recordCollection();l.depositCollection();
+        h.assertTrue(l.loadSupplies()&&l.carrierScrap()==2&&l.carrierElectronics()==1,"One exclusive mixed cargo");
+        h.assertTrue(l.scrap()==4&&l.electronics()==2&&l.depotScrap()==0&&l.depotElectronics()==0,"Loading is not delivery");
+        h.assertTrue(!l.loadSupplies(),"Cannot load twice");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliverSupplies()&&!l.deliverSupplies(),"Mixed cargo delivers once after reload");
+        h.assertTrue(l.scrap()==6&&l.electronics()==3&&!l.available()&&l.published(),"Demand filled, but previous reservation remains");
+        UUID p=UUID.randomUUID();
+        h.assertTrue(l.accept(p)==WorkshopLedger.Result.ACCEPTED,"Published offer remains valid after new NPC supplies");
+        var inv=new SimpleContainer(36);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.deliver(p,inv,36)==WorkshopLedger.Result.DELIVERED&&l.scrap()==9&&l.electronics()==4&&l.credits(p)==70,"Reservation fits alongside NPC cargo");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_combined_cargo");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopServiceAdvice(GameTestHelper h){
+        var l=new WorkshopLedger();
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.TARO,l).contains("Cerrado"),"Mechanic reports closure");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.TARO,l).contains("Producción disponible"),"Mechanic reports live production");
+        l.recordCollection();l.depositCollection();l.loadSupplies();
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ROOK,l).contains("1 EL"),"Carrier reports actual cargo");
+        h.assertTrue(l.deliverSupplies(),"Delivery");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ROOK,l).contains("0 EL"),"Advice reflects completed delivery");
+        h.assertTrue(l.credits(java.util.UUID.randomUUID())==0,"Advice creates no credits");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.VERA,l).contains("05–08"),"Housing information");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ADA,l).contains("No entrega bienes"),"Assistant cannot mint goods");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_service_advice");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtHousingLedger(GameTestHelper h){
+        var l=new WorkshopLedger();var p=UUID.randomUUID();var other=UUID.randomUUID();
+        h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.NOT_BOUND,"Housing cannot open in legacy workshop");
+        l.bindMap();h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.CLOSED,"Reception hours");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.rent(p,4)==WorkshopLedger.Housing.INVALID&&l.rent(p,5)==WorkshopLedger.Housing.NO_FUNDS,"No resident displacement or free rental");
+        var bag=new SimpleContainer(36);bag.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));bag.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.publishOffer()&&l.accept(p)==WorkshopLedger.Result.ACCEPTED&&l.deliver(p,bag,36)==WorkshopLedger.Result.DELIVERED,"Earn rent with existing economy");
+        h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.RENTED&&l.credits(p)==25&&l.housingFunds()==45,"Exact transfer, no second money");
+        h.assertTrue(l.rent(p,6)==WorkshopLedger.Housing.ALREADY_HOUSED&&l.rent(other,5)==WorkshopLedger.Housing.OCCUPIED,"One tenant and exclusive unit");
+        var u=HousingService.unit(5);
+        h.assertTrue(HousingService.canUse(l,p,u.storage(),false)&&!HousingService.canUse(l,other,u.storage(),false),"Private container access");
+        h.assertTrue(!HousingService.canUse(l,other,HousingService.unit(6).bed(),false),"Unallocated unit locked");
+        var saved=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(saved.home(p)==5&&saved.occupant(5).equals(p)&&saved.credits(p)==25&&saved.housingFunds()==45,"Persistent allocation and credit conservation");
+        h.assertTrue(HousingService.unit(5).entrance().equals(new BlockPos(10,75,77))&&HousingService.unit(8).storage().equals(new BlockPos(21,80,68)),"Matches B upper unit contract");
+        LogUtils.getLogger().info("CV_GT_PASS district_housing_ledger");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryReservation(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.reserveDelivery(id,a,6),"Reserve existing stock");
+        h.assertTrue(!l.reserveDelivery(id,b,1)&&!l.reserveDelivery(UUID.randomUUID(),b,1),"No duplicate or oversell");
+        h.assertTrue(l.merchantScrap()==6&&l.reservedMerchantScrap()==6&&l.credits(a)==0,"Reservation creates no goods or money");
+        h.assertTrue(l.buyMaterial(b,new SimpleContainer(36),36,WorkshopContent.SCRAP.get())==WorkshopLedger.Trade.NO_STOCK,"Retail cannot consume reserved stock");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryReservation(id).acceptant().equals(a)&&l.reservedMerchantScrap()==6,"Reservation survives save");
+        for(int i=0;i<18000;i++)l.advance(true,false);
+        h.assertTrue(l.merchantScrap()==6,"Daily export respects reservation");
+        h.assertTrue(!l.cancelDeliveryReservation(id,b)&&l.cancelDeliveryReservation(id,a)&&!l.cancelDeliveryReservation(id,a),"Only owner cancels once");
+        h.assertTrue(l.reservedMerchantScrap()==0&&l.merchantScrap()==6,"Cancellation releases stock without minting");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(!l.reserveDelivery(id,b,1)&&l.reserveDelivery(UUID.randomUUID(),b,6),"Cancelled identity cannot replay; stock reusable");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_reservation");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryPickup(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.reserveDelivery(id,a,4),"Reserve cargo");
+        h.assertTrue(!l.pickUpDelivery(id,b,"merchant")&&!l.pickUpDelivery(id,a,"workshop"),"Reject wrong actor and station");
+        h.assertTrue(l.pickUpDelivery(id,a,"merchant")&&!l.pickUpDelivery(id,a,"merchant"),"Exactly one pickup");
+        h.assertTrue(l.merchantScrap()==2&&l.transitMerchantScrap()==4&&l.reservedMerchantScrap()==0,"Conserve goods in transit");
+        h.assertTrue(!l.cancelDeliveryReservation(id,a)&&!l.returnDelivery(id,a,"merchant",3)&&!l.returnDelivery(id,b,"merchant",4),"Require full owner return");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.transitMerchantScrap()==4&&l.merchantScrap()==2,"Persist cargo");
+        h.assertTrue(l.returnDelivery(id,a,"merchant",4)&&!l.returnDelivery(id,a,"merchant",4),"Exactly one return");
+        h.assertTrue(l.merchantScrap()==6&&l.transitMerchantScrap()==0&&l.credits(a)==0,"No duplicated stock or payment");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_pickup");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliverySettlement(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        int stock=l.scrap(), funds=l.budget(), merchant=l.merchantBudget();
+        h.assertTrue(l.reserveDelivery(id,a,4)&&l.pickUpDelivery(id,a,"merchant"),"Collect actual lot");
+        h.assertTrue(!l.completeDelivery(id,b,"workshop")&&!l.completeDelivery(id,a,"merchant"),"Wrong actor or station");
+        h.assertTrue(l.completeDelivery(id,a,"workshop"),"Settle once");
+        h.assertTrue(l.scrap()==stock+4&&l.merchantScrap()==2&&l.transitMerchantScrap()==0,"Conserve goods");
+        h.assertTrue(l.budget()==funds-32&&l.merchantBudget()==merchant+24&&l.credits(a)==8&&l.credits(b)==0,"Conserve credits");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryReservation(id).state()==DeliveryLot.State.DELIVERED&&!l.completeDelivery(id,a,"workshop")&&!l.returnDelivery(id,a,"merchant",4),"Terminal state persists");
+        h.assertTrue(l.credits(a)==8&&l.scrap()==stock+4,"No replay");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_settlement");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryStations(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var g=WorkerCycle.Layout.district();
+        var n=CalleViva.WORKER.get().create(h.getLevel());h.assertTrue(n!=null,"Attendant");
+        try{
+            n.assign(WorkerNpc.Role.NELA);var pos=g.merchant();n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+            var near=net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"Closed service");
+            for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+            h.assertTrue(DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"At actual merchant");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near.add(10,0,0)),"No remote pickup");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.DELIVER,g,n,near),"No settlement at origin");
+            var p=UUID.randomUUID();var id=UUID.randomUUID();
+            h.assertTrue(l.reserveDelivery(id,p,2)&&!l.reserveDelivery(UUID.randomUUID(),p,1),"Only one active delivery");
+            h.assertTrue(l.activeDelivery(p).id().equals(id)&&l.pickUpDelivery(id,p,"merchant"),"Actual cargo");
+            h.assertTrue(l.returnDelivery(id,p,"merchant",2)&&l.activeDelivery(p)==null,"Return clears active cargo");
+            n.frightened(l.activeTicks());h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"No service during danger");
+            LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_stations");h.succeed();
+        }finally{n.discard();}
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryExpiryAndDemand(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();var second=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.deliveryOffer()==4,"Real workshop demand");
+        h.assertTrue(l.reserveDelivery(id,a,4)&&l.deliveryOffer()==0,"Reserved lot consumes target capacity and budget");
+        h.assertTrue(l.reservedDeliveryUnits()==4&&l.reservedDeliveryBudget()==32,"Reserved capacity and credits");
+        h.assertTrue(!l.reserveDelivery(second,b,5),"Competing request cannot overbook capacity");
+        h.assertTrue(l.reserveDelivery(second,b,2)&&l.pickUpDelivery(second,b,"merchant"),"Second nonoverlapping lot");
+        long remaining=l.deliveryRemaining(id);
+        for(int i=0;i<100;i++)l.advance(false,false);
+        h.assertTrue(l.deliveryRemaining(id)==remaining,"Inactive clock does not expire a lot");
+        for(int i=0;i<100;i++)l.advance(true,false);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryRemaining(id)==remaining-100,"Reload preserves deadline");
+        for(int i=0;i<remaining-100;i++)l.advance(true,false);
+        h.assertTrue(l.activeDelivery(a)==null&&l.deliveryReservation(id).state()==DeliveryLot.State.CANCELLED,"Uncollected lot expires once");
+        h.assertTrue(l.activeDelivery(b)!=null&&l.transitMerchantScrap()==2&&l.reservedDeliveryBudget()==16,"Picked-up cargo never expires");
+        h.assertTrue(!l.pickUpDelivery(id,a,"merchant")&&!l.cancelDeliveryReservation(id,a),"Expired id cannot replay");
+        h.assertTrue(l.returnDelivery(second,b,"merchant",2)&&l.reservedDeliveryBudget()==0,"Return releases money and capacity");
+        h.assertTrue(l.credits(a)==0&&l.credits(b)==0,"No payment on expiry or return");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_expiry_demand");h.succeed();
+    }
+}

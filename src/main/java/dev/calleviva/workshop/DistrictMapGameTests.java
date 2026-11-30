@@ -1,0 +1,183 @@
+package dev.calleviva.workshop;
+
+import com.mojang.logging.LogUtils;
+import dev.calleviva.CalleViva;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(CalleViva.ID)
+@PrefixGameTestTemplate(false)
+public final class DistrictMapGameTests {
+    @GameTest(template="lab_flat",timeoutTicks=24600)
+    public static void districtMapGeometry(GameTestHelper h) {
+        var level=h.getLevel();
+        // The game-test server is disposable. Load chunks before placing the independent map.
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.getChunk(x,z);
+        // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
+        try{
+            var path=Path.of(System.getProperty("calleviva.map.geometry",""));
+            for(String line:Files.readAllLines(path)){
+                if(line.isBlank()||line.startsWith("#"))continue;
+                var parse=level.getServer().getCommands().getDispatcher().parse(line,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid vanilla map command: "+line);
+                level.getServer().getCommands().performPrefixedCommand(source,line);
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Missing external map source",ex);}
+        String error=DistrictMap.validate(level);
+        h.assertTrue(error==null,"Map binding validation: "+error);
+        // All functional stations must be connected on actual block geometry at street level.
+        var visited=new HashSet<BlockPos>();var queue=new ArrayDeque<BlockPos>();
+        BlockPos start=DistrictMap.at(48,32);visited.add(start);queue.add(start);
+        while(!queue.isEmpty()){
+            BlockPos p=queue.remove();
+            for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                BlockPos next=p.relative(d);
+                if(next.getX()<0||next.getX()>=96||next.getZ()<64||next.getZ()>=128||visited.contains(next))continue;
+                if(DistrictMap.walkable(level,next)){visited.add(next);queue.add(next);}
+            }
+        }
+        for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
+        h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
+        h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
+        // Verify the same bounded itinerary + native segment planner used by live workers.
+        var g=WorkerCycle.Layout.district();
+        h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");
+        h.assertTrue(new java.util.HashSet<>(g.homes().values()).size()==9,"Nine distinct civil home stations");
+        h.assertTrue(g.homes().get(WorkerNpc.Role.MARA).equals(DistrictMap.at(11,7)),"Existing fixer home preserved");
+        var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
+        for(var entry:targets.entrySet()){
+            var from=g.homes().get(entry.getKey());
+            checkRoute(h,from,entry.getValue(),entry.getKey()+" outbound");
+            checkRoute(h,entry.getValue(),from,entry.getKey()+" return");
+        }
+        checkRoute(h,g.homes().get(WorkerNpc.Role.VERA),g.reception(),"Vera reception");
+        checkRoute(h,g.reception(),g.inspection(),"Vera inspection");
+        checkRoute(h,g.inspection(),g.homes().get(WorkerNpc.Role.VERA),"Vera return");
+        checkRoute(h,g.homes().get(WorkerNpc.Role.ADA),g.assistant(),"Ada workshop");
+        checkRoute(h,g.assistant(),g.dispatch(),"Ada dispatch");
+        checkRoute(h,g.dispatch(),g.homes().get(WorkerNpc.Role.ADA),"Ada return");
+        checkRoute(h,g.collect(),g.depot().west(),"electronics to depot");
+        checkRoute(h,g.scrapNodes().get(0).north(),g.depot().south(),"scrap to depot");
+        checkRoute(h,g.depot(),g.workshop(),"loaded carrier to workshop");
+        checkRoute(h,g.workshop(),g.market(),"loaded carrier to market");
+        // A closed destination must not be considered reachable by the street itinerary.
+        BlockPos blocked=g.food();
+        level.setBlockAndUpdate(blocked,Blocks.STONE_BRICKS.defaultBlockState());
+        h.assertTrue(DistrictRoutes.streetRoute(level,g.merchant(),blocked).isEmpty(),"Closed station rejects itinerary");
+        level.setBlockAndUpdate(blocked,Blocks.AIR.defaultBlockState());
+        LogUtils.getLogger().info("CV_MAP native segmented routes 24/24");
+        // Native Minecraft structures, exported from the actual placed world, not reconstructed NBT guesses.
+        try{
+            var output=Path.of(System.getProperty("calleviva.map.export"));
+            Files.createDirectories(output);
+            for(int z=0;z<2;z++)for(int x=0;x<3;x++){
+                var template=new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate();
+                template.fillFromWorld(level,new BlockPos(x*32,64,64+z*32),new net.minecraft.core.Vec3i(32,23,32),false,Blocks.STRUCTURE_VOID);
+                var tag=template.save(new net.minecraft.nbt.CompoundTag());
+                // Includes air to preserve exact geometry; use only in a fresh disposable map area.
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,output.resolve("tile_"+x+"_"+z+".nbt"));
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
+        LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
+        physicalDay(h,g);
+    }
+    /** Test planner from each successive segment boundary, not physical traversal. */
+    private static void checkRoute(GameTestHelper h,BlockPos from,BlockPos to,String label){
+        var level=h.getLevel();var probe=CalleViva.WORKER.get().create(level);
+        h.assertTrue(probe!=null,"Pathfinder probe created");
+        try{
+            var visited=new HashSet<BlockPos>();
+            BlockPos cursor=from;
+            for(int i=0;i<128&&!cursor.equals(to);i++){
+                h.assertTrue(visited.add(cursor),"Route loop: "+label+" at "+cursor);
+                probe.moveTo(cursor.getX()+.5,cursor.getY(),cursor.getZ()+.5,0,0);
+                probe.setOnGround(true);
+                probe.getNavigation().stop();
+                var path=DistrictRoutes.nextPath(probe,to);
+                h.assertTrue(path!=null&&path.canReach(),"Native route segment: "+label+" from "+cursor);
+                cursor=path.getTarget();
+            }
+            h.assertTrue(cursor.equals(to),"Route must reach final destination: "+label);
+        }finally{probe.discard();}
+    }
+
+    /**
+     * One unaccelerated logical day, real entity ticks and real scheduled resource ticks.
+     * Force chunks only in disposable test world; production never does this.
+     * No player required for this isolated controller test; no teleports after spawn.
+     */
+    private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g){
+        var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,true);
+        for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(var role:WorkerNpc.Role.values()){
+            var w=CalleViva.WORKER.get().create(level);h.assertTrue(w!=null,"Worker created "+role);
+            var p=g.homes().get(role);w.assign(role);w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            h.assertTrue(level.addFreshEntity(w),"Worker spawned "+role);workers.add(w);
+        }
+        // Allow chunk tickets to settle before starting the active clock.
+        boolean[] published={false};
+        java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
+            final int n=tick;
+            h.runAfterDelay(100+n,()->{
+                ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
+                if(n%20==0){
+                    published[0]|=ledger.published();
+                    for(var w:workers){
+                        h.assertTrue(w.isAlive(),"Worker alive: "+w.role());
+                        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
+                    }
+                }
+                if(n==WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.workshopKits()==0&&ledger.merchantKits()==2,"No work during rest");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Initial rest "+w.role());
+                }
+                if(n==2*WorkshopLedger.PHASE-20){
+                    h.assertTrue(away.size()==9,"All workers physically leave home: "+away);
+                    h.assertTrue(ledger.workshopKits()==2,"Morning two kits; actual Taro arrival");
+                    h.assertTrue(ledger.scrap()>0&&ledger.electronics()>0,"Both raw materials supplied by NPCs");
+                    h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No early market delivery");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.reception()),"Vera physically at reception");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.assistant()),"Ada physically at workshop");
+                    h.assertTrue(published[0],"Mara publishes an actual offer while at office");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at market");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.IVO.ordinal()),g.food()),"Ivo physically at food stall");
+                }
+                if(n==3*WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.merchantKits()==4&&ledger.workshopFunds()==64&&ledger.merchantBudget()==336,"Rook's physical delivery settled exactly two kits");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.inspection()),"Vera physically inspects common area");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.dispatch()),"Ada physically at dispatch");
+                    h.assertTrue(ledger.carrierKits()==0,"No duplicated transit kits");
+                }
+                if(n==WorkshopLedger.DAY-20){
+                    h.assertTrue(!ledger.published(),"Market and fixer closed");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Physically returned home: "+w.role()+" pos="+w.blockPosition());
+                }
+                if(n==WorkshopLedger.DAY){
+                    h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
+                    h.assertTrue(ledger.rations()==30,"Bounded external food replenishment");
+                    h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
+                    for(var w:workers)w.discard();
+                    for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=9 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_services census=9");
+                    h.succeed();
+                }
+            });
+        }
+    }
+
+}

@@ -2,6 +2,7 @@ package dev.calleviva.client;
 
 import dev.calleviva.CalleViva;
 import dev.calleviva.game.StreetNpc;
+import dev.calleviva.workshop.WorkerNpc;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -14,7 +15,11 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid=CalleViva.ID,value=Dist.CLIENT)
 public final class ClientEvents {
-    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(CalleViva.NPC.get(),Renderer::new);}
+    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(CalleViva.NPC.get(),Renderer::new);e.registerEntityRenderer(CalleViva.WORKER.get(),WorkerRenderer::new);}
+    static final class WorkerRenderer extends MobRenderer<WorkerNpc,HumanoidModel<WorkerNpc>> {
+        WorkerRenderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);}
+        @Override public ResourceLocation getTextureLocation(WorkerNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}
+    }
     static final class Renderer extends MobRenderer<StreetNpc,HumanoidModel<StreetNpc>> {
         Renderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);}
         @Override public ResourceLocation getTextureLocation(StreetNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}
