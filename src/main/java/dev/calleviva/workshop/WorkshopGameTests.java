@@ -375,4 +375,25 @@ public final class WorkshopGameTests {
         h.assertTrue(l.credits(a)==8&&l.scrap()==stock+4,"No replay");
         LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_settlement");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryStations(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var g=WorkerCycle.Layout.district();
+        var n=CalleViva.WORKER.get().create(h.getLevel());h.assertTrue(n!=null,"Attendant");
+        try{
+            n.assign(WorkerNpc.Role.NELA);var pos=g.merchant();n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+            var near=net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"Closed service");
+            for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+            h.assertTrue(DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"At actual merchant");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near.add(10,0,0)),"No remote pickup");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.DELIVER,g,n,near),"No settlement at origin");
+            var p=UUID.randomUUID();var id=UUID.randomUUID();
+            h.assertTrue(l.reserveDelivery(id,p,2)&&!l.reserveDelivery(UUID.randomUUID(),p,1),"Only one active delivery");
+            h.assertTrue(l.activeDelivery(p).id().equals(id)&&l.pickUpDelivery(id,p,"merchant"),"Actual cargo");
+            h.assertTrue(l.returnDelivery(id,p,"merchant",2)&&l.activeDelivery(p)==null,"Return clears active cargo");
+            n.frightened(l.activeTicks());h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"No service during danger");
+            LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_stations");h.succeed();
+        }finally{n.discard();}
+    }
 }
