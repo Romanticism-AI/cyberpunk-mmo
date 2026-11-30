@@ -135,3 +135,10 @@ Integración congelada experiment/district-01-unified PR #16 HEAD 4c3f580, A e5e
 
 ## Enmienda de seguimiento — bloques de ingeniería y base unificada
 La CI 46431290621 del commit 71cc32e confirma 37 GameTests por perfil, censo 17, tres incidentes naturales y comercio de 64 créditos con reacción civil; los tres recorridos verticales físicos se completaron. No equivale a prueba con dos clientes reales. A sigue habilitado pero su activación de 11:00 no produjo código; B e4b4663 validó las tres escaleras. Por solicitud del usuario, ambos agentes pasan a bloques exhaustivos de 3–5 objetivos relacionados, preservando validaciones y avances independientes ante bloqueo. Central PR #18 (407a83b) reúne transporte físico y recuperación con reserva compartida; evita mutación del iterador interno de GameTest al encadenar fases. PR #19 (ea17bb6) añade protección ambiental regional con límites explícitos; no es seguridad completa. Ambos incrementos requieren CI exacta y cliente real. Ver ENGINEERING_QUEUE.md.
+
+### Seguimiento 30/11 — logística, protección y locales clínicos
+- Base conjunta 407a83b, CI 46438039194: 39/39 GameTests en cada perfil, 17 habitantes, tres incidentes y 64 créditos de comercio; no prueba cliente real.
+- 9331723 incorpora protección ambiental al controlador de pruebas corregido. CI 46453128673 pendiente al corte. No afirmar seguridad de fluidos o contenedores completa.
+- A b513cd7: reserva de capacidad destino, presupuesto y stock; demanda de taller hacia ocho unidades de CH; vencimiento un día activo sin recogida, carga recogida persiste. CI 46453358679 pendiente. Precios/plazos experimentales, archivo terminal aún no acotado.
+- B f1180f8: C01 matasanos y T01 Trauma Team en sector neutral; contrato exacto en docs/CLINICAL_SITES.md de B y #8. CI 46453613114 pendiente. No confundir infraestructura con servicio atendido.
+- Próximos bloques A multiemisor y B locales industriales, con primer incremento de código temprano y continuidad exhaustiva; ambas automatizaciones horarias activas, no garantizan una hora de cómputo. Últimas ejecuciones de A/B sin código propio. No promoción a main.
