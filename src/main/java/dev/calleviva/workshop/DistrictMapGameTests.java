@@ -24,7 +24,9 @@ public final class DistrictMapGameTests {
         // The native 'execute if loaded' predicate requires a fully loaded chunk, not merely a
         // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
         for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
-        h.runAfterDelay(40,()->buildDistrict(h));
+        // GameTest scheduled tick tasks may be revisited; building and marker conversion must be one-shot.
+        var started=new java.util.concurrent.atomic.AtomicBoolean();
+        h.runAfterDelay(40,()->{if(started.compareAndSet(false,true))buildDistrict(h);});
     }
     private static void buildDistrict(GameTestHelper h){
         var level=h.getLevel();
@@ -117,7 +119,9 @@ public final class DistrictMapGameTests {
     public static void districtInstallPreflight(GameTestHelper h){
         var l=h.getLevel();
         for(int x=10;x<16;x++)for(int z=4;z<8;z++){l.setChunkForced(x,z,true);l.getChunk(x,z);}
+        var started=new java.util.concurrent.atomic.AtomicBoolean();
         h.runAfterDelay(40,()->{
+            if(!started.compareAndSet(false,true))return;
             try{testPreflight(h);h.succeed();}
             finally{for(int x=10;x<16;x++)for(int z=4;z<8;z++)l.setChunkForced(x,z,false);}
         });
@@ -196,10 +200,13 @@ public final class DistrictMapGameTests {
         }
         // Allow chunk tickets to settle before starting the active clock.
         boolean[] published={false};
+        int[] lastTick={0};
         java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
         for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
             final int n=tick;
             h.runAfterDelay(100+n,()->{
+                if(n<=lastTick[0])return;
+                h.assertTrue(n==lastTick[0]+1,"Physical day tick sequence");lastTick[0]=n;
                 ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
                 if(n%20==0){
                     published[0]|=ledger.published();
