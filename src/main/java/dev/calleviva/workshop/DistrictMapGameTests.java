@@ -51,6 +51,9 @@ public final class DistrictMapGameTests {
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
+        h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");
+        h.assertTrue(new java.util.HashSet<>(g.homes().values()).size()==9,"Nine distinct civil home stations");
+        h.assertTrue(g.homes().get(WorkerNpc.Role.MARA).equals(DistrictMap.at(11,7)),"Existing fixer home preserved");
         var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
         for(var entry:targets.entrySet()){
             var from=g.homes().get(entry.getKey());

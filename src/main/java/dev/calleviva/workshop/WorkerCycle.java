@@ -19,8 +19,17 @@ final class WorkerCycle {
         }
         static Layout district(){
             Map<Role,BlockPos> homes=new EnumMap<>(Role.class);
-            int[][] points={{7,9},{11,9},{15,9},{19,9},{23,9},{7,7},{19,7},{23,7}};
-            for(Role r:Role.values())homes.put(r,DistrictMap.at(points[r.ordinal()][0],points[r.ordinal()][1]));
+            // Stable role mapping: adding a role must not shift an existing resident's home.
+            homes.put(Role.SIMA,DistrictMap.at(7,9));
+            homes.put(Role.ROOK,DistrictMap.at(11,9));
+            homes.put(Role.TARO,DistrictMap.at(15,9));
+            homes.put(Role.NELA,DistrictMap.at(19,9));
+            homes.put(Role.IVO,DistrictMap.at(23,9));
+            homes.put(Role.LIO,DistrictMap.at(7,7));
+            homes.put(Role.MARA,DistrictMap.at(11,7));
+            homes.put(Role.VERA,DistrictMap.at(19,7));
+            homes.put(Role.ADA,DistrictMap.at(23,7));
+            if(homes.size()!=Role.values().length||new java.util.HashSet<>(homes.values()).size()!=homes.size())throw new IllegalStateException("District roster must have one distinct home per role");
             return new Layout(DistrictMap.at(0,0),DistrictMap.at(78,50),DistrictMap.at(78,49),DistrictMap.at(70,47),DistrictMap.at(43,47),DistrictMap.at(48,45),DistrictMap.at(42,12),DistrictMap.at(43,13),DistrictMap.at(54,12),homes,List.of(DistrictMap.at(74,50),DistrictMap.at(74,54)));
         }
         BlockPos reception(){return origin.offset(15,0,17);}
