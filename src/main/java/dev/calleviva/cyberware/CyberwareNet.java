@@ -35,6 +35,7 @@ public final class CyberwareNet {
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(ctx.player() instanceof ServerPlayer p&&packet.action().length()<=64){
                 if(packet.action().equals("open"))open(p);
+                else if(packet.action().equals("activate_default")){CyberwareRuntime.activatePart(p,null);send(p,false);}
                 else if(packet.action().startsWith("activate:")){
                     CyberwareRuntime.activatePart(p,packet.action().substring(9));send(p,false);
                 }

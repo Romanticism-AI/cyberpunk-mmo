@@ -17,10 +17,12 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid=CalleViva.ID,value=Dist.CLIENT)
 public final class CyberwareClient {
     private static final KeyMapping KEY=new KeyMapping("key.calleviva.cyberware",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_K,"key.categories.calleviva");
+    private static final KeyMapping QUICK=new KeyMapping("key.calleviva.cyberware_quick",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_G,"key.categories.calleviva");
     private static final Map<UUID,Map<Cyberware.Slot,String>> APPEARANCE=new HashMap<>();
-    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);}
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);e.register(QUICK);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         while(KEY.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)PacketDistributor.sendToServer(new CyberwareNet.Request("open"));
+        while(QUICK.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)PacketDistributor.sendToServer(new CyberwareNet.Request("activate_default"));
     }
     @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut e){APPEARANCE.clear();}
     public static void receive(CyberwareNet.Snapshot data){

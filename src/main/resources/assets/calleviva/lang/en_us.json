@@ -47,5 +47,6 @@
   "item.calleviva.fixer_coat": "Fixer coat",
   "item.calleviva.caretaker_jacket": "Caretaker jacket",
   "item.calleviva.trauma_response": "Trauma response vest T-8",
-  "item.calleviva.chem_lab_coat": "Synthesis coat Q-6"
+  "item.calleviva.chem_lab_coat": "Synthesis coat Q-6",
+  "key.calleviva.cyberware_quick": "Activate default implant"
 }

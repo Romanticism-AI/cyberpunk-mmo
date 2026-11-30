@@ -113,7 +113,7 @@ public final class CyberwareRuntime {
     }
     private static int fail(CommandSourceStack s,String msg){s.sendFailure(Component.literal(msg));return 0;}
     /** Transient stable IDs: no stacking on reconnect or respawn; no global time changes. */
-    static void apply(LivingEntity entity,Cyberware.Profile profile){
+    public static void apply(LivingEntity entity,Cyberware.Profile profile){
         // Remove legacy mining modifier; extraction speed is now a domain stat.
         modifier(entity,Attributes.BLOCK_BREAK_SPEED,"work_speed",0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.MOVEMENT_SPEED,"move_speed",profile.stat(Cyberware.Stat.MOVE_SPEED),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
