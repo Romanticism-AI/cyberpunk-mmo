@@ -28,7 +28,7 @@ final class DeliveryService {
     static int status(ServerPlayer p){
         var l=WorkshopLedger.get(p.serverLevel());var lot=l.activeDelivery(p.getUUID());
         if(!l.mapBound())return msg(p,"Encargos de transporte: solo Distrito 01.",false);
-        if(lot==null)return msg(p,"Mara · /calleworkshop transport accept 1-4. Recoge con Nela y entrega a Taro. Recompensa: 2 cr por unidad.",true);
+        if(lot==null)return msg(p,"Mara · demanda disponible "+l.deliveryOffer()+" CH. /calleworkshop transport accept <cantidad>. Recoge con Nela y entrega a Taro. Recompensa: 2 cr por unidad.",true);
         var g=WorkerCycle.layout(l);
         return msg(p,"Carga "+lot.id()+" · "+lot.quantity()+" CH · "+lot.state()+" · "+(lot.state()==DeliveryLot.State.RESERVED?"Nela "+g.merchant().toShortString():"Taro "+g.mechanic().toShortString())+" · /calleworkshop transport pickup|deliver|return|cancel",true);
     }
@@ -40,7 +40,7 @@ final class DeliveryService {
         var id=p.getUUID();var lot=l.activeDelivery(id);
         boolean ok;
         if(a==Action.ACCEPT){
-            if(quantity<1||quantity>4||lot!=null||l.scrap()+quantity>12||l.budget()<quantity*8)return msg(p,"Sin demanda/capacidad o ya tienes un encargo.",false);
+            if(quantity<1||quantity>l.deliveryOffer()||lot!=null)return msg(p,"Sin demanda/capacidad o ya tienes un encargo.",false);
             ok=l.reserveDelivery(UUID.randomUUID(),id,quantity);
         }else{
             if(lot==null)return msg(p,"No tienes un encargo activo.",false);
