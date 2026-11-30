@@ -17,14 +17,25 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(CalleViva.ID)
 @PrefixGameTestTemplate(false)
 public final class StreetGameTests {
+    // GameTestHelper measures from the structure block, one block below the template floor.
+    private static final int FLOOR_Y = 1;
+    private static final int FEET_Y = FLOOR_Y + 1;
+
+    private static BlockPos standingPos(GameTestHelper h, int x, int z) {
+        BlockPos feet = new BlockPos(x, FEET_Y, z);
+        h.assertBlockPresent(Blocks.STONE, feet.below());
+        h.assertBlockPresent(Blocks.AIR, feet);
+        return feet;
+    }
+
     private static StreetNpc spawn(GameTestHelper h, Role role, int x, int z) {
-        StreetNpc npc = h.spawn(CalleViva.NPC.get(), new BlockPos(x, 1, z));
+        StreetNpc npc = h.spawn(CalleViva.NPC.get(), standingPos(h, x, z));
         npc.assign(role);
         return npc;
     }
     private static void pass(String id) { LogUtils.getLogger().info("CV_GT_PASS {}", id); }
     private static void wall(GameTestHelper h) {
-        for(int z=2; z<=8; z++) for(int y=1; y<=3; y++) h.setBlock(5,y,z,Blocks.STONE_BRICKS);
+        for(int z=2; z<=8; z++) for(int y=FEET_Y; y<FEET_Y+3; y++) h.setBlock(5,y,z,Blocks.STONE_BRICKS);
     }
     @GameTest(template="lab_flat", timeoutTicks=60)
     public static void registeredEntities(GameTestHelper h) {
@@ -53,7 +64,7 @@ public final class StreetGameTests {
     public static void actualNavigation(GameTestHelper h) {
         wall(h);
         StreetNpc c=spawn(h,Role.C,2,5);
-        BlockPos dest=h.absolutePos(new BlockPos(9,1,5));
+        BlockPos dest=h.absolutePos(standingPos(h, 9, 5));
         Vec3 goal=Vec3.atBottomCenterOf(dest);
         h.runAfterDelay(5, () -> {
             Path path=c.getNavigation().createPath(dest,0);
@@ -63,7 +74,7 @@ public final class StreetGameTests {
         h.succeedWhen(() -> {
             h.assertTrue(c.isAlive(), "NPC must remain alive");
             h.assertTrue(c.position().distanceToSqr(goal)<1.0, "NPC must physically reach the other side of the wall");
-            h.assertTrue(h.getBlockState(new BlockPos(5,1,5)).is(Blocks.STONE_BRICKS), "Wall must remain intact");
+            h.assertTrue(h.getBlockState(new BlockPos(5,FEET_Y,5)).is(Blocks.STONE_BRICKS), "Wall must remain intact");
             pass("actual_navigation");
         });
     }
