@@ -19,6 +19,25 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
+    // One prepaid occupancy per UUID. No automatic eviction or transfer of private contents.
+    static final int RENT=45;
+    private final Map<Integer,UUID> occupants=new HashMap<>();
+    private int housingFunds;
+    enum Housing { RENTED, NOT_BOUND, CLOSED, INVALID, OCCUPIED, ALREADY_HOUSED, NO_FUNDS }
+    UUID occupant(int unit){return occupants.get(unit);}
+    int home(UUID id){return occupants.entrySet().stream().filter(e->e.getValue().equals(id)).mapToInt(Map.Entry::getKey).findFirst().orElse(0);}
+    int housingFunds(){return housingFunds;}
+    Housing rent(UUID id,int unit){
+        if(!mapBound)return Housing.NOT_BOUND;
+        if(!workHours())return Housing.CLOSED;
+        if(unit<5||unit>8)return Housing.INVALID;
+        if(home(id)!=0)return Housing.ALREADY_HOUSED;
+        if(occupants.containsKey(unit))return Housing.OCCUPIED;
+        if(credits(id)<RENT)return Housing.NO_FUNDS;
+        int next=Math.addExact(housingFunds,RENT);
+        balances.put(id,credits(id)-RENT);occupants.put(unit,id);housingFunds=next;setDirty();
+        return Housing.RENTED;
+    }
     static final int DAY=24000, PHASE=6000, CONTRACT_LIMIT=12000;
     private long activeTicks;
     private int contractTicks,workshopKits,workshopFunds;
@@ -252,7 +271,10 @@ final class WorkshopLedger extends SavedData {
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
-        tag.put("Balances",credits);return tag;
+        tag.put("Balances",credits);
+        CompoundTag homes=new CompoundTag();
+        occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
+        tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);return tag;
     }
     static WorkshopLedger load(CompoundTag tag,HolderLookup.Provider registries){
         WorkshopLedger ledger=new WorkshopLedger();
@@ -277,6 +299,15 @@ final class WorkshopLedger extends SavedData {
         if(tag.hasUUID("Owner"))ledger.owner=tag.getUUID("Owner");
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
+        var homes=tag.getCompound("HousingOccupants");
+        for(String key:homes.getAllKeys()){
+            int unit=Integer.parseInt(key);
+            if(unit<5||unit>8||!homes.hasUUID(key)||ledger.home(homes.getUUID(key))!=0)
+                throw new IllegalStateException("Invalid housing record "+key);
+            ledger.occupants.put(unit,homes.getUUID(key));
+        }
+        ledger.housingFunds=tag.getInt("HousingFunds");
+        if(ledger.housingFunds<0)throw new IllegalStateException("Invalid housing funds");
         return ledger;
     }
 }

@@ -19,6 +19,9 @@ public final class WorkshopCommands {
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
+                .then(Commands.literal("housing").executes(c->HousingService.status(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("rent").then(Commands.argument("unit",com.mojang.brigadier.arguments.IntegerArgumentType.integer(5,8))
+                    .executes(c->HousingService.rent(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"unit")))))
                 .then(Commands.literal("buy").then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.word())
                     .executes(c->MarketTerminalBlock.buyMaterial(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))));
     }

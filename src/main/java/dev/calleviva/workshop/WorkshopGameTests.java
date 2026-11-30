@@ -306,4 +306,24 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS workshop_service_advice");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtHousingLedger(GameTestHelper h){
+        var l=new WorkshopLedger();var p=UUID.randomUUID();var other=UUID.randomUUID();
+        h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.NOT_BOUND,"Housing cannot open in legacy workshop");
+        l.bindMap();h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.CLOSED,"Reception hours");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.rent(p,4)==WorkshopLedger.Housing.INVALID&&l.rent(p,5)==WorkshopLedger.Housing.NO_FUNDS,"No resident displacement or free rental");
+        var bag=new SimpleContainer(36);bag.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));bag.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.publishOffer()&&l.accept(p)==WorkshopLedger.Result.ACCEPTED&&l.deliver(p,bag,36)==WorkshopLedger.Result.DELIVERED,"Earn rent with existing economy");
+        h.assertTrue(l.rent(p,5)==WorkshopLedger.Housing.RENTED&&l.credits(p)==25&&l.housingFunds()==45,"Exact transfer, no second money");
+        h.assertTrue(l.rent(p,6)==WorkshopLedger.Housing.ALREADY_HOUSED&&l.rent(other,5)==WorkshopLedger.Housing.OCCUPIED,"One tenant and exclusive unit");
+        var u=HousingService.unit(5);
+        h.assertTrue(HousingService.canUse(l,p,u.storage(),false)&&!HousingService.canUse(l,other,u.storage(),false),"Private container access");
+        h.assertTrue(!HousingService.canUse(l,other,HousingService.unit(6).bed(),false),"Unallocated unit locked");
+        var saved=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(saved.home(p)==5&&saved.occupant(5).equals(p)&&saved.credits(p)==25&&saved.housingFunds()==45,"Persistent allocation and credit conservation");
+        h.assertTrue(HousingService.unit(5).entrance().equals(new BlockPos(10,75,77))&&HousingService.unit(8).storage().equals(new BlockPos(21,80,68)),"Matches B upper unit contract");
+        LogUtils.getLogger().info("CV_GT_PASS district_housing_ledger");h.succeed();
+    }
 }
