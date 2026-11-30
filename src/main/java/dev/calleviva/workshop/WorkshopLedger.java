@@ -118,6 +118,19 @@ final class WorkshopLedger extends SavedData {
     }
     // Return an undeliverable kit lot to its source; no new goods or credits.
     boolean returnKits(){if(carrierKits==0||workshopKits+carrierKits>6)return false;workshopKits+=carrierKits;carrierKits=0;setDirty();return true;}
+    // Experimental delivery reservations: stock is held at origin, not copied into inventory.
+    private final Map<UUID,DeliveryLot> deliveryReservations=new HashMap<>();
+    int reservedMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.RESERVED).mapToInt(DeliveryLot::quantity).sum();}
+    DeliveryLot deliveryReservation(UUID id){return deliveryReservations.get(id);}
+    boolean reserveDelivery(UUID id,UUID player,int quantity){
+        if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id))return false;
+        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));setDirty();return true;
+    }
+    boolean cancelDeliveryReservation(UUID id,UUID player){
+        DeliveryLot lot=deliveryReservations.get(id);
+        if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player))return false;
+        deliveryReservations.put(id,lot.cancel(player));setDirty();return true;
+    }
     private UUID owner;
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -163,7 +176,7 @@ final class WorkshopLedger extends SavedData {
         merchantKits-=k;limit-=32*k;
         int e=Math.min(4,Math.min(Math.max(0,merchantElectronics-2),limit/18));
         merchantElectronics-=e;limit-=18*e;
-        int s=Math.min(8,Math.min(Math.max(0,merchantScrap-4),limit/6));
+        int s=Math.min(8,Math.min(Math.max(0,merchantScrap-reservedMerchantScrap()-4),limit/6));
         merchantScrap-=s;limit-=6*s;
         merchantBudget+=120-limit;
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
@@ -217,7 +230,7 @@ final class WorkshopLedger extends SavedData {
     /** Purchase from N03 at GDD retail prices; source stock and money move together. */
     Trade buyMaterial(UUID player,Container inv,int slots,Item item){
         int price,stock;
-        if(item==WorkshopContent.SCRAP.get()){price=10;stock=merchantScrap;}
+        if(item==WorkshopContent.SCRAP.get()){price=10;stock=merchantScrap-reservedMerchantScrap();}
         else if(item==WorkshopContent.ELECTRONICS.get()){price=28;stock=merchantElectronics;}
         else if(item==WorkshopContent.REPAIR_KIT.get()){price=55;stock=merchantKits;}
         else return Trade.INVALID;
@@ -274,7 +287,10 @@ final class WorkshopLedger extends SavedData {
         tag.put("Balances",credits);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
-        tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);return tag;
+        tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
+        CompoundTag lots=new CompoundTag();
+        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);lots.put(id.toString(),row);});
+        tag.put("DeliveryReservations",lots);return tag;
     }
     static WorkshopLedger load(CompoundTag tag,HolderLookup.Provider registries){
         WorkshopLedger ledger=new WorkshopLedger();
@@ -308,6 +324,13 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.housingFunds=tag.getInt("HousingFunds");
         if(ledger.housingFunds<0)throw new IllegalStateException("Invalid housing funds");
+        var lots=tag.getCompound("DeliveryReservations");
+        for(String key:lots.getAllKeys()){
+            var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
+            var lot=DeliveryLot.offer(id,"merchant","workshop",row.getInt("Quantity")).reserve(player);
+            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):lot);
+        }
+        if(ledger.reservedMerchantScrap()>ledger.merchantScrap)throw new IllegalStateException("Reserved scrap exceeds stock");
         return ledger;
     }
 }

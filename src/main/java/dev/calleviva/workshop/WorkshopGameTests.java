@@ -326,4 +326,23 @@ public final class WorkshopGameTests {
         h.assertTrue(HousingService.unit(5).entrance().equals(new BlockPos(10,75,77))&&HousingService.unit(8).storage().equals(new BlockPos(21,80,68)),"Matches B upper unit contract");
         LogUtils.getLogger().info("CV_GT_PASS district_housing_ledger");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryReservation(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.reserveDelivery(id,a,6),"Reserve existing stock");
+        h.assertTrue(!l.reserveDelivery(id,b,1)&&!l.reserveDelivery(UUID.randomUUID(),b,1),"No duplicate or oversell");
+        h.assertTrue(l.merchantScrap()==6&&l.reservedMerchantScrap()==6&&l.credits(a)==0,"Reservation creates no goods or money");
+        h.assertTrue(l.buyMaterial(b,new SimpleContainer(36),36,WorkshopContent.SCRAP.get())==WorkshopLedger.Trade.NO_STOCK,"Retail cannot consume reserved stock");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryReservation(id).acceptant().equals(a)&&l.reservedMerchantScrap()==6,"Reservation survives save");
+        for(int i=0;i<18000;i++)l.advance(true,false);
+        h.assertTrue(l.merchantScrap()==6,"Daily export respects reservation");
+        h.assertTrue(!l.cancelDeliveryReservation(id,b)&&l.cancelDeliveryReservation(id,a)&&!l.cancelDeliveryReservation(id,a),"Only owner cancels once");
+        h.assertTrue(l.reservedMerchantScrap()==0&&l.merchantScrap()==6,"Cancellation releases stock without minting");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(!l.reserveDelivery(id,b,1)&&l.reserveDelivery(UUID.randomUUID(),b,6),"Cancelled identity cannot replay; stock reusable");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_reservation");h.succeed();
+    }
 }
