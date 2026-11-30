@@ -46,7 +46,7 @@ final class CyberwareLayer extends RenderLayer<AbstractClientPlayer,PlayerModel<
             default -> true;
         };
     }
-    private static ModelPart model(Cyberware.Part p,boolean slim){
+    static ModelPart model(Cyberware.Part p,boolean slim){
         var mesh=new MeshDefinition();var cubes=CubeListBuilder.create();
         switch(p.slot()){
             case ARM_LEFT,ARM_RIGHT -> {

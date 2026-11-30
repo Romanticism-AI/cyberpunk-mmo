@@ -68,6 +68,8 @@ public final class Cyberware {
         new Part("hands_civil","Manos de Taller C-6",Slot.HANDS,3,110,Map.of(Stat.WORK_SPEED,0.1),Ability.FIELD_PATCH,new Pulse(0,800,0),"hands_civil",Maker.CIVIL,"Microactuadores de precisión para reparación de ropa de trabajo.","Consume un kit de reparación por prenda."),
         new Part("hands_mil","Guante Neuronal M-3",Slot.HANDS,4,150,Map.of(Stat.ATTACK_SPEED,0.18,Stat.KNOCKBACK,0.08),Ability.NONE,PASSIVE,"hands_mil",Maker.MILITECH,"Interfaces de agarre que estabilizan equipo en movimiento.","Agarre y velocidad de ataque, sin disparos automáticos.")
     );
+    public static final int REMOVAL_FEE=15;
+    public static int surgeryPrice(Part p,boolean replace){return Math.addExact(p.price(),replace?REMOVAL_FEE:0);}
     public static Optional<Part> find(String id){return CATALOG.stream().filter(p->p.id().equals(id)).findFirst();}
     public enum Result { OK, UNKNOWN, OCCUPIED, CAPACITY, MISSING, COOLDOWN, NO_ABILITY }
     public record Change(Result result,Profile profile){}

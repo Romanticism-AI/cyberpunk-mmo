@@ -19,6 +19,56 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
+    // Clinical stock, credits and installed state share a single SavedData snapshot.
+    private final Map<UUID,dev.calleviva.cyberware.Cyberware.Profile> implants=new HashMap<>();
+    private final Map<String,Integer> clinicStock=new HashMap<>();
+    private int clinicFunds;
+    private net.minecraft.core.BlockPos clinicStation;
+    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil");
+    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL }
+    dev.calleviva.cyberware.Cyberware.Profile implantProfile(UUID id,dev.calleviva.cyberware.Cyberware.Profile legacy){
+        var p=implants.get(id);if(p!=null)return p;
+        implants.put(id,legacy);setDirty();return legacy;
+    }
+    void implantPut(UUID id,dev.calleviva.cyberware.Cyberware.Profile p){implants.put(id,p);setDirty();}
+    int clinicStock(String id){return clinicStock.getOrDefault(id,0);}
+    int clinicFunds(){return clinicFunds;}
+    net.minecraft.core.BlockPos clinicStation(){return clinicStation;}
+    boolean setClinicStation(net.minecraft.core.BlockPos pos){
+        if(!mapBound||clinicStation!=null)return false;
+        clinicStation=pos.immutable();setDirty();return true;
+    }
+    Clinic fabricateImplant(String id){
+        if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
+        if(!CLINIC_PARTS.contains(id))return Clinic.UNKNOWN;
+        if(clinicStock(id)>=2)return Clinic.FULL;
+        if(scrap<2||electronics<1)return Clinic.NO_MATERIALS;
+        scrap-=2;electronics--;clinicStock.put(id,clinicStock(id)+1);setDirty();return Clinic.OK;
+    }
+    Clinic operate(UUID id,String partId,dev.calleviva.cyberware.Cyberware.Slot remove,long revision,long now){
+        if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
+        var old=implants.getOrDefault(id,dev.calleviva.cyberware.Cyberware.Profile.empty());
+        if(old.revision()!=revision)return Clinic.STALE;
+        if(now<old.readyAt())return Clinic.COOLDOWN;
+        var next=old;int cost;
+        if(remove!=null){
+            var change=old.remove(remove);if(change.result()!=dev.calleviva.cyberware.Cyberware.Result.OK)return Clinic.MISSING;
+            next=change.profile();cost=dev.calleviva.cyberware.Cyberware.REMOVAL_FEE;
+        }else{
+            if(!CLINIC_PARTS.contains(partId))return Clinic.UNKNOWN;
+            var part=dev.calleviva.cyberware.Cyberware.find(partId).orElseThrow();
+            if(partId.equals(old.installed().get(part.slot())))return Clinic.OCCUPIED;
+            if(old.installed().containsKey(part.slot()))next=old.remove(part.slot()).profile();
+            var change=next.install(partId);if(change.result()!=dev.calleviva.cyberware.Cyberware.Result.OK)return Clinic.CAPACITY;
+            next=change.profile();cost=dev.calleviva.cyberware.Cyberware.surgeryPrice(part,old.installed().containsKey(part.slot()));
+            if(clinicStock(partId)<=0)return Clinic.NO_STOCK;
+        }
+        if(credits(id)<cost)return Clinic.NO_FUNDS;
+        int funds=Math.addExact(clinicFunds,cost);
+        balances.put(id,credits(id)-cost);clinicFunds=funds;implants.put(id,next);
+        if(remove==null)clinicStock.put(partId,clinicStock(partId)-1);
+        setDirty();return Clinic.OK;
+    }
     static final int DAY=24000, PHASE=6000, CONTRACT_LIMIT=12000;
     private long activeTicks;
     private int contractTicks,workshopKits,workshopFunds;
@@ -252,7 +302,17 @@ final class WorkshopLedger extends SavedData {
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
-        tag.put("Balances",credits);return tag;
+        tag.put("Balances",credits);
+        var cyber=new CompoundTag();
+        implants.forEach((id,p)->{
+            var row=new CompoundTag();var pieces=new CompoundTag();
+            p.installed().forEach((slot,part)->pieces.putString(slot.name(),part));
+            row.put("Slots",pieces);row.putLong("ReadyAt",p.readyAt());row.putLong("Revision",p.revision());cyber.put(id.toString(),row);
+        });
+        tag.put("ClinicProfiles",cyber);var stock=new CompoundTag();clinicStock.forEach(stock::putInt);tag.put("ClinicStock",stock);
+        tag.putInt("ClinicFunds",clinicFunds);
+        if(clinicStation!=null)tag.putLong("ClinicStation",clinicStation.asLong());
+        return tag;
     }
     static WorkshopLedger load(CompoundTag tag,HolderLookup.Provider registries){
         WorkshopLedger ledger=new WorkshopLedger();
@@ -277,6 +337,21 @@ final class WorkshopLedger extends SavedData {
         if(tag.hasUUID("Owner"))ledger.owner=tag.getUUID("Owner");
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
+        var cyber=tag.getCompound("ClinicProfiles");
+        for(String key:cyber.getAllKeys()){
+            var row=cyber.getCompound(key);var pieces=row.getCompound("Slots");
+            var slots=new java.util.EnumMap<dev.calleviva.cyberware.Cyberware.Slot,String>(dev.calleviva.cyberware.Cyberware.Slot.class);
+            for(String slot:pieces.getAllKeys())slots.put(dev.calleviva.cyberware.Cyberware.Slot.valueOf(slot),pieces.getString(slot));
+            ledger.implants.put(UUID.fromString(key),new dev.calleviva.cyberware.Cyberware.Profile(slots,row.getLong("ReadyAt"),row.getLong("Revision")));
+        }
+        var stock=tag.getCompound("ClinicStock");
+        for(String id:stock.getAllKeys()){
+            int n=stock.getInt(id);if(!CLINIC_PARTS.contains(id)||n<0||n>2)throw new IllegalStateException("Invalid clinic stock "+id);
+            ledger.clinicStock.put(id,n);
+        }
+        ledger.clinicFunds=tag.getInt("ClinicFunds");
+        if(ledger.clinicFunds<0)throw new IllegalStateException("Negative clinic funds");
+        if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         return ledger;
     }
 }

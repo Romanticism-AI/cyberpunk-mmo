@@ -14,8 +14,11 @@ public final class StreetNpc extends PathfinderMob {
     private Rules.Role role=Rules.Role.C;
     private boolean authorizedDamage=false;
     private String districtIdentity="";
+    private static final net.minecraft.network.syncher.EntityDataAccessor<String> VISUAL=net.minecraft.network.syncher.SynchedEntityData.defineId(StreetNpc.class,net.minecraft.network.syncher.EntityDataSerializers.STRING);
+    @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(VISUAL,"");}
+    public String visualIdentity(){return entityData.get(VISUAL);}
     public String districtIdentity(){return districtIdentity;}
-    public void assignDistrict(Rules.Role faction,String id,String name){assign(faction);districtIdentity=id;setCustomName(Component.literal(id+" · "+name));}
+    public void assignDistrict(Rules.Role faction,String id,String name){assign(faction);districtIdentity=id;entityData.set(VISUAL,id);setCustomName(Component.literal(id+" · "+name));}
     public StreetNpc(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,32);}
     @Override protected void registerGoals() {} // Runtime is the sole decision owner.
@@ -30,5 +33,5 @@ public final class StreetNpc extends PathfinderMob {
     @Override public boolean hurt(DamageSource source,float amount){return authorizedDamage && super.hurt(source,amount);}
     public boolean testHit(StreetNpc from){if(!from.role().rival(role)||getHealth()<=0||isInvisible())return false; authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),Rules.DAMAGE);}finally{authorizedDamage=false;}}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("StreetRole",role.name());tag.putString("DistrictIdentity",districtIdentity);}
-    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);Component savedName=getCustomName();try{assign(Rules.Role.valueOf(tag.getString("StreetRole")));}catch(IllegalArgumentException e){assign(Rules.Role.C);}districtIdentity=tag.getString("DistrictIdentity");if(!districtIdentity.isEmpty()&&savedName!=null)setCustomName(savedName);}
+    @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);Component savedName=getCustomName();try{assign(Rules.Role.valueOf(tag.getString("StreetRole")));}catch(IllegalArgumentException e){assign(Rules.Role.C);}districtIdentity=tag.getString("DistrictIdentity");entityData.set(VISUAL,districtIdentity);if(!districtIdentity.isEmpty()&&savedName!=null)setCustomName(savedName);}
 }

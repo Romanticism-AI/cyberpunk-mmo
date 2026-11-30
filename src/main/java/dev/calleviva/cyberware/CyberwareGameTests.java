@@ -85,4 +85,21 @@ public final class CyberwareGameTests {
         h.assertTrue(dev.calleviva.gear.DistrictGear.TRAUMA.get().getDefense()==4&&dev.calleviva.gear.DistrictGear.VENDOR.get().getDefense()==0,"Clinical vest and civilian fabric differ");
         npc.discard();LogUtils.getLogger().info("CV_GT_PASS district_worker_wardrobe");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void npcCyberwareOccupations(GameTestHelper h){
+        var w=CalleViva.WORKER.get().create(h.getLevel());h.assertTrue(w!=null,"worker");
+        w.assign(dev.calleviva.workshop.WorkerNpc.Role.ROOK);
+        h.assertTrue(Math.abs(w.getAttributeValue(Attributes.MOVEMENT_SPEED)-.26*1.12)<1e-6,"Courier actual movement modifier");
+        w.assign(dev.calleviva.workshop.WorkerNpc.Role.NELA);
+        h.assertTrue(Math.abs(w.getAttributeValue(Attributes.MOVEMENT_SPEED)-.26)<1e-6&&w.implants().isEmpty(),"Role change removes modifier; neutral merchant");
+        w.assign(dev.calleviva.workshop.WorkerNpc.Role.LIO);
+        h.assertTrue(NpcCyberware.workTicks(w.implantProfile(),60)<60&&CyberwareNet.decode(w.implants()).containsKey(Cyberware.Slot.ARM_RIGHT),"Salvager functional and visible loadout");
+        var t=NpcCyberware.worker("TARO");h.assertTrue(NpcCyberware.workTicks(t,100)<100,"Workshop bench acceleration");
+        var tag=new CompoundTag();w.addAdditionalSaveData(tag);var loaded=CalleViva.WORKER.get().create(h.getLevel());loaded.readAdditionalSaveData(tag);
+        h.assertTrue(loaded.implants().equals(w.implants()),"Persisted role reconstructs visible loadout");
+        var n=CalleViva.NPC.get().create(h.getLevel());n.assignDistrict(dev.calleviva.core.Rules.Role.A,"A01","Bronce");
+        h.assertTrue(n.visualIdentity().equals("A01")&&NpcCyberware.prototype("A01").appearance().size()==2,"Prototype visual identity; combat unchanged");
+        w.discard();loaded.discard();n.discard();LogUtils.getLogger().info("CV_GT_PASS npc_cyberware_occupations");h.succeed();
+    }
 }

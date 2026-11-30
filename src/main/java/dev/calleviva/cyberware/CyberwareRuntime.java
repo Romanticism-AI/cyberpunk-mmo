@@ -28,6 +28,17 @@ public final class CyberwareRuntime {
             .then(Commands.literal("open").executes(c->{CyberwareNet.open(c.getSource().getPlayerOrException());return 1;}))
             .then(Commands.literal("activate").executes(c->activate(c.getSource(),null))
                 .then(Commands.argument("part",StringArgumentType.word()).executes(c->activate(c.getSource(),StringArgumentType.getString(c,"part")))))
+            .then(Commands.literal("clinic").executes(c->dev.calleviva.workshop.ClinicService.status(c.getSource().getPlayerOrException())))
+            .then(Commands.literal("clinic_bind").requires(s->s.hasPermission(2))
+                .then(Commands.argument("position",net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).executes(c->dev.calleviva.workshop.ClinicService.bind(c.getSource().getPlayerOrException(),net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(c,"position")))))
+            .then(Commands.literal("clinic_fabricate").requires(s->s.hasPermission(2))
+                .then(Commands.argument("part",StringArgumentType.word()).executes(c->dev.calleviva.workshop.ClinicService.fabricate(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"part")))))
+            .then(Commands.literal("clinic_install")
+                .then(Commands.argument("part",StringArgumentType.word()).then(Commands.argument("revision",com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                    .executes(c->dev.calleviva.workshop.ClinicService.operate(c.getSource().getPlayerOrException(),StringArgumentType.getString(c,"part"),null,com.mojang.brigadier.arguments.LongArgumentType.getLong(c,"revision"))))))
+            .then(Commands.literal("clinic_remove")
+                .then(Commands.argument("slot",StringArgumentType.word()).then(Commands.argument("revision",com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                    .executes(c->{try{return dev.calleviva.workshop.ClinicService.operate(c.getSource().getPlayerOrException(),null,Cyberware.Slot.valueOf(StringArgumentType.getString(c,"slot")),com.mojang.brigadier.arguments.LongArgumentType.getLong(c,"revision"));}catch(IllegalArgumentException ex){return fail(c.getSource(),"Unknown slot");}}))))
             .then(Commands.literal("test_install").requires(s->s.hasPermission(2))
                 .then(Commands.argument("part",StringArgumentType.word()).suggests((c,b)->{Cyberware.CATALOG.forEach(p->b.suggest(p.id()));return b.buildFuture();})
                     .executes(c->change(c.getSource(),StringArgumentType.getString(c,"part"),true))))
@@ -40,26 +51,27 @@ public final class CyberwareRuntime {
         return 1;
     }
     private static int status(CommandSourceStack s)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
-        var p=s.getPlayerOrException();var profile=CyberwareStore.get(p.serverLevel()).profile(p.getUUID());
+        var p=s.getPlayerOrException();var profile=profile(p);
         s.sendSuccess(()->Component.literal("Cyberware experimental: "+profile.used()+"/"+Cyberware.CAPACITY+" · "+profile.installed()+" · revisión "+profile.revision()),false);
         s.sendSuccess(()->Component.literal("Trabajo +"+Math.round(profile.stat(Cyberware.Stat.WORK_SPEED)*100)+"% | movimiento +"+Math.round(profile.stat(Cyberware.Stat.MOVE_SPEED)*100)+"% | armadura +"+profile.stat(Cyberware.Stat.ARMOR)+" | óptica: "+profile.has(Cyberware.Ability.LOW_LIGHT)),false);
         return 1;
     }
     private static int change(CommandSourceStack s,String value,boolean install)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
         var p=s.getPlayerOrException();if(!p.isAlive()||p.isSpectator())return fail(s,"Invalid player");
-        var store=CyberwareStore.get(p.serverLevel());var old=store.profile(p.getUUID());Cyberware.Change change;
+        var old=profile(p);Cyberware.Change change;
         try{change=install?old.install(value):old.remove(Cyberware.Slot.valueOf(value));}
         catch(IllegalArgumentException ex){return fail(s,"Unknown slot");}
         if(change.result()!=Cyberware.Result.OK)return fail(s,change.result().name());
-        store.put(p.getUUID(),change.profile());apply(p,change.profile());CyberwareNet.publishAppearance(p);return status(s);
+        dev.calleviva.workshop.ClinicService.put(p.serverLevel(),p.getUUID(),change.profile());refresh(p);return status(s);
     }
-    public static Cyberware.Profile profile(ServerPlayer p){return CyberwareStore.get(p.serverLevel()).profile(p.getUUID());}
+    public static Cyberware.Profile profile(ServerPlayer p){return dev.calleviva.workshop.ClinicService.profile(p.serverLevel(),p.getUUID(),CyberwareStore.get(p.serverLevel()).profile(p.getUUID()));}
+    public static void refresh(ServerPlayer p){apply(p,profile(p));CyberwareNet.publishAppearance(p);CyberwareNet.refresh(p);}
     private static int activate(CommandSourceStack s,String id)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
         return activatePart(s.getPlayerOrException(),id)?1:0;
     }
     static boolean activatePart(ServerPlayer p,String id){
         if(!p.isAlive()||p.isSpectator())return false;
-        var store=CyberwareStore.get(p.serverLevel());var profile=store.profile(p.getUUID());
+        var profile=profile(p);
         long now=p.serverLevel().getServer().overworld().getGameTime();
         String chosen=id;
         if(chosen==null)chosen=profile.installed().values().stream().sorted().filter(k->Cyberware.find(k).orElseThrow().ability()!=Cyberware.Ability.NONE).findFirst().orElse("");
@@ -81,7 +93,7 @@ public final class CyberwareRuntime {
         };
         if(!success){p.displayClientMessage(Component.literal("Condiciones de activación no satisfechas."),true);return false;}
         if(part.pulse().exhaustion()>0)p.causeFoodExhaustion(part.pulse().exhaustion());
-        store.put(p.getUUID(),change.profile());
+        dev.calleviva.workshop.ClinicService.put(p.serverLevel(),p.getUUID(),change.profile());
         p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,p.getX(),p.getY()+1,p.getZ(),8,.25,.35,.25,.03);
         p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+profile.cooldown(part)/20.0+" s"),true);
         return true;
@@ -113,7 +125,7 @@ public final class CyberwareRuntime {
     }
     private static int fail(CommandSourceStack s,String msg){s.sendFailure(Component.literal(msg));return 0;}
     /** Transient stable IDs: no stacking on reconnect or respawn; no global time changes. */
-    static void apply(LivingEntity entity,Cyberware.Profile profile){
+    public static void apply(LivingEntity entity,Cyberware.Profile profile){
         // Remove legacy mining modifier; extraction speed is now a domain stat.
         modifier(entity,Attributes.BLOCK_BREAK_SPEED,"work_speed",0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.MOVEMENT_SPEED,"move_speed",profile.stat(Cyberware.Stat.MOVE_SPEED),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -133,7 +145,6 @@ public final class CyberwareRuntime {
     }
     public static void tick(ServerTickEvent.Post e){
         var server=e.getServer();if(server.getTickCount()%20!=0||server.getPlayerList().getPlayers().isEmpty())return;
-        var store=CyberwareStore.get(server.overworld());
-        for(ServerPlayer p:server.getPlayerList().getPlayers())apply(p,store.profile(p.getUUID()));
+        for(ServerPlayer p:server.getPlayerList().getPlayers())apply(p,profile(p));
     }
 }

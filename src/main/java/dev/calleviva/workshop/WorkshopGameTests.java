@@ -306,4 +306,51 @@ public final class WorkshopGameTests {
         h.assertTrue(!DistrictProtection.restricted(false,new BlockPos(48,65,96),false)&&!DistrictProtection.restricted(true,new BlockPos(48,65,96),true)&&!DistrictProtection.restricted(true,new BlockPos(96,65,96),false),"Unbound, admin and outside not blocked");
         LogUtils.getLogger().info("CV_GT_PASS district_recovery_reservation");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtClinicEconomy(GameTestHelper h){
+        var l=new WorkshopLedger();var p=UUID.randomUUID();var q=UUID.randomUUID();
+        var empty=dev.calleviva.cyberware.Cyberware.Profile.empty();
+        var legacy=empty.install("cortex_civil").profile();
+        h.assertTrue(l.implantProfile(p,legacy).equals(legacy),"Legacy imported once");
+        h.assertTrue(l.implantProfile(p,empty).equals(legacy),"Canonical ledger ignores stale legacy");
+        l.bindMap();l.setClinicStation(new BlockPos(50,65,105));
+        h.assertTrue(l.fabricateImplant("arm_r1")==WorkshopLedger.Clinic.CLOSED,"No fabrication while closed");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.fabricateImplant("arm_r1")==WorkshopLedger.Clinic.OK&&l.scrap()==2&&l.electronics()==1&&l.clinicStock("arm_r1")==1,"Real manufacturing consumes workshop stock");
+        h.assertTrue(l.fabricateImplant("eye_scrap")==WorkshopLedger.Clinic.OK&&l.fabricateImplant("leg_r1")==WorkshopLedger.Clinic.NO_MATERIALS,"Finite materials");
+        h.assertTrue(l.operate(q,"arm_r1",null,0,0)==WorkshopLedger.Clinic.NO_FUNDS&&l.clinicStock("arm_r1")==1,"Insufficient funds leaves stock");
+        var bag=new SimpleContainer(36);bag.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),10));
+        for(int i=0;i<10;i++)h.assertTrue(l.sell(p,bag,36,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Earn credits");
+        h.assertTrue(l.operate(p,"arm_r1",null,0,0)==WorkshopLedger.Clinic.STALE,"Reject stale revision");
+        h.assertTrue(l.operate(p,"arm_r1",null,legacy.revision(),0)==WorkshopLedger.Clinic.OK,"Install via clinic");
+        var installed=l.implantProfile(p,empty);
+        h.assertTrue(installed.installed().containsValue("arm_r1")&&l.credits(p)==90&&l.clinicFunds()==90&&l.clinicStock("arm_r1")==0,"Money, stock and profile move together");
+        h.assertTrue(l.operate(p,"arm_r1",null,legacy.revision(),0)==WorkshopLedger.Clinic.STALE,"Duplicate request cannot debit");
+        h.assertTrue(l.operate(p,"eye_scrap",null,installed.revision(),0)==WorkshopLedger.Clinic.NO_FUNDS,"No debit when too expensive");
+        var saved=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(saved.implantProfile(p,empty).equals(installed)&&saved.clinicFunds()==90&&saved.clinicStock("arm_r1")==0,"One snapshot persists all transaction state");
+        h.assertTrue(saved.operate(p,null,dev.calleviva.cyberware.Cyberware.Slot.ARM_RIGHT,installed.revision(),0)==WorkshopLedger.Clinic.OK&&saved.credits(p)==75&&saved.clinicFunds()==105,"Paid removal");
+        h.assertTrue(saved.implantProfile(p,legacy).installed().size()==1&&saved.clinicStock("arm_r1")==0,"Removed piece cannot resurrect or mint stock");
+        LogUtils.getLogger().info("CV_GT_PASS district_clinic_economy");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtClinicQuotes(GameTestHelper h){
+        var empty=dev.calleviva.cyberware.Cyberware.Profile.empty();
+        var part=dev.calleviva.cyberware.Cyberware.find("arm_r1").orElseThrow();
+        var quote=new dev.calleviva.cyberware.ClinicView(true,true,120,java.util.Map.of("arm_r1",1));
+        h.assertTrue(dev.calleviva.cyberware.ClinicView.decode(quote.encode()).equals(quote),"Private quote round trip");
+        h.assertTrue(quote.allowed(empty,part)&&quote.price(empty,part)==90,"Quote matches installation");
+        var installed=empty.install("arm_r1").profile();
+        h.assertTrue(quote.allowed(installed,part)&&quote.price(installed,part)==15,"Quote matches removal");
+        var occupied=empty.install("arm_r2").profile();
+        h.assertTrue(quote.price(occupied,part)==105,"Replacement includes surgery fee");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,false,120,java.util.Map.of("arm_r1",1)).allowed(empty,part),"Closed clinic disabled");
+        h.assertTrue(!dev.calleviva.cyberware.ClinicView.absent().allowed(empty,part),"Outside clinic disabled");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,true,89,java.util.Map.of("arm_r1",1)).allowed(empty,part),"Cannot afford");
+        h.assertTrue(!new dev.calleviva.cyberware.ClinicView(true,true,120,java.util.Map.of("arm_r1",0)).allowed(empty,part),"No stock");
+        try{dev.calleviva.cyberware.ClinicView.decode("1;120;arm_r1=1;arm_r1=2");throw new AssertionError("Duplicate stock accepted");}catch(IllegalArgumentException ok){}
+        LogUtils.getLogger().info("CV_GT_PASS district_clinic_quotes");h.succeed();
+    }
 }

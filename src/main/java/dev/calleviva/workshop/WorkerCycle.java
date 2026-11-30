@@ -68,7 +68,7 @@ final class WorkerCycle {
     }
     private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
     static void step(ServerLevel level,WorkshopLedger l,Layout g,List<WorkerNpc> workers,boolean active){
-        if(!active){for(WorkerNpc w:workers)w.getNavigation().stop();return;}
+        if(!active){for(WorkerNpc w:workers){w.getNavigation().stop();w.readyAtRecovery(null,false);w.readyAtBench(false);}return;}
         if(l.activeTicks()%20!=0)return;
         Map<Role,WorkerNpc> byRole=unique(workers);
         if(l.mapBound()){
@@ -100,24 +100,26 @@ final class WorkerCycle {
                 if(s.is(WorkshopContent.SCRAP_NODE.get())&&!s.getValue(RecoveryNodeBlock.DEPLETED)){target=node;break;}
             }
             if(l.collectorScrap()>0){
+                lio.readyAtRecovery(null,false);
                 if(go(lio,g.depot().offset(0,0,1),"Depositar chatarra")&&l.depositScrap())LogUtils.getLogger().info("CV_WORK N06 deposited scrap");
             }else if(target!=null){
-                if(go(lio,target.north(),"Recuperar chatarra")){
+                if(lio.readyAtRecovery(target,go(lio,target.north(),"Recuperar chatarra"))){
                     var cargo=new SimpleContainer(1);
                     if(WorkshopContent.SCRAP_NODE.get().extract(level,target,cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){l.recordScrap();LogUtils.getLogger().info("CV_WORK N06 extracted scrap");}
                 }
-            }else if(l.workHours())go(lio,g.scrapNodes().get(0).north(),"Esperar chatarra");else home(lio,g);
+            }else {lio.readyAtRecovery(null,false);if(l.workHours())go(lio,g.scrapNodes().get(0).north(),"Esperar chatarra");else home(lio,g);}
         }
         if(l.collectorCargo()>0){
+            if(sima!=null)sima.readyAtRecovery(null,false);
             if(go(sima,g.depot().west(),"Depositar electrónica")&&l.depositCollection())LogUtils.getLogger().info("CV_WORK N07 deposited electronics");
         }else if(l.canCollect()&&level.getBlockState(g.node()).is(WorkshopContent.ELECTRONICS_NODE.get())&&!level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED)){
-            if(go(sima,g.collect(),"Recuperar electrónica")){
+            if(sima!=null&&sima.readyAtRecovery(g.node(),go(sima,g.collect(),"Recuperar electrónica"))){
                 var cargo=new SimpleContainer(1);
                 if(WorkshopContent.ELECTRONICS_NODE.get().extract(level,g.node(),cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){
                     l.recordCollection();LogUtils.getLogger().info("CV_WORK N07 extracted electronics");
                 }
             }
-        }else if(l.workHours())go(sima,g.collect(),"Esperar recursos");else home(sima,g);
+        }else {if(sima!=null)sima.readyAtRecovery(null,false);if(l.workHours())go(sima,g.collect(),"Esperar recursos");else home(sima,g);}
         if(l.workHours()){
             boolean ready=go(taro,g.mechanic(),l.canProduce()?"Fabricar kits":"Esperar insumos");
             if(taro!=null&&taro.readyAtBench(ready&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");

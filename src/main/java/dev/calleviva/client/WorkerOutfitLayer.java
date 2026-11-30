@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Render-only occupational clothing on synchronized NPCs. No gear loot or armor balance change. */
 final class WorkerOutfitLayer extends RenderLayer<WorkerNpc,HumanoidModel<WorkerNpc>>{
+    private final NpcFittings fittings=new NpcFittings();
     private final Map<String,HumanoidModel<WorkerNpc>> models=new HashMap<>();
     private static final Set<String> KNOWN=Set.of("reclaimer","courier","mechanic","vendor","cook","fixer","caretaker");
     WorkerOutfitLayer(RenderLayerParent<WorkerNpc,HumanoidModel<WorkerNpc>> parent){super(parent);}
@@ -24,5 +25,6 @@ final class WorkerOutfitLayer extends RenderLayer<WorkerNpc,HumanoidModel<Worker
         model.setAllVisible(false);model.body.visible=true;model.rightArm.visible=true;model.leftArm.visible=true;
         var tex=ResourceLocation.fromNamespaceAndPath("calleviva","textures/models/armor/"+kind+"_layer_1.png");
         model.renderToBuffer(stack,buffers.getBuffer(RenderType.entityCutoutNoCull(tex)),light,OverlayTexture.NO_OVERLAY);
+        fittings.render(getParentModel(),npc.implants(),stack,buffers,light);
     }
 }
