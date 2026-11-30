@@ -396,4 +396,28 @@ public final class WorkshopGameTests {
             LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_stations");h.succeed();
         }finally{n.discard();}
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryExpiryAndDemand(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();var second=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.deliveryOffer()==4,"Real workshop demand");
+        h.assertTrue(l.reserveDelivery(id,a,4)&&l.deliveryOffer()==0,"Reserved lot consumes target capacity and budget");
+        h.assertTrue(l.reservedDeliveryUnits()==4&&l.reservedDeliveryBudget()==32,"Reserved capacity and credits");
+        h.assertTrue(!l.reserveDelivery(second,b,5),"Competing request cannot overbook capacity");
+        h.assertTrue(l.reserveDelivery(second,b,2)&&l.pickUpDelivery(second,b,"merchant"),"Second nonoverlapping lot");
+        long remaining=l.deliveryRemaining(id);
+        for(int i=0;i<100;i++)l.advance(false,false);
+        h.assertTrue(l.deliveryRemaining(id)==remaining,"Inactive clock does not expire a lot");
+        for(int i=0;i<100;i++)l.advance(true,false);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryRemaining(id)==remaining-100,"Reload preserves deadline");
+        for(int i=0;i<remaining-100;i++)l.advance(true,false);
+        h.assertTrue(l.activeDelivery(a)==null&&l.deliveryReservation(id).state()==DeliveryLot.State.CANCELLED,"Uncollected lot expires once");
+        h.assertTrue(l.activeDelivery(b)!=null&&l.transitMerchantScrap()==2&&l.reservedDeliveryBudget()==16,"Picked-up cargo never expires");
+        h.assertTrue(!l.pickUpDelivery(id,a,"merchant")&&!l.cancelDeliveryReservation(id,a),"Expired id cannot replay");
+        h.assertTrue(l.returnDelivery(second,b,"merchant",2)&&l.reservedDeliveryBudget()==0,"Return releases money and capacity");
+        h.assertTrue(l.credits(a)==0&&l.credits(b)==0,"No payment on expiry or return");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_expiry_demand");h.succeed();
+    }
 }
