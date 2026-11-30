@@ -16,6 +16,12 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @EventBusSubscriber(modid=CalleViva.ID,value=Dist.CLIENT)
 public final class ClientEvents {
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(CalleViva.NPC.get(),Renderer::new);e.registerEntityRenderer(CalleViva.WORKER.get(),WorkerRenderer::new);}
+    @SubscribeEvent public static void cyberwareLayers(EntityRenderersEvent.AddLayers e){
+        for(var skin:e.getSkins()){
+            net.minecraft.client.renderer.entity.player.PlayerRenderer renderer=e.getSkin(skin);
+            if(renderer!=null)renderer.addLayer(new CyberwareLayer(renderer,skin==net.minecraft.client.resources.PlayerSkin.Model.SLIM));
+        }
+    }
     static final class WorkerRenderer extends MobRenderer<WorkerNpc,HumanoidModel<WorkerNpc>> {
         WorkerRenderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);}
         @Override public ResourceLocation getTextureLocation(WorkerNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}

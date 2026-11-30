@@ -72,15 +72,44 @@ public final class CyberwareRuntime {
             case RUSH -> p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,duration,1,false,true));
             case BRACE -> p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,duration,0,false,true));
             case STABILIZE -> p.getHealth()<p.getMaxHealth()/2&&p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.REGENERATION,duration,0,false,true));
-            case SALVAGE_SCAN -> {dev.calleviva.workshop.RecoveryWork.scan(p);yield true;}
+            case SALVAGE_SCAN -> {dev.calleviva.workshop.RecoveryWork.scan(p,profile.scanRange());yield true;}
+            case WORK_BURST -> dev.calleviva.workshop.RecoveryWork.accelerate(p);
+            case FIELD_PATCH -> patch(p);
+            case DIAGNOSTIC -> diagnose(p,profile.scanRange());
+            case KICKSTART -> kickstart(p);
             case NONE -> false;
         };
         if(!success){p.displayClientMessage(Component.literal("Condiciones de activación no satisfechas."),true);return false;}
         if(part.pulse().exhaustion()>0)p.causeFoodExhaustion(part.pulse().exhaustion());
         store.put(p.getUUID(),change.profile());
         p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,p.getX(),p.getY()+1,p.getZ(),8,.25,.35,.25,.03);
-        p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+part.pulse().cooldown()/20+" s"),true);
+        p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+profile.cooldown(part)/20.0+" s"),true);
         return true;
+    }
+    /** Repair consumes one real kit; first damaged equipped armor only, no creation. */
+    static boolean patch(net.minecraft.world.entity.player.Player p){
+        var inventory=p.getInventory();int kit=-1;
+        for(int i=0;i<36;i++)if(inventory.getItem(i).is(dev.calleviva.workshop.WorkshopContent.REPAIR_KIT.get())){kit=i;break;}
+        if(kit<0)return false;
+        for(var slot:java.util.List.of(net.minecraft.world.entity.EquipmentSlot.CHEST,net.minecraft.world.entity.EquipmentSlot.LEGS,net.minecraft.world.entity.EquipmentSlot.HEAD,net.minecraft.world.entity.EquipmentSlot.FEET)){
+            var item=p.getItemBySlot(slot);
+            if(item.isDamageableItem()&&item.getDamageValue()>0){
+                inventory.getItem(kit).shrink(1);item.setDamageValue(Math.max(0,item.getDamageValue()-Math.max(1,item.getMaxDamage()/5)));return true;
+            }
+        }
+        return false;
+    }
+    private static boolean diagnose(ServerPlayer p,double range){
+        var list=p.serverLevel().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(range),e->e!=p&&e.isAlive()&&(e instanceof dev.calleviva.game.StreetNpc||e instanceof dev.calleviva.workshop.WorkerNpc)&&p.distanceToSqr(e)<=range*range&&p.hasLineOfSight(e));
+        list.sort(java.util.Comparator.comparingDouble(p::distanceToSqr));
+        int shown=0;
+        for(var e:list){if(shown++>=6)break;int pct=Math.round(100*e.getHealth()/e.getMaxHealth());p.sendSystemMessage(Component.literal("TRIAJE · "+e.getName().getString()+" · "+pct+"% salud · "+e.blockPosition().toShortString()));}
+        if(list.isEmpty())p.sendSystemMessage(Component.literal("TRIAJE · ningún habitante visible."));
+        return true;
+    }
+    static boolean kickstart(net.minecraft.world.entity.player.Player p){
+        if(!p.onGround()||p.isPassenger()||p.isInWater()||p.isInLava()||p.getFoodData().getFoodLevel()<=6)return false;
+        p.setDeltaMovement(p.getDeltaMovement().x,Math.max(.55,p.getDeltaMovement().y),p.getDeltaMovement().z);p.hurtMarked=true;return true;
     }
     private static int fail(CommandSourceStack s,String msg){s.sendFailure(Component.literal(msg));return 0;}
     /** Transient stable IDs: no stacking on reconnect or respawn; no global time changes. */
@@ -89,6 +118,11 @@ public final class CyberwareRuntime {
         modifier(entity,Attributes.BLOCK_BREAK_SPEED,"work_speed",0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.MOVEMENT_SPEED,"move_speed",profile.stat(Cyberware.Stat.MOVE_SPEED),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         modifier(entity,Attributes.ARMOR,"armor",profile.stat(Cyberware.Stat.ARMOR),AttributeModifier.Operation.ADD_VALUE);
+        modifier(entity,Attributes.SAFE_FALL_DISTANCE,"safe_fall",profile.stat(Cyberware.Stat.SAFE_FALL),AttributeModifier.Operation.ADD_VALUE);
+        modifier(entity,Attributes.KNOCKBACK_RESISTANCE,"knockback",Math.min(.6,profile.stat(Cyberware.Stat.KNOCKBACK)),AttributeModifier.Operation.ADD_VALUE);
+        modifier(entity,Attributes.JUMP_STRENGTH,"jump",Math.min(.25,profile.stat(Cyberware.Stat.JUMP)),AttributeModifier.Operation.ADD_VALUE);
+        modifier(entity,Attributes.ATTACK_SPEED,"attack_speed",Math.min(.35,profile.stat(Cyberware.Stat.ATTACK_SPEED)),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        modifier(entity,Attributes.FALL_DAMAGE_MULTIPLIER,"fall_reduction",-Math.min(.4,profile.stat(Cyberware.Stat.FALL_REDUCTION)),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
     private static void modifier(LivingEntity entity,Holder<Attribute> attribute,String name,double value,AttributeModifier.Operation operation){
         var instance=entity.getAttribute(attribute);if(instance==null)return;

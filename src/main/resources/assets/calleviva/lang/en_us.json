@@ -36,5 +36,8 @@
   "workshop.calleviva.fixer.visit": "Visit Mara at the market office to accept a new contract.",
   "workshop.calleviva.node.busy": "Node reserved by another worker.",
   "key.calleviva.cyberware": "Cyberware",
-  "key.categories.calleviva": "Calle Viva"
+  "key.categories.calleviva": "Calle Viva",
+  "item.calleviva.scrapper_vest": "Riveted salvage vest",
+  "item.calleviva.militech_vest": "Militech M-12 vest",
+  "item.calleviva.courier_coat": "Nexo courier jacket"
 }
