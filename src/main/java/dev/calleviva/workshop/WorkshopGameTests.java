@@ -581,4 +581,32 @@ public final class WorkshopGameTests {
         h.assertTrue(!l.professionalImplantAllowed(b,"leg_r2")&&l.profession(b,d).xp()==0,"No shared unlock");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_rewards");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtCleanupJobs(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var market=CleanupJob.Kind.MARKET;var incident=CleanupJob.Kind.INCIDENT;var bag=new SimpleContainer(1);
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.publishCleanup(market,0)&&!l.publishCleanup(market,0)&&l.publishCleanup(incident,1),"Unique causal sources");
+        h.assertTrue(l.acceptCleanup(incident,a)==WorkshopLedger.CleanupResult.LOCKED,"Rank gate");
+        int funds=l.merchantBudget();
+        h.assertTrue(l.acceptCleanup(market,a)==WorkshopLedger.CleanupResult.OK&&l.merchantBudget()==funds-12,"Escrow");
+        h.assertTrue(l.acceptCleanup(market,b)==WorkshopLedger.CleanupResult.BUSY&&l.collectWaste(market,b,bag,1)==WorkshopLedger.CleanupResult.NOT_OWNER,"Exclusive custody");
+        h.assertTrue(l.settleCleanup(market,a,false)==WorkshopLedger.CleanupResult.INCOMPLETE,"No premature pay");
+        h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).isEmpty(),"Ordinary rubbish no loot");
+        bag.setItem(0,new ItemStack(Items.STONE,64));
+        h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.FULL&&l.cleanup(market).remaining()==2,"Full inventory no loss");
+        bag.setItem(0,ItemStack.EMPTY);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).is(WorkshopContent.SCRAP.get()),"Salvage survives reload");
+        h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.OK&&l.settleCleanup(market,a,false)==WorkshopLedger.CleanupResult.OK,"Finish actual work");
+        h.assertTrue(l.credits(a)==12&&l.profession(a,WorkshopLedger.Profession.RECOVERY).xp()==12&&l.settleCleanup(market,a,false)==WorkshopLedger.CleanupResult.NO_JOB&&!l.publishCleanup(market,0),"No replay");
+        l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,60);
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,60);
+        h.assertTrue(l.profession(a,WorkshopLedger.Profession.RECOVERY).level()>=3&&l.acceptCleanup(incident,a)==WorkshopLedger.CleanupResult.OK,"Experienced collector authorized");
+        bag.setItem(0,ItemStack.EMPTY);
+        h.assertTrue(l.collectWaste(incident,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).is(WorkshopContent.ELECTRONICS.get()),"Incident yields limited electronics");
+        h.assertTrue(l.settleCleanup(incident,a,true)==WorkshopLedger.CleanupResult.OK&&l.cleanup(incident).remaining()==3&&l.cleanup(incident).owner()==null&&l.credits(a)==18,"Partial pay, refund and residual waste");
+        LogUtils.getLogger().info("CV_GT_PASS district_cleanup_jobs");h.succeed();
+    }
 }

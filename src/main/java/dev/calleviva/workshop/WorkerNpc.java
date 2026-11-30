@@ -72,13 +72,13 @@ public final class WorkerNpc extends PathfinderMob {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         if(role==Role.NELA||role==Role.IVO){
             MarketTerminalBlock.interactWorker(p,role);
-            if(role==Role.NELA)DeliveryService.status(p);
+            if(role==Role.NELA){DeliveryService.status(p);CleanupService.status(p);}
         }else if(role==Role.VERA){
             HousingService.status(p);
             p.sendSystemMessage(Component.literal("En recepción: /calleworkshop rent 5 (unidad 05 a 08)."));
         }else if(role==Role.MARA){
             WorkshopTerminalBlock.interactFixer(p);
-            DeliveryService.status(p);
+            DeliveryService.status(p);CleanupService.status(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
             p.sendSystemMessage(Component.literal(serviceAdvice(role,WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level()))));

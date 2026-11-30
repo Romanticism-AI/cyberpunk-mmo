@@ -29,6 +29,7 @@ public final class WorkshopClock {
         boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
         ledger.advance(true,online);
         if(ledger.mapBound())DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));
+        if(ledger.mapBound())CleanupService.tick(level,ledger);
         if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
     }
 }

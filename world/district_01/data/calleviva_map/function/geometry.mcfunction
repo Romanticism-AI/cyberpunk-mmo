@@ -1518,3 +1518,6 @@ setblock 57 65 83 minecraft:white_bed[facing=south,part=foot] keep
 setblock 57 65 84 minecraft:white_bed[facing=south,part=head] keep
 setblock 56 65 84 minecraft:red_concrete keep
 setblock 56 66 84 minecraft:lantern keep
+# Municipal refuse collection points
+setblock 36 65 80 minecraft:composter[level=0] keep
+setblock 33 65 102 minecraft:composter[level=0] keep

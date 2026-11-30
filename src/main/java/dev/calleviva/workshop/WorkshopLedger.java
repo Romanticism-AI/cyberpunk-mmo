@@ -20,6 +20,70 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
     enum Profession { RECOVERY, LOGISTICS }
+    enum CleanupResult { OK, CLOSED, NO_JOB, LOCKED, BUSY, NO_FUNDS, NOT_OWNER, INCOMPLETE, FULL }
+    private final java.util.EnumMap<CleanupJob.Kind,CleanupJob> cleanupJobs=new java.util.EnumMap<>(CleanupJob.Kind.class);
+    private long lastMarketWasteDay=-1,lastCleanupIncident=-1;
+    CleanupJob cleanup(CleanupJob.Kind kind){return cleanupJobs.get(kind);}
+    boolean publishCleanup(CleanupJob.Kind kind,long source){
+        if(!mapBound||source<0)return false;
+        long previous=kind==CleanupJob.Kind.MARKET?lastMarketWasteDay:lastCleanupIncident;
+        if(source<=previous)return false;
+        if(kind==CleanupJob.Kind.MARKET)lastMarketWasteDay=source;else lastCleanupIncident=source;
+        setDirty();
+        // At most one outstanding job per issuer; busy sites do not mint a second lot.
+        if(cleanupJobs.containsKey(kind))return false;
+        cleanupJobs.put(kind,CleanupJob.offer(kind,source));return true;
+    }
+    CleanupResult acceptCleanup(CleanupJob.Kind kind,UUID player){
+        if(!mapBound||!workHours())return CleanupResult.CLOSED;
+        var job=cleanup(kind);if(job==null||job.remaining()==0)return CleanupResult.NO_JOB;
+        if(profession(player,Profession.RECOVERY).level()<kind.rank)return CleanupResult.LOCKED;
+        if(job.owner()!=null||cleanupJobs.values().stream().anyMatch(j->player.equals(j.owner())))return CleanupResult.BUSY;
+        int cost=job.remaining()*kind.price;
+        if(kind==CleanupJob.Kind.MARKET){if(merchantBudget<cost)return CleanupResult.NO_FUNDS;merchantBudget-=cost;}
+        else{if(budget-reservedDeliveryBudget()-PAYMENT*reservedContract()<cost)return CleanupResult.NO_FUNDS;budget-=cost;}
+        cleanupJobs.put(kind,job.accept(player,activeTicks));setDirty();return CleanupResult.OK;
+    }
+    CleanupResult collectWaste(CleanupJob.Kind kind,UUID player,Container inv,int slots){
+        var job=cleanup(kind);if(!mapBound||job==null||job.remaining()==0)return CleanupResult.NO_JOB;
+        if(!player.equals(job.owner()))return CleanupResult.NOT_OWNER;
+        if(activeTicks>=job.deadline())return CleanupResult.CLOSED;
+        // Fixed finite salvage distribution; some rubbish contains no usable components.
+        Item salvage=job.remaining()==2?WorkshopContent.SCRAP.get():kind==CleanupJob.Kind.INCIDENT&&job.remaining()==4?WorkshopContent.ELECTRONICS.get():null;
+        var plan=salvage==null?null:InventoryOps.planAdd(inv,slots,salvage,1);
+        if(salvage!=null&&plan==null)return CleanupResult.FULL;
+        if(plan!=null)InventoryOps.apply(inv,plan);
+        cleanupJobs.put(kind,job.collect());awardProfession(player,Profession.RECOVERY,2);setDirty();return CleanupResult.OK;
+    }
+    CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel){
+        var job=cleanup(kind);if(job==null)return CleanupResult.NO_JOB;
+        if(!player.equals(job.owner()))return CleanupResult.NOT_OWNER;
+        if(!cancel&&job.remaining()!=0)return CleanupResult.INCOMPLETE;
+        int wage=job.wage(),refund=job.escrow()-wage;
+        int balance=Math.addExact(credits(player),wage);
+        if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
+        balances.put(player,balance);
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel)awardProfession(player,Profession.RECOVERY,kind.bonus);}
+        else cleanupJobs.put(kind,job.release());
+        setDirty();return CleanupResult.OK;
+    }
+    private void expireCleanup(){
+        for(var kind:CleanupJob.Kind.values()){var job=cleanup(kind);if(job!=null&&job.owner()!=null&&job.remaining()>0&&activeTicks>=job.deadline())settleCleanup(kind,job.owner(),true);}
+    }
+    private void saveCleanup(CompoundTag tag){
+        tag.putLong("LastMarketWasteDay",lastMarketWasteDay);tag.putLong("LastCleanupIncident",lastCleanupIncident);
+        var jobs=new CompoundTag();for(var j:cleanupJobs.values()){
+            var row=new CompoundTag();row.putLong("Source",j.source());row.putInt("Remaining",j.remaining());row.putInt("Assigned",j.assigned());row.putLong("Deadline",j.deadline());
+            if(j.owner()!=null)row.putUUID("Owner",j.owner());jobs.put(j.kind().name(),row);
+        }tag.put("CleanupJobs",jobs);
+    }
+    private void loadCleanup(CompoundTag tag){
+        lastMarketWasteDay=tag.contains("LastMarketWasteDay")?tag.getLong("LastMarketWasteDay"):-1;
+        lastCleanupIncident=tag.contains("LastCleanupIncident")?tag.getLong("LastCleanupIncident"):-1;
+        var jobs=tag.getCompound("CleanupJobs");
+        for(var kind:CleanupJob.Kind.values())if(jobs.contains(kind.name())){var row=jobs.getCompound(kind.name());cleanupJobs.put(kind,new CleanupJob(kind,row.getLong("Source"),row.getInt("Remaining"),row.hasUUID("Owner")?row.getUUID("Owner"):null,row.getInt("Assigned"),row.getLong("Deadline")));}
+        expireCleanup();
+    }
     enum UniformResult { OK, NOT_BOUND, LOCKED, CLAIMED, FULL }
     private final Map<UUID,Integer> uniformClaims=new HashMap<>();
     boolean uniformClaimed(UUID id,Profession skill){return (uniformClaims.getOrDefault(id,0)&(1<<skill.ordinal()))!=0;}
@@ -288,6 +352,7 @@ final class WorkshopLedger extends SavedData {
         if(!districtActive)return;
         activeTicks++;
         expireDeliveries();
+        expireCleanup();
         if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))offerUntil=0;
         if(owner!=null&&ownerOnline&&++contractTicks>=CONTRACT_LIMIT){owner=null;contractTicks=0;}
         long phaseTick=activeTicks%DAY;
@@ -417,6 +482,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
+        saveCleanup(tag);
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
@@ -496,6 +562,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&3);
+        ledger.loadCleanup(tag);
         return ledger;
     }
 }

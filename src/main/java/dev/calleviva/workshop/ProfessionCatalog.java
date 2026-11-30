@@ -3,7 +3,7 @@ package dev.calleviva.workshop;
 /** Design catalogue. Only live professions may award XP or issue rewards. IDs are stable save keys. */
 final class ProfessionCatalog {
     enum Job {
-        RECOVERY("Recuperador","Extraer chatarra y electrónica; encargos de recuperación","reclaimer_rig","arm_r2",true),
+        RECOVERY("Recolector","Recoger residuos, clasificar componentes y limpiar zonas por encargo","reclaimer_rig","arm_r2",true),
         LOGISTICS("Repartidor","Transportar lotes y abastecer establecimientos","courier_coat","leg_r2",true),
         TRADER("Comerciante","Pedidos mayoristas y ventas por demanda","market_vest","cortex_civil",false),
         MECHANIC("Mecánico","Fabricar y reparar componentes por encargo","mechanic_apron","hands_civil",false),

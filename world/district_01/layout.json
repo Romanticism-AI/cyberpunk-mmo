@@ -368,5 +368,37 @@
         81
       ]
     }
+  ],
+  "cleanupSites": [
+    {
+      "kind": "MARKET",
+      "bin": [
+        36,
+        65,
+        80
+      ],
+      "approach": [
+        37,
+        65,
+        80
+      ],
+      "issuer": "NELA",
+      "rank": 1
+    },
+    {
+      "kind": "INCIDENT",
+      "bin": [
+        33,
+        65,
+        102
+      ],
+      "approach": [
+        34,
+        65,
+        102
+      ],
+      "issuer": "MARA",
+      "rank": 3
+    }
   ]
 }

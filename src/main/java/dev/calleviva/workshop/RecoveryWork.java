@@ -64,7 +64,7 @@ public final class RecoveryWork {
         int ticks=CyberwareRuntime.profile(p).recoveryTicks();
         if(professionalNode(level,pos))ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
-        p.displayClientMessage(Component.literal("Recuperando componentes · "+ticks/20.0+" s"),true);
+        p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"),true);
     }
     static boolean professionalNode(ServerLevel level,BlockPos pos){
         if(level!=level.getServer().overworld()||!WorkshopLedger.get(level).mapBound())return false;
@@ -90,7 +90,7 @@ public final class RecoveryWork {
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5);
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recuperación · nivel "+next.level()+" alcanzado."));
+                        if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
                     key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
                 }

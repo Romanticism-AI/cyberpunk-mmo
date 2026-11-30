@@ -96,6 +96,9 @@ public final class DistrictMapGameTests {
         checkRoute(h,DistrictMap.at(48,32),new BlockPos(40,65,83),"Matasanos from street");
         checkRoute(h,new BlockPos(40,65,83),new BlockPos(54,65,83),"Between medical services");
         LogUtils.getLogger().info("CV_GT_PASS district_clinical_sites sites=2 connected={}",clinical.size());
+        h.assertTrue(level.getBlockState(CleanupService.MARKET_BIN).is(Blocks.COMPOSTER)&&level.getBlockState(CleanupService.INCIDENT_BIN).is(Blocks.COMPOSTER),"Physical refuse sites");
+        h.assertTrue(visited.contains(new BlockPos(37,65,80))&&visited.contains(new BlockPos(34,65,102)),"Reachable refuse sites");
+        LogUtils.getLogger().info("CV_GT_PASS district_cleanup_sites");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");
