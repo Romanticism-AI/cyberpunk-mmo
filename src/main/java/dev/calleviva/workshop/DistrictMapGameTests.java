@@ -57,6 +57,12 @@ public final class DistrictMapGameTests {
             checkRoute(h,from,entry.getValue(),entry.getKey()+" outbound");
             checkRoute(h,entry.getValue(),from,entry.getKey()+" return");
         }
+        checkRoute(h,g.homes().get(WorkerNpc.Role.VERA),g.reception(),"Vera reception");
+        checkRoute(h,g.reception(),g.inspection(),"Vera inspection");
+        checkRoute(h,g.inspection(),g.homes().get(WorkerNpc.Role.VERA),"Vera return");
+        checkRoute(h,g.homes().get(WorkerNpc.Role.ADA),g.assistant(),"Ada workshop");
+        checkRoute(h,g.assistant(),g.dispatch(),"Ada dispatch");
+        checkRoute(h,g.dispatch(),g.homes().get(WorkerNpc.Role.ADA),"Ada return");
         checkRoute(h,g.collect(),g.depot().west(),"electronics to depot");
         checkRoute(h,g.scrapNodes().get(0).north(),g.depot().south(),"scrap to depot");
         checkRoute(h,g.depot(),g.workshop(),"loaded carrier to workshop");
@@ -66,7 +72,7 @@ public final class DistrictMapGameTests {
         level.setBlockAndUpdate(blocked,Blocks.STONE_BRICKS.defaultBlockState());
         h.assertTrue(DistrictRoutes.streetRoute(level,g.merchant(),blocked).isEmpty(),"Closed station rejects itinerary");
         level.setBlockAndUpdate(blocked,Blocks.AIR.defaultBlockState());
-        LogUtils.getLogger().info("CV_MAP native segmented routes 18/18");
+        LogUtils.getLogger().info("CV_MAP native segmented routes 24/24");
         // Native Minecraft structures, exported from the actual placed world, not reconstructed NBT guesses.
         try{
             var output=Path.of(System.getProperty("calleviva.map.export"));
@@ -136,16 +142,20 @@ public final class DistrictMapGameTests {
                     for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Initial rest "+w.role());
                 }
                 if(n==2*WorkshopLedger.PHASE-20){
-                    h.assertTrue(away.size()==7,"All workers physically leave home: "+away);
+                    h.assertTrue(away.size()==9,"All workers physically leave home: "+away);
                     h.assertTrue(ledger.workshopKits()==2,"Morning two kits; actual Taro arrival");
                     h.assertTrue(ledger.scrap()>0&&ledger.electronics()>0,"Both raw materials supplied by NPCs");
                     h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No early market delivery");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.reception()),"Vera physically at reception");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.assistant()),"Ada physically at workshop");
                     h.assertTrue(published[0],"Mara publishes an actual offer while at office");
                     h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at market");
                     h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.IVO.ordinal()),g.food()),"Ivo physically at food stall");
                 }
                 if(n==3*WorkshopLedger.PHASE-20){
                     h.assertTrue(ledger.merchantKits()==4&&ledger.workshopFunds()==64&&ledger.merchantBudget()==336,"Rook's physical delivery settled exactly two kits");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.inspection()),"Vera physically inspects common area");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.dispatch()),"Ada physically at dispatch");
                     h.assertTrue(ledger.carrierKits()==0,"No duplicated transit kits");
                 }
                 if(n==WorkshopLedger.DAY-20){
@@ -159,7 +169,8 @@ public final class DistrictMapGameTests {
                     for(var w:workers)w.discard();
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
                     for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
-                    LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=7 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
+                    LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=9 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_services census=9");
                     h.succeed();
                 }
             });

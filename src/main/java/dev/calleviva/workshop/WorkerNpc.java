@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent role, native pathfinder; the district controller owns work decisions. */
 public final class WorkerNpc extends PathfinderMob {
     public enum Role {
-        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara");
+        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara"), VERA("N05 · Vera"), ADA("N09 · Ada");
         final String label;
         Role(String label){this.label=label;}
     }
@@ -52,6 +52,8 @@ public final class WorkerNpc extends PathfinderMob {
     }
     static String serviceAdvice(Role role,WorkshopLedger l){
         return switch(role){
+            case VERA -> "H01: unidades 01–04 reservadas a residentes; 05–08 previstas para jugadores. "+(l.workHours()?"Consulta recepción":"Recepción cerrada")+". Alquiler y acceso todavía no habilitados.";
+            case ADA -> "Auxiliar W01: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(l.workHours()?"Consulta a Taro para fabricación":"Taller cerrado")+". No entrega bienes directamente.";
             case TARO -> "Receta: 2 chatarra + 1 electrónica por kit. Taller: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(!l.workHours()?"Cerrado":l.canProduce()?"Producción disponible":"Sin capacidad o insumos");
             case ROOK -> "Carga en tránsito: "+l.carrierScrap()+" CH, "+l.carrierElectronics()+" EL, "+l.carrierKits()+" kits. Entregas al taller y mercado.";
             case LIO -> "Chatarra: busca los nodos de recuperación del depósito. Carga reservada: "+l.collectorScrap()+".";

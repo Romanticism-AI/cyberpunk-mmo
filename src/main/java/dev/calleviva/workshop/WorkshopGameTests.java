@@ -301,6 +301,9 @@ public final class WorkshopGameTests {
         h.assertTrue(l.deliverSupplies(),"Delivery");
         h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ROOK,l).contains("0 EL"),"Advice reflects completed delivery");
         h.assertTrue(l.credits(java.util.UUID.randomUUID())==0,"Advice creates no credits");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.VERA,l).contains("05–08"),"Housing information");
+        h.assertTrue(WorkerNpc.serviceAdvice(WorkerNpc.Role.ADA,l).contains("No entrega bienes"),"Assistant cannot mint goods");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_service_advice");
         h.succeed();
     }
 }
