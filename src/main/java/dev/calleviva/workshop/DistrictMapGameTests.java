@@ -200,13 +200,16 @@ public final class DistrictMapGameTests {
         }
         // Allow chunk tickets to settle before starting the active clock.
         boolean[] published={false};
-        int[] lastTick={0};
+        long first=level.getGameTime()+100;
+        long[] lastWorldTick={-1};
+        int[] elapsed={0};
         java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
-        for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
-            final int n=tick;
-            h.runAfterDelay(100+n,()->{
-                if(n<=lastTick[0])return;
-                h.assertTrue(n==lastTick[0]+1,"Physical day tick sequence");lastTick[0]=n;
+        // A single tick callback, not 24,000 independent scheduled callbacks.
+        h.onEachTick(()->{
+                long worldTick=level.getGameTime();
+                if(worldTick<first||worldTick==lastWorldTick[0]||elapsed[0]>=WorkshopLedger.DAY)return;
+                lastWorldTick[0]=worldTick;
+                int n=++elapsed[0];
                 ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
                 if(n%20==0){
                     published[0]|=ledger.published();
@@ -246,8 +249,7 @@ public final class DistrictMapGameTests {
                     LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=7 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
                     h.succeed();
                 }
-            });
-        }
+        });
     }
 
 }
