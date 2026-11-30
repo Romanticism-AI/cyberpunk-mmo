@@ -96,6 +96,13 @@ public final class DistrictMapGameTests {
         checkRoute(h,DistrictMap.at(48,32),new BlockPos(40,65,83),"Matasanos from street");
         checkRoute(h,new BlockPos(40,65,83),new BlockPos(54,65,83),"Between medical services");
         LogUtils.getLogger().info("CV_GT_PASS district_clinical_sites sites=2 connected={}",clinical.size());
+        var yardEntry=new BlockPos(80,65,104);
+        var sortingPosition=new BlockPos(82,65,109);
+        h.assertTrue(visited.contains(yardEntry) && visited.contains(sortingPosition),"Reachable Chatarreros sorting counter");
+        h.assertTrue(level.getBlockState(sortingPosition.north()).is(Blocks.GRINDSTONE),"Sorting bench");
+        h.assertTrue(level.getBlockEntity(sortingPosition.east()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Accessible sorting storage");
+        h.assertTrue(level.getBlockEntity(new BlockPos(84,65,108)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Chatarreros sign");
+        checkRoute(h,yardEntry,sortingPosition,"Salvage yard entrance to sorting counter");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");

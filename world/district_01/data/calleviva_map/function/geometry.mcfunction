@@ -1518,3 +1518,7 @@ setblock 57 65 83 minecraft:white_bed[facing=south,part=foot] keep
 setblock 57 65 84 minecraft:white_bed[facing=south,part=head] keep
 setblock 56 65 84 minecraft:red_concrete keep
 setblock 56 66 84 minecraft:lantern keep
+# S02: Chatarreros sorting counter inside the existing salvage yard.
+setblock 82 65 108 minecraft:grindstone[face=floor,facing=south] keep
+setblock 83 65 109 minecraft:barrel[facing=west] keep
+setblock 84 65 108 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"S02"}','{"text":"CHATARREROS"}','{"text":"CLASIFICACION"}','{"text":""}']}} keep
