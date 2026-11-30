@@ -36,5 +36,8 @@
   "workshop.calleviva.fixer.visit": "Visita a Mara en la oficina del mercado para aceptar un nuevo encargo.",
   "workshop.calleviva.node.busy": "Nodo reservado por otro recuperador.",
   "key.calleviva.cyberware": "Cyberware",
-  "key.categories.calleviva": "Calle Viva"
+  "key.categories.calleviva": "Calle Viva",
+  "item.calleviva.scrapper_vest": "Chaleco remachado",
+  "item.calleviva.militech_vest": "Chaleco Militech M-12",
+  "item.calleviva.courier_coat": "Chaqueta de reparto Nexo"
 }

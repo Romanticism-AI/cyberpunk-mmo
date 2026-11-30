@@ -38,4 +38,17 @@ public final class CyberwareGameTests {
         LogUtils.getLogger().info("CV_GT_PASS cyberware_persistence_attributes");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtGearSeparateSlots(GameTestHelper h){
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var piece=dev.calleviva.gear.DistrictGear.SCRAPPER_VEST.get();var military=dev.calleviva.gear.DistrictGear.MILITECH_VEST.get();var coat=dev.calleviva.gear.DistrictGear.COURIER_COAT.get();
+        h.assertTrue(piece.getDefense()==3&&military.getDefense()==5&&coat.getDefense()==1,"Distinct armor protection");
+        var p=Cyberware.Profile.empty().install("arm_r1").profile();
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new net.minecraft.world.item.ItemStack(piece));
+        h.assertTrue(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(piece)&&p.appearance().containsKey(Cyberware.Slot.ARM_RIGHT),"Clothing and limb implant coexist");
+        h.assertTrue(dev.calleviva.gear.DistrictGear.openForearm(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)),"Custom vest leaves forearm visible");
+        h.assertTrue(!dev.calleviva.gear.DistrictGear.openForearm(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE)),"Unknown armor not assumed open");
+        LogUtils.getLogger().info("CV_GT_PASS district_gear_separate_slots");h.succeed();
+    }
 }
