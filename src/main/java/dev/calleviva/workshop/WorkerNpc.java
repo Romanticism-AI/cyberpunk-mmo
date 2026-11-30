@@ -33,10 +33,15 @@ public final class WorkerNpc extends PathfinderMob {
     int benchDuration(){return dev.calleviva.cyberware.NpcCyberware.workTicks(implantProfile(),100);}
     int recoveryDuration(){return dev.calleviva.cyberware.NpcCyberware.workTicks(implantProfile(),60);}
     boolean readyAtRecovery(net.minecraft.core.BlockPos target,boolean working){
-        if(!working||target==null){recoveryTarget=null;recoveryTicks=0;return false;}
-        if(!target.equals(recoveryTarget)){recoveryTarget=target.immutable();recoveryTicks=0;}
+        if(!working||target==null){releaseRecovery();return false;}
+        if(!target.equals(recoveryTarget)){releaseRecovery();recoveryTarget=target.immutable();}
+        if(level() instanceof net.minecraft.server.level.ServerLevel l&&!RecoveryWork.reserveNpc(getUUID(),l,target,l.getGameTime())){releaseRecovery();return false;}
         recoveryTicks+=20;if(recoveryTicks<recoveryDuration())return false;
-        recoveryTicks=0;return true;
+        releaseRecovery();return true;
+    }
+    private void releaseRecovery(){
+        if(recoveryTarget!=null&&level() instanceof net.minecraft.server.level.ServerLevel l)RecoveryWork.releaseNpc(getUUID(),l,recoveryTarget);
+        recoveryTarget=null;recoveryTicks=0;
     }
     private long dangerUntil=-1;
     boolean panicked(long tick){
@@ -59,7 +64,7 @@ public final class WorkerNpc extends PathfinderMob {
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,96);}
     @Override protected void registerGoals(){}
     public Role role(){return role;}
-    public void assign(Role role){this.role=role;entityData.set(OUTFIT,dev.calleviva.gear.DistrictGear.outfitForRole(role.name()));entityData.set(IMPLANTS,dev.calleviva.cyberware.NpcCyberware.visual(implantProfile()));dev.calleviva.cyberware.CyberwareRuntime.apply(this,implantProfile());activity="";activity("Descanso");setCustomNameVisible(true);}
+    public void assign(Role role){releaseRecovery();this.role=role;entityData.set(OUTFIT,dev.calleviva.gear.DistrictGear.outfitForRole(role.name()));entityData.set(IMPLANTS,dev.calleviva.cyberware.NpcCyberware.visual(implantProfile()));dev.calleviva.cyberware.CyberwareRuntime.apply(this,implantProfile());activity="";activity("Descanso");setCustomNameVisible(true);}
     void activity(String value){if(!value.equals(activity)){activity=value;setCustomName(Component.literal(role.label+" · "+value));}}
     @Override protected InteractionResult mobInteract(Player player,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;

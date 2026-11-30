@@ -458,4 +458,28 @@ public final class WorkshopGameTests {
         h.assertTrue(!loaded.completeDelivery(id,p,"workshop")&&loaded.credits(p)==53,"Cannot replay settlement after restart");
         LogUtils.getLogger().info("CV_GT_PASS district_unified_ledger");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSharedRecoveryLease(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,2,3));
+        var node=WorkshopContent.SCRAP_NODE.get();level.setBlockAndUpdate(pos,node.defaultBlockState());
+        var a=UUID.randomUUID();var b=UUID.randomUUID();long now=level.getGameTime();
+        try{
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC holds shared node");
+            h.assertTrue(!RecoveryWork.reserveNpc(b,level,pos,now)&&!RecoveryWork.reserve(b,level,pos,node,now,40),"No competing NPC or player");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.BUSY,"Reservation prevents early extraction");
+            RecoveryWork.releaseNpc(b,level,pos);
+            h.assertTrue(RecoveryWork.npcOwns(a,level,pos,now),"Wrong owner cannot release");
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now+20)&&RecoveryWork.npcOwns(a,level,pos,now+59),"Renewal preserves ownership");
+            h.assertTrue(!RecoveryWork.npcOwns(a,level,pos,now+60),"Abandoned lease expires");
+            h.assertTrue(RecoveryWork.reserve(b,level,pos,node,now,40)&&!RecoveryWork.reserveNpc(a,level,pos,now),"Player gets same exclusive lock");
+            RecoveryWork.release(b);
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC reacquires");
+            RecoveryWork.releaseNpc(a,level,pos);
+            var bag=new SimpleContainer(1);
+            h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.EXTRACTED&&bag.getItem(0).getCount()==2,"One real lot");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.DEPLETED,"No duplicate");
+            LogUtils.getLogger().info("CV_GT_PASS district_shared_recovery_lease");h.succeed();
+        }finally{RecoveryWork.release(b);RecoveryWork.releaseNpc(a,level,pos);RecoveryWork.releaseNpc(b,level,pos);}
+    }
 }

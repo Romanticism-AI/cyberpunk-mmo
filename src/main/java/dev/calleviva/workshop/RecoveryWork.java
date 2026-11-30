@@ -22,10 +22,32 @@ public final class RecoveryWork {
     private record Job(Node node,RecoveryNodeBlock block,long start,int duration){}
     private static final Map<UUID,Job> jobs=new HashMap<>();
     private static final Map<Node,UUID> owners=new HashMap<>();
-    static boolean reserved(ServerLevel level,BlockPos pos){return owners.containsKey(new Node(level,pos));}
+    // NPC lease is separate from player jobs. Renewed only while at an eligible node.
+    private record Lease(UUID worker,long until){}
+    private static final Map<Node,Lease> npcLeases=new HashMap<>();
+    private static Lease liveLease(Node key,long now){
+        var lease=npcLeases.get(key);
+        if(lease!=null&&lease.until()<=now){npcLeases.remove(key);return null;}
+        return lease;
+    }
+    static boolean reserved(ServerLevel level,BlockPos pos){
+        var key=new Node(level,pos);return owners.containsKey(key)||liveLease(key,level.getGameTime())!=null;
+    }
+    static boolean reserveNpc(UUID worker,ServerLevel level,BlockPos pos,long now){
+        var key=new Node(level,pos.immutable());var current=liveLease(key,now);
+        if(owners.containsKey(key)||current!=null&&!current.worker().equals(worker))return false;
+        npcLeases.put(key,new Lease(worker,now+40));return true;
+    }
+    static void releaseNpc(UUID worker,ServerLevel level,BlockPos pos){
+        var key=new Node(level,pos);var current=npcLeases.get(key);
+        if(current!=null&&current.worker().equals(worker))npcLeases.remove(key);
+    }
+    static boolean npcOwns(UUID worker,ServerLevel level,BlockPos pos,long now){
+        var lease=liveLease(new Node(level,pos),now);return lease!=null&&lease.worker().equals(worker);
+    }
     static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
         var key=new Node(level,pos.immutable());
-        if(jobs.containsKey(player)||owners.containsKey(key)||duration<20||duration>40)return false;
+        if(jobs.containsKey(player)||reserved(level,pos)||duration<20||duration>40)return false;
         jobs.put(player,new Job(key,block,start,duration));owners.put(key,player);return true;
     }
     static void release(UUID player){var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
@@ -46,6 +68,7 @@ public final class RecoveryWork {
     private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable("workshop.calleviva.node."+key),true);}
     public static void tick(ServerTickEvent.Post event){
         var server=event.getServer();
+        if(server.getTickCount()%20==0)npcLeases.entrySet().removeIf(e->e.getValue().until()<=e.getKey().level().getGameTime());
         for(var id:new ArrayList<>(jobs.keySet())){
             var job=jobs.get(id);var p=server.getPlayerList().getPlayer(id);var key=job.node();
             if(p==null||p.serverLevel()!=key.level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,key.pos(),4.5)){
@@ -63,7 +86,7 @@ public final class RecoveryWork {
             }
         }
     }
-    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();}
+    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();npcLeases.clear();}
     /** Only shorten an existing reservation; never extract directly or extend ownership. */
     static int acceleratedDuration(int duration,long elapsed){
         return (int)Math.max(Math.max(20,elapsed+1),duration-10);
