@@ -1,0 +1,17 @@
+{
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.267",
+  "mods": [
+    {
+      "name": "FramedBlocks",
+      "modId": "framedblocks",
+      "projectId": "wbgfS34j",
+      "versionId": "5g0Yxvfb",
+      "version": "10.6.3",
+      "side": "both",
+      "license": "LGPL-3.0-only",
+      "source": "https://github.com/XFactHD/FramedBlocks/tree/fc168aa25a428f798c8f07ee3da32357f2dd7573",
+      "purpose": "Test reusable architectural blocks; not yet adopted or visually validated."
+    }
+  ]
+}

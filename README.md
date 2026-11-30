@@ -1,6 +1,8 @@
 # UNA CALLE VIVA · Fase 0 / 0.1.0-spike
 
-**Estado: código fuente experimental. NO es un mod compilado ni validado en Minecraft.**
+**Estado:** prototipo de modpack en desarrollo. El baseline se compiló y superó 59/59 comprobaciones Java y 8/8 GameTests en [CI 46255585553](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/46255585553). No equivale a cliente visual ni multijugador validado. El nuevo perfil experimental debe superar su propio CI.
+
+**Modpack:** consulta [modpack/README.md](modpack/README.md) para perfiles, integración de mods existentes, pruebas y exportación privada .mrpack.
 
 Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gradle 9.2.1. Versiones fijadas a partir del MDK oficial consultado. No se incluye el juego, ni dependencias de NPC, ni armas externas, ni assets de terceros. Los nombres C, A y B representan N06 Lio, A03 Cobre y B03 Aguja del GDD 01; no son nuevas identidades del censo.
 
@@ -31,7 +33,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test-core.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\gradle-local.ps1 build --stacktrace
 ```
 
-Alternativa: instala Gradle 9.2.1 desde https://gradle.org/releases/ y ejecuta `gradle build --stacktrace`. Si se completa con éxito, el JAR previsto es `build/libs/calleviva-0.1.0-spike.jar`. No existe un JAR listo en este ZIP. `build` ejecuta también `coreCheck`.
+Alternativa: instala Gradle 9.2.1 desde https://gradle.org/releases/ y ejecuta `gradle build --stacktrace`. Si se completa con éxito, el JAR previsto es `build/libs/calleviva-0.1.0-spike.jar`. Los JAR de las ejecuciones exitosas están disponibles en los artefactos privados de GitHub Actions. `build` ejecuta también `coreCheck`.
 
 4. Ejecuta el cliente de desarrollo:
 
@@ -86,4 +88,4 @@ Los fixtures son teletransportes **administrativos explícitos**, registrados, y
 El núcleo pasa 59/59 comprobaciones Java; ello NO equivale a navegación real, compilación de NeoForge, arranque del cliente o funcionamiento multijugador. La fase 0 queda abierta hasta ejecutar la matriz de pruebas y adjuntar evidencia de juego. No incorporar más contenido antes de resolver los fallos de integración.
 
 ## Incremento CI
-Consulta [AUTOMATIZACION.md](docs/AUTOMATIZACION.md) para el flujo de validación automática y los tres primeros GameTests. El workflow no se ha ejecutado remotamente; las pruebas de juego continúan pendientes.
+Consulta [AUTOMATIZACION.md](docs/AUTOMATIZACION.md) para el flujo de validación automática y los tres primeros GameTests. El workflow se ejecuta remotamente; consulta el run del commit actual para conocer los resultados. Las pruebas manuales y multijugador siguen pendientes.

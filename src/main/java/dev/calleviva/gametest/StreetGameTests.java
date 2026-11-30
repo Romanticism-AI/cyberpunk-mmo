@@ -78,4 +78,19 @@ public final class StreetGameTests {
             pass("actual_navigation");
         });
     }
+    /** Entity-level safety test; not a test of the incident controller or projectile path. */
+    @GameTest(template="lab_flat", timeoutTicks=80)
+    public static void damageAuthorization(GameTestHelper h) {
+        StreetNpc a=spawn(h,Role.A,2,5), b=spawn(h,Role.B,9,5), c=spawn(h,Role.C,6,2);
+        h.runAfterDelay(5, () -> {
+            float civilianHealth=c.getHealth(), attackerHealth=a.getHealth(), rivalHealth=b.getHealth();
+            h.assertTrue(!c.testHit(a), "Band attack must not damage civilian");
+            h.assertTrue(!a.testHit(c), "Civilian must not attack a band member");
+            h.assertTrue(!a.hurt(a.damageSources().mobAttack(b),4.0F), "Direct unauthorized damage must be rejected");
+            h.assertTrue(c.getHealth()==civilianHealth && a.getHealth()==attackerHealth, "Rejected attacks must leave health unchanged");
+            h.assertTrue(b.testHit(a), "Authorized rival hit must be accepted");
+            h.assertTrue(b.getHealth()<rivalHealth, "Authorized rival hit must reduce health");
+            pass("damage_authorization"); h.succeed();
+        });
+    }
 }

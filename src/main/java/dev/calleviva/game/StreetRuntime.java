@@ -33,6 +33,7 @@ public final class StreetRuntime {
     private static final AABB AREA=new AABB(0,Y,0,LabLayout.WIDTH,Y+5,LabLayout.DEPTH);
     private static final AABB OBSERVE=AREA.inflate(16,12,16);
     private final ServerLevel level;
+    private final Vec3 layoutOffset;
     private final EnumMap<Role,Actor> actors=new EnumMap<>(Role.class);
     private final Incident incident=new Incident();
     private final List<Bolt> bolts=new ArrayList<>();
@@ -57,7 +58,28 @@ public final class StreetRuntime {
         Actor(Role r,StreetNpc n){role=r;npc=n;uuid=n.getUUID();brain=new Brain(r);}
     }
     private record Bolt(Role owner,Role target,Vec3 pos,Vec3 velocity,int age,int incidentId){}
-    private StreetRuntime(ServerLevel l){level=l;}
+    StreetRuntime(ServerLevel l){this(l,Vec3.ZERO);}
+    private StreetRuntime(ServerLevel l,Vec3 offset){level=l;layoutOffset=offset;}
+    private Vec3 world(Vec3 local){return local.add(layoutOffset);}
+    private boolean inProtectedZone(Vec3 pos){return protectedZone(pos.subtract(layoutOffset));}
+    private Vec3 actorHome(Role role){return world(home(role));}
+    private Vec3[] actorRoute(Role role){return Arrays.stream(route(role)).map(this::world).toArray(Vec3[]::new);}
+
+    // An isolated GameTest drives the same tick body without registering in LABS or requiring a real player.
+    static StreetRuntime isolatedFixture(ServerLevel level,BlockPos floor,StreetNpc... npcs){
+        StreetRuntime runtime=new StreetRuntime(level,new Vec3(floor.getX(),floor.getY()-Y,floor.getZ()));
+        for(StreetNpc npc:npcs)runtime.actors.put(npc.role(),new Actor(npc.role(),npc));
+        return runtime;
+    }
+    State actorState(Role role){return actors.get(role).brain.state;}
+    // Package-private fixture controls and read-only observations; no alternate decision logic.
+    void armEncounter(){armed=true;}
+    int incidentId(){return incident.id;}
+    boolean incidentActive(){return incident.active();}
+    long incidentStarted(){return incident.started;}
+    long shotCount(){return shots;}
+    void recordNoise(Vec3 position){noise=position;lastNoise=tick;}
+
     public static void stopped(ServerStoppedEvent e){LABS.clear();}
     public static void tick(ServerTickEvent.Post e){for(StreetRuntime lab:List.copyOf(LABS.values()))lab.step();}
     public static void commands(RegisterCommandsEvent e){
@@ -69,7 +91,7 @@ public final class StreetRuntime {
           .then(Commands.literal("fixture").then(Commands.argument("kind",StringArgumentType.word()).executes(c->with(c.getSource(),l->l.fixture(c.getSource(),StringArgumentType.getString(c,"kind"))))))
           .then(Commands.literal("arm").executes(c->with(c.getSource(),l->{if(l.fixture)return fail(c.getSource(),"Usa reset para salir del fixture");l.armed=true;LOG.info("CV arm tick={}",l.tick);return 1;})))
           .then(Commands.literal("peace").executes(c->with(c.getSource(),l->{l.armed=false;l.end("admin peace");return 1;})))
-          .then(Commands.literal("noise").executes(c->with(c.getSource(),l->{l.noise=c.getSource().getPosition();l.lastNoise=l.tick;LOG.info("CV noise {}",l.noise);return 1;})))
+          .then(Commands.literal("noise").executes(c->with(c.getSource(),l->{l.recordNoise(c.getSource().getPosition());LOG.info("CV noise {}",l.noise);return 1;})))
           .then(Commands.literal("wound").then(Commands.argument("role",StringArgumentType.word()).then(Commands.argument("hp",IntegerArgumentType.integer(1,20)).executes(c->with(c.getSource(),l->{Actor a=l.actor(StringArgumentType.getString(c,"role"));if(a==null||a.npc==null)return fail(c.getSource(),"Rol inválido o incapacitado");a.npc.setHealth(IntegerArgumentType.getInteger(c,"hp"));return 1;})))))
           .then(Commands.literal("ammo").then(Commands.argument("role",StringArgumentType.word()).then(Commands.argument("mag",IntegerArgumentType.integer(0,6)).then(Commands.argument("reserve",IntegerArgumentType.integer(0,12)).executes(c->with(c.getSource(),l->{Actor a=l.actor(StringArgumentType.getString(c,"role"));if(a==null||a.role==Role.C)return fail(c.getSource(),"Combatiente inválido");a.brain.magazine=IntegerArgumentType.getInteger(c,"mag");a.brain.reserve=IntegerArgumentType.getInteger(c,"reserve");a.brain.reloadUntil=-1;return 1;}))))))
           .then(Commands.literal("down").then(Commands.argument("role",StringArgumentType.word()).executes(c->with(c.getSource(),l->{Actor a=l.actor(StringArgumentType.getString(c,"role"));if(a==null||a.npc==null)return fail(c.getSource(),"Rol inválido");l.down(a,"admin");return 1;})))));
@@ -103,6 +125,9 @@ public final class StreetRuntime {
     private StreetNpc spawn(Role r,Vec3 v){StreetNpc n=CalleViva.NPC.get().create(level);if(n==null)return null;n.assign(r);n.moveTo(v.x,v.y,v.z,0,0);if(!level.noCollision(n)||!level.addFreshEntity(n))return null;return n;}
     private void step(){
         boolean on=loaded(level)&&level.players().stream().anyMatch(p->OBSERVE.contains(p.position())&&!p.isSpectator());
+        step(on);
+    }
+    void step(boolean on){
         if(!on){if(active){for(Actor a:actors.values())if(a.npc!=null)a.npc.getNavigation().stop();LOG.info("CV paused tick={}",tick);}active=false;return;}
         // Rebind unloaded entities by UUID; never create a replacement for an unknown record.
         for(Actor a:actors.values()) if(a.npc!=null && a.npc.isRemoved()) {
@@ -115,57 +140,68 @@ public final class StreetRuntime {
         if(!active){LOG.info("CV resumed tick={}",tick);for(Actor a:actors.values()){a.destination=null;a.nextRoute=0;}}active=true;
         long start=System.nanoTime(); tick++;pathBudget=2;
         Actor a=actors.get(Role.A),b=actors.get(Role.B);
-        if(tick%10==0&&armed&&!incident.active()&&available(a)&&available(b)&&!protectedZone(a.npc.position())&&!protectedZone(b.npc.position())&&a.npc.distanceToSqr(b.npc)<=256&&visible(a.npc,b.npc)&&incident.start(tick,true)){
+        if(tick%10==0&&armed&&!incident.active()&&available(a)&&available(b)&&!inProtectedZone(a.npc.position())&&!inProtectedZone(b.npc.position())&&a.npc.distanceToSqr(b.npc)<=256&&visible(a.npc,b.npc)&&incident.start(tick,true)){
             incidentOrigin=a.npc.position().add(b.npc.position()).scale(.5);LOG.info("CV incident={} warning tick={}",incident.id,tick);
         }
-        if(incident.active()&&(!available(a)||!available(b)||a.brain.withdrawing||b.brain.withdrawing||protectedZone(a.npc.position())||protectedZone(b.npc.position())))end("combatiente indisponible/seguro");
+        if(incident.active()&&(!available(a)||!available(b)||a.brain.withdrawing||b.brain.withdrawing||inProtectedZone(a.npc.position())||inProtectedZone(b.npc.position())))end("combatiente indisponible/seguro");
         if(incident.active()&&!incident.warning(tick)&&(!pursue(a)||!pursue(b)))end("limite persecucion");
         // Offset perception: 0/3/6 ticks. All path creation goes through a two-request budget.
         for(Actor x:actors.values())if(tick%10==x.role.ordinal()*3)decide(x);
         advanceBolts();long ns=System.nanoTime()-start;elapsedNanos+=ns;maxNanos=Math.max(maxNanos,ns);samples[(int)((tick-1)%samples.length)]=ns;sampleCount=Math.min(samples.length,sampleCount+1);
         if(tick%200==0)LOG.info("CV metrics tick={} actors={} decisions={} paths={} failures={} shots={} hits={} runtimeMeanUs={} runtimeMaxUs={}",tick,actors.values().stream().filter(x->x.npc!=null).count(),decisions,routeCalls,routeFailures,shots,hits,elapsedNanos/tick/1000,maxNanos/1000);
     }
-    private boolean available(Actor a){return a.npc!=null&&a.npc.isAlive()&&!a.brain.withdrawing;}
+    private boolean available(Actor a){return a!=null&&a.npc!=null&&a.npc.isAlive()&&!a.brain.withdrawing;}
     private Actor enemy(Actor a){return actors.get(a.role==Role.A?Role.B:Role.A);}
     private boolean pursue(Actor a){return a.npc!=null&&Rules.pursuit(tick,a.brain.lastSeen,a.npc.position().distanceTo(incidentOrigin));}
     private boolean visible(StreetNpc a,StreetNpc b){return a.distanceToSqr(b)<=SIGHT*SIGHT&&a.hasLineOfSight(b);}
     private boolean blockClear(Vec3 from,Vec3 to,StreetNpc context){return level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,context)).getType()==HitResult.Type.MISS;}
     private boolean covered(StreetNpc n,Vec3 pos,Vec3 lastEye){return lastEye!=null&&!blockClear(lastEye,pos.add(0,n.getEyeHeight(),0),n);}
     private LivingEntity firstLiving(Vec3 from,Vec3 to,StreetNpc owner){LivingEntity first=null;double best=Double.POSITIVE_INFINITY;for(LivingEntity e:level.getEntitiesOfClass(LivingEntity.class,new AABB(from,to).inflate(1),x->x!=owner&&x.isAlive()&&!x.isSpectator())){var hit=e.getBoundingBox().inflate(.12).clip(from,to);if(e.getBoundingBox().contains(from)||hit.isPresent()){double d=e.getBoundingBox().contains(from)?0:from.distanceToSqr(hit.orElse(from));if(d<best){first=e;best=d;}}}return first;}
-    private boolean shotClear(StreetNpc n,StreetNpc target){double d=n.distanceTo(target);Vec3 from=n.getEyePosition(),to=target.getBoundingBox().getCenter();return Rules.validShot(n.role(),target.role(),d,visible(n,target),blockClear(from,to,n)&&firstLiving(from,to,n)==target,protectedZone(n.position())||protectedZone(target.position()));}
-    private boolean checkCover(Actor a){
-        if(a.lastKnownEye==null){a.coverPos=null;a.coverOK=false;return false;}
-        if(tick-a.coverChecked<40)return a.coverOK;
-        if(pathBudget==0)return a.coverOK;
+    private boolean shotClear(StreetNpc n,StreetNpc target){return shotClear(n,target,inProtectedZone(n.position())||inProtectedZone(target.position()));}
+    // Shared production validation; explicit zone input allows isolated GameTest worlds.
+    boolean shotClear(StreetNpc n,StreetNpc target,boolean inProtectedZone){double d=n.distanceTo(target);Vec3 from=n.getEyePosition(),to=target.getBoundingBox().getCenter();return Rules.validShot(n.role(),target.role(),d,visible(n,target),blockClear(from,to,n)&&firstLiving(from,to,n)==target,inProtectedZone);}
+    private boolean usableCover(Actor a,Vec3 c,Vec3 threatEye){
+        Actor rival=enemy(a);
+        if(threatEye==null||(rival!=null&&c.equals(rival.coverPos))||!covered(a.npc,c,threatEye))return false;
+        return level.getEntitiesOfClass(LivingEntity.class,new AABB(c.add(-.7,0,-.7),c.add(.7,2,.7)),
+                e->e!=a.npc&&e.isAlive()&&!e.isSpectator()).isEmpty();
+    }
+    // Production selection. The observation is supplied by the caller, never read from an unseen rival.
+    Vec3 selectCover(Role role,Vec3 threatEye){
+        Actor a=actors.get(role);
+        if(a==null||a.npc==null||role==Role.C)return null;
+        if(threatEye==null){a.coverPos=null;a.coverOK=false;a.coverChecked=-10000;return null;}
+        // Geometry and occupancy are cheap; never trust a stale positive cache for these.
+        if(a.coverPos!=null&&!usableCover(a,a.coverPos,threatEye)){
+            a.coverPos=null;a.coverOK=false;a.coverChecked=-10000;
+        }
+        if(tick-a.coverChecked<40||pathBudget==0)return a.coverOK?a.coverPos:null;
         a.coverChecked=tick;a.coverOK=false;a.coverPos=null;
-        // Both marked candidates, sorted by distance; the other actor's reservation is exclusive.
-        List<Vec3> candidates=new ArrayList<>(List.of(cover(Role.A),cover(Role.B)));
+        List<Vec3> candidates=new ArrayList<>(List.of(world(cover(Role.A)),world(cover(Role.B))));
         candidates.sort(Comparator.comparingDouble(c->a.npc.position().distanceToSqr(c)));
         for(Vec3 c:candidates){
-            if(c.equals(enemy(a).coverPos)||!covered(a.npc,c,a.lastKnownEye))continue;
-            boolean occupied=!level.getEntitiesOfClass(LivingEntity.class,new AABB(c.add(-.7,0,-.7),c.add(.7,2,.7)),e->e!=a.npc&&!e.isSpectator()).isEmpty();
-            if(occupied)continue;
+            if(!usableCover(a,c,threatEye))continue;
             if(pathBudget==0)break;
             Path path=path(a.npc,c);
             if(path!=null&&path.canReach()){a.coverOK=true;a.coverPos=c;break;}
         }
-        return a.coverOK;
+        return a.coverPos;
     }
-    private Vec3 exposureFor(Actor a){return cover(Role.B).equals(a.coverPos)?exposure(Role.B):exposure(Role.A);}
+    private Vec3 exposureFor(Actor a){return world(world(cover(Role.B)).equals(a.coverPos)?exposure(Role.B):exposure(Role.A));}
     private void decide(Actor a){
         decisions++;
-        if(a.npc==null){if(a.brain.downSince>=0&&tick-a.brain.downSince>=RESPAWN){StreetNpc n=spawn(a.role,home(a.role));if(n!=null){a.npc=n;a.uuid=n.getUUID();a.brain.revived();a.destination=null;a.logged=null;a.waypoint=0;a.homeSince=-1;a.lastKnown=null;a.lastKnownEye=null;a.coverPos=null;a.coverChecked=-10000;LOG.info("CV respawn role={} tick={}",a.role,tick);}}return;}
+        if(a.npc==null){if(a.brain.downSince>=0&&tick-a.brain.downSince>=RESPAWN){StreetNpc n=spawn(a.role,actorHome(a.role));if(n!=null){a.npc=n;a.uuid=n.getUUID();a.brain.revived();a.destination=null;a.logged=null;a.waypoint=0;a.homeSince=-1;a.lastKnown=null;a.lastKnownEye=null;a.coverPos=null;a.coverChecked=-10000;LOG.info("CV respawn role={} tick={}",a.role,tick);}}return;}
         StreetNpc n=a.npc;
         if(!n.isAlive()){down(a,"external removal");return;}
         Actor rival=a.role==Role.C?null:enemy(a);StreetNpc foe=rival==null?null:rival.npc;
         boolean seen=foe!=null&&visible(n,foe);if(seen){a.lastKnown=foe.position();a.lastKnownEye=foe.getEyePosition();}else if(!Rules.remembers(tick,a.brain.lastSeen)){a.lastKnown=null;a.lastKnownEye=null;}
         boolean heard=tick-lastNoise<=10&&n.position().distanceTo(noise)<=HEARING;
         boolean threat=a.role==Role.C?(heard||incident.active()&&actors.values().stream().anyMatch(x->x.role!=Role.C&&x.npc!=null&&visible(n,x.npc))):incident.active()&&seen;
-        boolean safe=arrived(n,home(a.role));
+        boolean safe=arrived(n,actorHome(a.role));
         if(safe&&!threat){if(a.homeSince<0)a.homeSince=tick;if(tick-a.homeSince>=RESTOCK){n.setHealth(n.getMaxHealth());a.brain.refill();}}else a.homeSince=-1;
         boolean fight=incident.active()&&a.role!=Role.C;
         // Use live threat position only on sight; otherwise the last observed position is for diagnostics, not tracking.
-        boolean canCover=!fight||incident.warning(tick)||checkCover(a);
+        boolean canCover=!fight||incident.warning(tick)||selectCover(a.role,a.lastKnownEye)!=null;
         boolean isCovered=fight&&a.coverPos!=null&&arrived(n,a.coverPos)&&covered(n,n.position(),a.lastKnownEye);
         boolean allowed=!fight||incident.warning(tick)||seen||pursue(a);
         Decision d=a.brain.decide(new Input(tick,n.getHealth()/n.getMaxHealth(),fight,fight&&incident.warning(tick),threat,seen,safe,isCovered,canCover,arrived(n,exposureFor(a)),foe!=null&&seen&&shotClear(n,foe),a.routeFailed,allowed,0));
@@ -177,12 +213,12 @@ public final class StreetRuntime {
             LOG.info("CV alert sent role={} incident={} receiver=SIMULATED_ALLY distance={} accepted={} spawn=0",a.role,event.incidentId(),event.distance(),event.accepted());
         }
         switch(d.action()){
-            case ROUTINE -> {Vec3[] r=route(a.role);if(arrived(n,r[a.waypoint]))a.waypoint=(a.waypoint+1)%r.length;move(a,r[a.waypoint],1.0);}
-            case SAFE -> move(a,home(a.role),1.3);
+            case ROUTINE -> {Vec3[] r=actorRoute(a.role);if(arrived(n,r[a.waypoint]))a.waypoint=(a.waypoint+1)%r.length;move(a,r[a.waypoint],1.0);}
+            case SAFE -> move(a,actorHome(a.role),1.3);
             case COVER -> {if(a.coverPos!=null)move(a,a.coverPos,1.15);else stop(a);}
             case EXPOSE -> move(a,exposureFor(a),1.2);
             case STOP, RELOAD -> stop(a);
-            case FIRE -> {stop(a);if(foe!=null&&shotClear(n,foe)&&a.brain.commitShot(tick)){n.getLookControl().setLookAt(foe,30,30);Vec3 from=n.getEyePosition(),v=foe.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4);bolts.add(new Bolt(a.role,rival.role,from,v,0,incident.id));shots++;noise=from;lastNoise=tick;LOG.info("CV shot tick={} role={} mag={} reserve={}",tick,a.role,a.brain.magazine,a.brain.reserve);}}
+            case FIRE -> {stop(a);if(foe!=null&&shotClear(n,foe)&&a.brain.commitShot(tick)){n.getLookControl().setLookAt(foe,30,30);Vec3 from=n.getEyePosition(),v=foe.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4);bolts.add(new Bolt(a.role,rival.role,from,v,0,incident.id));shots++;recordNoise(from);LOG.info("CV shot tick={} role={} mag={} reserve={}",tick,a.role,a.brain.magazine,a.brain.reserve);}}
             case RESPAWN -> {} // null actor branch owns re-materialization
         }
     }
@@ -200,9 +236,9 @@ public final class StreetRuntime {
     }
     private void advanceBolts(){
         if(!incident.active()){bolts.clear();return;}List<Bolt> next=new ArrayList<>();
-        for(Bolt b:bolts){Actor a=actors.get(b.owner),target=actors.get(b.target);if(a.npc==null||target.npc==null||b.incidentId!=incident.id||b.age>=20)continue;Vec3 to=b.pos.add(b.velocity);if(!AREA.contains(to)||!blockClear(b.pos,to,a.npc)) {LOG.info("CV bolt blocked wall/bounds");continue;}
+        for(Bolt b:bolts){Actor a=actors.get(b.owner),target=actors.get(b.target);if(a.npc==null||target.npc==null||b.incidentId!=incident.id||b.age>=20)continue;Vec3 to=b.pos.add(b.velocity);if(!AREA.contains(to.subtract(layoutOffset))||!blockClear(b.pos,to,a.npc)) {LOG.info("CV bolt blocked wall/bounds");continue;}
             level.sendParticles(ParticleTypes.END_ROD,to.x,to.y,to.z,2,0,0,0,0);
-            LivingEntity hit=firstLiving(b.pos,to,a.npc);if(hit!=null){if(hit==target.npc&&a.role.rival(target.role)&&!protectedZone(hit.position())&&incident.active()){float hp=hit.getHealth();if(hp<=DAMAGE){down(target,"projectile");hits++;}else if(target.npc.testHit(a.npc)){hits++;LOG.info("CV hit tick={} target={} hp={}",tick,target.role,hit.getHealth());}}else LOG.info("CV bolt blocked by neutral/other");continue;}
+            LivingEntity hit=firstLiving(b.pos,to,a.npc);if(hit!=null){if(hit==target.npc&&a.role.rival(target.role)&&!inProtectedZone(hit.position())&&incident.active()){float hp=hit.getHealth();if(hp<=DAMAGE){down(target,"projectile");hits++;}else if(target.npc.testHit(a.npc)){hits++;LOG.info("CV hit tick={} target={} hp={}",tick,target.role,hit.getHealth());}}else LOG.info("CV bolt blocked by neutral/other");continue;}
             next.add(new Bolt(b.owner,b.target,to,b.velocity,b.age+1,b.incidentId));
         }bolts.clear();bolts.addAll(next);
     }
