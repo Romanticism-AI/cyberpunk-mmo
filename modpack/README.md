@@ -13,7 +13,7 @@ python tools/prepare_modpack.py experimental
 gradle --no-daemon build
 gradle --no-daemon -PpackProfile=experimental runGameTestServer
 gradle --no-daemon -PpackProfile=experimental runClient
-python tools/prepare_modpack.py experimental --export-jar build/libs/calleviva-0.1.0-spike.jar
+python tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
 ```
 En Windows usar python o py -3, y gradle-local.ps1 si no hay Gradle. El perfil experimental usa runs/pack-experimental. Nunca abrir un mundo importante con un perfil experimental. Para baseline, gradle runGameTestServer y gradle runClient (sin propiedad). Prepara baseline antes de exportarlo. Los .mrpack privados se generan bajo build/modpack/<perfil> y se pueden importar en un launcher compatible; los mods externos se descargan de origen mediante su índice, no se empaquetan. El JAR propio se incluye como override.
 

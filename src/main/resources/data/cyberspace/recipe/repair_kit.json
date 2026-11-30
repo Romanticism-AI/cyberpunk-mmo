@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "cyberspace:scrap"
+    },
+    {
+      "item": "cyberspace:scrap"
+    },
+    {
+      "item": "cyberspace:electronics"
+    }
+  ],
+  "result": {
+    "id": "cyberspace:repair_kit",
+    "count": 1
+  }
+}

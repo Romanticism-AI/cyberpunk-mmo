@@ -23,17 +23,17 @@ with ZipFile(out / "district-01-vanilla.zip", "w", ZIP_DEFLATED) as z:
         if p.is_file():
             z.write(p, p.relative_to(source).as_posix())
     for name in names:
-        z.write(native / name, f"data/calleviva_map/structure/district/{name}")
+        z.write(native / name, f"data/cyberspace_map/structure/district/{name}")
     # Same positive preflight as the source constructor. Never compare only one marker.
-    z.writestr("data/calleviva_map/function/place_native.mcfunction",
-               "execute if function calleviva_map:preflight run function calleviva_map:place_native_checked\n")
+    z.writestr("data/cyberspace_map/function/place_native.mcfunction",
+               "execute if function cyberspace_map:preflight run function cyberspace_map:place_native_checked\n")
     lines = ["# Internal installer; invoke place_native instead."]
-    lines.extend(f"place template calleviva_map:district/tile_{x}_{k} {32*x} 64 {64+32*k}" for k in range(2) for x in range(3))
+    lines.extend(f"place template cyberspace_map:district/tile_{x}_{k} {32*x} 64 {64+32*k}" for k in range(2) for x in range(3))
     lines.extend(["setworldspawn 48 65 96",
-                  'tellraw @s {"text":"Distrito 01 colocado. /calleworkshop bind_map si tienes el mod.","color":"aqua"}'])
-    z.writestr("data/calleviva_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")
+                  'tellraw @s {"text":"Distrito 01 colocado. /district bind_map si tienes el mod.","color":"aqua"}'])
+    z.writestr("data/cyberspace_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")
     z.write(source / "layout.json", "layout.json")
 with ZipFile(out / "district-01-vanilla.zip") as z:
     assert z.testzip() is None
-    assert all(f"data/calleviva_map/structure/district/{n}" in z.namelist() for n in names)
+    assert all(f"data/cyberspace_map/structure/district/{n}" in z.namelist() for n in names)
 print("CV_MAP_EXPORT district-01-vanilla.zip: 6 native structures + vanilla datapack")

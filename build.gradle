@@ -2,9 +2,9 @@ plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-group = 'dev.calleviva'
+group = 'dev.cyberspace'
 version = '0.1.0-spike'
-base { archivesName = 'calleviva' }
+base { archivesName = 'cyberspace' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // Optional, pinned external modpack runtime. Baseline remains dependency-free.
 def packProfile = providers.gradleProperty('packProfile').orElse('baseline').get()
@@ -31,13 +31,13 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file("${runRoot}/gametest")
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'calleviva'
-            systemProperty 'calleviva.pack.expected', packIds
-            systemProperty 'calleviva.map.geometry', project.file('world/district_01/data/calleviva_map/function/geometry.mcfunction').absolutePath
-            systemProperty 'calleviva.map.export', project.file("build/world/native-${packProfile}").absolutePath
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'cyberspace'
+            systemProperty 'cyberspace.pack.expected', packIds
+            systemProperty 'cyberspace.map.geometry', project.file('world/district_01/data/cyberspace_map/function/geometry.mcfunction').absolutePath
+            systemProperty 'cyberspace.map.export', project.file("build/world/native-${packProfile}").absolutePath
         }
     }
-    mods { calleviva { sourceSet sourceSets.main } }
+    mods { cyberspace { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // The deterministic tests are plain Java, not JUnit. Gradle check runs them explicitly.
@@ -45,6 +45,6 @@ tasks.named('test') { enabled = false }
 tasks.register('coreCheck', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.calleviva.core.RulesTest'
+    mainClass = 'dev.cyberspace.core.RulesTest'
 }
 tasks.named('check') { dependsOn tasks.named('coreCheck') }

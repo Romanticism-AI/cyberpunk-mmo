@@ -1,6 +1,6 @@
 # NEON DISTRICT · Cyberpunk MMO
 
-Identidad de trabajo: [IDENTITY.md](docs/IDENTITY.md). [Sistema profesional](docs/PROFESSIONS.md). Los comandos nuevos son `/district` y `/cyberware`; los antiguos se conservan como alias. La guía siguiente documenta el laboratorio histórico.
+Identidad de trabajo: [IDENTITY.md](docs/IDENTITY.md). [Sistema profesional](docs/PROFESSIONS.md). Los comandos nuevos son `/district` y `/cyberware`; `/cyberspace` corresponde al laboratorio. Utiliza un mundo de prueba nuevo para el nuevo identificador. La guía siguiente documenta el laboratorio histórico.
 
 **Estado:** prototipo de modpack en desarrollo. El baseline se compiló y superó 59/59 comprobaciones Java y 8/8 GameTests en [CI 46255585553](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/46255585553). No equivale a cliente visual ni multijugador validado. El nuevo perfil experimental debe superar su propio CI.
 
@@ -10,9 +10,9 @@ Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gra
 
 ## 1. Qué se entrega
 
-- `src/main/java/dev/calleviva/core/`: política de estados, temporizadores, autorización y geometría estática, Java puro.
-- `src/main/java/dev/calleviva/game/`: entidad propia, adaptador Minecraft, arena, rutas nativas, percepción, incidentes, proyectil ficticio por segmentos, comandos y logs.
-- `src/main/java/dev/calleviva/client/`: renderer humanoide provisional, exclusivamente cliente.
+- `src/main/java/dev/cyberspace/core/`: política de estados, temporizadores, autorización y geometría estática, Java puro.
+- `src/main/java/dev/cyberspace/game/`: entidad propia, adaptador Minecraft, arena, rutas nativas, percepción, incidentes, proyectil ficticio por segmentos, comandos y logs.
+- `src/main/java/dev/cyberspace/client/`: renderer humanoide provisional, exclusivamente cliente.
 - `docs/INFORME_TECNICO.md`: investigación, decisiones, trazabilidad, resultados y límites.
 - `docs/PROTOCOLO_MINECRAFT.md`: pruebas manuales exactas, resultados esperados y tabla para evidencias.
 - `docs/GDD_01_referencia.md`: copia del documento original suministrado.
@@ -35,7 +35,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test-core.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\gradle-local.ps1 build --stacktrace
 ```
 
-Alternativa: instala Gradle 9.2.1 desde https://gradle.org/releases/ y ejecuta `gradle build --stacktrace`. Si se completa con éxito, el JAR previsto es `build/libs/calleviva-0.1.0-spike.jar`. Los JAR de las ejecuciones exitosas están disponibles en los artefactos privados de GitHub Actions. `build` ejecuta también `coreCheck`.
+Alternativa: instala Gradle 9.2.1 desde https://gradle.org/releases/ y ejecuta `gradle build --stacktrace`. Si se completa con éxito, el JAR previsto es `build/libs/cyberspace-0.1.0-spike.jar`. Los JAR de las ejecuciones exitosas están disponibles en los artefactos privados de GitHub Actions. `build` ejecuta también `coreCheck`.
 
 4. Ejecuta el cliente de desarrollo:
 
@@ -48,11 +48,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\gradle-local.ps1 runClient
 ```mcfunction
 /gamerule doMobSpawning false
 /tp @s 16 105 12
-/calleviva setup
-/calleviva status
+/cyberspace setup
+/cyberspace status
 ```
 
-Observa en vuelo; no te interpongas entre combatientes salvo en pruebas de trayectoria. Al principio los NPC tienen rutas pero no incidentes. Tras comprobar el desplazamiento, usa `/calleviva arm`. Los encuentros se inician automáticamente por sus reglas; no se invoca un combate con un clic del jugador.
+Observa en vuelo; no te interpongas entre combatientes salvo en pruebas de trayectoria. Al principio los NPC tienen rutas pero no incidentes. Tras comprobar el desplazamiento, usa `/cyberspace arm`. Los encuentros se inician automáticamente por sus reglas; no se invoca un combate con un clic del jugador.
 
 6. Sigue `docs/PROTOCOLO_MINECRAFT.md`. El log de cliente integrado debe aparecer en `runs/client/logs/latest.log`, y el de servidor dedicado en `runs/server/logs/latest.log`. Busca el prefijo `CV`.
 
@@ -68,20 +68,20 @@ Abre otra terminal y ejecuta `gradle-local.ps1 runServer` usando el mismo prefij
 
 | Comando | Función |
 |---|---|
-| `/calleviva setup` | Crea recinto vacío y 3 NPC. No sobrescribe bloques existentes. |
-| `/calleviva reset` | Descarta NPC del laboratorio y reinicia censo, reloj y estado. No restaura paredes modificadas. |
-| `/calleviva arm` | Habilita encuentros por proximidad y visión. |
-| `/calleviva peace` | Deshabilita nuevos encuentros y termina el actual. |
-| `/calleviva status` | Estado, salud, posición, destino, memoria, cobertura, munición, ayuda simulada y métricas. |
-| `/calleviva noise` | Alerta sonora simulada desde posición del comando. No identifica autor. |
-| `/calleviva wound A 6` | Fija salud de prueba a 6/20. También B/C. |
-| `/calleviva ammo A 0 12` | Cargador vacío, reserva de 12; A o B. |
-| `/calleviva ammo B 0 0` | Sin munición. |
-| `/calleviva down B` | Incapacita administrativamente, sin botín, temporizador de reaparición. |
-| `/calleviva fixture wall` | Posiciona y detiene NPC para medir línea de visión con pared. |
-| `/calleviva fixture neutral` | Civil interpuesto entre A y B. |
-| `/calleviva fixture open` | Trayectoria despejada. |
-| `/calleviva probe` | Consulta línea de visión y autorización geométrica actuales; no dispara. |
+| `/cyberspace setup` | Crea recinto vacío y 3 NPC. No sobrescribe bloques existentes. |
+| `/cyberspace reset` | Descarta NPC del laboratorio y reinicia censo, reloj y estado. No restaura paredes modificadas. |
+| `/cyberspace arm` | Habilita encuentros por proximidad y visión. |
+| `/cyberspace peace` | Deshabilita nuevos encuentros y termina el actual. |
+| `/cyberspace status` | Estado, salud, posición, destino, memoria, cobertura, munición, ayuda simulada y métricas. |
+| `/cyberspace noise` | Alerta sonora simulada desde posición del comando. No identifica autor. |
+| `/cyberspace wound A 6` | Fija salud de prueba a 6/20. También B/C. |
+| `/cyberspace ammo A 0 12` | Cargador vacío, reserva de 12; A o B. |
+| `/cyberspace ammo B 0 0` | Sin munición. |
+| `/cyberspace down B` | Incapacita administrativamente, sin botín, temporizador de reaparición. |
+| `/cyberspace fixture wall` | Posiciona y detiene NPC para medir línea de visión con pared. |
+| `/cyberspace fixture neutral` | Civil interpuesto entre A y B. |
+| `/cyberspace fixture open` | Trayectoria despejada. |
+| `/cyberspace probe` | Consulta línea de visión y autorización geométrica actuales; no dispara. |
 
 Los fixtures son teletransportes **administrativos explícitos**, registrados, y no forman parte de la IA. Usa `reset` para regresar al ensayo autónomo. Mantén los tres NPC dentro del recinto. Si reinicias el servidor, usa `reset`; la continuidad del reloj/munición e identidades lógicas en reinicios pertenece a fase 1. Nunca se fuerza la carga de chunks.
 

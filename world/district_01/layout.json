@@ -19,7 +19,7 @@
         114
       ],
       "vanilla": "minecraft:raw_iron_block",
-      "mod": "calleviva:scrap_node"
+      "mod": "cyberspace:scrap_node"
     },
     {
       "pos": [
@@ -28,7 +28,7 @@
         118
       ],
       "vanilla": "minecraft:raw_iron_block",
-      "mod": "calleviva:scrap_node"
+      "mod": "cyberspace:scrap_node"
     },
     {
       "pos": [
@@ -37,7 +37,7 @@
         114
       ],
       "vanilla": "minecraft:redstone_block",
-      "mod": "calleviva:electronics_node"
+      "mod": "cyberspace:electronics_node"
     },
     {
       "pos": [
@@ -46,7 +46,7 @@
         69
       ],
       "vanilla": "minecraft:lodestone",
-      "mod": "calleviva:workshop_terminal"
+      "mod": "cyberspace:workshop_terminal"
     },
     {
       "pos": [
@@ -55,7 +55,7 @@
         75
       ],
       "vanilla": "minecraft:waxed_cut_copper",
-      "mod": "calleviva:market_terminal"
+      "mod": "cyberspace:market_terminal"
     },
     {
       "pos": [
@@ -64,7 +64,7 @@
         75
       ],
       "vanilla": "minecraft:hay_block",
-      "mod": "calleviva:food_stall"
+      "mod": "cyberspace:food_stall"
     }
   ],
   "stations": {

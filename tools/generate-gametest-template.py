@@ -17,7 +17,7 @@ for y in range(H):
         for x in range(W):
             blocks.append(LIST('pos',3,[I(x),I(y),I(z)])+INT('state',0 if y==0 else 1)+END)
 root=T(10,'',INT('DataVersion',3955)+LIST('size',3,[I(W),I(H),I(D)])+LIST('palette',10,palette)+LIST('blocks',10,blocks)+LIST('entities',10,[])+END)
-p=Path(__file__).resolve().parents[1]/'src/main/resources/data/calleviva/structure/lab_flat.nbt'
+p=Path(__file__).resolve().parents[1]/'src/main/resources/data/cyberspace/structure/lab_flat.nbt'
 p.parent.mkdir(parents=True,exist_ok=True)
 p.write_bytes(gzip.compress(root,mtime=0))
 print(p, len(root), 'raw bytes')

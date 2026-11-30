@@ -1,0 +1,602 @@
+package dev.cyberspace.workshop;
+
+import com.mojang.logging.LogUtils;
+import dev.cyberspace.Cyberspace;
+import dev.cyberspace.core.Rules;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Cyberspace.ID)
+@PrefixGameTestTemplate(false)
+public final class DistrictMapGameTests {
+    @GameTest(template="lab_flat",timeoutTicks=76000)
+    public static void districtMapGeometry(GameTestHelper h) {
+        var level=h.getLevel();
+        // The game-test server is disposable. Load chunks before placing the independent map.
+        // The native 'execute if loaded' predicate requires a fully loaded chunk, not merely a
+        // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        // GameTest scheduled tick tasks may be revisited; building and marker conversion must be one-shot.
+        // One callback registered before any phase starts. Never mutate GameTestInfo's
+        // scheduled task map from within its iterator (fastutil may throw).
+        final Runnable[] phase={null};
+        final long start=level.getGameTime()+40;
+        phase[0]=()->{if(level.getGameTime()>=start)buildDistrict(h,phase);};
+        h.onEachTick(()->{if(phase[0]!=null)phase[0].run();});
+    }
+    private static void buildDistrict(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();
+        // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
+        try{
+            var path=Path.of(System.getProperty("cyberspace.map.geometry",""));
+            for(String line:Files.readAllLines(path)){
+                if(line.isBlank()||line.startsWith("#"))continue;
+                var parse=level.getServer().getCommands().getDispatcher().parse(line,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid vanilla map command: "+line);
+                level.getServer().getCommands().performPrefixedCommand(source,line);
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Missing external map source",ex);}
+        String error=DistrictMap.validate(level);
+        h.assertTrue(error==null,"Map binding validation: "+error);
+        // All functional stations must be connected on actual block geometry at street level.
+        var visited=new HashSet<BlockPos>();var queue=new ArrayDeque<BlockPos>();
+        BlockPos start=DistrictMap.at(48,32);visited.add(start);queue.add(start);
+        while(!queue.isEmpty()){
+            BlockPos p=queue.remove();
+            for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                BlockPos next=p.relative(d);
+                if(next.getX()<0||next.getX()>=96||next.getZ()<64||next.getZ()>=128||visited.contains(next))continue;
+                if(DistrictMap.walkable(level,next)){visited.add(next);queue.add(next);}
+            }
+        }
+        for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
+        h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
+        h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
+        // Actual vanilla furnishings, storage block entities and unobstructed entrances.
+        for(int n=1;n<=3;n++){
+            int y=65+5*n;
+            for(int x:new int[]{7,19}){
+                h.assertTrue(level.getBlockState(new BlockPos(x,y,69)).is(Blocks.CYAN_BED),"Upper bed foot");
+                h.assertTrue(level.getBlockState(new BlockPos(x,y,68)).is(Blocks.CYAN_BED),"Upper bed head");
+                h.assertTrue(level.getBlockEntity(new BlockPos(x+2,y,68)) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Usable native storage");
+                int door=x==7?10:20;
+                for(int dx=0;dx<2;dx++)for(int dy=0;dy<3;dy++)h.assertTrue(level.getBlockState(new BlockPos(door+dx,y+dy,77)).isAir(),"Clear residential entry");
+            }
+            int startZ=68+6*(n-1);
+            for(int i=0;i<5;i++)for(int x=26;x<=27;x++){
+                var p=new BlockPos(x,y-5+i,startZ+i);
+                h.assertTrue(level.getBlockState(p).is(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS),"Continuous stair tread");
+                h.assertTrue(level.getBlockState(p.above()).isAir()&&level.getBlockState(p.above(2)).isAir(),"Stair headroom");
+            }
+            h.assertTrue(DistrictMap.walkable(level,new BlockPos(26,y,startZ+5)),"Flat landing");
+        }
+        for(var p:java.util.List.of(new BlockPos(6,66,84),new BlockPos(37,66,84),new BlockPos(37,66,107),new BlockPos(68,66,108)))
+            h.assertTrue(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Native wayfinding sign");
+        LogUtils.getLogger().info("CV_GT_PASS district_habitable_interiors units=6 stairs=3 signs=4");
+        // New neutral service bays are placed by the actual source map, not an isolated mock.
+        var surgery=new BlockPos(40,65,84);
+        h.assertTrue(level.getBlockState(surgery).is(Blocks.SMITHING_TABLE),"Matasanos surgery station");
+        for(var storage:java.util.List.of(new BlockPos(39,65,83),new BlockPos(53,65,83)))
+            h.assertTrue(level.getBlockEntity(storage) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Clinical stock container");
+        for(var sign:java.util.List.of(new BlockPos(39,68,81),new BlockPos(53,68,81)))
+            h.assertTrue(level.getBlockEntity(sign) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Service identification");
+        h.assertTrue(level.getBlockState(new BlockPos(57,65,83)).is(Blocks.WHITE_BED)&&level.getBlockState(new BlockPos(57,65,84)).is(Blocks.WHITE_BED),"Trauma triage bed");
+        var clinical=java.util.List.of(new BlockPos(40,65,81),new BlockPos(41,65,83),new BlockPos(40,65,83),new BlockPos(54,65,81),new BlockPos(55,65,82),new BlockPos(54,65,83),new BlockPos(54,65,84));
+        for(var p:clinical){h.assertTrue(visited.contains(p)&&DistrictMap.walkable(level,p),"Connected open clinical station "+p);}
+        checkRoute(h,DistrictMap.at(48,32),new BlockPos(40,65,83),"Matasanos from street");
+        checkRoute(h,new BlockPos(40,65,83),new BlockPos(54,65,83),"Between medical services");
+        LogUtils.getLogger().info("CV_GT_PASS district_clinical_sites sites=2 connected={}",clinical.size());
+        h.assertTrue(level.getBlockState(CleanupService.MARKET_BIN).is(Blocks.COMPOSTER)&&level.getBlockState(CleanupService.INCIDENT_BIN).is(Blocks.COMPOSTER),"Physical refuse sites");
+        h.assertTrue(visited.contains(new BlockPos(37,65,80))&&visited.contains(new BlockPos(34,65,102)),"Reachable refuse sites");
+        LogUtils.getLogger().info("CV_GT_PASS district_cleanup_sites");
+        // Verify the same bounded itinerary + native segment planner used by live workers.
+        var g=WorkerCycle.Layout.district();
+        h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");
+        h.assertTrue(new java.util.HashSet<>(g.homes().values()).size()==9,"Nine distinct civil home stations");
+        h.assertTrue(g.homes().get(WorkerNpc.Role.MARA).equals(DistrictMap.at(11,7)),"Existing fixer home preserved");
+        var targets=java.util.Map.of(WorkerNpc.Role.SIMA,g.collect(),WorkerNpc.Role.ROOK,g.depot(),WorkerNpc.Role.TARO,g.mechanic(),WorkerNpc.Role.NELA,g.merchant(),WorkerNpc.Role.IVO,g.food(),WorkerNpc.Role.LIO,g.scrapNodes().get(0).north(),WorkerNpc.Role.MARA,g.fixer());
+        for(var entry:targets.entrySet()){
+            var from=g.homes().get(entry.getKey());
+            checkRoute(h,from,entry.getValue(),entry.getKey()+" outbound");
+            checkRoute(h,entry.getValue(),from,entry.getKey()+" return");
+        }
+        checkRoute(h,g.collect(),g.depot().west(),"electronics to depot");
+        checkRoute(h,g.scrapNodes().get(0).north(),g.depot().south(),"scrap to depot");
+        checkRoute(h,g.depot(),g.workshop(),"loaded carrier to workshop");
+        checkRoute(h,g.workshop(),g.market(),"loaded carrier to market");
+        // A closed destination must not be considered reachable by the street itinerary.
+        BlockPos blocked=g.food();
+        level.setBlockAndUpdate(blocked,Blocks.STONE_BRICKS.defaultBlockState());
+        h.assertTrue(DistrictRoutes.streetRoute(level,g.merchant(),blocked).isEmpty(),"Closed station rejects itinerary");
+        level.setBlockAndUpdate(blocked,Blocks.AIR.defaultBlockState());
+        checkRoute(h,g.homes().get(WorkerNpc.Role.VERA),g.reception(),"Vera reception");
+        checkRoute(h,g.reception(),g.inspection(),"Vera inspection");
+        checkRoute(h,g.inspection(),g.homes().get(WorkerNpc.Role.VERA),"Vera return");
+        checkRoute(h,g.homes().get(WorkerNpc.Role.ADA),g.assistant(),"Ada workshop");
+        checkRoute(h,g.assistant(),g.dispatch(),"Ada dispatch");
+        checkRoute(h,g.dispatch(),g.homes().get(WorkerNpc.Role.ADA),"Ada return");
+        LogUtils.getLogger().info("CV_MAP native segmented routes 24/24");
+        // Native Minecraft structures, exported from the actual placed world, not reconstructed NBT guesses.
+        try{
+            var output=Path.of(System.getProperty("cyberspace.map.export"));
+            Files.createDirectories(output);
+            for(int z=0;z<2;z++)for(int x=0;x<3;x++){
+                var template=new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate();
+                template.fillFromWorld(level,new BlockPos(x*32,64,64+z*32),new net.minecraft.core.Vec3i(32,23,32),false,Blocks.STRUCTURE_VOID);
+                var tag=template.save(new net.minecraft.nbt.CompoundTag());
+                // Includes air to preserve exact geometry; use only in a fresh disposable map area.
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,output.resolve("tile_"+x+"_"+z+".nbt"));
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
+        LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
+        physicalDay(h,g,phase);
+    }
+
+    /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
+     * Translate every coordinate triple in the actual source guard, not an alternate guard implementation.
+     */
+    @GameTest(template="lab_flat",timeoutTicks=200)
+    public static void districtInstallPreflight(GameTestHelper h){
+        var l=h.getLevel();
+        for(int x=10;x<16;x++)for(int z=4;z<8;z++){l.setChunkForced(x,z,true);l.getChunk(x,z);}
+        var started=new java.util.concurrent.atomic.AtomicBoolean();
+        h.runAfterDelay(40,()->{
+            if(!started.compareAndSet(false,true))return;
+            try{testPreflight(h);h.succeed();}
+            finally{for(int x=10;x<16;x++)for(int z=4;z<8;z++)l.setChunkForced(x,z,false);}
+        });
+    }
+    private static String shiftGuard(String line){
+        var m=java.util.regex.Pattern.compile("(?<![\\w.-])(-?\\d+) (-?\\d+) (-?\\d+)(?=\\s|$)").matcher(line);
+        return m.replaceAll(r->(Integer.parseInt(r.group(1))+160)+" "+r.group(2)+" "+r.group(3));
+    }
+    private static void testPreflight(GameTestHelper h){
+        var level=h.getLevel();var marker=new BlockPos(160,90,64);
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(208,65,96)).withPermission(4).withSuppressedOutput();
+        try{
+            var dir=Path.of(System.getProperty("cyberspace.map.geometry")).getParent();
+            var lines=Files.readAllLines(dir.resolve("preflight.mcfunction"));
+            h.assertTrue(Files.readString(dir.resolve("build.mcfunction")).contains("execute if function cyberspace_map:preflight run function cyberspace_map:build_checked"),"Positive preflight gate");
+            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless block ")).count()==1024,"Reference slice covers every cell");
+            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless blocks ")).count()==137,"All remaining slices compared");
+            var commands=lines.stream().filter(line->line.endsWith("run return fail")).map(DistrictMapGameTests::shiftGuard)
+                .map(line->line.replace("run return fail","run setblock 160 90 64 minecraft:redstone_block")).toList();
+            for(int x=160;x<256;x++)for(int z=64;z<128;z++)for(int y=64;y<87;y++)
+                if(!level.getBlockState(new BlockPos(x,y,z)).isAir())throw new IllegalStateException("Isolated preflight fixture not empty at "+x+","+y+","+z);
+            for(String cmd:commands){
+                var parse=level.getServer().getCommands().getDispatcher().parse(cmd,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid guard command: "+cmd);
+                level.getServer().getCommands().performPrefixedCommand(source,cmd);
+                h.assertTrue(level.getBlockState(marker).isAir(),"Empty isolated volume rejected: "+cmd);
+            }
+            for(var obstacle:java.util.List.of(new BlockPos(191,64,95),new BlockPos(255,86,127))){
+                level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
+                try{
+                    level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+                    for(String cmd:commands)level.getServer().getCommands().performPrefixedCommand(source,cmd);
+                    h.assertTrue(level.getBlockState(marker).is(Blocks.REDSTONE_BLOCK),"Reject occupied cell "+obstacle);
+                    h.assertTrue(level.getBlockState(obstacle).is(Blocks.STONE),"Never overwrite obstacle");
+                }finally{level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());}
+            }
+            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312 isolated=true");
+        }catch(java.io.IOException ex){throw new IllegalStateException("Missing preflight source",ex);}
+        finally{level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());}
+    }
+
+    /** Test planner from each successive segment boundary, not physical traversal. */
+    private static void checkRoute(GameTestHelper h,BlockPos from,BlockPos to,String label){
+        var level=h.getLevel();var probe=Cyberspace.WORKER.get().create(level);
+        h.assertTrue(probe!=null,"Pathfinder probe created");
+        try{
+            var visited=new HashSet<BlockPos>();
+            BlockPos cursor=from;
+            for(int i=0;i<128&&!cursor.equals(to);i++){
+                h.assertTrue(visited.add(cursor),"Route loop: "+label+" at "+cursor);
+                probe.moveTo(cursor.getX()+.5,cursor.getY(),cursor.getZ()+.5,0,0);
+                probe.setOnGround(true);
+                probe.getNavigation().stop();
+                var path=DistrictRoutes.nextPath(probe,to);
+                h.assertTrue(path!=null&&path.canReach(),"Native route segment: "+label+" from "+cursor);
+                cursor=path.getTarget();
+            }
+            h.assertTrue(cursor.equals(to),"Route must reach final destination: "+label);
+        }finally{probe.discard();}
+    }
+
+    /**
+     * One unaccelerated logical day, real entity ticks and real scheduled resource ticks.
+     * Force chunks only in disposable test world; production never does this.
+     * No player required for this isolated controller test; no teleports after spawn.
+     */
+    private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g,Runnable[] phase){
+        var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();
+        for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,true);
+        for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(var role:WorkerNpc.Role.values()){
+            var w=Cyberspace.WORKER.get().create(level);h.assertTrue(w!=null,"Worker created "+role);
+            var p=g.homes().get(role);w.assign(role);w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            h.assertTrue(level.addFreshEntity(w),"Worker spawned "+role);workers.add(w);
+        }
+        // Allow chunk tickets to settle before starting the active clock.
+        boolean[] published={false};
+        long first=level.getGameTime()+100;
+        long[] lastWorldTick={-1};
+        int[] elapsed={0};
+        java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        // A single tick callback, not 24,000 independent scheduled callbacks.
+        phase[0]=()->{
+                long worldTick=level.getGameTime();
+                if(worldTick<first||worldTick==lastWorldTick[0]||elapsed[0]>=WorkshopLedger.DAY)return;
+                lastWorldTick[0]=worldTick;
+                int n=++elapsed[0];
+                ledger.advance(true,false);WorkerCycle.step(level,ledger,g,workers,true);
+                if(n%20==0){
+                    published[0]|=ledger.published();
+                    for(var w:workers){
+                        h.assertTrue(w.isAlive(),"Worker alive: "+w.role());
+                        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
+                    }
+                }
+                if(n==WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.workshopKits()==0&&ledger.merchantKits()==2,"No work during rest");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Initial rest "+w.role());
+                }
+                if(n==2*WorkshopLedger.PHASE-20){
+                    h.assertTrue(away.size()==9,"All workers physically leave home: "+away);
+                    h.assertTrue(ledger.workshopKits()==2,"Morning two kits; actual Taro arrival");
+                    h.assertTrue(ledger.scrap()>0&&ledger.electronics()>0,"Both raw materials supplied by NPCs");
+                    h.assertTrue(ledger.merchantKits()==2&&ledger.workshopFunds()==0,"No early market delivery");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.reception()),"Vera physically at reception");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.assistant()),"Ada physically at workshop");
+                    h.assertTrue(published[0],"Mara publishes an actual offer while at office");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant()),"Nela physically at market");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.IVO.ordinal()),g.food()),"Ivo physically at food stall");
+                }
+                if(n==3*WorkshopLedger.PHASE-20){
+                    h.assertTrue(ledger.merchantKits()==4&&ledger.workshopFunds()==64&&ledger.merchantBudget()==336,"Rook's physical delivery settled exactly two kits");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.VERA.ordinal()),g.inspection()),"Vera physically inspects common area");
+                    h.assertTrue(WorkerCycle.at(workers.get(WorkerNpc.Role.ADA.ordinal()),g.dispatch()),"Ada physically at dispatch");
+                    h.assertTrue(ledger.carrierKits()==0,"No duplicated transit kits");
+                }
+                if(n==WorkshopLedger.DAY-20){
+                    h.assertTrue(!ledger.published(),"Market and fixer closed");
+                    for(var w:workers)h.assertTrue(WorkerCycle.at(w,g.homes().get(w.role())),"Physically returned home: "+w.role()+" pos="+w.blockPosition());
+                }
+                if(n==WorkshopLedger.DAY){
+                    h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
+                    h.assertTrue(ledger.rations()==30,"Bounded external food replenishment");
+                    h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
+                    for(var w:workers)w.discard();
+                    for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+                    LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=9 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_services census=9");
+                    verticalWalk(h,phase);
+                }
+        };
+    }
+
+
+    /** Physical round trip on the existing first stair flight; no synthetic movement. */
+    private static void verticalWalk(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();
+        var foot=new BlockPos(26,65,67);
+        var landings=java.util.List.of(new BlockPos(26,70,73),new BlockPos(26,75,79),new BlockPos(26,80,85));
+        var npc=Cyberspace.WORKER.get().create(level);
+        try{
+            h.assertTrue(npc!=null,"Vertical probe created");
+            h.assertTrue(DistrictMap.walkable(level,foot),"Stair foot walkable");
+            npc.assign(WorkerNpc.Role.ROOK);
+            npc.moveTo(26.5,65,67.5,0,0);
+            h.assertTrue(level.addFreshEntity(npc),"Vertical probe spawned");
+        }catch(RuntimeException e){
+            if(npc!=null)npc.discard();
+            for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+            throw e;
+        }
+        long start=level.getGameTime();
+        boolean[] returning={false},done={false},passed={false};
+        int[] flight={0};
+        boolean[] transfer={false};
+        long[] legStart={start};
+        long[] last={-1};
+        phase[0]=()->{
+            if(done[0]||last[0]==level.getGameTime())return;
+            last[0]=level.getGameTime();
+            try{
+                h.assertTrue(npc.isAlive(),"Vertical probe alive");
+                h.assertTrue(last[0]-legStart[0]<1000,"Vertical round trip timeout at "+npc.position()+" returning="+returning[0]);
+                BlockPos lower=flight[0]==0?foot:landings.get(flight[0]-1);
+                BlockPos upper=landings.get(flight[0]);
+                BlockPos target=transfer[0]?lower:(returning[0]?lower:upper);
+                if(npc.position().distanceToSqr(Vec3.atBottomCenterOf(target))<.64){
+                    npc.getNavigation().stop();
+                    if(transfer[0]){transfer[0]=false;return;}
+                    if(returning[0]){
+                        LogUtils.getLogger().info("CV_GT_PASS district_vertical_walk_{} roundtrip=true ticks={}",upper.getY(),last[0]-legStart[0]);
+                        if(flight[0]==0)LogUtils.getLogger().info("CV_GT_PASS district_vertical_walk landing=70 roundtrip=true ticks={}",last[0]-start);
+                        if(flight[0]==2){done[0]=true;passed[0]=true;npc.discard();factionDay(h,phase);return;}
+                        // Climb the verified flight again to reach the next flight's foot.
+                        returning[0]=false;
+                        flight[0]++;
+                        transfer[0]=true;
+                        legStart[0]=last[0];
+                        return;
+                    }
+                    returning[0]=true;
+                    target=lower;
+                }
+                // The probe is spawned inside the day callback, before its first entity tick.
+                // Let gravity establish ground contact before asking the native walk evaluator.
+                // During descent navigation may finish while the mob is still airborne.
+                // Wait for the actual landing before requesting another walk path.
+                if(last[0]-start<20||!npc.onGround())return;
+                if(npc.getNavigation().isDone()){
+                    var path=npc.getNavigation().createPath(target,0);
+                    if(path==null||!path.canReach()){
+                        // Native evaluator may reject a full flight; try its actual intermediate
+                        // stair cells, never move the entity directly or accept a partial round trip.
+                        int z=npc.blockPosition().getZ();
+                        int nextZ=returning[0]?Math.max(lower.getZ(),z-1):Math.min(upper.getZ(),z+1);
+                        // The next flight starts at the previous landing; use the actual tread elevation.
+                        int band=Math.max(0,Math.min(2,(nextZ-68)/6));
+                        int y=Math.max(65,Math.min(65+5*(band+1),65+5*band+nextZ-(67+6*band)));
+                        var segment=new BlockPos(26,y,nextZ);
+                        path=npc.getNavigation().createPath(segment,0);
+                        h.assertTrue(path!=null&&path.canReach(),"Native vertical segment "+segment+" toward "+target+" from "+npc.position()+" grounded="+npc.onGround());
+                    }
+                    npc.getNavigation().moveTo(path,1.0);
+                }
+            }catch(RuntimeException e){done[0]=true;throw e;}
+            finally{
+                if(done[0]){
+                    npc.discard();
+                    if(!passed[0])for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                }
+            }
+        };
+    }
+
+    private static void factionDay(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
+        var gang=new java.util.EnumMap<DistrictFactions.Person,dev.cyberspace.game.StreetNpc>(DistrictFactions.Person.class);
+        for(var p:DistrictFactions.Person.values()){
+            var n=DistrictFactions.spawn(level,p,p.home);h.assertTrue(n!=null,"Spawn faction identity "+p.id);
+            state.identities.put(p,n.getUUID());gang.put(p,n);
+        }
+        var r=new DistrictFactions(level,state);
+        // Real street route: no teleport after initial home spawn. Accelerate rest to morning only.
+        final long start=WorkshopLedger.PHASE;
+        var civil=Cyberspace.WORKER.get().create(level);h.assertTrue(civil!=null,"Civil created");
+        civil.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(48,30);civil.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(civil);
+        boolean[] warning={false},panic={false};long[] firstWarn={-1};
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];long time=start+n;
+                r.step(time,java.util.List.of(civil));
+                if(r.warning()){warning[0]=true;if(firstWarn[0]<0)firstWarn[0]=time;}
+                if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
+                panic[0]|=civil.panicked(time);
+                if(n==5000){
+                    h.assertTrue(gang.get(DistrictFactions.Person.REMACHE).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.REMACHE.gate()))<2,"East guard at gate");
+                    h.assertTrue(gang.get(DistrictFactions.Person.HILO).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.HILO.gate()))<2,"West guard at gate");
+                }
+                if(n==11980){
+                    h.assertTrue(warning[0]&&r.starts>0,"Natural rival encounter in afternoon");
+                    h.assertTrue(panic[0],"Civil perceives actual warning");
+                    h.assertTrue(r.shots>0&&r.hits>0,"Physical encounter produces a valid simulated hit");
+                    h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"No civilian harm");
+                    h.assertTrue(state.identities.size()==8,"Eight persistent identity records");
+                    var saved=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+                    h.assertTrue(saved.identities.equals(state.identities)&&saved.incidentId==state.incidentId&&saved.lastEnd==state.lastEnd,"Persistent census and cooldown");
+                    h.assertTrue(java.util.List.copyOf(saved.history).equals(java.util.List.copyOf(state.history)),"Persistent incident history");
+                    h.assertTrue(saved.regroupUntil.equals(state.regroupUntil)&&saved.lastSupport.equals(state.lastSupport)&&saved.openShots==state.openShots&&saved.openHits==state.openHits,"Persistent regroup, support cooldown and interrupted counters");
+                }
+                if(n==18000){
+                    h.assertTrue(!r.active(),"Incident ended before rest");
+                    h.assertTrue(r.ends>0,"Recorded incident end");
+                    h.assertTrue(state.history.size()==r.ends,"Every finished encounter retained");
+                    long previous=-Rules.GLOBAL_COOLDOWN;
+                    for(var entry:state.history){
+                        h.assertTrue(entry.start()-previous>=Rules.GLOBAL_COOLDOWN,"Global cooldown between encounters");
+                        h.assertTrue(entry.end()-entry.start()<=DistrictFactions.MAX_INCIDENT_TICKS,"Bounded encounter duration");
+                        previous=entry.end();
+                    }
+                    h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"Civil survives entire encounter");
+                    for(var entity:level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
+                    civil.discard();
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);
+                    supportRecovery(h,phase);
+                }
+        };
+    }
+
+    /** Explicit support fixture, followed by the existing safety and economic recovery tests. */
+    private static void supportRecovery(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
+        var caller=DistrictFactions.Person.TIZA;var ally=DistrictFactions.Person.COBRE;var guard=DistrictFactions.Person.REMACHE;var rival=DistrictFactions.Person.VELO;
+        var roster=java.util.Map.of(caller,DistrictMap.at(50,32),ally,DistrictMap.at(66,32),guard,DistrictMap.at(54,32),rival,DistrictMap.at(40,32));
+        var entities=new java.util.EnumMap<DistrictFactions.Person,dev.cyberspace.game.StreetNpc>(DistrictFactions.Person.class);
+        for(var e:roster.entrySet()){
+            var npc=DistrictFactions.spawn(level,e.getKey(),e.getValue());h.assertTrue(npc!=null,"Support fixture spawn "+e.getKey());
+            entities.put(e.getKey(),npc);state.identities.put(e.getKey(),npc.getUUID());
+        }
+        var runtime=new DistrictFactions(level,state);long start=WorkshopLedger.PHASE;
+        runtime.step(start,java.util.List.of());
+        h.assertTrue(runtime.active()&&runtime.warning(),"Existing rivals trigger warning");
+        h.assertTrue(runtime.requestSupport(caller)==ally&&runtime.supporting(ally),"One nearby same-faction eligible responder");
+        h.assertTrue(!runtime.supporting(guard)&&!runtime.supporting(rival)&&runtime.requestSupport(caller)==null,"Guard/rival excluded, alert cannot duplicate");
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
+                runtime.step(start+n,java.util.List.of());
+                if(n==80){
+                    h.assertTrue(entities.get(ally).position().distanceToSqr(Vec3.atBottomCenterOf(ally.patrolOuter()))<2,"Support physically reaches its outer street post");
+                    h.assertTrue(runtime.shots==0,"Support does not fire during warning");
+                    // Round-trip an interrupted incident with nonzero counters; do not pretend this is a full server restart.
+                    state.openShots=2;state.openHits=1;
+                    var loaded=DistrictFactions.State.load(state.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+                    var restarted=new DistrictFactions(level,loaded);restarted.step(start+81,java.util.List.of());restarted.step(start+82,java.util.List.of());
+                    h.assertTrue(loaded.history.size()==1&&loaded.history.getLast().shots()==2&&loaded.history.getLast().hits()==1,"Interrupted incident logged once with saved counters");
+                    h.assertTrue(loaded.unfinished<0&&loaded.regroupUntil.get(caller)==start+81+Rules.RETREAT_WAIT&&loaded.lastSupport.get(caller.faction)==start,"Saved support cooldown and regroup after interruption");
+                    entities.values().forEach(e->e.discard());
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_support_restart");civilRecovery(h,phase);
+                }
+        };
+    }
+
+    /** Real collision, protected damage, closed services and resumption of mixed cargo. */
+    private static void civilRecovery(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();var g=WorkerCycle.Layout.district();
+        var state=DistrictFactions.State.get(level);state.enabled=true;state.setDirty();
+        var r=new DistrictFactions(level,new DistrictFactions.State());
+        var a=DistrictFactions.spawn(level,DistrictFactions.Person.TIZA,DistrictMap.at(40,32));
+        var b=DistrictFactions.spawn(level,DistrictFactions.Person.VELO,DistrictMap.at(50,32));
+        h.assertTrue(a!=null&&b!=null,"Safety fixture fighters");
+        h.assertTrue(r.shotClear(a,b),"Open rival path permits fictional hit");
+        var neutral=Cyberspace.WORKER.get().create(level);h.assertTrue(neutral!=null,"Neutral fixture");
+        neutral.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(45,32);neutral.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(neutral);
+        h.assertTrue(!r.shotClear(a,b),"Neutral physically blocks projectile trajectory");
+        h.assertTrue(!neutral.hurt(level.damageSources().mobAttack(a),Rules.DAMAGE)&&neutral.getHealth()==neutral.getMaxHealth(),"Civil damage refused");
+        neutral.discard();
+        level.setBlockAndUpdate(pos,Blocks.STONE_BRICKS.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.STONE_BRICKS.defaultBlockState());
+        h.assertTrue(!r.shotClear(a,b),"Physical wall blocks projectile");
+        level.setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.AIR.defaultBlockState());
+        h.assertTrue(r.shotClear(a,b),"Restored open path");
+        b.discard();
+        var protectedRival=DistrictFactions.spawn(level,DistrictFactions.Person.VELO,DistrictMap.at(48,20));
+        h.assertTrue(protectedRival!=null,"Protected rival fixture");
+        h.assertTrue(!r.shotClear(a,protectedRival),"No combat inside market");
+        h.assertTrue(!protectedRival.testHit(a)&&protectedRival.getHealth()==protectedRival.getMaxHealth(),"Actual damage event cancels protected attack");
+        protectedRival.discard();a.discard();
+        state.enabled=false;state.setDirty();
+        LogUtils.getLogger().info("CV_GT_PASS district_faction_safety");
+        var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var merchant=Cyberspace.WORKER.get().create(level);var carrier=Cyberspace.WORKER.get().create(level);
+        h.assertTrue(merchant!=null&&carrier!=null,"Civil routine fixture");
+        merchant.assign(WorkerNpc.Role.NELA);carrier.assign(WorkerNpc.Role.ROOK);
+        var market=g.merchant();merchant.moveTo(market.getX()+.5,market.getY(),market.getZ()+.5,0,0);
+        var street=DistrictMap.at(48,32);carrier.moveTo(street.getX()+.5,street.getY(),street.getZ()+.5,0,0);
+        h.assertTrue(level.addFreshEntity(merchant)&&level.addFreshEntity(carrier),"Civilians spawned");
+        h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Market initially staffed");
+        l.recordScrap();l.depositScrap();l.recordCollection();l.depositCollection();
+        h.assertTrue(l.loadSupplies(),"Carrier holds mixed goods");
+        merchant.frightened(l.activeTicks());carrier.frightened(l.activeTicks());
+        h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Panic immediately closes staffed market");
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
+                l.advance(true,false);WorkerCycle.step(level,l,g,java.util.List.of(merchant,carrier),true);
+                if(n==250){
+                    h.assertTrue(merchant.panicked(l.activeTicks())&&carrier.panicked(l.activeTicks()),"Twenty-second alert hold");
+                    h.assertTrue(DistrictFactions.protectedZone(carrier.position()),"Carrier physically reaches neutral refuge");
+                    h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Market remains closed");
+                    h.assertTrue(l.carrierScrap()==2&&l.carrierElectronics()==1&&l.scrap()==4&&l.electronics()==2,"No goods teleported during panic");
+                }
+                if(n==1200){
+                    h.assertTrue(!merchant.panicked(l.activeTicks())&&!carrier.panicked(l.activeTicks()),"Panic expires only at safety");
+                    h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Merchant physically returns, reopens");
+                    h.assertTrue(!l.hasSupplyCargo()&&l.scrap()==6&&l.electronics()==3,"Carrier resumes delivery once");
+                    merchant.discard();carrier.discard();
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");identityAndJointDay(h,phase);
+                }
+        };
+    }
+
+
+    /** Verify duplicate quarantine, then run both controllers with the same day and real entity ticks. */
+    private static void identityAndJointDay(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();
+        var person=DistrictFactions.Person.TIZA;
+        var state=new DistrictFactions.State();state.enabled=true;
+        var original=DistrictFactions.spawn(level,person,person.home);
+        h.assertTrue(original!=null,"Canonical identity spawned");
+        state.identities.put(person,original.getUUID());
+        var runtime=new DistrictFactions(level,state);
+        runtime.step(0,java.util.List.of());
+        h.assertTrue(runtime.tracked(person),"Canonical actor tracked");
+        var duplicate=DistrictFactions.spawn(level,person,DistrictMap.at(84,11));
+        h.assertTrue(duplicate!=null,"Duplicate fixture spawned");
+        runtime.step(10,java.util.List.of());
+        h.assertTrue(!runtime.tracked(person),"Duplicate identity quarantined, no actor available");
+        duplicate.discard();
+        runtime.step(20,java.util.List.of());
+        h.assertTrue(runtime.tracked(person)&&state.identities.get(person).equals(original.getUUID()),"Canonical actor recovers without replacing UUID");
+        original.discard();
+        LogUtils.getLogger().info("CV_GT_PASS district_identity_quarantine");
+        jointDay(h,phase);
+    }
+
+    private static void jointDay(GameTestHelper h,Runnable[] phase){
+        var level=h.getLevel();var g=WorkerCycle.Layout.district();
+        var ledger=new WorkshopLedger();ledger.bindMap();
+        for(var m:DistrictMap.markers()){
+            level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+            level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
+        }
+        var workers=new java.util.ArrayList<WorkerNpc>();
+        for(var role:WorkerNpc.Role.values()){
+            var w=Cyberspace.WORKER.get().create(level);h.assertTrue(w!=null,"Joint worker "+role);
+            var p=g.homes().get(role);w.assign(role);w.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            h.assertTrue(level.addFreshEntity(w),"Joint worker spawned "+role);workers.add(w);
+        }
+        var state=new DistrictFactions.State();state.enabled=true;
+        var gangs=new java.util.ArrayList<dev.cyberspace.game.StreetNpc>();
+        for(var p:DistrictFactions.Person.values()){
+            var npc=DistrictFactions.spawn(level,p,p.home);
+            h.assertTrue(npc!=null,"Joint faction "+p.id);state.identities.put(p,npc.getUUID());gangs.add(npc);
+        }
+        var runtime=new DistrictFactions(level,state);
+        var away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        boolean[] market={false},offer={false},panic={false};
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
+                int beforeBudget=ledger.merchantBudget(),beforeFunds=ledger.workshopFunds();
+                int beforeKits=ledger.merchantKits(),beforeEl=ledger.merchantElectronics(),beforeCh=ledger.merchantScrap();
+                ledger.advance(true,false);
+                // External merchant income is the bounded export at midnight.
+                int export=32*(beforeKits-ledger.merchantKits())+18*(beforeEl-ledger.merchantElectronics())+6*(beforeCh-ledger.merchantScrap());
+                h.assertTrue(export>=0&&export<=120&&(n==WorkshopLedger.DAY||export==0),"Bounded export occurs only at midnight");
+                h.assertTrue(ledger.merchantBudget()-beforeBudget==export,"Export proceeds match actual goods removed");
+                runtime.step(ledger.activeTicks(),workers);
+                WorkerCycle.step(level,ledger,g,workers,true);
+                if(n%20==0){
+                    market[0]|=WorkerCycle.at(workers.get(WorkerNpc.Role.NELA.ordinal()),g.merchant())&&ledger.workHours();
+                    offer[0]|=ledger.published();
+                    for(var w:workers){
+                        h.assertTrue(w.isAlive()&&w.getHealth()==w.getMaxHealth(),"Civil unharmed in joint day "+w.role());
+                        panic[0]|=w.panicked(ledger.activeTicks());
+                        if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)away.add(w.role());
+                    }
+                    h.assertTrue(state.identities.size()==8,"Faction census unchanged");
+                    h.assertTrue(ledger.workshopFunds()%32==0&&ledger.merchantBudget()+ledger.workshopFunds()==beforeBudget+beforeFunds+export,"Conserved merchant/taller payment including declared exports");
+                }
+                if(n==WorkshopLedger.DAY){
+                    h.assertTrue(away.size()==9&&market[0]&&offer[0],"All nine workers leave home, trade and publish");
+                    h.assertTrue(runtime.starts>0&&runtime.ends>0&&!runtime.active(),"Natural faction incident closes within joint day");
+                    h.assertTrue(ledger.workshopFunds()>0,"A physical kit delivery still succeeds with factions active");
+                    h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"Shared clock completes one day");
+                    workers.forEach(w->w.discard());
+                    for(var entity:level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_joint_day census=17 incidents={} commerce={} civilPanic={}",runtime.starts,ledger.workshopFunds(),panic[0]);
+                    phase[0]=null;h.succeed();
+                }
+        };
+    }
+}

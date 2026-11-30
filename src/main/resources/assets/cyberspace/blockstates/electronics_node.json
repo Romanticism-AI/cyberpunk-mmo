@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "depleted=false": {
+      "model": "cyberspace:block/electronics_node"
+    },
+    "depleted=true": {
+      "model": "cyberspace:block/electronics_node_depleted"
+    }
+  }
+}

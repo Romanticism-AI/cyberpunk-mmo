@@ -56,8 +56,8 @@ jobs:
           grep -F "CV_GT_PASS runtime_pack_loaded expected=framedblocks" ci-evidence/pack-gametest.log
       - name: Export private launcher packs
         run: |
-          python3 tools/prepare_modpack.py baseline --export-jar build/libs/calleviva-0.1.0-spike.jar
-          python3 tools/prepare_modpack.py experimental --export-jar build/libs/calleviva-0.1.0-spike.jar
+          python3 tools/prepare_modpack.py baseline --export-jar build/libs/cyberspace-0.1.0-spike.jar
+          python3 tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
       - name: Export standalone vanilla district datapack
         run: |
           python3 world/district_01/export_pack.py
