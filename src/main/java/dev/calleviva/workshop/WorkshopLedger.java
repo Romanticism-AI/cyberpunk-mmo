@@ -20,6 +20,23 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
     enum Profession { RECOVERY, LOGISTICS }
+    enum UniformResult { OK, NOT_BOUND, LOCKED, CLAIMED, FULL }
+    private final Map<UUID,Integer> uniformClaims=new HashMap<>();
+    boolean uniformClaimed(UUID id,Profession skill){return (uniformClaims.getOrDefault(id,0)&(1<<skill.ordinal()))!=0;}
+    UniformResult claimUniform(UUID id,Profession skill,Container inv,int slots){
+        if(!mapBound)return UniformResult.NOT_BOUND;
+        if(profession(id,skill).level()<2)return UniformResult.LOCKED;
+        if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
+        Item item=skill==Profession.RECOVERY?dev.calleviva.gear.DistrictGear.RECLAIMER.get():dev.calleviva.gear.DistrictGear.COURIER_COAT.get();
+        var plan=InventoryOps.planAdd(inv,slots,item,1);
+        if(plan==null)return UniformResult.FULL;
+        InventoryOps.apply(inv,plan);uniformClaims.merge(id,1<<skill.ordinal(),(a,b)->a|b);setDirty();return UniformResult.OK;
+    }
+    boolean professionalImplantAllowed(UUID id,String part){
+        var required=ProfessionCatalog.requiredForImplant(part);
+        return required==null||profession(id,Profession.valueOf(required.name())).level()>=4;
+    }
+    int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
     private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return skill==Profession.RECOVERY?recoveryProgress:logisticsProgress;}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
@@ -32,7 +49,7 @@ final class WorkshopLedger extends SavedData {
         var tag=new CompoundTag();source.forEach((id,p)->{var row=new CompoundTag();row.putInt("XP",p.xp());row.putInt("Today",p.earnedToday());row.putLong("Day",p.day());tag.put(id.toString(),row);});return tag;
     }
     private void loadProgress(CompoundTag tag,Profession skill){
-        for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(row.getInt("XP"),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
+        for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(Math.min(ProfessionalProgress.MAX_XP,row.getInt("XP")),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
     }
     // One prepaid occupancy per UUID. No automatic eviction or transfer of private contents.
     static final int RENT=45;
@@ -58,8 +75,8 @@ final class WorkshopLedger extends SavedData {
     private final Map<String,Integer> clinicStock=new HashMap<>();
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
-    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil");
-    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL }
+    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2");
+    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
     dev.calleviva.cyberware.Cyberware.Profile implantProfile(UUID id,dev.calleviva.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;
         implants.put(id,legacy);setDirty();return legacy;
@@ -90,6 +107,7 @@ final class WorkshopLedger extends SavedData {
             next=change.profile();cost=dev.calleviva.cyberware.Cyberware.REMOVAL_FEE;
         }else{
             if(!CLINIC_PARTS.contains(partId))return Clinic.UNKNOWN;
+            if(!professionalImplantAllowed(id,partId))return Clinic.PROFESSION_LOCKED;
             var part=dev.calleviva.cyberware.Cyberware.find(partId).orElseThrow();
             if(partId.equals(old.installed().get(part.slot())))return Clinic.OCCUPIED;
             if(old.installed().containsKey(part.slot()))next=old.remove(part.slot()).profile();
@@ -189,7 +207,9 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Long> deliveryDeadlines=new HashMap<>();
     int reservedDeliveryUnits(){return reservedMerchantScrap()+transitMerchantScrap();}
     int reservedDeliveryBudget(){return 8*reservedDeliveryUnits();}
-    int deliveryOffer(){return !mapBound||!workHours()?0:Math.max(0,Math.min(4,Math.min(8-scrap-carrierScrap-reservedScrap(),Math.min(merchantScrap-reservedMerchantScrap(),(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8))));}
+    int deliveryOffer(){return deliveryOffer(4);}
+    int deliveryOffer(UUID id){return deliveryOffer(deliveryLimit(id));}
+    private int deliveryOffer(int limit){return !mapBound||!workHours()?0:Math.max(0,Math.min(limit,Math.min(8-scrap-carrierScrap-reservedScrap(),Math.min(merchantScrap-reservedMerchantScrap(),(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8))));}
     long deliveryRemaining(UUID id){return Math.max(0,deliveryDeadlines.getOrDefault(id,activeTicks)-activeTicks);}
     private void expireDeliveries(){
         if(deliveryDeadlines.isEmpty())return;
@@ -398,6 +418,7 @@ final class WorkshopLedger extends SavedData {
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
+        var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
@@ -474,6 +495,7 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
+        var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&3);
         return ledger;
     }
 }

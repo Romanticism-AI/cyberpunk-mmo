@@ -2,7 +2,7 @@ package dev.calleviva.workshop;
 
 /** Neutral, server-owned professional experience; no class lock or material rewards. */
 record ProfessionalProgress(int xp,int earnedToday,long day) {
-    static final int DAILY_LIMIT=60, MAX_XP=1500;
+    static final int DAILY_LIMIT=60, MAX_XP=300;
     static final ProfessionalProgress EMPTY=new ProfessionalProgress(0,0,0);
     ProfessionalProgress {
         if(xp<0||xp>MAX_XP||earnedToday<0||earnedToday>DAILY_LIMIT||day<0)throw new IllegalArgumentException("Invalid skill progress");

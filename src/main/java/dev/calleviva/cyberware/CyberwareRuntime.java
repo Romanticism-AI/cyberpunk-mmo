@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class CyberwareRuntime {
     private CyberwareRuntime(){}
     public static void register(RegisterCommandsEvent event){
-        event.getDispatcher().register(Commands.literal("callecyberware")
+        var root=event.getDispatcher().register(Commands.literal("cyberware")
             .then(Commands.literal("status").executes(c->status(c.getSource())))
             .then(Commands.literal("catalog").executes(c->catalog(c.getSource())))
             .then(Commands.literal("open").executes(c->{CyberwareNet.open(c.getSource().getPlayerOrException());return 1;}))
@@ -45,6 +45,7 @@ public final class CyberwareRuntime {
             .then(Commands.literal("test_remove").requires(s->s.hasPermission(2))
                 .then(Commands.argument("slot",StringArgumentType.word()).suggests((c,b)->{for(var slot:Cyberware.Slot.values())b.suggest(slot.name());return b.buildFuture();})
                     .executes(c->change(c.getSource(),StringArgumentType.getString(c,"slot"),false)))));
+        event.getDispatcher().register(Commands.literal("callecyberware").redirect(root));
     }
     private static int catalog(CommandSourceStack s){
         for(var part:Cyberware.CATALOG)s.sendSuccess(()->Component.literal(part.id()+" · "+part.label()+" / "+part.maker().label+" | "+part.slot()+" | capacidad "+part.capacity()+" | precio provisional "+part.price()),false);

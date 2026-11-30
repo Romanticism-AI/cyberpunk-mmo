@@ -4,8 +4,8 @@ license="All Rights Reserved"
 [[mods]]
 modId="calleviva"
 version="0.1.0-spike"
-displayName="Una calle viva - Fase 0"
-description='''Prototipo experimental de tres NPC. No instalar en mundos de producción.'''
+displayName="NEON DISTRICT"
+description='''MMO cyberpunk experimental: profesiones, facciones, economía urbana y cyberware. No instalar en mundos de producción.'''
 [[dependencies.calleviva]]
 modId="neoforge"
 type="required"

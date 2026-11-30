@@ -31,7 +31,7 @@ public final class ClinicService {
         var l=accounts(p.serverLevel());
         if(p.isCreative()||!near(p,l.clinicStation()))return dev.calleviva.cyberware.ClinicView.absent();
         var stock=new java.util.HashMap<String,Integer>();
-        for(String id:WorkshopLedger.CLINIC_PARTS)stock.put(id,l.clinicStock(id));
+        for(String id:WorkshopLedger.CLINIC_PARTS)stock.put(id,l.professionalImplantAllowed(p.getUUID(),id)?l.clinicStock(id):0);
         return new dev.calleviva.cyberware.ClinicView(true,l.workHours(),l.credits(p.getUUID()),stock);
     }
     public static void interact(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
@@ -47,7 +47,7 @@ public final class ClinicService {
         var profile=CyberwareRuntime.profile(p);
         msg(p,"Clínica piloto · "+station.toShortString()+" · "+(l.workHours()?"abierta":"cerrada")+" · saldo "+l.credits(p.getUUID())+" · revisión "+profile.revision(),true);
         for(String id:WorkshopLedger.CLINIC_PARTS.stream().sorted().toList()){
-            var part=Cyberware.find(id).orElseThrow();msg(p,id+" · "+part.label()+" · "+part.price()+" cr · stock "+l.clinicStock(id),true);
+            var part=Cyberware.find(id).orElseThrow();msg(p,id+" · "+part.label()+" · "+part.price()+" cr · stock "+l.clinicStock(id)+(l.professionalImplantAllowed(p.getUUID(),id)?"":" · requiere rango profesional Experto"),true);
         }
         msg(p,"Retirar: 15 cr. Sustituir: precio +15 cr. Pieza retirada se descarta; sin devolución.",true);return 1;
     }

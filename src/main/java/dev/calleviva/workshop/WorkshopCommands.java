@@ -15,15 +15,19 @@ public final class WorkshopCommands {
     private WorkshopCommands(){}
     private static final int X=40,Y=100,Z=0,W=16,D=12;
     public static void register(RegisterCommandsEvent event){
-        event.getDispatcher().register(Commands.literal("calleworkshop")
+        var root=event.getDispatcher().register(Commands.literal("district")
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
                 .then(Commands.literal("factions").requires(s->s.hasPermission(2)).then(Commands.literal("enable").executes(c->DistrictFactions.enable(c.getSource()))).then(Commands.literal("status").executes(c->DistrictFactions.status(c.getSource()))))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
+                .then(Commands.literal("profession").executes(c->skills(c.getSource()))
+                    .then(Commands.literal("uniform").then(Commands.argument("job",com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((c,b)->b.suggest("recuperador").suggest("repartidor").buildFuture())
+                        .executes(c->uniform(c.getSource(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"job"))))))
                 .then(Commands.literal("transport")
                     .executes(c->DeliveryService.status(c.getSource().getPlayerOrException()))
-                    .then(Commands.literal("accept").then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,4))
+                    .then(Commands.literal("accept").then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,6))
                         .executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.ACCEPT,com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"quantity")))))
                     .then(Commands.literal("pickup").executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.PICKUP,0)))
                     .then(Commands.literal("deliver").executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.DELIVER,0)))
@@ -34,15 +38,28 @@ public final class WorkshopCommands {
                     .executes(c->HousingService.rent(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"unit")))))
                 .then(Commands.literal("buy").then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.word())
                     .executes(c->MarketTerminalBlock.buyMaterial(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))));
+        event.getDispatcher().register(Commands.literal("calleworkshop").redirect(root));
+    }
+    private static int uniform(CommandSourceStack s,String job){
+        var p=s.getPlayer();if(p==null||p.isCreative()||p.isSpectator()||!p.isAlive()||p.serverLevel()!=s.getServer().overworld())return fail(s,"Jugador del distrito requerido");
+        var l=WorkshopLedger.get(p.serverLevel());var g=WorkerCycle.Layout.district();
+        var mara=WorkerCycle.unique(WorkerCycle.inhabitants(p.serverLevel(),l)).get(WorkerNpc.Role.MARA);
+        if(!l.mapBound()||!l.workHours()||!WorkerCycle.at(mara,g.fixer())||mara.panicked(l.activeTicks())||p.distanceToSqr(mara)>16||!p.hasLineOfSight(mara))return fail(s,"Visita a Mara en horario de atención");
+        var skill=switch(job){case "recuperador"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;default->null;};
+        if(skill==null)return fail(s,"Profesión sin uniforme disponible");
+        var result=l.claimUniform(p.getUUID(),skill,p.getInventory(),36);
+        p.sendSystemMessage(Component.literal("Uniforme profesional: "+result));return result==WorkshopLedger.UniformResult.OK?1:0;
     }
     private static int skills(CommandSourceStack s){
         var p=s.getPlayer();if(p==null)return fail(s,"Player required");
         var ledger=WorkshopLedger.get(s.getServer().overworld());
-        for(var skill:WorkshopLedger.Profession.values()){
-            var progress=ledger.profession(p.getUUID(),skill);
-            String name=skill==WorkshopLedger.Profession.RECOVERY?"Recuperación":"Logística";
-            p.sendSystemMessage(Component.literal(name+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria disponible "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
+        for(var job:ProfessionCatalog.Job.values()){
+            if(!job.live){p.sendSystemMessage(Component.literal(job.label+" · en desarrollo · "+job.activity));continue;}
+            var skill=WorkshopLedger.Profession.valueOf(job.name());var progress=ledger.profession(p.getUUID(),skill);
+            p.sendSystemMessage(Component.literal(job.label+" · "+ProfessionCatalog.rank(progress.level())+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
+            p.sendSystemMessage(Component.literal("N2 uniforme "+(ledger.uniformClaimed(p.getUUID(),skill)?"reclamado":progress.level()>=2?"disponible":"bloqueado")+" · N4 implante "+job.implant+(progress.level()>=4?" autorizado":" bloqueado")+(skill==WorkshopLedger.Profession.LOGISTICS?" · carga máxima "+ledger.deliveryLimit(p.getUUID()):"")));
         }
+        p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recuperador|repartidor"));
         return 1;
     }
     private static int status(CommandSourceStack s){

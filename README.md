@@ -1,4 +1,6 @@
-# UNA CALLE VIVA · Fase 0 / 0.1.0-spike
+# NEON DISTRICT · Cyberpunk MMO
+
+Identidad de trabajo: [IDENTITY.md](docs/IDENTITY.md). [Sistema profesional](docs/PROFESSIONS.md). Los comandos nuevos son `/district` y `/cyberware`; los antiguos se conservan como alias. La guía siguiente documenta el laboratorio histórico.
 
 **Estado:** prototipo de modpack en desarrollo. El baseline se compiló y superó 59/59 comprobaciones Java y 8/8 GameTests en [CI 46255585553](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/46255585553). No equivale a cliente visual ni multijugador validado. El nuevo perfil experimental debe superar su propio CI.
 

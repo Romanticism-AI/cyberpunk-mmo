@@ -562,4 +562,23 @@ public final class WorkshopGameTests {
         h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==38,"No bypass hard floor");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_progress");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtProfessionalRewards(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var r=WorkshopLedger.Profession.RECOVERY;var d=WorkshopLedger.Profession.LOGISTICS;
+        var bag=new SimpleContainer(1);l.bindMap();
+        h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.LOCKED,"No free uniform at novice");
+        l.awardProfession(a,r,60);l.awardProfession(a,d,60);
+        bag.setItem(0,new ItemStack(Items.STONE,64));
+        h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.FULL&&!l.uniformClaimed(a,r),"Full bag does not consume reward");
+        bag.setItem(0,ItemStack.EMPTY);
+        h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.OK&&bag.getItem(0).is(dev.calleviva.gear.DistrictGear.RECLAIMER.get()),"Rank outfit issued once");
+        h.assertTrue(!l.professionalImplantAllowed(a,"arm_r2")&&!l.professionalImplantAllowed(b,"arm_r2")&&l.professionalImplantAllowed(b,"arm_r1"),"Specialist implant gate independent of basic access");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.CLAIMED&&l.deliveryLimit(a)==4,"Claim persists");
+        for(int day=1;day<=4;day++){for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);l.awardProfession(a,r,60);l.awardProfession(a,d,60);}
+        h.assertTrue(l.profession(a,r).xp()==300&&l.profession(a,r).level()==5&&l.professionalImplantAllowed(a,"arm_r2")&&l.deliveryLimit(a)==6,"Veteran perks and cap");
+        h.assertTrue(!l.professionalImplantAllowed(b,"leg_r2")&&l.profession(b,d).xp()==0,"No shared unlock");
+        LogUtils.getLogger().info("CV_GT_PASS district_professional_rewards");h.succeed();
+    }
 }
