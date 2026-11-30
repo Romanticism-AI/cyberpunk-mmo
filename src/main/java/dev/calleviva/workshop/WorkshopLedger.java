@@ -146,6 +146,18 @@ final class WorkshopLedger extends SavedData {
         merchantScrap+=quantity;deliveryReservations.put(id,next);setDirty();return true;
     }
     private UUID owner;
+    // Settlement uses the existing workshop procurement budget; no new currency or stock.
+    boolean completeDelivery(UUID id,UUID player,String station){
+        DeliveryLot lot=deliveryReservations.get(id);
+        if(lot==null||lot.state()!=DeliveryLot.State.PICKED_UP||!lot.acceptant().equals(player)||!lot.destination().equals(station)||!workHours())return false;
+        int quantity=lot.quantity();
+        if(quantity>12-scrap-carrierScrap-reservedScrap()||quantity>budget/8)return false;
+        int merchantNext=Math.addExact(merchantBudget,6*quantity);
+        int playerNext=Math.addExact(credits(player),2*quantity);
+        DeliveryLot next=lot.deliver(player,station);
+        scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
+        balances.put(player,playerNext);deliveryReservations.put(id,next);setDirty();return true;
+    }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
     private int merchantBudget=400,merchantScrap=6,merchantElectronics=3,merchantKits=2;
@@ -303,7 +315,7 @@ final class WorkshopLedger extends SavedData {
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
         CompoundTag lots=new CompoundTag();
-        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);lots.put(id.toString(),row);});
+        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);lots.put(id.toString(),row);});
         tag.put("DeliveryReservations",lots);return tag;
     }
     static WorkshopLedger load(CompoundTag tag,HolderLookup.Provider registries){
@@ -342,7 +354,7 @@ final class WorkshopLedger extends SavedData {
         for(String key:lots.getAllKeys()){
             var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
             var lot=DeliveryLot.offer(id,"merchant","workshop",row.getInt("Quantity")).reserve(player);
-            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot);
+            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,"merchant").deliver(player,"workshop"):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot);
         }
         if(ledger.merchantScrap+ledger.transitMerchantScrap()>30||ledger.reservedMerchantScrap()>ledger.merchantScrap)throw new IllegalStateException("Reserved scrap exceeds stock");
         return ledger;

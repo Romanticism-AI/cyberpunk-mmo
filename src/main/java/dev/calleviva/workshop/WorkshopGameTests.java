@@ -360,4 +360,19 @@ public final class WorkshopGameTests {
         h.assertTrue(l.merchantScrap()==6&&l.transitMerchantScrap()==0&&l.credits(a)==0,"No duplicated stock or payment");
         LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_pickup");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliverySettlement(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        int stock=l.scrap(), funds=l.budget(), merchant=l.merchantBudget();
+        h.assertTrue(l.reserveDelivery(id,a,4)&&l.pickUpDelivery(id,a,"merchant"),"Collect actual lot");
+        h.assertTrue(!l.completeDelivery(id,b,"workshop")&&!l.completeDelivery(id,a,"merchant"),"Wrong actor or station");
+        h.assertTrue(l.completeDelivery(id,a,"workshop"),"Settle once");
+        h.assertTrue(l.scrap()==stock+4&&l.merchantScrap()==2&&l.transitMerchantScrap()==0,"Conserve goods");
+        h.assertTrue(l.budget()==funds-32&&l.merchantBudget()==merchant+24&&l.credits(a)==8&&l.credits(b)==0,"Conserve credits");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.deliveryReservation(id).state()==DeliveryLot.State.DELIVERED&&!l.completeDelivery(id,a,"workshop")&&!l.returnDelivery(id,a,"merchant",4),"Terminal state persists");
+        h.assertTrue(l.credits(a)==8&&l.scrap()==stock+4,"No replay");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_settlement");h.succeed();
+    }
 }
