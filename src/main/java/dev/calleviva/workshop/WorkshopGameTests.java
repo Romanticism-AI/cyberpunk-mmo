@@ -458,4 +458,48 @@ public final class WorkshopGameTests {
         h.assertTrue(!loaded.completeDelivery(id,p,"workshop")&&loaded.credits(p)==53,"Cannot replay settlement after restart");
         LogUtils.getLogger().info("CV_GT_PASS district_unified_ledger");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSharedRecoveryLease(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,2,3));
+        var node=WorkshopContent.SCRAP_NODE.get();level.setBlockAndUpdate(pos,node.defaultBlockState());
+        var a=UUID.randomUUID();var b=UUID.randomUUID();long now=level.getGameTime();
+        try{
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC holds shared node");
+            h.assertTrue(!RecoveryWork.reserveNpc(b,level,pos,now)&&!RecoveryWork.reserve(b,level,pos,node,now,40),"No competing NPC or player");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.BUSY,"Reservation prevents early extraction");
+            RecoveryWork.releaseNpc(b,level,pos);
+            h.assertTrue(RecoveryWork.npcOwns(a,level,pos,now),"Wrong owner cannot release");
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now+20)&&RecoveryWork.npcOwns(a,level,pos,now+59),"Renewal preserves ownership");
+            h.assertTrue(!RecoveryWork.npcOwns(a,level,pos,now+60),"Abandoned lease expires");
+            h.assertTrue(RecoveryWork.reserve(b,level,pos,node,now,40)&&!RecoveryWork.reserveNpc(a,level,pos,now),"Player gets same exclusive lock");
+            RecoveryWork.release(b);
+            h.assertTrue(RecoveryWork.reserveNpc(a,level,pos,now),"NPC reacquires");
+            RecoveryWork.releaseNpc(a,level,pos);
+            var bag=new SimpleContainer(1);
+            h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.EXTRACTED&&bag.getItem(0).getCount()==2,"One real lot");
+            h.assertTrue(node.extract(level,pos,new SimpleContainer(1),1)==RecoveryNodeBlock.Result.DEPLETED,"No duplicate");
+            LogUtils.getLogger().info("CV_GT_PASS district_shared_recovery_lease");h.succeed();
+        }finally{RecoveryWork.release(b);RecoveryWork.releaseNpc(a,level,pos);RecoveryWork.releaseNpc(b,level,pos);}
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryStations(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var g=WorkerCycle.Layout.district();
+        var n=CalleViva.WORKER.get().create(h.getLevel());h.assertTrue(n!=null,"Attendant");
+        try{
+            n.assign(WorkerNpc.Role.NELA);var pos=g.merchant();n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+            var near=net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"Closed service");
+            for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+            h.assertTrue(DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"At actual merchant");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near.add(10,0,0)),"No remote pickup");
+            h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.DELIVER,g,n,near),"No settlement at origin");
+            var p=UUID.randomUUID();var id=UUID.randomUUID();
+            h.assertTrue(l.reserveDelivery(id,p,2)&&!l.reserveDelivery(UUID.randomUUID(),p,1),"Only one active delivery");
+            h.assertTrue(l.activeDelivery(p).id().equals(id)&&l.pickUpDelivery(id,p,"merchant"),"Actual cargo");
+            h.assertTrue(l.returnDelivery(id,p,"merchant",2)&&l.activeDelivery(p)==null,"Return clears active cargo");
+            n.frightened(l.activeTicks());h.assertTrue(!DeliveryService.accessible(l,DeliveryService.Action.PICKUP,g,n,near),"No service during danger");
+            LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_stations");h.succeed();
+        }finally{n.discard();}
+    }
 }

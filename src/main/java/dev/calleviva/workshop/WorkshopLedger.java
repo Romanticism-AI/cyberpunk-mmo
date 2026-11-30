@@ -172,8 +172,11 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,DeliveryLot> deliveryReservations=new HashMap<>();
     int reservedMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.RESERVED).mapToInt(DeliveryLot::quantity).sum();}
     DeliveryLot deliveryReservation(UUID id){return deliveryReservations.get(id);}
+    DeliveryLot activeDelivery(UUID player){
+        return deliveryReservations.values().stream().filter(x->player.equals(x.acceptant())&&(x.state()==DeliveryLot.State.RESERVED||x.state()==DeliveryLot.State.PICKED_UP)).findFirst().orElse(null);
+    }
     boolean reserveDelivery(UUID id,UUID player,int quantity){
-        if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id))return false;
+        if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||activeDelivery(player)!=null)return false;
         deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));setDirty();return true;
     }
     boolean cancelDeliveryReservation(UUID id,UUID player){

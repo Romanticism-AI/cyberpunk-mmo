@@ -26,10 +26,14 @@ public final class DistrictMapGameTests {
         // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
         for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         // GameTest scheduled tick tasks may be revisited; building and marker conversion must be one-shot.
-        var started=new java.util.concurrent.atomic.AtomicBoolean();
-        h.runAfterDelay(40,()->{if(started.compareAndSet(false,true))buildDistrict(h);});
+        // One callback registered before any phase starts. Never mutate GameTestInfo's
+        // scheduled task map from within its iterator (fastutil may throw).
+        final Runnable[] phase={null};
+        final long start=level.getGameTime()+40;
+        phase[0]=()->{if(level.getGameTime()>=start)buildDistrict(h,phase);};
+        h.onEachTick(()->{if(phase[0]!=null)phase[0].run();});
     }
-    private static void buildDistrict(GameTestHelper h){
+    private static void buildDistrict(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();
         // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
@@ -119,7 +123,7 @@ public final class DistrictMapGameTests {
             }
         }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
         LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
-        physicalDay(h,g);
+        physicalDay(h,g,phase);
     }
 
     /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
@@ -198,7 +202,7 @@ public final class DistrictMapGameTests {
      * Force chunks only in disposable test world; production never does this.
      * No player required for this isolated controller test; no teleports after spawn.
      */
-    private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g){
+    private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g,Runnable[] phase){
         var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();
         for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,true);
         for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
@@ -215,7 +219,7 @@ public final class DistrictMapGameTests {
         int[] elapsed={0};
         java.util.EnumSet<WorkerNpc.Role> away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
         // A single tick callback, not 24,000 independent scheduled callbacks.
-        h.onEachTick(()->{
+        phase[0]=()->{
                 long worldTick=level.getGameTime();
                 if(worldTick<first||worldTick==lastWorldTick[0]||elapsed[0]>=WorkshopLedger.DAY)return;
                 lastWorldTick[0]=worldTick;
@@ -261,14 +265,14 @@ public final class DistrictMapGameTests {
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
                     LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=9 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
                     LogUtils.getLogger().info("CV_GT_PASS district_civil_services census=9");
-                    verticalWalk(h);
+                    verticalWalk(h,phase);
                 }
-        });
+        };
     }
 
 
     /** Physical round trip on the existing first stair flight; no synthetic movement. */
-    private static void verticalWalk(GameTestHelper h){
+    private static void verticalWalk(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();
         var foot=new BlockPos(26,65,67);
         var landings=java.util.List.of(new BlockPos(26,70,73),new BlockPos(26,75,79),new BlockPos(26,80,85));
@@ -290,7 +294,7 @@ public final class DistrictMapGameTests {
         boolean[] transfer={false};
         long[] legStart={start};
         long[] last={-1};
-        h.onEachTick(()->{
+        phase[0]=()->{
             if(done[0]||last[0]==level.getGameTime())return;
             last[0]=level.getGameTime();
             try{
@@ -305,7 +309,7 @@ public final class DistrictMapGameTests {
                     if(returning[0]){
                         LogUtils.getLogger().info("CV_GT_PASS district_vertical_walk_{} roundtrip=true ticks={}",upper.getY(),last[0]-legStart[0]);
                         if(flight[0]==0)LogUtils.getLogger().info("CV_GT_PASS district_vertical_walk landing=70 roundtrip=true ticks={}",last[0]-start);
-                        if(flight[0]==2){done[0]=true;passed[0]=true;npc.discard();factionDay(h);return;}
+                        if(flight[0]==2){done[0]=true;passed[0]=true;npc.discard();factionDay(h,phase);return;}
                         // Climb the verified flight again to reach the next flight's foot.
                         returning[0]=false;
                         flight[0]++;
@@ -344,10 +348,10 @@ public final class DistrictMapGameTests {
                     if(!passed[0])for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
                 }
             }
-        });
+        };
     }
 
-    private static void factionDay(GameTestHelper h){
+    private static void factionDay(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
         var gang=new java.util.EnumMap<DistrictFactions.Person,dev.calleviva.game.StreetNpc>(DistrictFactions.Person.class);
         for(var p:DistrictFactions.Person.values()){
@@ -360,10 +364,10 @@ public final class DistrictMapGameTests {
         var civil=CalleViva.WORKER.get().create(level);h.assertTrue(civil!=null,"Civil created");
         civil.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(48,30);civil.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(civil);
         boolean[] warning={false},panic={false};long[] firstWarn={-1};
-        for(int tick=1;tick<=18000;tick++){
-            final int n=tick;
-            h.runAfterDelay(tick,()->{
-                long time=start+n;
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];long time=start+n;
                 r.step(time,java.util.List.of(civil));
                 if(r.warning()){warning[0]=true;if(firstWarn[0]<0)firstWarn[0]=time;}
                 if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
@@ -397,14 +401,13 @@ public final class DistrictMapGameTests {
                     for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
                     civil.discard();
                     LogUtils.getLogger().info("CV_GT_PASS district_faction_day census=8 incidents={} shots={} hits={} civilPanic={}",r.starts,r.shots,r.hits,panic[0]);
-                    supportRecovery(h);
+                    supportRecovery(h,phase);
                 }
-            });
-        }
+        };
     }
 
     /** Explicit support fixture, followed by the existing safety and economic recovery tests. */
-    private static void supportRecovery(GameTestHelper h){
+    private static void supportRecovery(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
         var caller=DistrictFactions.Person.TIZA;var ally=DistrictFactions.Person.COBRE;var guard=DistrictFactions.Person.REMACHE;var rival=DistrictFactions.Person.VELO;
         var roster=java.util.Map.of(caller,DistrictMap.at(50,32),ally,DistrictMap.at(66,32),guard,DistrictMap.at(54,32),rival,DistrictMap.at(40,32));
@@ -418,8 +421,10 @@ public final class DistrictMapGameTests {
         h.assertTrue(runtime.active()&&runtime.warning(),"Existing rivals trigger warning");
         h.assertTrue(runtime.requestSupport(caller)==ally&&runtime.supporting(ally),"One nearby same-faction eligible responder");
         h.assertTrue(!runtime.supporting(guard)&&!runtime.supporting(rival)&&runtime.requestSupport(caller)==null,"Guard/rival excluded, alert cannot duplicate");
-        for(int tick=1;tick<=80;tick++){
-            final int n=tick;h.runAfterDelay(tick,()->{
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
                 runtime.step(start+n,java.util.List.of());
                 if(n==80){
                     h.assertTrue(entities.get(ally).position().distanceToSqr(Vec3.atBottomCenterOf(ally.patrolOuter()))<2,"Support physically reaches its outer street post");
@@ -431,14 +436,13 @@ public final class DistrictMapGameTests {
                     h.assertTrue(loaded.history.size()==1&&loaded.history.getLast().shots()==2&&loaded.history.getLast().hits()==1,"Interrupted incident logged once with saved counters");
                     h.assertTrue(loaded.unfinished<0&&loaded.regroupUntil.get(caller)==start+81+Rules.RETREAT_WAIT&&loaded.lastSupport.get(caller.faction)==start,"Saved support cooldown and regroup after interruption");
                     entities.values().forEach(e->e.discard());
-                    LogUtils.getLogger().info("CV_GT_PASS district_faction_support_restart");civilRecovery(h);
+                    LogUtils.getLogger().info("CV_GT_PASS district_faction_support_restart");civilRecovery(h,phase);
                 }
-            });
-        }
+        };
     }
 
     /** Real collision, protected damage, closed services and resumption of mixed cargo. */
-    private static void civilRecovery(GameTestHelper h){
+    private static void civilRecovery(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();var g=WorkerCycle.Layout.district();
         var state=DistrictFactions.State.get(level);state.enabled=true;state.setDirty();
         var r=new DistrictFactions(level,new DistrictFactions.State());
@@ -475,9 +479,10 @@ public final class DistrictMapGameTests {
         h.assertTrue(l.loadSupplies(),"Carrier holds mixed goods");
         merchant.frightened(l.activeTicks());carrier.frightened(l.activeTicks());
         h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Panic immediately closes staffed market");
-        for(int tick=1;tick<=1200;tick++){
-            final int n=tick;
-            h.runAfterDelay(tick,()->{
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
                 l.advance(true,false);WorkerCycle.step(level,l,g,java.util.List.of(merchant,carrier),true);
                 if(n==250){
                     h.assertTrue(merchant.panicked(l.activeTicks())&&carrier.panicked(l.activeTicks()),"Twenty-second alert hold");
@@ -490,15 +495,14 @@ public final class DistrictMapGameTests {
                     h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Merchant physically returns, reopens");
                     h.assertTrue(!l.hasSupplyCargo()&&l.scrap()==6&&l.electronics()==3,"Carrier resumes delivery once");
                     merchant.discard();carrier.discard();
-                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");identityAndJointDay(h);
+                    LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");identityAndJointDay(h,phase);
                 }
-            });
-        }
+        };
     }
 
 
     /** Verify duplicate quarantine, then run both controllers with the same day and real entity ticks. */
-    private static void identityAndJointDay(GameTestHelper h){
+    private static void identityAndJointDay(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();
         var person=DistrictFactions.Person.TIZA;
         var state=new DistrictFactions.State();state.enabled=true;
@@ -517,10 +521,10 @@ public final class DistrictMapGameTests {
         h.assertTrue(runtime.tracked(person)&&state.identities.get(person).equals(original.getUUID()),"Canonical actor recovers without replacing UUID");
         original.discard();
         LogUtils.getLogger().info("CV_GT_PASS district_identity_quarantine");
-        jointDay(h);
+        jointDay(h,phase);
     }
 
-    private static void jointDay(GameTestHelper h){
+    private static void jointDay(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();var g=WorkerCycle.Layout.district();
         var ledger=new WorkshopLedger();ledger.bindMap();
         for(var m:DistrictMap.markers()){
@@ -542,9 +546,10 @@ public final class DistrictMapGameTests {
         var runtime=new DistrictFactions(level,state);
         var away=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
         boolean[] market={false},offer={false},panic={false};
-        for(int tick=1;tick<=WorkshopLedger.DAY;tick++){
-            final int n=tick;
-            h.runAfterDelay(n,()->{
+        long[] last={level.getGameTime()};int[] elapsed={0};
+        phase[0]=()->{
+                if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
+                int n=++elapsed[0];
                 int beforeBudget=ledger.merchantBudget(),beforeFunds=ledger.workshopFunds();
                 int beforeKits=ledger.merchantKits(),beforeEl=ledger.merchantElectronics(),beforeCh=ledger.merchantScrap();
                 ledger.advance(true,false);
@@ -574,9 +579,8 @@ public final class DistrictMapGameTests {
                     for(var entity:level.getEntitiesOfClass(dev.calleviva.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
                     for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
                     LogUtils.getLogger().info("CV_GT_PASS district_joint_day census=17 incidents={} commerce={} civilPanic={}",runtime.starts,ledger.workshopFunds(),panic[0]);
-                    h.succeed();
+                    phase[0]=null;h.succeed();
                 }
-            });
-        }
+        };
     }
 }
