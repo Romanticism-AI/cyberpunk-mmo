@@ -30,7 +30,6 @@ public final class DistrictMapGameTests {
         var level=h.getLevel();
         // The vanilla map sits high above the flat GameTest fixtures; commands are not packaged in the mod.
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
-        testPreflight(h,source);
         try{
             var path=Path.of(System.getProperty("calleviva.map.geometry",""));
             for(String line:Files.readAllLines(path)){
@@ -111,42 +110,51 @@ public final class DistrictMapGameTests {
         physicalDay(h,g);
     }
 
-    /** Real command semantics of the shared guard, replacing return fail with an isolated failure marker.
-     * This verifies coverage without placing a single block of geometry in an occupied volume.
-     * The entry point's positive-return wiring is also checked from its source.
+    /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
+     * Translate every coordinate triple in the actual source guard, not an alternate guard implementation.
      */
-    private static void testPreflight(GameTestHelper h,net.minecraft.commands.CommandSourceStack source){
-        var level=h.getLevel();var marker=new BlockPos(0,90,64);
+    @GameTest(template="lab_flat",timeoutTicks=200)
+    public static void districtInstallPreflight(GameTestHelper h){
+        var l=h.getLevel();
+        for(int x=10;x<16;x++)for(int z=4;z<8;z++){l.setChunkForced(x,z,true);l.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try{testPreflight(h);h.succeed();}
+            finally{for(int x=10;x<16;x++)for(int z=4;z<8;z++)l.setChunkForced(x,z,false);}
+        });
+    }
+    private static String shiftGuard(String line){
+        var m=java.util.regex.Pattern.compile("(?<![\\w.-])(-?\\d+) (-?\\d+) (-?\\d+)(?=\\s|$)").matcher(line);
+        return m.replaceAll(r->(Integer.parseInt(r.group(1))+160)+" "+r.group(2)+" "+r.group(3));
+    }
+    private static void testPreflight(GameTestHelper h){
+        var level=h.getLevel();var marker=new BlockPos(160,90,64);
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(208,65,96)).withPermission(4).withSuppressedOutput();
         try{
             var dir=Path.of(System.getProperty("calleviva.map.geometry")).getParent();
             var lines=Files.readAllLines(dir.resolve("preflight.mcfunction"));
             h.assertTrue(Files.readString(dir.resolve("build.mcfunction")).contains("execute if function calleviva_map:preflight run function calleviva_map:build_checked"),"Positive preflight gate");
             h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless block ")).count()==1024,"Reference slice covers every cell");
             h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless blocks ")).count()==137,"All remaining slices compared");
-            for(var obstacle:java.util.List.of(new BlockPos(31,64,95),new BlockPos(95,86,127))){
-                level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
-                level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
-                for(String line:lines)if(line.endsWith("run return fail")){
-                    String cmd=line.replace("run return fail","run setblock 0 90 64 minecraft:redstone_block");
-                    level.getServer().getCommands().performPrefixedCommand(source,cmd);
-                }
-                h.assertTrue(level.getBlockState(marker).is(Blocks.REDSTONE_BLOCK),"Preflight rejects occupied cell "+obstacle);
-                h.assertTrue(level.getBlockState(obstacle).is(Blocks.STONE),"Guard never overwrites obstacle");
-                level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());
-            }
-            level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
-            // Directly certify the fixture's input before exercising the actual command conditions.
-            for(int x=0;x<96;x++)for(int z=64;z<128;z++)for(int y=64;y<87;y++)
-                h.assertTrue(level.getBlockState(new BlockPos(x,y,z)).isAir(),"Preflight fixture contains block at "+x+","+y+","+z);
-            for(String line:lines)if(line.endsWith("run return fail")){
-                String cmd=line.replace("run return fail","run setblock 0 90 64 minecraft:redstone_block");
+            var commands=lines.stream().filter(line->line.endsWith("run return fail")).map(DistrictMapGameTests::shiftGuard)
+                .map(line->line.replace("run return fail","run setblock 160 90 64 minecraft:redstone_block")).toList();
+            for(int x=160;x<256;x++)for(int z=64;z<128;z++)for(int y=64;y<87;y++)
+                if(!level.getBlockState(new BlockPos(x,y,z)).isAir())throw new IllegalStateException("Isolated preflight fixture not empty at "+x+","+y+","+z);
+            for(String cmd:commands){
                 var parse=level.getServer().getCommands().getDispatcher().parse(cmd,source);
-                h.assertTrue(!parse.getReader().canRead(),"Invalid guard command: "+line);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid guard command: "+cmd);
                 level.getServer().getCommands().performPrefixedCommand(source,cmd);
-                h.assertTrue(level.getBlockState(marker).isAir(),"Empty volume rejected by guard: "+line);
+                h.assertTrue(level.getBlockState(marker).isAir(),"Empty isolated volume rejected: "+cmd);
             }
-            h.assertTrue(level.getBlockState(marker).isAir(),"Preflight accepts empty volume");
-            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312");
+            for(var obstacle:java.util.List.of(new BlockPos(191,64,95),new BlockPos(255,86,127))){
+                level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
+                try{
+                    level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+                    for(String cmd:commands)level.getServer().getCommands().performPrefixedCommand(source,cmd);
+                    h.assertTrue(level.getBlockState(marker).is(Blocks.REDSTONE_BLOCK),"Reject occupied cell "+obstacle);
+                    h.assertTrue(level.getBlockState(obstacle).is(Blocks.STONE),"Never overwrite obstacle");
+                }finally{level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());}
+            }
+            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312 isolated=true");
         }catch(java.io.IOException ex){throw new IllegalStateException("Missing preflight source",ex);}
         finally{level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());}
     }
