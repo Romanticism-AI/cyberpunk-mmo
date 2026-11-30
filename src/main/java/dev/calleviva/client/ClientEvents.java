@@ -23,7 +23,7 @@ public final class ClientEvents {
         }
     }
     static final class WorkerRenderer extends MobRenderer<WorkerNpc,HumanoidModel<WorkerNpc>> {
-        WorkerRenderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);}
+        WorkerRenderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);addLayer(new WorkerOutfitLayer(this));}
         @Override public ResourceLocation getTextureLocation(WorkerNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}
     }
     static final class Renderer extends MobRenderer<StreetNpc,HumanoidModel<StreetNpc>> {

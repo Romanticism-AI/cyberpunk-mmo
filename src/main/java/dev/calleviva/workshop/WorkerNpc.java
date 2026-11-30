@@ -19,6 +19,9 @@ public final class WorkerNpc extends PathfinderMob {
         final String label;
         Role(String label){this.label=label;}
     }
+    private static final net.minecraft.network.syncher.EntityDataAccessor<String> OUTFIT=net.minecraft.network.syncher.SynchedEntityData.defineId(WorkerNpc.class,net.minecraft.network.syncher.EntityDataSerializers.STRING);
+    @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(OUTFIT,"reclaimer");}
+    public String outfit(){return entityData.get(OUTFIT);}
     private Role role=Role.SIMA;
     private String activity="";
     net.minecraft.core.BlockPos navigationTarget;
@@ -44,7 +47,7 @@ public final class WorkerNpc extends PathfinderMob {
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,96);}
     @Override protected void registerGoals(){}
     public Role role(){return role;}
-    public void assign(Role role){this.role=role;activity="";activity("Descanso");setCustomNameVisible(true);}
+    public void assign(Role role){this.role=role;entityData.set(OUTFIT,dev.calleviva.gear.DistrictGear.outfitForRole(role.name()));activity="";activity("Descanso");setCustomNameVisible(true);}
     void activity(String value){if(!value.equals(activity)){activity=value;setCustomName(Component.literal(role.label+" · "+value));}}
     @Override protected InteractionResult mobInteract(Player player,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;

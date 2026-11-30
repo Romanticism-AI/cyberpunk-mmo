@@ -39,5 +39,13 @@
   "key.categories.calleviva": "Calle Viva",
   "item.calleviva.scrapper_vest": "Chaleco remachado",
   "item.calleviva.militech_vest": "Chaleco Militech M-12",
-  "item.calleviva.courier_coat": "Chaqueta de reparto Nexo"
+  "item.calleviva.courier_coat": "Chaqueta de reparto Nexo",
+  "item.calleviva.reclaimer_rig": "Arnés de recuperación",
+  "item.calleviva.mechanic_apron": "Peto de taller T-4",
+  "item.calleviva.market_vest": "Chaleco de comerciante",
+  "item.calleviva.canteen_apron": "Delantal de cantina",
+  "item.calleviva.fixer_coat": "Gabán de intermediario",
+  "item.calleviva.caretaker_jacket": "Chaqueta de mantenimiento residencial",
+  "item.calleviva.trauma_response": "Peto de respuesta clínica T-8",
+  "item.calleviva.chem_lab_coat": "Guardapolvo de síntesis Q-6"
 }

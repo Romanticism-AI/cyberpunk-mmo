@@ -39,5 +39,13 @@
   "key.categories.calleviva": "Calle Viva",
   "item.calleviva.scrapper_vest": "Riveted salvage vest",
   "item.calleviva.militech_vest": "Militech M-12 vest",
-  "item.calleviva.courier_coat": "Nexo courier jacket"
+  "item.calleviva.courier_coat": "Nexo courier jacket",
+  "item.calleviva.reclaimer_rig": "Recovery rig",
+  "item.calleviva.mechanic_apron": "Workshop apron T-4",
+  "item.calleviva.market_vest": "Market vest",
+  "item.calleviva.canteen_apron": "Canteen apron",
+  "item.calleviva.fixer_coat": "Fixer coat",
+  "item.calleviva.caretaker_jacket": "Caretaker jacket",
+  "item.calleviva.trauma_response": "Trauma response vest T-8",
+  "item.calleviva.chem_lab_coat": "Synthesis coat Q-6"
 }
