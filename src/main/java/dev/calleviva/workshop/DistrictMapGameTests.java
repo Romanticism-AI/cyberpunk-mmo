@@ -292,7 +292,9 @@ public final class DistrictMapGameTests {
                 }
                 // The probe is spawned inside the day callback, before its first entity tick.
                 // Let gravity establish ground contact before asking the native walk evaluator.
-                if(last[0]-start<20)return;
+                // During descent navigation may finish while the mob is still airborne.
+                // Wait for the actual landing before requesting another walk path.
+                if(last[0]-start<20||!npc.onGround())return;
                 if(npc.getNavigation().isDone()){
                     var path=npc.getNavigation().createPath(target,0);
                     if(path==null||!path.canReach()){
