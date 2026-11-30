@@ -1,14 +1,14 @@
 # Cola de ingeniería — Distrito 01
-Referencia: GDD 02 v0.5 y #8. Estado al cierre de esta sesión: una tarea pequeña verificable por activación, no informes aislados. Ramas de agente exclusivas; no cancelar CI. Registrar SHA y resultado exacto. No gastos, main ni promoción de release.
+Referencia GDD 02 v0.6 y #8. Un microincremento por activación, HEAD real, CI exacta, commit esperado, evidencia y siguiente tarea; no informes de lectura. No gastos, Codex, main ni promoción. A/B siguen ramas propias; integración central por SHA congelado.
 
 ## A · Sociedad
-HEAD 3fef621, CI 46340106920 verde 24/24 en ambos perfiles. Próximo microincremento: DeliveryLot.java dominio Java puro, OFFERED/RESERVED/PICKED_UP/DELIVERED/CANCELLED, UUID, reserva, devolución y rechazo de repetición/actor ajeno; DeliveryLotTest.java y test-core.sh. Luego integrar stock y liquidación en WorkshopLedger, NPC Ada y estaciones reales. Vivienda H01 requiere integración y seguridad.
+HEAD e5e7509, CI 46363462276 verde 27/27 por perfil: reserva, recogida/devolución y liquidación. Próximo: interacción física de contrato con Mara/Nela/Ada y estaciones existentes, autoridad del jugador, distancia, servicio abierto, prueba de duplicación, después expiración y demanda causal; no crear moneda o stock extra.
 
 ## B · Mundo
-HEAD d2c4aca, CI 46343153441 pendiente. Preflight aislado pasó; 8f890a1 falló por secuencia de callbacks. Nueva prueba usa un único onEachTick. Si verde, recorrido vertical físico solo primera escalera hasta Y70 y vuelta, limpieza y marcador obligatorio; después Y75/Y80. Si falla, reparar causa exacta desde logs, no repetir diagnóstico. Locales de organizaciones y clínica definitiva después.
+HEAD bc0380e, CI 46367501337 verde 23/23 por perfil: preflight, interiores, jornada, escalera Y70 ida/vuelta en 127 ticks. Próximo: Y75/Y80 física, luego local de matasano y otros servicios con contrato espacial #8. No cambiar economía ni motor cyberware.
 
 ## Central
-HEAD 92c5cd8 PR #14, CI 46342712617 verde. Clínica piloto con autoridad de dinero, stock y perfil unificada; 4 piezas. Próximo: verificar clínica, integrar ramas A y B con sus marcadores y censo 17, conectar NPC matasano, suministros y pantalla. No declarar H0 completo. Rama 942b23b validada 28/28 por perfil, censo 15. Cliente y multijugador reales todavía no verificados.
+HEAD 7c9d49e PR #14 CI 46421356883 verde 30/30 por perfil: UI de clínica nativa compilada, cotización/confirmación y autoridad probadas sin cliente real. Integración PR #16 HEAD 4c3f580, CI 46422321581 pendiente: 48 marcadores obligatorios, censo 17, economía única. Prioridad corregir integración desde logs, verificar dos perfiles y exportación, luego preparar clínica NPC y prueba multijugador. No declarar H0 completo.
 
-## Control de agentes
-A/B programados cada hora según horarios existentes. Últimas ejecuciones no produjeron commits propios; intervención central excepcional documentada en #8. Criterio de recuperación: nuevo SHA escrito por agente, diffs coherentes y validación posterior. Instrucciones verificadas con peek; herramienta get de configuración devuelve 404, no se puede comprobar/cambiar modelo o esfuerzo por esa vía. No confundir ejecución de tarea completada con trabajo realizado.
+## Agentes
+Ambos publicaron commits propios validados durante la madrugada. Terminaron por COUNT=6. Reactivados sin límite de ocurrencias: A cada hora desde 30/11 10:00; B cada hora desde 10:30 (Chile), instrucciones verificadas. No garantiza disponibilidad perpetua ni ejecución fuera de cuotas. Si 2 activaciones bloqueadas, registrar error concreto y pasar a tarea independiente permitida. No crear otras tareas.
