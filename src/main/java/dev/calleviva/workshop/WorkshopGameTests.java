@@ -458,4 +458,21 @@ public final class WorkshopGameTests {
         h.assertTrue(!loaded.completeDelivery(id,p,"workshop")&&loaded.credits(p)==53,"Cannot replay settlement after restart");
         LogUtils.getLogger().info("CV_GT_PASS district_unified_ledger");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEnvironmentalProtection(GameTestHelper h){
+        var inside=new BlockPos(0,64,64);var outside=new BlockPos(-1,64,64);
+        var upper=new BlockPos(95,87,127);var above=new BlockPos(95,88,127);
+        var mixed=new java.util.ArrayList<>(java.util.List.of(outside,inside,upper,above));
+        DistrictProtection.filterExplosion(false,mixed);h.assertTrue(mixed.size()==4,"Unbound world unchanged");
+        DistrictProtection.filterExplosion(true,mixed);h.assertTrue(mixed.equals(java.util.List.of(outside,above)),"Explosion retains only outside positions");
+        h.assertTrue(DistrictProtection.anyRestricted(true,java.util.List.of(outside,inside),false),"Multi-place crossing boundary denied");
+        h.assertTrue(!DistrictProtection.anyRestricted(true,java.util.List.of(outside,inside),true),"Creative administrator exemption for placement");
+        h.assertTrue(DistrictProtection.pistonTouches(true,new BlockPos(-3,64,64),new BlockPos(-2,64,64),java.util.List.of(outside),java.util.List.of(),net.minecraft.core.Direction.EAST),"Push from outside into district denied");
+        h.assertTrue(DistrictProtection.pistonTouches(true,new BlockPos(-3,64,64),new BlockPos(-2,64,64),java.util.List.of(inside),java.util.List.of(),net.minecraft.core.Direction.WEST),"Pull across boundary denied");
+        h.assertTrue(DistrictProtection.pistonTouches(true,outside,outside,java.util.List.of(),java.util.List.of(inside),net.minecraft.core.Direction.EAST),"Piston destruction denied");
+        h.assertTrue(!DistrictProtection.pistonTouches(true,new BlockPos(-4,64,64),new BlockPos(-3,64,64),java.util.List.of(new BlockPos(-2,64,64)),java.util.List.of(),net.minecraft.core.Direction.EAST),"Unrelated mechanisms permitted");
+        h.assertTrue(!DistrictProtection.restricted(true,above,false)&&DistrictProtection.restricted(true,upper,false),"Vertical boundary exact");
+        LogUtils.getLogger().info("CV_GT_PASS district_environmental_protection");h.succeed();
+    }
 }
