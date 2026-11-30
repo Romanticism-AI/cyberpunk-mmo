@@ -345,4 +345,19 @@ public final class WorkshopGameTests {
         h.assertTrue(!l.reserveDelivery(id,b,1)&&l.reserveDelivery(UUID.randomUUID(),b,6),"Cancelled identity cannot replay; stock reusable");
         LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_reservation");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void workshopDeliveryPickup(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var id=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.reserveDelivery(id,a,4),"Reserve cargo");
+        h.assertTrue(!l.pickUpDelivery(id,b,"merchant")&&!l.pickUpDelivery(id,a,"workshop"),"Reject wrong actor and station");
+        h.assertTrue(l.pickUpDelivery(id,a,"merchant")&&!l.pickUpDelivery(id,a,"merchant"),"Exactly one pickup");
+        h.assertTrue(l.merchantScrap()==2&&l.transitMerchantScrap()==4&&l.reservedMerchantScrap()==0,"Conserve goods in transit");
+        h.assertTrue(!l.cancelDeliveryReservation(id,a)&&!l.returnDelivery(id,a,"merchant",3)&&!l.returnDelivery(id,b,"merchant",4),"Require full owner return");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.transitMerchantScrap()==4&&l.merchantScrap()==2,"Persist cargo");
+        h.assertTrue(l.returnDelivery(id,a,"merchant",4)&&!l.returnDelivery(id,a,"merchant",4),"Exactly one return");
+        h.assertTrue(l.merchantScrap()==6&&l.transitMerchantScrap()==0&&l.credits(a)==0,"No duplicated stock or payment");
+        LogUtils.getLogger().info("CV_GT_PASS workshop_delivery_pickup");h.succeed();
+    }
 }

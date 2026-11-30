@@ -131,6 +131,20 @@ final class WorkshopLedger extends SavedData {
         if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player))return false;
         deliveryReservations.put(id,lot.cancel(player));setDirty();return true;
     }
+    // Picked-up goods are logical cargo, never a second physical inventory stack.
+    int transitMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.PICKED_UP).mapToInt(DeliveryLot::quantity).sum();}
+    boolean pickUpDelivery(UUID id,UUID player,String station){
+        DeliveryLot lot=deliveryReservations.get(id);
+        if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player)||!lot.origin().equals(station)||!workHours()||merchantScrap<lot.quantity())return false;
+        DeliveryLot next=lot.pickUp(player,station);
+        merchantScrap-=lot.quantity();deliveryReservations.put(id,next);setDirty();return true;
+    }
+    boolean returnDelivery(UUID id,UUID player,String station,int quantity){
+        DeliveryLot lot=deliveryReservations.get(id);
+        if(lot==null||lot.state()!=DeliveryLot.State.PICKED_UP||!lot.acceptant().equals(player)||!lot.origin().equals(station)||quantity!=lot.quantity())return false;
+        DeliveryLot next=lot.returnAndCancel(player,station,quantity);
+        merchantScrap+=quantity;deliveryReservations.put(id,next);setDirty();return true;
+    }
     private UUID owner;
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -214,7 +228,7 @@ final class WorkshopLedger extends SavedData {
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
     Trade sell(UUID player,Container inv,int slots,Item item){
         int price;
-        if(item==WorkshopContent.SCRAP.get()){price=6;if(merchantScrap>=30)return Trade.FULL;}
+        if(item==WorkshopContent.SCRAP.get()){price=6;if(merchantScrap+transitMerchantScrap()>=30)return Trade.FULL;}
         else if(item==WorkshopContent.ELECTRONICS.get()){price=18;if(merchantElectronics>=15)return Trade.FULL;}
         else if(item==WorkshopContent.REPAIR_KIT.get()){price=32;if(merchantKits>=10)return Trade.FULL;}
         else return Trade.INVALID;
@@ -289,7 +303,7 @@ final class WorkshopLedger extends SavedData {
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
         CompoundTag lots=new CompoundTag();
-        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);lots.put(id.toString(),row);});
+        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);lots.put(id.toString(),row);});
         tag.put("DeliveryReservations",lots);return tag;
     }
     static WorkshopLedger load(CompoundTag tag,HolderLookup.Provider registries){
@@ -328,9 +342,9 @@ final class WorkshopLedger extends SavedData {
         for(String key:lots.getAllKeys()){
             var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
             var lot=DeliveryLot.offer(id,"merchant","workshop",row.getInt("Quantity")).reserve(player);
-            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):lot);
+            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot);
         }
-        if(ledger.reservedMerchantScrap()>ledger.merchantScrap)throw new IllegalStateException("Reserved scrap exceeds stock");
+        if(ledger.merchantScrap+ledger.transitMerchantScrap()>30||ledger.reservedMerchantScrap()>ledger.merchantScrap)throw new IllegalStateException("Reserved scrap exceeds stock");
         return ledger;
     }
 }
