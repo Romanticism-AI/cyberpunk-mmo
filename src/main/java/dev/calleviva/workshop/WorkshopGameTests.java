@@ -560,6 +560,23 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.DAY-WorkshopLedger.PHASE;i++)l.advance(true,false);
         l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==110&&l.profession(a,skill).level()==3,"New active day unlocks practice");
         h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==38,"No bypass hard floor");
+        // Older saves have no mechanic entry. Recovery and delivery must survive that migration.
+        var registries=h.getLevel().registryAccess();
+        var legacy=l.save(new CompoundTag(),registries);
+        legacy.remove("MechanicProgress");
+        l=WorkshopLedger.load(legacy,registries);
+        var mechanic=WorkshopLedger.Profession.MECHANIC;
+        h.assertTrue(l.profession(a,mechanic).xp()==0,"Legacy mechanic XP defaults to zero");
+        l.awardProfession(a,mechanic,80);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),registries),registries);
+        l.awardProfession(a,mechanic,10);
+        h.assertTrue(l.profession(a,mechanic).xp()==60 && l.profession(a,mechanic).remainingToday(1)==0,
+            "Mechanic XP and daily ceiling survive reload");
+        h.assertTrue(l.profession(a,skill).xp()==110 && l.profession(a,logistics).xp()==16
+            && l.profession(b,mechanic).xp()==0,"No cross-profession or player XP");
+        var emptyBag=new SimpleContainer(1);
+        h.assertTrue(l.claimUniform(a,mechanic,emptyBag,1)==WorkshopLedger.UniformResult.LOCKED
+            && emptyBag.isEmpty(),"Mechanic has no uniform until its contract is live");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_progress");h.succeed();
     }
 

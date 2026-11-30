@@ -19,13 +19,13 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
-    enum Profession { RECOVERY, LOGISTICS }
+    enum Profession { RECOVERY, LOGISTICS, MECHANIC }
     enum UniformResult { OK, NOT_BOUND, LOCKED, CLAIMED, FULL }
     private final Map<UUID,Integer> uniformClaims=new HashMap<>();
     boolean uniformClaimed(UUID id,Profession skill){return (uniformClaims.getOrDefault(id,0)&(1<<skill.ordinal()))!=0;}
     UniformResult claimUniform(UUID id,Profession skill,Container inv,int slots){
         if(!mapBound)return UniformResult.NOT_BOUND;
-        if(profession(id,skill).level()<2)return UniformResult.LOCKED;
+        if(skill==Profession.MECHANIC || profession(id,skill).level()<2)return UniformResult.LOCKED;
         if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
         Item item=skill==Profession.RECOVERY?dev.calleviva.gear.DistrictGear.RECLAIMER.get():dev.calleviva.gear.DistrictGear.COURIER_COAT.get();
         var plan=InventoryOps.planAdd(inv,slots,item,1);
@@ -38,7 +38,14 @@ final class WorkshopLedger extends SavedData {
     }
     int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
-    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return skill==Profession.RECOVERY?recoveryProgress:logisticsProgress;}
+    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>();
+    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){
+        return switch(skill){
+            case RECOVERY -> recoveryProgress;
+            case LOGISTICS -> logisticsProgress;
+            case MECHANIC -> mechanicProgress;
+        };
+    }
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
     void awardProfession(UUID id,Profession skill,int amount){
         if(!mapBound)return;
@@ -418,6 +425,7 @@ final class WorkshopLedger extends SavedData {
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
+        tag.put("MechanicProgress",saveProgress(mechanicProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
@@ -495,6 +503,7 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
+        ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&3);
         return ledger;
     }
