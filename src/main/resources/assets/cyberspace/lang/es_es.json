@@ -60,11 +60,16 @@
   "item.cyberspace.sidearm": "Vector C-3",
   "item.cyberspace.repeater": "Ráfaga R-8",
   "item.cyberspace.scatter": "Martillo M-6",
-  "item.cyberspace.tech_lance": "Arco T-4",
+  "item.cyberspace.tech_lance": "Inductor T-4",
   "item.cyberspace.smart_link": "Nexo N-2",
   "item.cyberspace.kinetic_charge": "Carga cinética",
   "item.cyberspace.pulse_cell": "Celda de pulso",
   "item.cyberspace.rivet": "Remache H-3",
   "item.cyberspace.suture": "Sutura S-9",
-  "key.cyberspace.combat_reload": "Recargar arma del distrito"
+  "key.cyberspace.combat_reload": "Recargar arma del distrito",
+  "item.cyberspace.shock_maul": "Quebrador industrial",
+  "item.cyberspace.mono_cutter": "Monofilo industrial",
+  "item.cyberspace.compact": "Avispa C-7",
+  "item.cyberspace.precision": "Vigía P-6",
+  "item.cyberspace.field_guard": "Proyector de barrera"
 }

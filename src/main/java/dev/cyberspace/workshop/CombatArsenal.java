@@ -23,8 +23,10 @@ public final class CombatArsenal {
     static final DeferredHolder<Item,Item> CELL=ITEMS.register("pulse_cell",()->new Item(new Item.Properties()));
     private static final EnumMap<Weapon,DeferredHolder<Item,CombatWeaponItem>> GEAR=new EnumMap<>(Weapon.class);
     static{for(var w:Weapon.values())GEAR.put(w,ITEMS.register(w.id,()->new CombatWeaponItem(w)));}
+    static final DeferredHolder<Item,Item> FIELD_GUARD=ITEMS.register("field_guard",()->new Item(new Item.Properties().stacksTo(1).durability(80)));
     private CombatArsenal(){}
     public static void register(IEventBus bus){ITEMS.register(bus);}
+    public static ItemStack npcStack(Weapon w,int count){var s=new ItemStack(item(w));magazine(s,w,count);return s;}
     static Item item(Weapon w){return GEAR.get(w).get();}
     static Item ammo(Weapon w){return w.energy==CombatRules.Energy.KINETIC?KINETIC.get():CELL.get();}
     static int magazine(ItemStack s,Weapon w){

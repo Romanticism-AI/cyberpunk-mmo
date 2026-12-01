@@ -165,7 +165,8 @@ public final class DistrictCombat {
             if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<w.mechanicRank)return say(p,"Fabricación: nivel mecánico "+w.mechanicRank+" requerido.",false);
             if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación favorable y una intervención con esta familia.",false);
             success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.item(w),1,w.scrap,w.electronics);
-        }else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
+        }else if(key.equals("field_guard")){if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<2)return say(p,"Proyector: mecánica 2 requerida.",false);success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.FIELD_GUARD.get(),1,6,4);}
+        else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
         else if(key.equals("cell"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.CELL.get(),4,1,2);
         else return 0;
         return say(p,success?"Fabricación personal completada.":"Materiales o espacio insuficientes.",success);
@@ -179,10 +180,10 @@ public final class DistrictCombat {
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
-                say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas",true);return 1;
+                say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: 6 CH + 4 EL, mecánica 2",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((c,b)->{for(var w:Weapon.values())b.suggest(w.id);b.suggest("kinetic");b.suggest("cell");return b.buildFuture();})
+                .suggests((c,b)->{for(var w:Weapon.values())b.suggest(w.id);b.suggest("kinetic");b.suggest("cell");b.suggest("field_guard");return b.buildFuture();})
                 .executes(c->fabricate(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"id"))))));
     }
 }

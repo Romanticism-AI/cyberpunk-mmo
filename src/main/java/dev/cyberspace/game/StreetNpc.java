@@ -35,7 +35,8 @@ public final class StreetNpc extends PathfinderMob {
         if(!Float.isFinite(amount)||amount<=0||amount>20||!dev.cyberspace.workshop.DistrictFactions.canIntervene(from,this))return false;
         authorizedDamage=true;try{return hurt(damageSources().playerAttack(from),Math.min(amount,Math.max(0,getHealth()-1)));}finally{authorizedDamage=false;}
     }
-    public boolean testHit(StreetNpc from){if(!from.role().rival(role)||getHealth()<=0||isInvisible())return false; authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),Rules.DAMAGE);}finally{authorizedDamage=false;}}
+    public boolean testHit(StreetNpc from){return factionHit(from,Rules.DAMAGE);}
+    public boolean factionHit(StreetNpc from,float damage){if(!Float.isFinite(damage)||damage<=0||damage>20||!from.role().rival(role)||getHealth()<=0||isInvisible())return false;authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),damage);}finally{authorizedDamage=false;}}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("StreetRole",role.name());tag.putString("DistrictIdentity",districtIdentity);}
     @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);Component savedName=getCustomName();try{assign(Rules.Role.valueOf(tag.getString("StreetRole")));}catch(IllegalArgumentException e){assign(Rules.Role.C);}districtIdentity=tag.getString("DistrictIdentity");entityData.set(VISUAL,districtIdentity);if(!districtIdentity.isEmpty()&&savedName!=null)setCustomName(savedName);}
 }

@@ -3,6 +3,8 @@ package dev.cyberspace.workshop;
 import com.mojang.logging.LogUtils;
 import dev.cyberspace.Cyberspace;
 import dev.cyberspace.core.Rules;
+import dev.cyberspace.core.CombatRules;
+import dev.cyberspace.core.CombatRules.Weapon;
 import dev.cyberspace.game.StreetNpc;
 import java.util.*;
 import net.minecraft.commands.CommandSourceStack;
@@ -102,19 +104,36 @@ public final class DistrictFactions {
                 row.putBoolean("Retreating",retreating.contains(p));
                 if(downUntil.containsKey(p))row.putLong("DownUntil",downUntil.get(p));
                 if(regroupUntil.containsKey(p))row.putLong("RegroupUntil",regroupUntil.get(p));
-                row.putInt("Magazine",magazine.getOrDefault(p,Rules.MAG));row.putInt("Reserve",reserve.getOrDefault(p,Rules.RESERVE));
+                var weapon=CombatRules.npcWeapon(p.id);row.putInt("Magazine",magazine.getOrDefault(p,weapon.capacity));row.putInt("Reserve",reserve.getOrDefault(p,CombatRules.npcReserve(weapon)));
                 roster.put(p.id,row);
             }
             tag.put("Roster",roster);return tag;
         }
     }
     private static final class Actor {
-        final Person person; final StreetNpc npc;final Rules.Brain brain;
+        final Person person; final StreetNpc npc;final Rules.Brain brain;final Weapon weapon;long chargeReady=-1;
         BlockPos destination,cover,exposure;Vec3 progress;long retry,homeSince=-1;
         final Rules.RouteWatch watch=new Rules.RouteWatch();
-        Actor(Person p,StreetNpc n,State state){person=p;npc=n;brain=new Rules.Brain(p.faction);brain.magazine=state.magazine.getOrDefault(p,Rules.MAG);brain.reserve=state.reserve.getOrDefault(p,Rules.RESERVE);}
+        Actor(Person p,StreetNpc n,State state){person=p;npc=n;weapon=CombatRules.npcWeapon(p.id);brain=new Rules.Brain(p.faction);
+            brain.magazine=Math.clamp(state.magazine.getOrDefault(p,weapon.capacity),0,weapon.capacity);
+            brain.reserve=Math.clamp(state.reserve.getOrDefault(p,CombatRules.npcReserve(weapon)),0,CombatRules.npcReserve(weapon));
+            equip();
+        }
+        boolean empty(){return !weapon.melee()&&brain.magazine+brain.reserve<CombatRules.ammoCost(weapon,false);}
+        boolean needsReload(){return !weapon.melee()&&brain.magazine<CombatRules.ammoCost(weapon,false);}
+        void equip(){npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.npcStack(weapon,brain.magazine));npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);}
+        void refill(){brain.refill();brain.magazine=weapon.capacity;brain.reserve=CombatRules.npcReserve(weapon);chargeReady=-1;}
+        boolean commit(long tick){
+            if(!CombatRules.canNpcAct(weapon,brain.magazine,tick,brain.lastShot))return false;
+            if(weapon.charge>0){if(chargeReady<0){chargeReady=tick+weapon.charge;return false;}if(tick<chargeReady)return false;}
+            brain.magazine-=CombatRules.ammoCost(weapon,false);brain.lastShot=tick;chargeReady=-1;return true;
+        }
+        void reload(long tick){
+            chargeReady=-1;if(brain.reloadUntil<0)brain.reloadUntil=tick+weapon.reload;
+            if(tick>=brain.reloadUntil){int count=CombatRules.loaded(brain.magazine,brain.reserve,weapon.capacity);brain.magazine+=count;brain.reserve-=count;brain.reloadUntil=-1;}
+        }
     }
-    private record Bolt(Person from,Person to,Vec3 position,Vec3 velocity,int age,int incident){}
+    private record Bolt(Person from,Person to,Vec3 position,Vec3 velocity,int age,int incident,float damage){}
     private record Threat(UUID player,long until,long warnUntil){}
     private final EnumMap<Person,Threat> threats=new EnumMap<>(Person.class);
     private final ServerLevel level;private final State state;
@@ -197,7 +216,7 @@ public final class DistrictFactions {
             if(old!=null&&(old.npc.isRemoved()||!old.npc.isAlive()||!inside(old.npc.position())||!old.npc.getUUID().equals(state.identities.get(p))||counts.getOrDefault(p,0)!=1||!loaded.contains(old.npc))){old.npc.getNavigation().stop();actors.remove(p);}
             if(state.downUntil.containsKey(p)&&now>=state.downUntil.get(p)&&counts.getOrDefault(p,0)==0){
                 StreetNpc n=spawn(level,p,p.home);
-                if(n!=null){state.identities.put(p,n.getUUID());state.downUntil.remove(p);state.retreating.remove(p);state.magazine.put(p,Rules.MAG);state.reserve.put(p,Rules.RESERVE);state.setDirty();actors.put(p,new Actor(p,n,state));}
+                if(n!=null){state.identities.put(p,n.getUUID());state.downUntil.remove(p);state.retreating.remove(p);state.magazine.put(p,CombatRules.npcWeapon(p.id).capacity);state.reserve.put(p,CombatRules.npcReserve(CombatRules.npcWeapon(p.id)));state.setDirty();actors.put(p,new Actor(p,n,state));}
             }
         }
         for(StreetNpc n:loaded){
@@ -254,18 +273,17 @@ public final class DistrictFactions {
         }
         stop(a);a.npc.getLookControl().setLookAt(p,30,30);
         if(now<threat.warnUntil())return true;
-        if(a.brain.magazine==0){
-            if(a.brain.reserve==0){threats.remove(a.person);state.retreating.add(a.person);state.setDirty();return true;}
-            if(a.brain.reloadUntil<0)a.brain.reloadUntil=now+Rules.RELOAD;
-            if(now>=a.brain.reloadUntil){int count=Math.min(Rules.MAG,a.brain.reserve);a.brain.magazine=count;a.brain.reserve-=count;a.brain.reloadUntil=-1;saveAmmo(a);}
+        if(a.needsReload()){
+            if(a.empty()){threats.remove(a.person);state.retreating.add(a.person);state.setDirty();return true;}
+            a.reload(now);saveAmmo(a);
             return true;
         }
         Vec3 start=a.npc.getEyePosition(),end=p.getBoundingBox().getCenter();
-        if(a.npc.distanceTo(p)>Rules.MAX_RANGE||!a.npc.hasLineOfSight(p)||!clear(start,end,a.npc)||first(start,end,a.npc)!=p)return true;
-        if(!a.brain.commitShot(now))return true;
+        if(a.npc.distanceTo(p)>a.weapon.range||!a.npc.hasLineOfSight(p)||!clear(start,end,a.npc)||first(start,end,a.npc)!=p)return true;
+        if(!a.commit(now))return true;
         saveAmmo(a);noise=start;lastNoise=now;
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,end.x,end.y,end.z,5,.1,.1,.1,.02);
-        if(p.getHealth()>1)p.hurt(p.damageSources().mobAttack(a.npc),Math.min(3f,p.getHealth()-1));
+        if(p.getHealth()>1)p.hurt(p.damageSources().mobAttack(a.npc),Math.min(CombatRules.damage(a.weapon,a.npc.distanceTo(p),false,false,false)*.75f,p.getHealth()-1));
         if(p.getHealth()<=2&&l.combat.lose(p.getUUID(),l.activeTicks())){
             l.setDirty();threats.remove(a.person);p.sendSystemMessage(Component.literal("Intervención fallida: retirada obligatoria. Sin recompensa."));
         }
@@ -289,7 +307,7 @@ public final class DistrictFactions {
         Vec3 start=a.getEyePosition(),end=b.getBoundingBox().getCenter();
         return Rules.validShot(a.role(),b.role(),a.distanceTo(b),a.hasLineOfSight(b),clear(start,end,a)&&first(start,end,a)==b,!publicSpace(a.position())||!publicSpace(b.position()));
     }
-    private boolean allowed(Actor a){return a!=null&&publicSpace(a.npc.position())&&a.npc.position().distanceTo(origin)<=Rules.RADIUS&&a.npc.getHealth()/a.npc.getMaxHealth()>.30f&&a.brain.magazine+a.brain.reserve>0;}
+    private boolean allowed(Actor a){return a!=null&&publicSpace(a.npc.position())&&a.npc.position().distanceTo(origin)<=Rules.RADIUS&&a.npc.getHealth()/a.npc.getMaxHealth()>.30f&&!a.empty();}
     boolean active(){return incident.active();}
     boolean warning(){return incident.warning(now);}
     void step(long tick,List<WorkerNpc> workers){
@@ -338,7 +356,7 @@ public final class DistrictFactions {
         if(!active()||(caller!=east&&caller!=west)||!available(caller)||supportRequested.contains(caller.faction)||now-state.lastSupport.getOrDefault(caller.faction,-(long)Rules.ALERT_COOLDOWN)<Rules.ALERT_COOLDOWN)return null;
         Actor source=actors.get(caller),best=null;double distance=24*24;
         for(Actor a:actors.values()){
-            if(a.person==east||a.person==west||threats.containsKey(a.person)||WorkshopLedger.get(level).combat.claimant(a.person.id,now)!=null||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0)continue;
+            if(a.person==east||a.person==west||threats.containsKey(a.person)||WorkshopLedger.get(level).combat.claimant(a.person.id,now)!=null||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.empty())continue;
             double d=a.npc.distanceToSqr(source.npc);BlockPos post=a.person.patrolOuter();
             if(d>distance||!DistrictMap.walkable(level,post)||DistrictRoutes.streetRoute(level,BlockPos.containing(a.npc.getX(),65,a.npc.getZ()),post).isEmpty())continue;
             best=a;distance=d;
@@ -399,12 +417,12 @@ public final class DistrictFactions {
     }
     private void decide(Actor a){
         if(!a.npc.isAlive())return;
-        if(state.retreating.contains(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0){
+        if(state.retreating.contains(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.empty()){
             if(state.retreating.add(a.person)){state.setDirty();a.homeSince=-1;}
             threats.remove(a.person);
             if(at(a,a.person.home)){
                 stop(a);if(a.homeSince<0)a.homeSince=now;
-                if(now-a.homeSince>=Rules.RESTOCK){a.npc.setHealth(a.npc.getMaxHealth());a.brain.refill();state.retreating.remove(a.person);a.homeSince=-1;saveAmmo(a);}
+                if(now-a.homeSince>=Rules.RESTOCK){a.npc.setHealth(a.npc.getMaxHealth());a.refill();state.retreating.remove(a.person);a.homeSince=-1;saveAmmo(a);}
             }else{a.homeSince=-1;move(a,a.person.home,1.3);}
             return;
         }
@@ -415,17 +433,16 @@ public final class DistrictFactions {
         Actor foe=actors.get(a.person==east?west:east);if(foe==null){end();return;}
         boolean seen=visible(a,foe);if(seen)a.brain.lastSeen=now;
         if(warning()){stop(a);a.npc.getLookControl().setLookAt(foe.npc,30,30);return;}
-        if(seen&&shotClear(a.npc,foe.npc)&&a.brain.magazine>0&&a.brain.commitShot(now)){
+        if(seen&&a.npc.distanceTo(foe.npc)<=a.weapon.range&&shotClear(a.npc,foe.npc)&&a.commit(now)){
             stop(a);a.npc.getLookControl().setLookAt(foe.npc,30,30);
-            Vec3 from=a.npc.getEyePosition();bolts.add(new Bolt(a.person,foe.person,from,foe.npc.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4),0,incident.id));
+            Vec3 from=a.npc.getEyePosition();bolts.add(new Bolt(a.person,foe.person,from,foe.npc.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4),0,incident.id,CombatRules.damage(a.weapon,a.npc.distanceTo(foe.npc),false,false,false)));
             shots++;state.openShots++;noise=from;lastNoise=now;saveAmmo(a);requestSupport(a.person);return;
         }
         if(seen&&a.cover==null)chooseCover(a,foe);
-        if(a.brain.magazine==0){
+        if(a.needsReload()){
             if(a.cover==null){retreat(a);return;}
             if(!at(a,a.cover)){move(a,a.cover,1.1);return;}
-            stop(a);if(a.brain.reloadUntil<0)a.brain.reloadUntil=now+Rules.RELOAD;
-            if(now>=a.brain.reloadUntil){int n=Math.min(Rules.MAG,a.brain.reserve);a.brain.magazine=n;a.brain.reserve-=n;a.brain.reloadUntil=-1;saveAmmo(a);}
+            stop(a);a.reload(now);saveAmmo(a);
             return;
         }
         if(a.cover!=null&&a.exposure!=null){move(a,Math.floorMod(now,100)<60?a.cover:a.exposure,1.1);}
@@ -433,7 +450,7 @@ public final class DistrictFactions {
         else if(seen&&a.npc.distanceTo(foe.npc)<Rules.MIN_RANGE){retreat(a);}
         else if(!seen||now-a.brain.lastSeen>Rules.MEMORY){retreat(a);}
     }
-    private void saveAmmo(Actor a){state.magazine.put(a.person,a.brain.magazine);state.reserve.put(a.person,a.brain.reserve);state.setDirty();}
+    private void saveAmmo(Actor a){state.magazine.put(a.person,a.brain.magazine);state.reserve.put(a.person,a.brain.reserve);a.equip();state.setDirty();}
     private void retreat(Actor a){state.retreating.add(a.person);state.setDirty();a.homeSince=-1;end("retirada");move(a,a.person.home,1.3);}
     private void advanceBolts(){
         if(!active()){bolts.clear();return;}
@@ -446,12 +463,12 @@ public final class DistrictFactions {
             LivingEntity hit=first(b.position(),to,from.npc);
             if(hit!=null){
                 if(hit==target.npc&&publicSpace(hit.position())&&from.person.faction.rival(target.person.faction)){
-                    if(hit.getHealth()<=Rules.DAMAGE){hits++;state.openHits++;state.setDirty();down(target);break;}
-                    if(target.npc.testHit(from.npc)){hits++;state.openHits++;state.setDirty();}
+                    if(hit.getHealth()<=b.damage()){hits++;state.openHits++;state.setDirty();down(target);break;}
+                    if(target.npc.factionHit(from.npc,b.damage())){hits++;state.openHits++;state.setDirty();}
                 }
                 continue;
             }
-            next.add(new Bolt(b.from(),b.to(),to,b.velocity(),b.age()+1,b.incident()));
+            next.add(new Bolt(b.from(),b.to(),to,b.velocity(),b.age()+1,b.incident(),b.damage()));
         }
         bolts.clear();if(active())bolts.addAll(next);
     }
@@ -465,7 +482,7 @@ public final class DistrictFactions {
         for(Person p:List.of(east,west))state.regroupUntil.put(p,now+Rules.RETREAT_WAIT);
         supportOrders.clear();supportRequested.clear();
         incident.end(now);state.lastEnd=now;state.closeOpen();ends++;bolts.clear();
-        for(Actor a:actors.values()){a.cover=null;a.exposure=null;a.brain.reloadUntil=-1;stop(a);}
+        for(Actor a:actors.values()){a.cover=null;a.exposure=null;a.brain.reloadUntil=-1;a.chargeReady=-1;stop(a);}
         LogUtils.getLogger().info("CV_FACTION incident ended tick={}",now);
     }
 }
