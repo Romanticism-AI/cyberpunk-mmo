@@ -20,7 +20,7 @@ final class LinkMissionGuide {
         if (lot != null) {
             boolean pickup = lot.state() == DeliveryLot.State.RESERVED;
             result.add(new Objective("transport", "Transporte", pickup ? "Recoger " + lot.quantity() + " CH con Nela" : "Entregar " + lot.quantity() + " CH a Taro",
-                    pickup ? g.merchant() : g.mechanic(), pickup ? ledger.deliveryRemaining(lot.id()) / 20 : -1, "s activos"));
+                    pickup ? g.merchant() : g.mechanic(), ledger.deliveryRemaining(lot.id()) / 20, "s activos"));
         }
         var mechanic = ledger.mechanicJob();
         if (mechanic != null && player.equals(mechanic.owner())) {

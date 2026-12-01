@@ -26,7 +26,7 @@ final class LocalServiceRows {
         if(role==WorkerNpc.Role.NELA){
             if(lot!=null){
                 String key=lot.id()+":"+lot.state();
-                if(lot.state()==DeliveryLot.State.RESERVED)rows.add(FixerDesk.row("transport_pickup",key,"Recoger carga · "+lot.quantity()+" CH","La carga reservada se registra en tu contrato. Entrega a Taro.","Recoger",l.deliveryRemaining(lot.id())>0));
+                if(lot.state()==DeliveryLot.State.RESERVED)rows.add(FixerDesk.row("transport_pickup",key,"Recoger carga · "+lot.quantity()+" CH","La carga queda en custodia lógica por dos días activos. Entrega a Taro o devuelve aquí antes del vencimiento.","Recoger",l.deliveryRemaining(lot.id())>0));
                 else rows.add(FixerDesk.row("transport_return",key,"Devolver carga · "+lot.quantity()+" CH","Devuelve la carga completa al origen. Sin pago por entrega.","Devolver",true));
             }
             var job=l.cleanup(CleanupJob.Kind.MARKET);
@@ -38,7 +38,7 @@ final class LocalServiceRows {
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
         }else if(role==WorkerNpc.Role.TARO){
-            if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+(2*lot.quantity())+" cr.","Entregar",true));
+            if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+(2*lot.quantity())+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
             var job=l.mechanicJob();
             if(job!=null&&id.equals(job.owner())){
                 rows.add(FixerDesk.row("mechanic_work",job.id().toString(),"Fabricar · "+job.quantity()+" kits","Pedido profesional. Permanece junto al banco durante la fabricación. Pago: "+job.pay()+" cr.","Trabajar",!busy));

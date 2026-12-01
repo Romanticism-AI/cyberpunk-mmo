@@ -47,6 +47,14 @@ public final class DistrictInboxService {
             if (offer > 0) result.add(new Notice(Channel.DELIVERY_OFFER, day, "Mara",
                     "El taller necesita transporte de hasta " + offer + " CH. Consulta /district transport y acércate al Fixer."));
         }
+        var deliveryResult=ledger.deliveryOutcome(player);
+        if(deliveryResult!=null)result.add(new Notice(Channel.DELIVERY_RESULT,deliveryResult.lot()+":"+deliveryResult.reason(),"Nela",
+            switch(deliveryResult.reason()){
+                case RESERVATION_EXPIRED->"Venció la reserva de "+deliveryResult.quantity()+" CH antes de recoger. Se liberaron existencias y presupuesto.";
+                case CUSTODY_EXPIRED->"Venció el plazo de custodia de "+deliveryResult.quantity()+" CH. El lote lógico regresó al registro comercial. No hay pago ni XP.";
+                case CANCELLED->"Reserva cancelada. No se cobró ni se pagó el encargo.";
+                case RETURNED->"Devolución de "+deliveryResult.quantity()+" CH confirmada. No hay pago por entrega.";
+            }));
         var mechanic = ledger.mechanicJob();
         if (mechanic != null && player.equals(mechanic.owner())) {
             long remaining = Math.max(0, (mechanic.deadline() - ledger.activeTicks()) / 20);
@@ -98,7 +106,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -355,7 +363,7 @@ public final class DistrictInboxService {
             inbox.observe(id,n);
             personal.record(id,n,ledger.activeTicks());
             var reply=replies.reply(id,n);
-            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":n.channel()==Channel.INTERVENTION_RESULT?"Resultado confirmado":"Encargo activo",
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":(n.channel()==Channel.INTERVENTION_RESULT||n.channel()==Channel.DELIVERY_RESULT)?"Resultado confirmado":"Encargo activo",
                     n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
         }
         var contacts=new ArrayList<LinkPhoneView.Row>();

@@ -40,7 +40,7 @@ final class FixerDesk {
         }else{
             int max=Math.min(8,l.deliveryOffer(id));
             if(max==0)rows.add(row("transport_1","transport_offer","Transporte","Sin demanda disponible para tu rango.","Aceptar",false));
-            for(int n=1;n<=max;n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela, entrega a Taro. Pago: "+(2*n)+" cr.","Reservar",true));
+            for(int n=1;n<=max;n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela en un día activo; entrega o devuelve dentro de dos días activos de custodia. Pago: "+(2*n)+" cr.","Reservar",true));
         }
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
         boolean qualified=l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.INCIDENT.rank;

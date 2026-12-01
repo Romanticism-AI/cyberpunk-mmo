@@ -68,6 +68,31 @@ public final class WorkshopGameTests {
         });
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtCustodyLifecycle(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var lot=UUID.randomUUID();int original=l.merchantScrap();
+        h.assertTrue(l.reserveDelivery(lot,a,2)&&l.pickUpDelivery(lot,a,"merchant"),"Custody begins at actual pickup");
+        h.assertTrue(l.deliveryRemaining(lot)==WorkshopLedger.CUSTODY_DEADLINE&&l.merchantScrap()==original-2&&l.transitMerchantScrap()==2,"Conservation and deadline");
+        l.advance(false,false);
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.deliveryRemaining(lot)==WorkshopLedger.CUSTODY_DEADLINE&&l.activeDelivery(a)!=null,"Custody persists");
+        // Advance active time without simulating independent physical NPC transactions.
+        for(int i=0;i<WorkshopLedger.CUSTODY_DEADLINE;i++)l.advance(true,false);
+        h.assertTrue(l.activeDelivery(a)==null&&l.transitMerchantScrap()==0&&l.reservedDeliveryBudget()==0,"Abandoned custody releases shared capacity");
+        h.assertTrue(l.deliveryOutcome(a).reason()==WorkshopLedger.DeliveryResolution.CUSTODY_EXPIRED&&l.credits(a)==0&&l.profession(a,WorkshopLedger.Profession.LOGISTICS).xp()==0,"No reward on expiry");
+        h.assertTrue(!l.completeDelivery(lot,a,"workshop")&&!l.reserveDelivery(lot,b,1),"No replay");
+        var view=DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),a,0,0);
+        h.assertTrue(view.messages().stream().anyMatch(row->row.id().equals("DELIVERY_RESULT"))&&DistrictInboxService.notices(l,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.DELIVERY_RESULT),"Private confirmed result");
+        var archive=new WorkshopLedger();archive.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)archive.advance(true,false);
+        var oldest=UUID.randomUUID();h.assertTrue(archive.reserveDelivery(oldest,a,1)&&archive.cancelDeliveryReservation(oldest,a),"First terminal lot");
+        for(int i=0;i<WorkshopLedger.DELIVERY_ARCHIVE_LIMIT;i++){var id=UUID.randomUUID();h.assertTrue(archive.reserveDelivery(id,a,1)&&archive.cancelDeliveryReservation(id,a),"Retire terminal lot");}
+        h.assertTrue(archive.deliveryReservation(oldest)==null&&!archive.reserveDelivery(oldest,b,1),"Compact archive preserves identity");
+        archive=WorkshopLedger.load(archive.save(new CompoundTag(),reg),reg);
+        h.assertTrue(!archive.reserveDelivery(oldest,b,1)&&archive.reservedDeliveryBudget()==0,"Tombstones persist");
+        LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtRetailBatches(GameTestHelper h){
         var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(8);
         var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var kit=WorkshopContent.REPAIR_KIT.get();

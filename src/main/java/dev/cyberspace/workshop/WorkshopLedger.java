@@ -329,8 +329,26 @@ final class WorkshopLedger extends SavedData {
     // Return an undeliverable kit lot to its source; no new goods or credits.
     boolean returnKits(){if(carrierKits==0||workshopKits+carrierKits+mechanicReservedKits()>6)return false;workshopKits+=carrierKits;carrierKits=0;setDirty();return true;}
     // Experimental delivery reservations: stock is held at origin, not copied into inventory.
+    // Active lots alone participate in stock/owner scans. Terminal identities remain replay-protected.
     private final Map<UUID,DeliveryLot> deliveryReservations=new HashMap<>();
-    static final int DELIVERY_DEADLINE=DAY;
+    private final java.util.LinkedHashMap<UUID,DeliveryLot> recentDeliveries=new java.util.LinkedHashMap<>();
+    private final java.util.Set<UUID> retiredDeliveryIds=new java.util.HashSet<>();
+    private final Map<UUID,DeliveryOutcome> deliveryOutcomes=new HashMap<>();
+    static final int DELIVERY_DEADLINE=DAY, CUSTODY_DEADLINE=2*DAY, DELIVERY_ARCHIVE_LIMIT=128;
+    enum DeliveryResolution { RESERVATION_EXPIRED, CUSTODY_EXPIRED, CANCELLED, RETURNED }
+    record DeliveryOutcome(UUID lot,int quantity,DeliveryResolution reason,long tick){}
+    DeliveryOutcome deliveryOutcome(UUID owner){return deliveryOutcomes.get(owner);}
+    private void archiveDelivery(DeliveryLot lot){
+        deliveryReservations.remove(lot.id());
+        recentDeliveries.put(lot.id(),lot);
+        while(recentDeliveries.size()>DELIVERY_ARCHIVE_LIMIT){
+            var oldest=recentDeliveries.pollFirstEntry();
+            retiredDeliveryIds.add(oldest.getKey());
+        }
+    }
+    private void deliveryOutcome(DeliveryLot lot,DeliveryResolution reason){
+        deliveryOutcomes.put(lot.acceptant(),new DeliveryOutcome(lot.id(),lot.quantity(),reason,activeTicks));
+    }
     private final Map<UUID,Long> deliveryDeadlines=new HashMap<>();
     int reservedDeliveryUnits(){return reservedMerchantScrap()+transitMerchantScrap();}
     int reservedDeliveryBudget(){return 8*reservedDeliveryUnits();}
@@ -345,23 +363,30 @@ final class WorkshopLedger extends SavedData {
             var entry=iter.next();
             if(entry.getValue()>activeTicks)continue;
             var lot=deliveryReservations.get(entry.getKey());
-            if(lot!=null&&lot.state()==DeliveryLot.State.RESERVED)deliveryReservations.put(lot.id(),lot.cancel(lot.acceptant()));
+            if(lot!=null&&lot.state()==DeliveryLot.State.RESERVED){
+                archiveDelivery(lot.cancel(lot.acceptant()));deliveryOutcome(lot,DeliveryResolution.RESERVATION_EXPIRED);
+            }else if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP){
+                // The pilot cargo is ledger custody, not a physical stack. Return the already-reserved quantity.
+                if(merchantScrap+lot.quantity()>30)throw new IllegalStateException("Custody return capacity invariant");
+                merchantScrap+=lot.quantity();
+                archiveDelivery(lot.returnAndCancel(lot.acceptant(),"merchant",lot.quantity()));deliveryOutcome(lot,DeliveryResolution.CUSTODY_EXPIRED);
+            }
             iter.remove();setDirty();
         }
     }
     int reservedMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.RESERVED).mapToInt(DeliveryLot::quantity).sum();}
-    DeliveryLot deliveryReservation(UUID id){return deliveryReservations.get(id);}
+    DeliveryLot deliveryReservation(UUID id){var lot=deliveryReservations.get(id);return lot!=null?lot:recentDeliveries.get(id);}
     DeliveryLot activeDelivery(UUID player){
         return deliveryReservations.values().stream().filter(x->player.equals(x.acceptant())&&(x.state()==DeliveryLot.State.RESERVED||x.state()==DeliveryLot.State.PICKED_UP)).findFirst().orElse(null);
     }
     boolean reserveDelivery(UUID id,UUID player,int quantity){
-        if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||quantity>(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8)return false;
-        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));setDirty();return true;
+        if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>12||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||recentDeliveries.containsKey(id)||retiredDeliveryIds.contains(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||quantity>(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8)return false;
+        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));deliveryOutcomes.remove(player);setDirty();return true;
     }
     boolean cancelDeliveryReservation(UUID id,UUID player){
         DeliveryLot lot=deliveryReservations.get(id);
         if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player))return false;
-        deliveryReservations.put(id,lot.cancel(player));deliveryDeadlines.remove(id);setDirty();return true;
+        archiveDelivery(lot.cancel(player));deliveryDeadlines.remove(id);deliveryOutcome(lot,DeliveryResolution.CANCELLED);setDirty();return true;
     }
     // Picked-up goods are logical cargo, never a second physical inventory stack.
     int transitMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.PICKED_UP).mapToInt(DeliveryLot::quantity).sum();}
@@ -369,13 +394,13 @@ final class WorkshopLedger extends SavedData {
         DeliveryLot lot=deliveryReservations.get(id);
         if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player)||!lot.origin().equals(station)||!workHours()||merchantScrap<lot.quantity()||deliveryRemaining(id)==0)return false;
         DeliveryLot next=lot.pickUp(player,station);
-        merchantScrap-=lot.quantity();deliveryReservations.put(id,next);deliveryDeadlines.remove(id);setDirty();return true;
+        merchantScrap-=lot.quantity();deliveryReservations.put(id,next);deliveryDeadlines.put(id,Math.addExact(activeTicks,CUSTODY_DEADLINE));setDirty();return true;
     }
     boolean returnDelivery(UUID id,UUID player,String station,int quantity){
         DeliveryLot lot=deliveryReservations.get(id);
         if(lot==null||lot.state()!=DeliveryLot.State.PICKED_UP||!lot.acceptant().equals(player)||!lot.origin().equals(station)||quantity!=lot.quantity())return false;
         DeliveryLot next=lot.returnAndCancel(player,station,quantity);
-        merchantScrap+=quantity;deliveryReservations.put(id,next);setDirty();return true;
+        merchantScrap+=quantity;archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcome(lot,DeliveryResolution.RETURNED);setDirty();return true;
     }
     private UUID owner;
     // Settlement uses the existing workshop procurement budget; no new currency or stock.
@@ -388,7 +413,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -582,7 +607,11 @@ final class WorkshopLedger extends SavedData {
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
         CompoundTag lots=new CompoundTag();
-        deliveryReservations.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
+        var savedLots=new java.util.LinkedHashMap<UUID,DeliveryLot>(recentDeliveries);savedLots.putAll(deliveryReservations);
+        savedLots.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
+        var retired=new net.minecraft.nbt.ListTag();retiredDeliveryIds.stream().sorted().forEach(id->retired.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));tag.put("RetiredDeliveryIds",retired);
+        var archiveOrder=new net.minecraft.nbt.ListTag();recentDeliveries.keySet().forEach(id->archiveOrder.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));tag.put("DeliveryArchiveOrder",archiveOrder);
+        var outcomes=new CompoundTag();deliveryOutcomes.forEach((id,outcome)->{var row=new CompoundTag();row.putUUID("Lot",outcome.lot());row.putInt("Quantity",outcome.quantity());row.putString("Reason",outcome.reason().name());row.putLong("Tick",outcome.tick());outcomes.put(id.toString(),row);});tag.put("DeliveryOutcomes",outcomes);
         tag.put("DeliveryReservations",lots);
         var cyber=new CompoundTag();
         implants.forEach((id,p)->{
@@ -637,17 +666,39 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.housingFunds=tag.getInt("HousingFunds");
         if(ledger.housingFunds<0)throw new IllegalStateException("Invalid housing funds");
+        var retired=tag.getList("RetiredDeliveryIds",8);
+        for(int i=0;i<retired.size();i++)ledger.retiredDeliveryIds.add(UUID.fromString(retired.getString(i)));
         var lots=tag.getCompound("DeliveryReservations");
-        for(String key:lots.getAllKeys()){
+        // Recover recent insertion order; older saves had no order. Deterministic fallback is safe.
+        var ordered=new java.util.LinkedHashSet<String>();
+        var order=tag.getList("DeliveryArchiveOrder",8);
+        for(int i=0;i<order.size();i++)if(lots.contains(order.getString(i)))ordered.add(order.getString(i));
+        ordered.addAll(new java.util.TreeSet<>(lots.getAllKeys()));
+        for(String key:ordered){
             var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
-            var lot=DeliveryLot.offer(id,"merchant","workshop",row.getInt("Quantity")).reserve(player);
-            ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,"merchant").deliver(player,"workshop"):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot);
-            if(!tag.contains("CompletedDistrictJobs")&&ledger.deliveryReservations.get(id).state()==DeliveryLot.State.DELIVERED)ledger.recordDistrictJob(player);
-            if(ledger.deliveryReservations.get(id).state()==DeliveryLot.State.RESERVED)
-                ledger.deliveryDeadlines.put(id,row.contains("Deadline")?row.getLong("Deadline"):Math.addExact(ledger.activeTicks,DELIVERY_DEADLINE));
+            int quantity=row.getInt("Quantity");
+            if(quantity<1||quantity>12||ledger.retiredDeliveryIds.contains(id))throw new IllegalStateException("Invalid cargo record");
+            var lot=DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player);
+            var stored=row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,"merchant").deliver(player,"workshop"):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot;
+            if(!tag.contains("CompletedDistrictJobs")&&stored.state()==DeliveryLot.State.DELIVERED)ledger.recordDistrictJob(player);
+            if(stored.state()==DeliveryLot.State.RESERVED||stored.state()==DeliveryLot.State.PICKED_UP){
+                if(ledger.activeDelivery(player)!=null)throw new IllegalStateException("Multiple active lots per player");
+                ledger.deliveryReservations.put(id,stored);
+                long grace=stored.state()==DeliveryLot.State.RESERVED?DELIVERY_DEADLINE:CUSTODY_DEADLINE;
+                long deadline=row.contains("Deadline")?row.getLong("Deadline"):Math.addExact(ledger.activeTicks,grace);
+                if(deadline<0||deadline>ledger.activeTicks+grace)throw new IllegalStateException("Invalid cargo deadline");
+                ledger.deliveryDeadlines.put(id,deadline);
+            }else ledger.archiveDelivery(stored);
         }
-        ledger.expireDeliveries();
+        var outcomes=tag.getCompound("DeliveryOutcomes");
+        for(String key:outcomes.getAllKeys())try{
+            UUID player=UUID.fromString(key);var row=outcomes.getCompound(key);
+            int quantity=row.getInt("Quantity");long tick=row.getLong("Tick");
+            if(quantity>=1&&quantity<=12&&tick>=0&&tick<=ledger.activeTicks&&row.hasUUID("Lot"))
+                ledger.deliveryOutcomes.put(player,new DeliveryOutcome(row.getUUID("Lot"),quantity,DeliveryResolution.valueOf(row.getString("Reason")),tick));
+        }catch(IllegalArgumentException malformed){/* ignore malformed historical outcome */}
         if(ledger.merchantScrap+ledger.transitMerchantScrap()>30||ledger.reservedMerchantScrap()>ledger.merchantScrap)throw new IllegalStateException("Reserved scrap exceeds stock");
+        ledger.expireDeliveries();
         var cyber=tag.getCompound("ClinicProfiles");
         for(String key:cyber.getAllKeys()){
             var row=cyber.getCompound(key);var pieces=row.getCompound("Slots");
