@@ -103,6 +103,16 @@ public final class DistrictMapGameTests {
         h.assertTrue(level.getBlockEntity(sortingPosition.east()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Accessible sorting storage");
         h.assertTrue(level.getBlockEntity(new BlockPos(84,65,108)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Chatarreros sign");
         checkRoute(h,yardEntry,sortingPosition,"Salvage yard entrance to sorting counter");
+        var chemicalEntry=new BlockPos(16,65,104);
+        var chemicalOperator=new BlockPos(24,65,117);
+        h.assertTrue(visited.contains(chemicalEntry)&&visited.contains(chemicalOperator),"Quimiobarones connected to district");
+        h.assertTrue(level.getBlockState(chemicalOperator.north()).is(Blocks.BREWING_STAND),"Native preparation instrument");
+        h.assertTrue(level.getBlockState(new BlockPos(25,65,116)).is(Blocks.CAULDRON),"Native processing vessel");
+        h.assertTrue(level.getBlockEntity(chemicalOperator.east()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Native chemical storage");
+        h.assertTrue(level.getBlockEntity(new BlockPos(26,65,117)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Q01 semantic sign");
+        checkRoute(h,chemicalEntry,chemicalOperator,"Quimiobarones entry to preparation");
+        checkRoute(h,chemicalOperator,chemicalEntry,"Quimiobarones return");
+        LogUtils.getLogger().info("CV_GT_PASS district_quimiobarones_site");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");
