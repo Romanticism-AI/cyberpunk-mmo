@@ -609,4 +609,29 @@ public final class WorkshopGameTests {
         h.assertTrue(l.settleCleanup(incident,a,true)==WorkshopLedger.CleanupResult.OK&&l.cleanup(incident).remaining()==3&&l.cleanup(incident).owner()==null&&l.credits(a)==18,"Partial pay, refund and residual waste");
         LogUtils.getLogger().info("CV_GT_PASS district_cleanup_jobs");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtMechanicOrders(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var skill=WorkshopLedger.Profession.MECHANIC;
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.mechanicOffer(a)==1&&l.acceptMechanic(a,2)==WorkshopLedger.MechanicResult.LOCKED,"Rank controls batch size");
+        int money=l.budget();int ch=l.scrap(),el=l.electronics();
+        h.assertTrue(l.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK&&l.budget()==money-14,"Reserved budget");
+        var order=l.mechanicJob().id();h.assertTrue(l.acceptMechanic(b,1)==WorkshopLedger.MechanicResult.BUSY&&l.completeMechanic(order,b)==WorkshopLedger.MechanicResult.NOT_OWNER,"Exclusive order");
+        h.assertTrue(l.produceOne()&&!l.produceOne()&&l.scrap()==ch-2&&l.electronics()==el-1,"NPC cannot consume reserved inputs");
+        var registry=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
+        h.assertTrue(l.mechanicJob().id().equals(order)&&l.budget()==money-14,"Reservation persists");
+        h.assertTrue(l.completeMechanic(order,a)==WorkshopLedger.MechanicResult.OK&&l.scrap()==ch-4&&l.electronics()==el-2&&l.workshopKits()==2&&l.credits(a)==14&&l.profession(a,skill).xp()==15,"Actual production and pay");
+        h.assertTrue(l.completeMechanic(order,a)==WorkshopLedger.MechanicResult.STALE&&l.mechanicOffer(a)==0&&l.credits(a)==14,"One settlement per active day");
+        l.awardProfession(a,skill,80);var bag=new SimpleContainer(1);
+        h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(b,skill).xp()==0&&l.claimUniform(a,skill,bag,1)==WorkshopLedger.UniformResult.OK&&bag.getItem(0).is(dev.cyberspace.gear.DistrictGear.MECHANIC.get()),"Independent XP and uniform");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
+        h.assertTrue(l.uniformClaimed(a,skill)&&l.profession(a,skill).xp()==60&&l.mechanicOffer(a)==0,"Rewards and cooldown persist");
+        var other=new WorkshopLedger();other.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)other.advance(true,false);
+        int funds=other.budget();h.assertTrue(other.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK&&other.cancelMechanic(a)==WorkshopLedger.MechanicResult.OK&&other.budget()==funds&&other.scrap()==4&&other.electronics()==2&&other.credits(a)==0,"Cancellation returns payment, no materials consumed");
+        h.assertTrue(other.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK,"Reopen cancelled work");
+        for(int i=0;i<WorkshopLedger.DAY;i++)other.advance(true,false);
+        h.assertTrue(other.mechanicJob()==null&&other.credits(a)==0&&other.profession(a,skill).xp()==0,"Expired job has no wage or XP");
+        LogUtils.getLogger().info("CV_GT_PASS district_mechanic_orders");h.succeed();
+    }
 }

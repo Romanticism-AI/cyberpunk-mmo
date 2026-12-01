@@ -23,12 +23,16 @@ public final class WorkshopCommands {
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
                 .then(Commands.literal("profession").executes(c->skills(c.getSource()))
                     .then(Commands.literal("uniform").then(Commands.argument("job",com.mojang.brigadier.arguments.StringArgumentType.word())
-                        .suggests((c,b)->b.suggest("recolector").suggest("repartidor").buildFuture())
+                        .suggests((c,b)->b.suggest("recolector").suggest("repartidor").suggest("mecanico").buildFuture())
                         .executes(c->uniform(c.getSource(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"job"))))))
                 .then(Commands.literal("missions").executes(c->CleanupService.status(c.getSource().getPlayerOrException()))
                     .then(Commands.literal("accept").then(Commands.argument("kind",com.mojang.brigadier.arguments.StringArgumentType.word()).suggests((c,b)->b.suggest("market").suggest("incident").buildFuture()).executes(c->CleanupService.execute(c.getSource().getPlayerOrException(),"accept",com.mojang.brigadier.arguments.StringArgumentType.getString(c,"kind")))))
                     .then(Commands.literal("finish").then(Commands.argument("kind",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->CleanupService.execute(c.getSource().getPlayerOrException(),"finish",com.mojang.brigadier.arguments.StringArgumentType.getString(c,"kind")))))
                     .then(Commands.literal("cancel").then(Commands.argument("kind",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->CleanupService.execute(c.getSource().getPlayerOrException(),"cancel",com.mojang.brigadier.arguments.StringArgumentType.getString(c,"kind"))))))
+                .then(Commands.literal("mechanic").executes(c->MechanicService.status(c.getSource().getPlayerOrException()))
+                    .then(Commands.literal("accept").then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,2)).executes(c->MechanicService.execute(c.getSource().getPlayerOrException(),"accept",com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"quantity")))))
+                    .then(Commands.literal("work").executes(c->MechanicService.execute(c.getSource().getPlayerOrException(),"work",0)))
+                    .then(Commands.literal("cancel").executes(c->MechanicService.execute(c.getSource().getPlayerOrException(),"cancel",0))))
                 .then(Commands.literal("transport")
                     .executes(c->DeliveryService.status(c.getSource().getPlayerOrException()))
                     .then(Commands.literal("accept").then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,6))
@@ -48,7 +52,7 @@ public final class WorkshopCommands {
         var l=WorkshopLedger.get(p.serverLevel());var g=WorkerCycle.Layout.district();
         var mara=WorkerCycle.unique(WorkerCycle.inhabitants(p.serverLevel(),l)).get(WorkerNpc.Role.MARA);
         if(!l.mapBound()||!l.workHours()||!WorkerCycle.at(mara,g.fixer())||mara.panicked(l.activeTicks())||p.distanceToSqr(mara)>16||!p.hasLineOfSight(mara))return fail(s,"Visita a Mara en horario de atención");
-        var skill=switch(job){case "recolector"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;default->null;};
+        var skill=switch(job){case "recolector"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;case "mecanico"->WorkshopLedger.Profession.MECHANIC;default->null;};
         if(skill==null)return fail(s,"Profesión sin uniforme disponible");
         var result=l.claimUniform(p.getUUID(),skill,p.getInventory(),36);
         p.sendSystemMessage(Component.literal("Uniforme profesional: "+result));return result==WorkshopLedger.UniformResult.OK?1:0;
@@ -62,7 +66,7 @@ public final class WorkshopCommands {
             p.sendSystemMessage(Component.literal(job.label+" · "+ProfessionCatalog.rank(progress.level())+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
             p.sendSystemMessage(Component.literal("N2 uniforme "+(ledger.uniformClaimed(p.getUUID(),skill)?"reclamado":progress.level()>=2?"disponible":"bloqueado")+" · N4 implante "+job.implant+(progress.level()>=4?" autorizado":" bloqueado")+(skill==WorkshopLedger.Profession.LOGISTICS?" · carga máxima "+ledger.deliveryLimit(p.getUUID()):"")));
         }
-        p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recolector|repartidor"));
+        p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recolector|repartidor|mecanico"));
         return 1;
     }
     private static int status(CommandSourceStack s){

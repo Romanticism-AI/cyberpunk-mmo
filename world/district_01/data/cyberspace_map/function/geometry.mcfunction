@@ -1521,3 +1521,7 @@ setblock 56 66 84 minecraft:lantern keep
 # Municipal refuse collection points
 setblock 36 65 80 minecraft:composter[level=0] keep
 setblock 33 65 102 minecraft:composter[level=0] keep
+# S02: Chatarreros sorting counter inside the existing salvage yard.
+setblock 82 65 108 minecraft:grindstone[face=floor,facing=south] keep
+setblock 83 65 109 minecraft:barrel[facing=west] keep
+setblock 84 65 108 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"S02"}','{"text":"CHATARREROS"}','{"text":"CLASIFICACION"}','{"text":""}']}} keep

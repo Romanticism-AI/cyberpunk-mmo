@@ -367,6 +367,35 @@
         68,
         81
       ]
+    },
+    {
+      "id": "S02",
+      "kind": "chatarreros",
+      "entry": [
+        80,
+        65,
+        104
+      ],
+      "operator": [
+        82,
+        65,
+        109
+      ],
+      "workstation": [
+        82,
+        65,
+        108
+      ],
+      "storage": [
+        83,
+        65,
+        109
+      ],
+      "sign": [
+        84,
+        65,
+        108
+      ]
     }
   ],
   "cleanupSites": [

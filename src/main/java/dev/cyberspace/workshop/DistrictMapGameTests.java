@@ -99,6 +99,14 @@ public final class DistrictMapGameTests {
         h.assertTrue(level.getBlockState(CleanupService.MARKET_BIN).is(Blocks.COMPOSTER)&&level.getBlockState(CleanupService.INCIDENT_BIN).is(Blocks.COMPOSTER),"Physical refuse sites");
         h.assertTrue(visited.contains(new BlockPos(37,65,80))&&visited.contains(new BlockPos(34,65,102)),"Reachable refuse sites");
         LogUtils.getLogger().info("CV_GT_PASS district_cleanup_sites");
+        var yardEntry=new BlockPos(80,65,104);var sortingPosition=new BlockPos(82,65,109);
+        h.assertTrue(visited.contains(yardEntry)&&visited.contains(sortingPosition),"Reachable Chatarreros sorting counter");
+        h.assertTrue(level.getBlockState(sortingPosition.north()).is(Blocks.GRINDSTONE),"Sorting bench");
+        h.assertTrue(level.getBlockEntity(sortingPosition.east()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Sorting storage");
+        h.assertTrue(level.getBlockEntity(new BlockPos(84,65,108)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Chatarreros sign");
+        checkRoute(h,yardEntry,sortingPosition,"Salvage yard to sorting counter");
+        h.assertTrue(level.getBlockState(WorkerCycle.Layout.district().mechanic().south()).is(Blocks.SMITHING_TABLE),"Mechanic player station");
+        LogUtils.getLogger().info("CV_GT_PASS district_sorting_counter");
         // Verify the same bounded itinerary + native segment planner used by live workers.
         var g=WorkerCycle.Layout.district();
         h.assertTrue(g.homes().keySet().equals(java.util.EnumSet.allOf(WorkerNpc.Role.class)),"Every civil role has a home");

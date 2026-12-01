@@ -21,6 +21,7 @@ public final class WorkshopClock {
         AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
         boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&area.contains(p.position()));
         if(!active){
+            MechanicService.pause(level);
             for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
             if(ledger.mapBound())DistrictFactions.pause(level);
             return;
@@ -29,7 +30,7 @@ public final class WorkshopClock {
         boolean online=owner!=null&&event.getServer().getPlayerList().getPlayer(owner)!=null;
         ledger.advance(true,online);
         if(ledger.mapBound())DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));
-        if(ledger.mapBound())CleanupService.tick(level,ledger);
+        if(ledger.mapBound()){CleanupService.tick(level,ledger);MechanicService.tick(level,ledger);}
         if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
     }
 }

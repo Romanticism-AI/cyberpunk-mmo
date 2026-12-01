@@ -19,7 +19,52 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
-    enum Profession { RECOVERY, LOGISTICS }
+    enum Profession { RECOVERY, LOGISTICS, MECHANIC }
+    enum MechanicResult { OK, CLOSED, NO_DEMAND, LOCKED, BUSY, NOT_OWNER, STALE, NO_MATERIALS }
+    private MechanicJob mechanicJob;
+    private long mechanicCompletedDay=-1;
+    MechanicJob mechanicJob(){return mechanicJob;}
+    private int mechanicReservedScrap(){return mechanicJob==null?0:mechanicJob.scrap();}
+    private int mechanicReservedElectronics(){return mechanicJob==null?0:mechanicJob.electronics();}
+    private int mechanicReservedKits(){return mechanicJob==null?0:mechanicJob.quantity();}
+    int mechanicOffer(UUID player){
+        if(!mapBound||!workHours()||mechanicJob!=null||mechanicCompletedDay==activeTicks/DAY)return 0;
+        int cap=profession(player,Profession.MECHANIC).level()>=3?2:1;
+        return Math.max(0,Math.min(cap,Math.min(3-workshopKits-carrierKits,Math.min(scrap/2,Math.min(electronics,(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/MechanicJob.PAY)))));
+    }
+    MechanicResult acceptMechanic(UUID player,int quantity){
+        if(!mapBound||!workHours())return MechanicResult.CLOSED;
+        if(mechanicJob!=null)return MechanicResult.BUSY;
+        if(quantity==2&&profession(player,Profession.MECHANIC).level()<3)return MechanicResult.LOCKED;
+        if(quantity<1||quantity>mechanicOffer(player))return MechanicResult.NO_DEMAND;
+        mechanicJob=new MechanicJob(UUID.randomUUID(),player,quantity,Math.addExact(activeTicks,DAY));
+        budget-=mechanicJob.pay();setDirty();return MechanicResult.OK;
+    }
+    MechanicResult completeMechanic(UUID id,UUID player){
+        var job=mechanicJob;
+        if(job==null||!job.id().equals(id))return MechanicResult.STALE;
+        if(!job.owner().equals(player))return MechanicResult.NOT_OWNER;
+        if(!mapBound||!workHours()||activeTicks>=job.deadline())return MechanicResult.CLOSED;
+        if(scrap<job.scrap()||electronics<job.electronics()||workshopKits+carrierKits+job.quantity()>6)return MechanicResult.NO_MATERIALS;
+        int balance=Math.addExact(credits(player),job.pay());
+        scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();
+        balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);setDirty();return MechanicResult.OK;
+    }
+    MechanicResult cancelMechanic(UUID player){
+        if(mechanicJob==null||!mechanicJob.owner().equals(player))return MechanicResult.NOT_OWNER;
+        budget=Math.addExact(budget,mechanicJob.pay());mechanicJob=null;setDirty();return MechanicResult.OK;
+    }
+    private void expireMechanic(){if(mechanicJob!=null&&activeTicks>=mechanicJob.deadline())cancelMechanic(mechanicJob.owner());}
+    private void saveMechanic(CompoundTag tag){
+        tag.putLong("MechanicCompletedDay",mechanicCompletedDay);
+        if(mechanicJob!=null){var row=new CompoundTag();row.putUUID("Id",mechanicJob.id());row.putUUID("Owner",mechanicJob.owner());row.putInt("Quantity",mechanicJob.quantity());row.putLong("Deadline",mechanicJob.deadline());tag.put("MechanicJob",row);}
+    }
+    private void loadMechanic(CompoundTag tag){
+        mechanicCompletedDay=tag.contains("MechanicCompletedDay")?tag.getLong("MechanicCompletedDay"):-1;
+        if(tag.contains("MechanicJob")){var row=tag.getCompound("MechanicJob");mechanicJob=new MechanicJob(row.getUUID("Id"),row.getUUID("Owner"),row.getInt("Quantity"),row.getLong("Deadline"));expireMechanic();}
+        if(mechanicJob!=null&&(scrap<mechanicReservedScrap()||electronics<mechanicReservedElectronics()||workshopKits+carrierKits+mechanicReservedKits()>6))throw new IllegalStateException("Invalid mechanic reservation");
+    }
     enum CleanupResult { OK, CLOSED, NO_JOB, LOCKED, BUSY, NO_FUNDS, NOT_OWNER, INCOMPLETE, FULL }
     private final java.util.EnumMap<CleanupJob.Kind,CleanupJob> cleanupJobs=new java.util.EnumMap<>(CleanupJob.Kind.class);
     private long lastMarketWasteDay=-1,lastCleanupIncident=-1;
@@ -91,7 +136,7 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound)return UniformResult.NOT_BOUND;
         if(profession(id,skill).level()<2)return UniformResult.LOCKED;
         if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
-        Item item=skill==Profession.RECOVERY?dev.cyberspace.gear.DistrictGear.RECLAIMER.get():dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();
+        Item item=switch(skill){case RECOVERY->dev.cyberspace.gear.DistrictGear.RECLAIMER.get();case LOGISTICS->dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();case MECHANIC->dev.cyberspace.gear.DistrictGear.MECHANIC.get();};
         var plan=InventoryOps.planAdd(inv,slots,item,1);
         if(plan==null)return UniformResult.FULL;
         InventoryOps.apply(inv,plan);uniformClaims.merge(id,1<<skill.ordinal(),(a,b)->a|b);setDirty();return UniformResult.OK;
@@ -102,7 +147,8 @@ final class WorkshopLedger extends SavedData {
     }
     int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
-    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return skill==Profession.RECOVERY?recoveryProgress:logisticsProgress;}
+    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>();
+    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;};}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
     void awardProfession(UUID id,Profession skill,int amount){
         if(!mapBound)return;
@@ -139,7 +185,7 @@ final class WorkshopLedger extends SavedData {
     private final Map<String,Integer> clinicStock=new HashMap<>();
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
-    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2");
+    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap");
     enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
     dev.cyberspace.cyberware.Cyberware.Profile implantProfile(UUID id,dev.cyberspace.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;
@@ -157,7 +203,7 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
         if(!CLINIC_PARTS.contains(id))return Clinic.UNKNOWN;
         if(clinicStock(id)>=2)return Clinic.FULL;
-        if(scrap<2||electronics<1)return Clinic.NO_MATERIALS;
+        if(scrap-mechanicReservedScrap()<2||electronics-mechanicReservedElectronics()<1)return Clinic.NO_MATERIALS;
         scrap-=2;electronics--;clinicStock.put(id,clinicStock(id)+1);setDirty();return Clinic.OK;
     }
     Clinic operate(UUID id,String partId,dev.cyberspace.cyberware.Cyberware.Slot remove,long revision,long now){
@@ -226,7 +272,7 @@ final class WorkshopLedger extends SavedData {
     int carrierElectronics(){return carrierElectronics;} int carrierKits(){return carrierKits;}
     int producedPhase(){return producedPhase;}
     boolean canCollect(){return workHours()&&collectedPhase<2&&collectorCargo==0&&depotElectronics<4;}
-    boolean canProduce(){return workHours()&&producedPhase<2&&workshopKits<6&&scrap>=2&&electronics>=1;}
+    boolean canProduce(){return workHours()&&producedPhase<2&&workshopKits+carrierKits+mechanicReservedKits()<6&&scrap-mechanicReservedScrap()>=2&&electronics-mechanicReservedElectronics()>=1;}
     // Called only after the physical recovery node has granted one electronics unit.
     void recordCollection(){if(!canCollect())throw new IllegalStateException("Invalid collector transfer");collectorCargo++;collectedPhase++;setDirty();}
     boolean depositCollection(){if(collectorCargo==0||depotElectronics+collectorCargo>4)return false;depotElectronics+=collectorCargo;collectorCargo=0;setDirty();return true;}
@@ -264,7 +310,7 @@ final class WorkshopLedger extends SavedData {
         int n=carrierKits;carrierKits=0;merchantKits+=n;merchantBudget-=32*n;workshopFunds+=32*n;deliveredPhase+=n;setDirty();return true;
     }
     // Return an undeliverable kit lot to its source; no new goods or credits.
-    boolean returnKits(){if(carrierKits==0||workshopKits+carrierKits>6)return false;workshopKits+=carrierKits;carrierKits=0;setDirty();return true;}
+    boolean returnKits(){if(carrierKits==0||workshopKits+carrierKits+mechanicReservedKits()>6)return false;workshopKits+=carrierKits;carrierKits=0;setDirty();return true;}
     // Experimental delivery reservations: stock is held at origin, not copied into inventory.
     private final Map<UUID,DeliveryLot> deliveryReservations=new HashMap<>();
     static final int DELIVERY_DEADLINE=DAY;
@@ -353,6 +399,7 @@ final class WorkshopLedger extends SavedData {
         activeTicks++;
         expireDeliveries();
         expireCleanup();
+        expireMechanic();
         if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))offerUntil=0;
         if(owner!=null&&ownerOnline&&++contractTicks>=CONTRACT_LIMIT){owner=null;contractTicks=0;}
         long phaseTick=activeTicks%DAY;
@@ -482,7 +529,8 @@ final class WorkshopLedger extends SavedData {
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
-        saveCleanup(tag);
+        saveCleanup(tag);saveMechanic(tag);
+        tag.put("MechanicProgress",saveProgress(mechanicProgress));
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
@@ -561,8 +609,9 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
-        var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&3);
-        ledger.loadCleanup(tag);
+        var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
+        ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
+        ledger.loadCleanup(tag);ledger.loadMechanic(tag);
         return ledger;
     }
 }

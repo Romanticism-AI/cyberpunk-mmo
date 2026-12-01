@@ -82,7 +82,8 @@ public final class WorkerNpc extends PathfinderMob {
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
             p.sendSystemMessage(Component.literal(serviceAdvice(role,WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level()))));
-            if(role==Role.TARO)DeliveryService.status(p);
+            if(role==Role.TARO){DeliveryService.status(p);MechanicService.status(p);}
+            if(role==Role.ADA)MechanicService.status(p);
         }
         return InteractionResult.CONSUME;
     }
