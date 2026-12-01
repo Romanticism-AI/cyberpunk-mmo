@@ -14,3 +14,5 @@ TaCZ 02: previous canon CI 46685375138 success. Official branch 1.21.1 source 0c
 TaCZ 03: CI previo ambos aprobados 46690596822 (60 GT), 46690596880. Perfil aislado amplía catálogo a 8 armas a distancia como objetos TaCZ con autoridad nativa, fabricación, conversión, NPC, H/R, contador espejo. No habilita daño externo ni animaciones confirmadas. Nuevo CI pendiente. Ver TACZ_INTEGRATION.md. Agentes intactos.
 
 TaCZ 04: feedback visual confirmado servidor→cliente, clips y rig originales en los 8 modelos a distancia, smoke de recursos cliente opcional workflow_dispatch. El cliente visual aún no probado. No activar en producción. Docs TACZ_INTEGRATION.md.
+
+TaCZ 03 CI aislado confirmado 46694764724, 61/61 GT, 8 armas gestionadas. TaCZ 04 posterior exige nuevo CI y cliente en PR con captura real. Revisar logs y artefacto antes de considerar gráfico validado.

@@ -111,7 +111,7 @@ public final class TaczCompatibility {
     }
     public static boolean matchesManaged(ItemStack stack,String weaponId){var w=managedWeapon(stack);return w!=null&&(weaponId==null||w.id.equals(weaponId));}
     public static boolean isPresentationItem(ItemStack stack){return externalDistrictItem(stack);}
-    static ItemStack createManaged(Weapon w){
+    public static ItemStack createManaged(Weapon w){
         if(!enabled()||w.melee()||!hasIndex(managedId(w)))return ItemStack.EMPTY;
         Object b=invoke(builder.create(),null);invoke(builder.id(),b,managedId(w));invoke(builder.mode(),b,builder.semi());invoke(builder.ammo(),b,0);
         var stack=(ItemStack)invoke(builder.build(),b);if(stack.isEmpty())return stack;

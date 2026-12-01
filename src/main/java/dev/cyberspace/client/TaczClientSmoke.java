@@ -8,6 +8,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraft.client.Screenshot;
+import dev.cyberspace.workshop.TaczCompatibility;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -16,7 +19,8 @@ import java.util.Optional;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class TaczClientSmoke {
     private static int ticks,readyTicks;
-    private static boolean done;
+    private static boolean done,validated,equipping,capturing;
+    private static int heldTicks;
     private TaczClientSmoke(){}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(done||!Boolean.getBoolean("cyberspace.tacz.clientSmoke"))return;
@@ -24,6 +28,7 @@ public final class TaczClientSmoke {
         if(++ticks>2400){finish(mc,false,"Client resource probe timed out");return;}
         if(mc.getSingleplayerServer()==null||mc.player==null||mc.level==null||mc.screen!=null)return;
         if(++readyTicks<100)return;
+        if(validated){if(TaczCompatibility.matchesManaged(mc.player.getMainHandItem(),"sidearm"))heldTicks++;return;}
         try{
             var api=Class.forName("com.tacz.guns.api.TimelessAPI");
             var getIndex=api.getMethod("getClientGunIndex",ResourceLocation.class);
@@ -49,14 +54,40 @@ public final class TaczClientSmoke {
                 count++;
             }
             if(count!=8)throw new IllegalStateException("Incomplete client catalogue "+count);
-            finish(mc,true,"CV_CLIENT_PASS tacz_models_and_animations count="+count);
+            validated=true;
+            // Equip one real item on the integrated server, then wait for the rendered client.
+            var server=mc.getSingleplayerServer();var id=mc.player.getUUID();equipping=true;
+            server.execute(()->{
+                var p=server.getPlayerList().getPlayer(id);if(p==null)return;
+                var item=TaczCompatibility.createManaged(Weapon.SIDEARM);
+                if(!item.isEmpty())p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);
+            });
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){
             finish(mc,false,"Client resource probe failed: "+ex);
         }
     }
+    @SubscribeEvent public static void render(RenderGuiEvent.Post event){
+        if(done||!validated||!equipping||capturing||heldTicks<40)return;
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.screen!=null||!TaczCompatibility.matchesManaged(mc.player.getMainHandItem(),"sidearm"))return;
+        try{
+            var api=Class.forName("com.tacz.guns.api.TimelessAPI");
+            var display=(Optional<?>)api.getMethod("getGunDisplay",net.minecraft.world.item.ItemStack.class).invoke(null,mc.player.getMainHandItem());
+            if(display.isEmpty())return;
+            var machine=display.get().getClass().getMethod("getAnimationStateMachine").invoke(display.get());
+            if(machine==null||!(Boolean)machine.getClass().getMethod("isInitialized").invoke(machine))return;
+            capturing=true;
+            Screenshot.grab(mc.gameDirectory,"nd-tacz-vector.png",mc.getMainRenderTarget(),message->mc.execute(()->{
+                try{
+                    var path=mc.gameDirectory.toPath().resolve("screenshots/nd-tacz-vector.png");
+                    boolean ok=Files.isRegularFile(path)&&Files.size(path)>1024;
+                    finish(mc,ok,ok?"CV_CLIENT_PASS tacz_models_and_animations count=8; held model screenshot saved":"Client screenshot was not written");
+                }catch(java.io.IOException ex){finish(mc,false,"Screenshot verification failed: "+ex);}
+            }));
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){finish(mc,false,"Held model probe failed: "+ex);}
+    }
     private static void finish(Minecraft mc,boolean success,String message){
         done=true;
-        try{Files.writeString(Path.of("nd-tacz-client-result.txt"),(success?"PASS ":"FAIL ")+message+"\n");}
+        try{Files.writeString(mc.gameDirectory.toPath().resolve("nd-tacz-client-result.txt"),(success?"PASS ":"FAIL ")+message+"\n");}
         catch(java.io.IOException ex){com.mojang.logging.LogUtils.getLogger().error("Could not write client evidence",ex);}
         com.mojang.logging.LogUtils.getLogger().info(message);
         mc.stop();

@@ -34,7 +34,8 @@ neoForge {
             systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
             if (taczClientSmoke) {
                 systemProperty 'cyberspace.tacz.clientSmoke', 'true'
-                programArguments.addAll('--quickPlaySingleplayer', 'nd-tacz-smoke', '--width', '1000', '--height', '700')
+                programArgument '--quickPlaySingleplayer'; programArgument 'nd-tacz-smoke'
+                programArgument '--width'; programArgument '1000'; programArgument '--height'; programArgument '700'
             }
         }
         server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
