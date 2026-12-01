@@ -31,7 +31,7 @@ public final class DistrictCombat {
     static boolean eligible(ServerPlayer p){return DistrictTalentRuntime.eligible(p)&&DistrictFactions.enabled(p.serverLevel());}
     static boolean inStreet(ServerPlayer p){return eligible(p)&&DistrictFactions.publicSpace(p.position());}
     private static boolean authorized(ServerPlayer p,WorkshopLedger l){return inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
-    private static Weapon held(ServerPlayer p){return p.getMainHandItem().getItem() instanceof CombatWeaponItem item?item.weapon:null;}
+    static Weapon held(ServerPlayer p){return p.getMainHandItem().getItem() instanceof CombatWeaponItem item?item.weapon:null;}
     static void fire(ServerPlayer p){
         var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
@@ -109,8 +109,9 @@ public final class DistrictCombat {
     }
     public static void attack(AttackEntityEvent e){
         if(!(e.getEntity() instanceof ServerPlayer p))return;
-        if(held(p)!=null){e.setCanceled(true);if(held(p).melee())fire(p);}
+        if(held(p)!=null){e.setCanceled(true);fire(p);}
     }
+    public static boolean interactWeapon(ServerPlayer p){if(held(p)==null)return false;if(p.isShiftKeyDown())reload(p);else fire(p);return true;}
     public static void tick(ServerTickEvent.Post e){
         for(var p:e.getServer().getPlayerList().getPlayers()){
             var action=pending.get(p);if(action==null)continue;
@@ -155,6 +156,7 @@ public final class DistrictCombat {
         var w=Weapon.parse(key);boolean success;
         if(w!=null){
             if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<w.mechanicRank)return say(p,"Fabricación: nivel mecánico "+w.mechanicRank+" requerido.",false);
+            if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación favorable y una intervención con esta familia.",false);
             success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.item(w),1,w.scrap,w.electronics);
         }else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
         else if(key.equals("cell"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.CELL.get(),4,1,2);
@@ -169,7 +171,7 @@ public final class DistrictCombat {
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
-                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank,true);
+                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())

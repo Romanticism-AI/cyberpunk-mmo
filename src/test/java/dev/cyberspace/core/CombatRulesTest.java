@@ -3,7 +3,7 @@ import static dev.cyberspace.core.CombatRules.*;
 public final class CombatRulesTest{
     private static void check(boolean v,String m){if(!v)throw new AssertionError(m);}
     public static void main(String[] args){
-        check(Weapon.values().length==7,"Seven differentiated families");
+        check(Weapon.values().length==9,"Seven differentiated families");
         for(var w:Weapon.values()){check(w.stamina>0&&w.range>0&&w.interval>=14,"Bounded balance");check(w.melee()==(w.capacity==0),"Resource type");}
         check(ammoCost(Weapon.REPEATER,false)==3&&ammoCost(Weapon.TECH,false)==2&&ammoCost(Weapon.TECH,true)==1,"Different resource costs");
         check(loaded(4,10,5)==1&&loaded(5,10,5)==0&&loaded(0,2,5)==2,"Reload capacity");

@@ -218,7 +218,7 @@ public final class DistrictFactions {
         var a=actors.get(person);if(a==null||a.npc!=target||!target.getUUID().equals(state.identities.get(person))||target.getHealth()<=target.getMaxHealth()*.30f)return null;
         if(active()&&(person==east||person==west||supportOrders.containsKey(person)))return null;
         var l=WorkshopLedger.get(level);var c=l.combat.contract(p.getUUID(),l.activeTicks());
-        if(c==null||!dev.cyberspace.core.CombatRules.rival(c.sponsor(),person.faction))return null;
+        if(c==null||!dev.cyberspace.core.CombatRules.rival(c.sponsor(),person.faction)||!l.combat.canClaim(p.getUUID(),person.id,l.activeTicks()))return null;
         var threat=threats.get(person);if(threat!=null&&threat.until()>now&&!threat.player().equals(p.getUUID()))return null;
         // One current opponent per contractor: no multi-pull or stealing another encounter.
         if(threats.entrySet().stream().anyMatch(e->e.getKey()!=person&&e.getValue().player().equals(p.getUUID())&&e.getValue().until()>now))return null;
@@ -230,10 +230,11 @@ public final class DistrictFactions {
         if(a==null||!n.hasLineOfSight(p))return false;
         boolean hit=n.contractHit(p,Math.min(damage,Math.max(0,n.getHealth()-1)));
         if(!hit)return false;
+        if(!l.combat.claim(id,a.person.id,l.activeTicks()))throw new IllegalStateException("Combat claim changed on server thread");l.setDirty();
         if(n.getHealth()<=n.getMaxHealth()*.30f){
             // Withdrawal, not death or item drops. Existing roster healing/restock owns recovery.
             r.threats.remove(a.person);r.state.retreating.add(a.person);a.homeSince=-1;r.state.setDirty();r.stop(a);
-            if(l.combat.win(id,a.person.faction,family,l.activeTicks())){
+            if(l.combat.win(id,a.person.faction,a.person.id,family,l.activeTicks())){
                 l.setDirty();p.sendSystemMessage(Component.literal("Intervención resuelta: rival en retirada · +30 XP · reputación registrada"));
             }
         }else{
@@ -310,7 +311,7 @@ public final class DistrictFactions {
             }
             if(!rest&&!active()&&now-state.lastEnd>=Rules.GLOBAL_COOLDOWN){
                 outer:for(Person p:Person.values())for(Person q:Person.values()){
-                    if(!p.east()||q.east()||!eligible(p)||!eligible(q)||!available(p)||!available(q)||threats.containsKey(p)||threats.containsKey(q))continue;
+                    if(!p.east()||q.east()||!eligible(p)||!eligible(q)||!available(p)||!available(q)||threats.containsKey(p)||threats.containsKey(q)||WorkshopLedger.get(level).combat.claimant(p.id,now)!=null||WorkshopLedger.get(level).combat.claimant(q.id,now)!=null)continue;
                     Actor a=actors.get(p),b=actors.get(q);
                     if(publicSpace(a.npc.position())&&publicSpace(b.npc.position())&&visible(a,b)&&incident.start(now,true)){
                         east=p;west=q;origin=a.npc.position().add(b.npc.position()).scale(.5);
@@ -337,7 +338,7 @@ public final class DistrictFactions {
         if(!active()||(caller!=east&&caller!=west)||!available(caller)||supportRequested.contains(caller.faction)||now-state.lastSupport.getOrDefault(caller.faction,-(long)Rules.ALERT_COOLDOWN)<Rules.ALERT_COOLDOWN)return null;
         Actor source=actors.get(caller),best=null;double distance=24*24;
         for(Actor a:actors.values()){
-            if(a.person==east||a.person==west||threats.containsKey(a.person)||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0)continue;
+            if(a.person==east||a.person==west||threats.containsKey(a.person)||WorkshopLedger.get(level).combat.claimant(a.person.id,now)!=null||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0)continue;
             double d=a.npc.distanceToSqr(source.npc);BlockPos post=a.person.patrolOuter();
             if(d>distance||!DistrictMap.walkable(level,post)||DistrictRoutes.streetRoute(level,BlockPos.containing(a.npc.getX(),65,a.npc.getZ()),post).isEmpty())continue;
             best=a;distance=d;

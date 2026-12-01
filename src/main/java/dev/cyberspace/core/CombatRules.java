@@ -12,13 +12,16 @@ public final class CombatRules {
         REPEATER("repeater","Ráfaga R-8",Family.REPEATER,Energy.KINETIC,5f,14,20,9,32,16,0,8,3,2),
         SCATTER("scatter","Martillo M-6",Family.SCATTER,Energy.KINETIC,7f,6,28,4,40,25,0,9,2,2),
         TECH("tech_lance","Arco T-4",Family.TECH,Energy.CELL,8f,16,26,4,40,20,24,8,4,2),
-        SMART("smart_link","Nexo N-2",Family.SMART,Energy.CELL,4.5f,12,22,6,32,12,0,7,4,2);
+        SMART("smart_link","Nexo N-2",Family.SMART,Energy.CELL,4.5f,12,22,6,32,12,0,7,4,2),
+        RIVET("rivet","Remache H-3",Family.BLUNT,Energy.NONE,5.5f,3,26,0,0,22,0,8,2,2),
+        SUTURE("suture","Sutura S-9",Family.TECH,Energy.CELL,9f,14,32,3,44,24,30,9,5,3);
         public final String id,label;public final Family family;public final Energy energy;
         public final float damage;public final int range,interval,capacity,reload,stamina,charge,scrap,electronics,mechanicRank;
         Weapon(String id,String label,Family family,Energy energy,float damage,int range,int interval,int capacity,int reload,int stamina,int charge,int scrap,int electronics,int mechanicRank){
             this.id=id;this.label=label;this.family=family;this.energy=energy;this.damage=damage;this.range=range;this.interval=interval;this.capacity=capacity;this.reload=reload;this.stamina=stamina;this.charge=charge;this.scrap=scrap;this.electronics=electronics;this.mechanicRank=mechanicRank;
         }
         public boolean melee(){return energy==Energy.NONE;}
+        public Rules.Role sponsor(){return this==RIVET?Rules.Role.A:this==SUTURE?Rules.Role.B:null;}
         public static Weapon parse(String id){for(var w:values())if(w.id.equals(id))return w;return null;}
     }
     public static final int STAMINA_MAX=100,CONTRACT_TICKS=12000,REST_TICKS=2400;

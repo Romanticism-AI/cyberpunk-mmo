@@ -27,7 +27,7 @@ public final class StreetNpc extends PathfinderMob {
     @Override protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
         if(districtIdentity.isEmpty()||hand!=net.minecraft.world.InteractionHand.MAIN_HAND)return super.mobInteract(player,hand);
         if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
-        if(player instanceof net.minecraft.server.level.ServerPlayer p)dev.cyberspace.workshop.DistrictFactions.interact(this,p);
+        if(player instanceof net.minecraft.server.level.ServerPlayer p&&!dev.cyberspace.workshop.DistrictCombat.interactWeapon(p))dev.cyberspace.workshop.DistrictFactions.interact(this,p);
         return net.minecraft.world.InteractionResult.CONSUME;
     }
     @Override public boolean hurt(DamageSource source,float amount){return authorizedDamage && super.hurt(source,amount);}
