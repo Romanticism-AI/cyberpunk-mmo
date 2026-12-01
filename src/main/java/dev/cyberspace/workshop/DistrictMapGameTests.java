@@ -60,6 +60,7 @@ public final class DistrictMapGameTests {
             }
         }
         for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
+        h.assertTrue(BioFoodService.present(level)&&visited.contains(BioFoodService.APPROACH),"B01 culture tanks are constructed and reachable");
         h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
         // Actual vanilla furnishings, storage block entities and unobstructed entrances.
@@ -259,7 +260,7 @@ public final class DistrictMapGameTests {
      * No player required for this isolated controller test; no teleports after spawn.
      */
     private static void physicalDay(GameTestHelper h,WorkerCycle.Layout g,Runnable[] phase){
-        var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();
+        var level=h.getLevel();var ledger=new WorkshopLedger();ledger.bindMap();ledger.enableBioFood();
         for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,true);
         for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());
         var workers=new java.util.ArrayList<WorkerNpc>();
@@ -317,6 +318,8 @@ public final class DistrictMapGameTests {
                     h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
                     h.assertTrue(ledger.rations()>=12&&ledger.rations()<=20&&ledger.ingredients()<=WorkshopLedger.INGREDIENT_CAP,"Finite kitchen production and raw imports");
                     h.assertTrue(ledger.mealServed()>0,"Ivo fulfilled actual finite aggregate demand");
+                    h.assertTrue(ledger.localCulturesHarvested()>0,"Ivo grew and harvested biological stock at physical B01");
+                    LogUtils.getLogger().info("CV_GT_PASS district_bioculture_physical");
                     h.assertTrue(ledger.residentMealsServed()==2,"Both residents physically reached Ivo and bought a meal");
                     LogUtils.getLogger().info("CV_GT_PASS district_resident_meals physical=2");
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");

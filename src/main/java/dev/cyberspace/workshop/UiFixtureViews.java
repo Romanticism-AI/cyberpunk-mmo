@@ -30,7 +30,7 @@ public final class UiFixtureViews {
             l.salvageTrade(id,inv,12,false,3);l.salvageTrade(id,inv,12,false,3);l.processSalvage();l.processSalvage();
             return new FixerNet.View(true,l.credits(id),SalvageService.rows(l,id,inv,12),role);
         }
-        if(role.equals("IVO"))for(int i=0;i<4;i++)l.serveNeighborhood();
+        if(role.equals("IVO")){l.enableBioFood();for(int i=0;i<4;i++)l.serveNeighborhood();inv.setItem(3,new ItemStack(WorkshopContent.BIOPROTEIN.get(),4));}
         var worker=WorkerNpc.Role.valueOf(role);
         if(worker==WorkerNpc.Role.MARA){
             l.publishOffer();

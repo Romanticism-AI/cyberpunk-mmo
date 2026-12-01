@@ -30,6 +30,7 @@ final class LinkPublicDirectory {
             var station=l.clinicStation();
             return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
         }
+        if(id.equals(PREFIX+"BIOFOOD")&&l.bioFood())return new LinkMissionGuide.Objective(id,"B01 · Cultivo de proteína","Cuba pública junto a Ivo; cosecha y entrega",BioFoodService.APPROACH,-1,"");
         if(id.equals(PREFIX+"CHEMICAL"))return new LinkMissionGuide.Objective(id,"Quimiobarones · Q01","Consumibles de esfuerzo · consulta a Sable",ChemicalService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"SALVAGE"))return new LinkMissionGuide.Objective(id,"Chatarreros · S02","Intercambio de material clasificado · consulta a Bronce",SalvageService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"RECOVERY")){
@@ -106,6 +107,8 @@ final class LinkPublicDirectory {
             String status=!level.hasChunkAt(ChemicalService.OPERATOR)?"Sin información en vivo":!ChemicalService.physical(level)?"Puesto no habilitado":!DistrictFactions.enabled(level)?"Organizaciones inactivas":!l.chemicalHours()?"Atención por la mañana":DistrictFactions.chemicalOperator(level)==null?"Sable aún no está en el puesto":!l.chemicalEligible(owner)?"Acceso comercial denegado":"Atención disponible al consultar";
             result.add(extra(chemical,status,"Consumible ficticio de esfuerzo. Existencias: "+l.chemicalStock()+"/6; insumos: "+l.chemicalRaw()+"/12. No concede afiliación ni permisos de combate.",x,y,z,tracking));
         }
+        var bio=resolve(l,PREFIX+"BIOFOOD");
+        if(bio!=null){long left=l.cultureRemaining(1);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":!BioFoodService.tank(level,1)?"Cuba ausente":!l.workHours()?"Fuera de turno":left<0?"Disponible para iniciar":left==0?"Lista para cosecha":"Cultivo: "+((left+19)/20)+" s activos";result.add(extra(bio,status,"Inicia el cultivo público con sustrato de Ivo si hay excedente; después recoge cuatro bioproteínas y véndelas al comedor. Sin entrega remota.",x,y,z,tracking));}
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);

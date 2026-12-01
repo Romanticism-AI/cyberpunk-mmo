@@ -430,6 +430,32 @@
         65,
         117
       ]
+    },
+    {
+      "id": "B01",
+      "kind": "bioculture",
+      "operator": [
+        54,
+        65,
+        76
+      ],
+      "vessels": [
+        [
+          55,
+          65,
+          75
+        ],
+        [
+          58,
+          65,
+          75
+        ]
+      ],
+      "publicApproach": [
+        58,
+        65,
+        76
+      ]
     }
   ],
   "cleanupSites": [

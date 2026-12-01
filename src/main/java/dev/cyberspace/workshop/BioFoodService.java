@@ -32,7 +32,7 @@ public final class BioFoodService {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
         if(n==0){p.sendSystemMessage(Component.literal("Cuba de servicio de Ivo. Usa la cuba pública B01."));return;}
         long left=l.cultureRemaining(n);String msg;
-        if(left<0)msg=l.feedCulture(n)?"Cultivo iniciado con 2 unidades de sustrato del comedor. Regresa en 60 s activos.":"Cultivo cerrado o sin sustrato.";
+        if(left<0)msg=l.feedCulture(n)?"Cultivo iniciado con 2 unidades de sustrato del comedor. Regresa en 60 s activos.":"Cultivo cerrado o sin excedente de sustrato (reserva de Ivo).";
         else if(left>0)msg="Cultivo en crecimiento · "+((left+19)/20)+" s activos.";
         else msg=l.harvestCulture(n,p.getInventory(),36)?"Cosecha: 4 bioproteínas. Entrégalas a Ivo.":"Sin espacio o fuera de horario.";
         p.sendSystemMessage(Component.literal(msg));

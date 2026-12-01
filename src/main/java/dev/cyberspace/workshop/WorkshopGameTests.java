@@ -175,6 +175,33 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_kitchen_contracts");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtBioculture(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.enableBioFood();
+        var a=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();
+        h.assertTrue(!l.feedCulture(0),"Closed culture cannot start");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.feedCulture(0)&&l.feedCulture(1)&&!l.feedCulture(1)&&l.ingredients()==8,"Two physical lots consume substrate once");
+        h.assertTrue(!l.harvestCulture(0,null,0)&&!l.harvestCulture(1,inv,2),"No immature harvest");
+        for(int i=0;i<600;i++)l.advance(true,false);
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.bioFood()&&l.cultureRemaining(0)==600&&l.cultureRemaining(1)==600,"Growth and source mode persist");
+        for(int i=0;i<600;i++)l.advance(false,false);
+        h.assertTrue(l.cultureRemaining(1)==600,"Offline time does not grow culture");
+        for(int i=0;i<600;i++)l.advance(true,false);
+        inv.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));inv.setItem(1,new ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(!l.harvestCulture(1,inv,2)&&l.cultureRemaining(1)==0,"Full inventory preserves mature crop");
+        inv.clearContent();
+        h.assertTrue(l.harvestCulture(0,null,0)&&l.localCulturesHarvested()==1&&l.protein()==8,"Staff harvest goes to kitchen");
+        h.assertTrue(l.harvestCulture(1,inv,2)&&!l.harvestCulture(1,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4,"Exclusive public yield");
+        int funds=l.foodBudget();
+        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.SOLD&&l.credits(a)==8&&l.foodBudget()==funds-8&&l.protein()==12&&inv.isEmpty(),"Physical supply and exact settlement");
+        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.NO_STOCK,"No duplicate delivery");
+        for(int i=0;i<6;i++)l.serveNeighborhood();
+        int before=l.protein(),substrate=l.ingredients();
+        h.assertTrue(l.prepareFood()&&l.protein()==before-2&&l.ingredients()==substrate&&l.rations()==16,"Recipe consumes biological stock, not unprocessed substrate");
+        LogUtils.getLogger().info("CV_GT_PASS district_bioculture");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtFoodProduction(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();
         var reg=h.getLevel().registryAccess();
