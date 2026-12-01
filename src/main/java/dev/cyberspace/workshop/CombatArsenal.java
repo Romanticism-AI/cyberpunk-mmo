@@ -32,7 +32,7 @@ public final class CombatArsenal {
     static ItemStack convert(ItemStack original,boolean external){
         var w=weapon(original);if(w==null||w.melee()||original.getCount()!=1||external==(TaczCompatibility.managedWeapon(original)!=null))return ItemStack.EMPTY;
         var result=external?TaczCompatibility.createManaged(w):new ItemStack(item(w));if(result.isEmpty())return result;
-        magazine(result,w,magazine(original,w));return result;
+        magazine(result,w,magazine(original,w));WeaponFirmware.write(result,WeaponFirmware.installed(original,w));return result;
     }
     static ItemStack equippedStack(Weapon w,int count){var stack=preferred(w);magazine(stack,w,count);return stack;}
     static Item item(Weapon w){return GEAR.get(w).get();}

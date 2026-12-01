@@ -58,6 +58,15 @@ public final class DistrictCombatGameTests{
         var model=CombatRules.npcWeapon("B04");npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.npcStack(model,model.capacity));
         h.assertTrue(npc.getMainHandItem().is(CombatArsenal.item(Weapon.TECH))&&CombatArsenal.magazine(npc.getMainHandItem(),model)==model.capacity,"NPC carries same physical catalogue item");
         npc.discard();
+        var modBag=new SimpleContainer(4);var modGun=new ItemStack(CombatArsenal.item(Weapon.SIDEARM));
+        modBag.setItem(0,modGun);modBag.setItem(1,new ItemStack(scrap,3));modBag.setItem(2,new ItemStack(el,3));
+        var recovery=WeaponFirmware.Module.RECOVERY;
+        h.assertTrue(!WeaponFirmware.install(modBag,4,modGun,recovery,1)&&!WeaponFirmware.install(modBag,4,modGun,WeaponFirmware.Module.CAPACITOR,3),"Rank and technology gate");
+        h.assertTrue(WeaponFirmware.install(modBag,4,modGun,recovery,2)&&!WeaponFirmware.install(modBag,4,modGun,recovery,3),"One permanent slot");
+        h.assertTrue(InventoryOps.count(modBag,4,scrap)==0&&InventoryOps.count(modBag,4,el)==0&&WeaponFirmware.installed(modGun.copy(),Weapon.SIDEARM)==recovery,"Material cost and persisted state");
+        h.assertTrue(WeaponFirmware.stamina(recovery,10)==7&&WeaponFirmware.interval(recovery,16)==20,"Power tradeoff");
+        h.assertTrue(WeaponFirmware.charge(WeaponFirmware.Module.CAPACITOR,24)==20&&WeaponFirmware.stamina(WeaponFirmware.Module.CAPACITOR,20)==23,"Tech tradeoff");
+        h.assertTrue(WeaponFirmware.ram(WeaponFirmware.Module.COPROCESSOR)==2&&WeaponFirmware.interval(WeaponFirmware.Module.COPROCESSOR,22)==18,"Smart tradeoff");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

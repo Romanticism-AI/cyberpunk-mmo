@@ -137,10 +137,10 @@ public final class TaczOperatorGameTests {
             h.assertTrue(TaczCompatibility.hasIndex(existing),"Bundled TaCZ test asset present");
             var external=TaczCompatibility.createManaged(w,existing);
             h.assertTrue(TaczCompatibility.managedWeapon(external)==w&&TaczCompatibility.gunId(external).orElseThrow().equals(existing),"Existing asset mapped to separate district identity");
-            CombatArsenal.magazine(external,w,3);npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,external.copy());
+            CombatArsenal.magazine(external,w,3);WeaponFirmware.write(external,WeaponFirmware.Module.RECOVERY);npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,external.copy());
             h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().magazine()==3,"Original bundled asset equipment");
             var nativeForm=CombatArsenal.convert(external,false);
-            h.assertTrue(nativeForm.is(CombatArsenal.item(w))&&CombatArsenal.magazine(nativeForm,w)==3,"Unchanged native RPG identity");
+            h.assertTrue(nativeForm.is(CombatArsenal.item(w))&&CombatArsenal.magazine(nativeForm,w)==3&&WeaponFirmware.installed(nativeForm,w)==WeaponFirmware.Module.RECOVERY,"Unchanged native RPG identity and module");
             var raw=Class.forName("com.tacz.guns.api.item.builder.GunItemBuilder");
             var rb=raw.getMethod("create").invoke(null);raw.getMethod("setId",net.minecraft.resources.ResourceLocation.class).invoke(rb,existing);
             var unmanaged=(net.minecraft.world.item.ItemStack)raw.getMethod("build").invoke(rb);

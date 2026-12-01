@@ -25,6 +25,7 @@ final class CombatWeaponItem extends Item {
     @Override public void appendHoverText(ItemStack s,Item.TooltipContext context,List<Component> lines,TooltipFlag flag){
         lines.add(Component.literal(weapon.technology()+" / "+weapon.family.name()+" · "+weapon.damage+" daño base · "+weapon.range+" alcance"));
         if(!weapon.melee())lines.add(Component.literal("Cargador "+CombatArsenal.magazine(s,weapon)+"/"+weapon.capacity+" · Mayús + clic derecho: recarga"));
+        var module=WeaponFirmware.installed(s,weapon);if(module!=null)lines.add(Component.literal("Módulo: "+module.label));
         lines.add(Component.literal("Clic derecho: usar · sólo contrato de combate en calle pública"));
         if(weapon.charge>0)lines.add(Component.literal("Primer clic carga el pulso; segundo clic al estar preparado"));
     }

@@ -16,3 +16,5 @@ TaCZ 03: CI previo ambos aprobados 46690596822 (60 GT), 46690596880. Perfil aisl
 TaCZ 04: feedback visual confirmado servidor→cliente, clips y rig originales en los 8 modelos a distancia, smoke de recursos cliente opcional workflow_dispatch. El cliente visual aún no probado. No activar en producción. Docs TACZ_INTEGRATION.md.
 
 TaCZ 03 CI aislado confirmado 46694764724, 61/61 GT, 8 armas gestionadas. TaCZ 04 posterior exige nuevo CI y cliente en PR con captura real. Revisar logs y artefacto antes de considerar gráfico validado.
+
+Quality direction: docs/DISTRICT_WEAPON_PRESENTATION.md. Prior server 61/61, main CI success, client smoke timed out. Actual artifact 15513013870. Existing asset binding independent of RPG identity, explicit Power/Tech/Smart, 3 permanent game modules with material costs/tradeoffs, client diagnostic fix. New CI pending; external packs not installed, third person and physical attachments not yet validated. Original ranged art evaluation only. Agents intactos.

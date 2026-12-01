@@ -36,18 +36,18 @@ public final class DistrictCombat {
         var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
         if(!authorized(p,l)){message(p,"Necesitas un encargo de intervención de Mara");return;}
-        var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();
+        var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();var module=WeaponFirmware.installed(stack,w);
         if(w.neuralLink()&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
         var action=pending.get(p);
         if(action!=null&&(action.stack()!=stack||action.level()!=level)){pending.remove(p);action=null;}
         if(action!=null&&action.reload()){message(p,"Recargando");return;}
         int cost=CombatRules.ammoCost(w,perks.contains(Talent.CELL_EFFICIENCY));
         if(CombatArsenal.magazine(stack,w)<cost){message(p,"Sin carga · recarga");return;}
-        int stamina=CombatRules.staminaCost(w,perks.contains(Talent.HEAVY_FRAME),perks.contains(Talent.BURST_CONTROL));
+        int stamina=WeaponFirmware.stamina(module,CombatRules.staminaCost(w,perks.contains(Talent.HEAVY_FRAME),perks.contains(Talent.BURST_CONTROL)));
         if(!l.combat.ready(id,now)||l.combat.stamina(id,now)<stamina){message(p,"Recuperando ritmo o energía");return;}
         if(w.pulseCharge()){
             if(action==null||action.stack()!=stack||action.level()!=level||now>action.expires()){
-                int charge=perks.contains(Talent.PULSE_ENGINEER)?Math.max(8,w.charge-8):w.charge;
+                int charge=WeaponFirmware.charge(module,perks.contains(Talent.PULSE_ENGINEER)?Math.max(8,w.charge-8):w.charge);
                 pending.put(p,new Pending(stack,level,now+charge,now+charge+80,false));message(p,"Cargando pulso · vuelve a pulsar al terminar");return;
             }
             if(now<action.ready()){message(p,"Pulso aún en carga");return;}
@@ -56,12 +56,12 @@ public final class DistrictCombat {
         if(target!=null&&!DistrictFactions.canIntervene(p,target)){message(p,"Objetivo no autorizado");return;}
         if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
-        if(w.neuralLink()&&talents.ram(l,id)<1){message(p,"RAM insuficiente");return;}
-        int interval=w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval;
+        if(w.neuralLink()&&talents.ram(l,id)<WeaponFirmware.ram(module)){message(p,"RAM insuficiente");return;}
+        int interval=WeaponFirmware.interval(module,w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval);
         if(!l.combat.spend(id,now,stamina,interval))return;
         l.setDirty();pending.remove(p);p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,p.position(),w);
         if(!CombatArsenal.consume(stack,w,cost))throw new IllegalStateException("Weapon changed within server action");
-        if(w.neuralLink())talents.spendRam(l,id,1);
+        if(w.neuralLink())talents.spendRam(l,id,WeaponFirmware.ram(module));
         CombatNet.visual(p,"shoot");
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
@@ -168,6 +168,13 @@ public final class DistrictCombat {
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);p.getInventory().setChanged();
         return say(p,"Presentación convertida; se conserva el cargador.",true);
     }
+    private static int installModule(ServerPlayer p,String key){
+        if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
+        if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
+        var m=WeaponFirmware.Module.parse(key);if(m==null)return 0;
+        boolean ok=WeaponFirmware.install(p.getInventory(),36,p.getMainHandItem(),m,l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level());
+        return say(p,ok?"Módulo instalado: "+m.label:"Comprueba materiales, rango, tecnología y ranura libre.",ok);
+    }
     private static int fabricate(ServerPlayer p,String key){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
         if(!MechanicService.accessible(p,l))return say(p,"Requiere banco de Taro y atención presencial.",false);
@@ -189,9 +196,13 @@ public final class DistrictCombat {
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
+            .then(Commands.literal("module").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .suggests((ctx,b)->{for(var m:WeaponFirmware.Module.values())b.suggest(m.id);return b.buildFuture();})
+                .executes(ctx->installModule(ctx.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(ctx,"id")))))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
+                for(var m:WeaponFirmware.Module.values())say(p,"Módulo "+m.id+" · "+m.label+" · "+m.type+" · "+m.scrap+" CH / "+m.electronics+" EL · mecánica "+m.rank,true);
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: 6 CH + 4 EL, mecánica 2",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
