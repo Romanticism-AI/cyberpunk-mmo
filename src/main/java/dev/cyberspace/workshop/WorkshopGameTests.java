@@ -112,6 +112,25 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtChemicalExchange(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
+        h.assertTrue(!l.prepareChemical(),"No output outside shift");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.prepareChemical()&&l.prepareChemical()&&!l.prepareChemical()&&l.chemicalRaw()==0&&l.chemicalStock()==2,"Finite fictional industrial conversion");
+        h.assertTrue(l.buyChemical(b,inv,4,1)==WorkshopLedger.Trade.NO_FUNDS,"No free product");
+        inv.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),2));
+        h.assertTrue(l.trade(a,inv,4,WorkshopContent.ELECTRONICS.get(),false,1)==WorkshopLedger.Trade.SOLD,"Earn credits");
+        h.assertTrue(l.buyChemical(a,inv,4,1)==WorkshopLedger.Trade.BOUGHT&&l.chemicalFunds()==52&&l.chemicalStock()==1&&l.credits(a)==6&&InventoryOps.count(inv,4,WorkshopContent.EFFORT_CELL.get())==1,"Real product and exact payment");
+        long now=l.activeTicks();h.assertTrue(!l.combat.restoreEffort(a,now)&&l.combat.spend(a,now,60,20),"No consumption at full stamina");
+        h.assertTrue(l.combat.restoreEffort(a,now)&&l.combat.stamina(a,now)==70&&!l.combat.restoreEffort(a,now)&&l.combat.effortRemaining(a,now)==1200,"Bounded restoration and shared cooldown");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.chemicalFunds()==52&&l.chemicalStock()==1&&l.combat.effortRemaining(a,now)==1200&&l.combat.effortRemaining(b,now)==0,"Persistence and privacy");
+        h.assertTrue(l.combat.accept(b,dev.cyberspace.core.Rules.Role.A,now)&&!l.chemicalEligible(b),"Opposing active intervention denied");
+        for(int i=0;i<3*WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.chemicalStock()==1&&l.chemicalRaw()==6&&l.chemicalFunds()==34,"Paid raw import only");
+        LogUtils.getLogger().info("CV_GT_PASS district_chemical_exchange");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtSalvageExchange(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
         inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),6));

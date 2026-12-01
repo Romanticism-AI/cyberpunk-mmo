@@ -72,5 +72,6 @@
   "item.cyberspace.field_guard": "Proyector de barrera",
   "item.cyberspace.industrial_ram": "Prensa H-3",
   "item.cyberspace.ion_driver": "Inductor Q-9",
-  "key.cyberspace.combat_use": "Acción de armamento integrado"
+  "key.cyberspace.combat_use": "Acción de armamento integrado",
+  "item.cyberspace.effort_cell": "Celda de esfuerzo"
 }

@@ -11,7 +11,7 @@ final class CombatRecords {
     enum Resolution { COMPLETED, WITHDRAWN, CANCELLED, EXPIRED }
     record Outcome(Resolution result,Rules.Role sponsor,long tick){}
     private static final class Account {
-        Contract contract;Outcome outcome;long next,ready,staminaAt,defenseReady;int stamina=100,xp,wins,losses,a,b;
+        Contract contract;Outcome outcome;long next,ready,staminaAt,defenseReady,effortReady;int stamina=100,xp,wins,losses,a,b;
         final EnumMap<CombatRules.Family,Integer> mastery=new EnumMap<>(CombatRules.Family.class);
     }
     private final Map<UUID,Account> accounts=new HashMap<>();
@@ -79,6 +79,12 @@ final class CombatRecords {
         var a=accounts.get(id);if(a==null)return 100;
         long steps=Math.max(0,now-a.staminaAt)/5;return (int)Math.min(100,a.stamina+steps);
     }
+    static final int EFFORT_RESTORE=30,EFFORT_COOLDOWN=1200;
+    long effortRemaining(UUID id,long now){var a=accounts.get(id);return a==null?0:Math.max(0,a.effortReady-now);}
+    boolean restoreEffort(UUID id,long now){
+        if(effortRemaining(id,now)>0||stamina(id,now)>100-EFFORT_RESTORE)return false;
+        var a=get(id);a.stamina=stamina(id,now)+EFFORT_RESTORE;a.staminaAt=now;a.effortReady=now+EFFORT_COOLDOWN;return true;
+    }
     boolean defenseReady(UUID id,long now){var a=accounts.get(id);return a==null||now>=a.defenseReady;}
     boolean defend(UUID id,long now,int delay){if(delay<1||delay>200||!defenseReady(id,now))return false;get(id).defenseReady=now+delay;return true;}
     boolean ready(UUID id,long now){var a=accounts.get(id);return a==null||now>=a.ready;}
@@ -90,7 +96,7 @@ final class CombatRecords {
         var all=new CompoundTag();all.putInt("OrganizationSchema",2);accounts.forEach((id,a)->{
             var row=new CompoundTag();if(a.contract!=null){row.putString("Sponsor",dev.cyberspace.core.DistrictOrganization.combatSide(a.contract.sponsor()).id);row.putLong("Expires",a.contract.expires());row.putString("Target",a.contract.target());}
             if(a.outcome!=null){var o=new CompoundTag();o.putString("Result",a.outcome.result().name());o.putString("Sponsor",dev.cyberspace.core.DistrictOrganization.combatSide(a.outcome.sponsor()).id);o.putLong("Tick",a.outcome.tick());row.put("LastResolution",o);}
-            row.putLong("DefenseReady",a.defenseReady);row.putLong("Next",a.next);row.putLong("Ready",a.ready);row.putLong("StaminaAt",a.staminaAt);row.putInt("Stamina",a.stamina);
+            row.putLong("EffortReady",a.effortReady);row.putLong("DefenseReady",a.defenseReady);row.putLong("Next",a.next);row.putLong("Ready",a.ready);row.putLong("StaminaAt",a.staminaAt);row.putInt("Stamina",a.stamina);
             row.putInt("XP",a.xp);row.putInt("Wins",a.wins);row.putInt("Losses",a.losses);row.putInt("Chatarreros",a.a);row.putInt("Quimiobarones",a.b);
             var m=new CompoundTag();a.mastery.forEach((f,n)->m.putInt(f.name(),n));row.put("Mastery",m);all.put(id.toString(),row);
         });return all;
@@ -100,7 +106,7 @@ final class CombatRecords {
         for(String key:all.getAllKeys())try{
             UUID id=UUID.fromString(key);var row=all.getCompound(key);var a=get(id);
             a.next=Math.clamp(row.getLong("Next"),0,now+CombatRules.REST_TICKS);
-            a.defenseReady=Math.clamp(row.getLong("DefenseReady"),0,now+200);a.ready=Math.clamp(row.getLong("Ready"),0,now+200);a.staminaAt=Math.clamp(row.getLong("StaminaAt"),0,now);
+            a.effortReady=Math.clamp(row.getLong("EffortReady"),0,now+EFFORT_COOLDOWN);a.defenseReady=Math.clamp(row.getLong("DefenseReady"),0,now+200);a.ready=Math.clamp(row.getLong("Ready"),0,now+200);a.staminaAt=Math.clamp(row.getLong("StaminaAt"),0,now);
             a.stamina=Math.clamp(row.getInt("Stamina"),0,100);a.xp=Math.clamp(row.getInt("XP"),0,10000);
             a.wins=Math.clamp(row.getInt("Wins"),0,10000);a.losses=Math.clamp(row.getInt("Losses"),0,10000);
             a.a=current?Math.clamp(row.getInt("Chatarreros"),-100,100):0;a.b=current?Math.clamp(row.getInt("Quimiobarones"),-100,100):0;

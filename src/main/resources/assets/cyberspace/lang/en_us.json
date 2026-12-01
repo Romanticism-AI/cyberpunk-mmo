@@ -72,5 +72,6 @@
   "item.cyberspace.field_guard": "Pulse barrier projector",
   "item.cyberspace.industrial_ram": "Prensa H-3",
   "item.cyberspace.ion_driver": "Inductor Q-9",
-  "key.cyberspace.combat_use": "Integrated equipment action"
+  "key.cyberspace.combat_use": "Integrated equipment action",
+  "item.cyberspace.effort_cell": "Effort cell"
 }

@@ -542,6 +542,43 @@ final class WorkshopLedger extends SavedData {
         if(salvageFunds<0||salvageRaw<0||salvageRaw>SALVAGE_RAW_CAP||salvageElectronics<0||salvageElectronics>SALVAGE_OUTPUT_CAP||salvageProcessed<0||salvageProcessed>2)throw new IllegalStateException("Invalid salvage exchange");
         var standing=row.getCompound("Standing");for(String key:standing.getAllKeys())try{salvageStanding.put(UUID.fromString(key),Math.clamp(standing.getInt(key),0,100));}catch(IllegalArgumentException ignored){}
     }
+    // Q01 fictional industrial consumable. External raw stock is finite; only work produces output.
+    static final int CHEM_RAW_CAP=12,CHEM_CAP=6,CHEM_PRICE=12;
+    private int chemicalFunds=40,chemicalRaw=4,chemicalStock,chemicalPrepared;
+    int chemicalFunds(){return chemicalFunds;}
+    int chemicalRaw(){return chemicalRaw;}
+    int chemicalStock(){return chemicalStock;}
+    boolean chemicalHours(){return mapBound&&phase()==1;}
+    boolean chemicalEligible(UUID id){
+        var c=combat.contract(id,activeTicks);
+        return combat.reputation(id,dev.cyberspace.core.Rules.Role.B)>=-5&&(c==null||c.sponsor()!=dev.cyberspace.core.Rules.Role.A);
+    }
+    boolean prepareChemical(){
+        if(!chemicalHours()||chemicalRaw<2||chemicalStock>=CHEM_CAP||chemicalPrepared>=2)return false;
+        chemicalRaw-=2;chemicalStock++;chemicalPrepared++;setDirty();return true;
+    }
+    Trade chemicalCheck(UUID id,Container inv,int slots,int quantity){
+        if(!chemicalHours()||!chemicalEligible(id)||slots<1||slots>inv.getContainerSize()||(quantity!=1&&quantity!=2))return Trade.INVALID;
+        if(chemicalStock<quantity)return Trade.NO_STOCK;
+        int cost=quantity*CHEM_PRICE;
+        if(credits(id)<cost||chemicalFunds>Integer.MAX_VALUE-cost)return Trade.NO_FUNDS;
+        return InventoryOps.planAdd(inv,slots,WorkshopContent.EFFORT_CELL.get(),quantity)==null?Trade.FULL:Trade.BOUGHT;
+    }
+    Trade buyChemical(UUID id,Container inv,int slots,int quantity){
+        Trade check=chemicalCheck(id,inv,slots,quantity);if(check!=Trade.BOUGHT)return check;
+        var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.EFFORT_CELL.get(),quantity);if(plan==null)return Trade.FULL;
+        int cost=quantity*CHEM_PRICE;
+        InventoryOps.apply(inv,plan);chemicalStock-=quantity;chemicalFunds+=cost;balances.put(id,credits(id)-cost);
+        receipt(id,LinkReceipts.Kind.CHEMICAL_BUY,cost,"Celda de esfuerzo ×"+quantity);setDirty();return Trade.BOUGHT;
+    }
+    private void saveChemical(CompoundTag tag){
+        var row=new CompoundTag();row.putInt("Funds",chemicalFunds);row.putInt("Raw",chemicalRaw);row.putInt("Stock",chemicalStock);row.putInt("Prepared",chemicalPrepared);tag.put("ChemicalExchange",row);
+    }
+    private void loadChemical(CompoundTag tag){
+        if(!tag.contains("ChemicalExchange"))return;
+        var row=tag.getCompound("ChemicalExchange");chemicalFunds=row.getInt("Funds");chemicalRaw=row.getInt("Raw");chemicalStock=row.getInt("Stock");chemicalPrepared=row.getInt("Prepared");
+        if(chemicalFunds<0||chemicalRaw<0||chemicalRaw>CHEM_RAW_CAP||chemicalStock<0||chemicalStock>CHEM_CAP||chemicalPrepared<0||chemicalPrepared>2)throw new IllegalStateException("Invalid chemical exchange");
+    }
     private int foodBudget=100,rations=20;
     // Mapped food service: finite imported ingredients; actual prep and bounded outside demand.
     static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
@@ -651,7 +688,7 @@ final class WorkshopLedger extends SavedData {
         if(owner!=null&&ownerOnline)contractTicks++;
         expireSupply();
         long phaseTick=activeTicks%DAY;
-        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;foodPreparedPhase=0;salvageProcessed=0;}
+        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;foodPreparedPhase=0;salvageProcessed=0;chemicalPrepared=0;}
         if(phaseTick==0)dailyTrade();
         if(mapBound&&phaseTick==PHASE)openMealDemand();
         setDirty();
@@ -679,6 +716,7 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             int n=Math.min(12,Math.min(INGREDIENT_CAP-ingredients,foodBudget/2));
             ingredients+=n;foodBudget-=2*n;
+            int reagent=Math.min(6,Math.min(CHEM_RAW_CAP-chemicalRaw,chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
         }else{
             int n=Math.min(10,Math.min(30-rations,foodBudget/3));
             rations+=n;foodBudget-=3*n;
@@ -793,7 +831,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
         tag.putInt("MerchantBudget",merchantBudget);tag.putInt("MerchantScrap",merchantScrap);
         tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
-        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);saveSalvage(tag);
+        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);saveSalvage(tag);saveChemical(tag);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
@@ -848,7 +886,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");
