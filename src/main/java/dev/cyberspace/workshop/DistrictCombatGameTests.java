@@ -100,6 +100,11 @@ public final class DistrictCombatGameTests{
             level.setBlockAndUpdate(middle,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             h.assertTrue(DistrictCombat.clear(level,source,a,b),"Clear ray when wall removed");
         }finally{source.discard();blocker.discard();target.discard();}
+        h.assertTrue(DistrictTechnology.panelMode(net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState())==dev.cyberspace.core.TechnologyRules.Route.REFLECTOR,"Fictional reflector");
+        h.assertTrue(DistrictTechnology.panelMode(net.minecraft.world.level.block.Blocks.CYAN_STAINED_GLASS.defaultBlockState())==dev.cyberspace.core.TechnologyRules.Route.PHASE_SCREEN,"Fictional phase screen");
+        h.assertTrue(DistrictTechnology.panelMode(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())==dev.cyberspace.core.TechnologyRules.Route.DIRECT,"Ordinary wall never phaseable");
+        h.assertTrue(!DistrictTechnology.publicPath(new net.minecraft.world.phys.Vec3(48,65,96),new net.minecraft.world.phys.Vec3(48,65,75)),"Protected commerce blocks special routes");
+        h.assertTrue(DistrictTechnology.publicPath(new net.minecraft.world.phys.Vec3(46,65,96),new net.minecraft.world.phys.Vec3(50,65,96)),"Public street permits game route");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_geometry");h.succeed();
     }
 }

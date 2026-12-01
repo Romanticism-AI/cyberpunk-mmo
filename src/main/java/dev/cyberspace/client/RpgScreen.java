@@ -23,7 +23,7 @@ final class RpgScreen extends Screen {
     private void refreshWidgets(){
         clearWidgets();
         w=Math.min(490,width-10);h=Math.min(330,height-10);left=(width-w)/2;top=(height-h)/2;
-        int columns=attribute.equals("BODY")||attribute.equals("REFLEXES")?3:4;
+        int columns=attribute.equals("BODY")||attribute.equals("REFLEXES")?3:attribute.equals("TECHNICAL")||attribute.equals("INTELLIGENCE")?5:4;
         nodeW=Math.max(32,(w-48-(columns-1)*12)/columns);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
         int tabW=(w-12)/5;
         String[] ids={"BODY","REFLEXES","TECHNICAL","INTELLIGENCE","COOL"};
@@ -63,7 +63,7 @@ final class RpgScreen extends Screen {
         if(view.available()){
             String[] lanes=switch(attribute){
                 case "BODY"->new String[]{"Choque","Supervivencia","Pesadas"};case "REFLEXES"->new String[]{"Movilidad","Mensajería","Armas"};
-                case "TECHNICAL"->new String[]{"Fabricación","Cromo","Materiales","Tecnología"};case "INTELLIGENCE"->new String[]{"Sondeo","Firmware","Memoria","Acceso"};
+                case "TECHNICAL"->new String[]{"Fabricación","Cromo","Materiales","Tecnología","Pulso"};case "INTELLIGENCE"->new String[]{"Sondeo","Firmware","Memoria","Acceso","Enlace"};
                 default->new String[]{"Precisión","Autocontrol","Práctica","Tiro"};
             };
             for(int i=0;i<lanes.length;i++)g.drawCenteredString(font,font.plainSubstrByWidth(lanes[i],nodeW),x(i)+nodeW/2,firstY-12,ACTIVE);

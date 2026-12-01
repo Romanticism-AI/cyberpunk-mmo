@@ -33,7 +33,7 @@ public final class DistrictCombat {
     static boolean inStreet(ServerPlayer p){return eligible(p)&&DistrictFactions.publicSpace(p.position());}
     private static boolean authorized(ServerPlayer p,WorkshopLedger l){return inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
     static Weapon held(ServerPlayer p){return CombatArsenal.weapon(p.getMainHandItem());}
-    private static boolean permitted(ServerPlayer p,Weapon w){return TaczCompatibility.playable(p.getMainHandItem(),w)&&WeaponProgression.mayUse(w,WeaponQuality.tier(p.getMainHandItem(),w),DistrictTalents.level(WorkshopLedger.get(p.serverLevel()),p.getUUID()));}
+    static boolean permitted(ServerPlayer p,Weapon w){return TaczCompatibility.playable(p.getMainHandItem(),w)&&WeaponProgression.mayUse(w,WeaponQuality.tier(p.getMainHandItem(),w),DistrictTalents.level(WorkshopLedger.get(p.serverLevel()),p.getUUID()));}
     static void fire(ServerPlayer p){
         var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
@@ -55,7 +55,13 @@ public final class DistrictCombat {
             }
             if(now<action.ready()){message(p,"Pulso aún en carga");return;}
         }
-        var target=target(p,w);
+        boolean timed=w.pulseCharge()&&action!=null&&dev.cyberspace.core.TechnologyRules.synchronizedPulse(now,action.ready(),perks.contains(Talent.BOLT_CONTROL));
+        if(w.neuralLink()&&DistrictTechnology.inFlight(p)){message(p,"SMART · espera la resolución del pulso");return;}
+        var locked=w.neuralLink()?DistrictTechnology.lockedTarget(p,perks.contains(Talent.SMART_ACQUISITION)):null;
+        if(w.neuralLink()&&locked==null){message(p,"SMART · mantén el objetivo dentro del visor hasta fijarlo");return;}
+        boolean reflect=perks.contains(Talent.POWER_RELAY)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.HANDS);
+        var resolution=w.neuralLink()?new DistrictTechnology.Impact(locked,dev.cyberspace.core.TechnologyRules.Route.DIRECT,null,null):DistrictTechnology.directOrPanel(p,w,reflect,w.pulseCharge());
+        var target=resolution==null?null:resolution.target();
         if(target!=null&&!DistrictFactions.canIntervene(p,target)){message(p,"Objetivo no autorizado");return;}
         if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
@@ -69,9 +75,13 @@ public final class DistrictCombat {
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
         damage*=WeaponProgression.qualityFactor(w,WeaponQuality.tier(stack,w));
+        if(resolution!=null)damage*=dev.cyberspace.core.TechnologyRules.factor(resolution.route(),timed);
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
-        boolean hit=target!=null&&DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
+        if(w.neuralLink()){DistrictTechnology.launch(p,target,w,damage);message(p,"SMART · pulso en tránsito");return;}
+        boolean hit=resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
+        if(hit&&timed)message(p,"TECH · pulso sincronizado");
+        if(hit&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,6,.1,.1,.1,.02);
@@ -80,23 +90,6 @@ public final class DistrictCombat {
     }
     static boolean smartHardware(ServerPlayer p){
         var profile=CyberwareRuntime.profile(p);return RpgNeuralInterface.installed(profile)&&profile.installed().containsKey(Cyberware.Slot.HANDS);
-    }
-    private static StreetNpc target(ServerPlayer p,Weapon w){
-        var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));var level=p.serverLevel();
-        var block=level.clip(new ClipContext(eye,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
-        if(block.getType()!=HitResult.Type.MISS)end=block.getLocation();
-        LivingEntity first=first(level,p,eye,end);
-        if(first instanceof StreetNpc npc)return npc;
-        // Smart assistance is fictional target selection, never bypasses a block or intervening entity.
-        if(first==null&&w.neuralLink()){
-            StreetNpc best=null;double dot=.985;
-            for(var n:level.getEntitiesOfClass(StreetNpc.class,p.getBoundingBox().inflate(w.range),n->n.isAlive())){
-                var delta=n.getBoundingBox().getCenter().subtract(eye);if(delta.lengthSqr()>w.range*w.range||!DistrictFactions.canIntervene(p,n))continue;
-                double score=delta.normalize().dot(p.getLookAngle());
-                if(score>dot&&clear(level,p,eye,n.getBoundingBox().getCenter())&&first(level,p,eye,n.getBoundingBox().getCenter())==n){best=n;dot=score;}
-            }return best;
-        }
-        return null;
     }
     static boolean clear(ServerLevel l,LivingEntity p,Vec3 from,Vec3 to){return l.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS;}
     static LivingEntity first(ServerLevel l,LivingEntity source,Vec3 a,Vec3 b){
@@ -120,9 +113,10 @@ public final class DistrictCombat {
     public static boolean interactWeapon(ServerPlayer p){if(held(p)==null)return false;if(p.isShiftKeyDown())reload(p);else fire(p);return true;}
     public static void tick(ServerTickEvent.Post e){
         for(var p:e.getServer().getPlayerList().getPlayers()){
+            DistrictTechnology.tick(p);
             if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
-            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null||!permitted(p,held(p))){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
+            if(!eligible(p)||!action.reload()&&!authorized(p,WorkshopLedger.get(p.serverLevel()))||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null||!permitted(p,held(p))){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
             long now=WorkshopLedger.get(p.serverLevel()).activeTicks();
             if(action.reload()&&now>=action.ready()){
                 pending.remove(p);int n=CombatArsenal.reload(p.getInventory(),36,action.stack(),held(p));if(n==0)CombatNet.visual(p,"cancel_reload");message(p,"Recarga: "+n+" unidades");
@@ -133,10 +127,10 @@ public final class DistrictCombat {
     static CombatNet.View view(ServerPlayer p){
         if(!eligible(p))return CombatNet.View.offline();
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();long now=l.activeTicks();var c=l.combat.contract(id,now);var w=held(p);var a=pending.get(p);
-        String state=a==null?"":a.reload()?"RECARGA":now<a.ready()?"CARGANDO":"PULSO LISTO";
+        String state=a==null?(w!=null&&w.neuralLink()?DistrictTechnology.status(p):""):a.reload()?"RECARGA":now<a.ready()?"CARGANDO":dev.cyberspace.core.TechnologyRules.synchronizedPulse(now,a.ready(),DistrictTalentRuntime.active(p).contains(Talent.BOLT_CONTROL))?"TECH · SINCRONIZA":"PULSO LISTO";
         return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology()+" T"+WeaponQuality.tier(p.getMainHandItem(),w),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
     }
-    public static void stopped(ServerStoppedEvent e){pending.clear();CombatNet.clear();}
+    public static void stopped(ServerStoppedEvent e){pending.clear();DistrictTechnology.clear();CombatNet.clear();}
     static void message(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}
     private static int say(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
     private static boolean fixer(ServerPlayer p,WorkshopLedger l){

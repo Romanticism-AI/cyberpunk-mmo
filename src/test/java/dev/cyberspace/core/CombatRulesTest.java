@@ -30,6 +30,10 @@ public final class CombatRulesTest{
         check(!WeaponProgression.socket(Weapon.SIDEARM,1)&&WeaponProgression.socket(Weapon.SIDEARM,2)&&!WeaponProgression.socket(Weapon.SCATTER,3),"Not all equipment has a socket");
         check(!WeaponProgression.mayUpgrade(Weapon.SCATTER,3,30,5,true,100)&&WeaponProgression.mayUpgrade(Weapon.ION_DRIVER,4,27,5,true,5),"Explicit chassis upgrades only");
         check(WeaponProgression.stockAsset(Weapon.SMART)==null&&WeaponProgression.stockAsset(Weapon.TECH)==null,"No fake technology presentation");
+        check(!TechnologyRules.locked(15,0,15,false)&&TechnologyRules.locked(16,0,16,false),"Acquisition must finish");
+        check(TechnologyRules.locked(8,0,8,true)&&!TechnologyRules.locked(19,0,8,true),"Trained lock and expiration");
+        check(!TechnologyRules.synchronizedPulse(99,100,true)&&TechnologyRules.synchronizedPulse(100,100,true)&&TechnologyRules.synchronizedPulse(106,100,true)&&!TechnologyRules.synchronizedPulse(107,100,true),"Precise pulse window");
+        check(TechnologyRules.factor(TechnologyRules.Route.REFLECTOR,false)<1&&TechnologyRules.factor(TechnologyRules.Route.PHASE_SCREEN,false)<1,"Special surfaces attenuate game pulse");
         System.out.println("CombatRulesTest OK");
     }
 }

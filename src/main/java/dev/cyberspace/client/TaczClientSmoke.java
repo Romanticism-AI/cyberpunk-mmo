@@ -53,7 +53,8 @@ public final class TaczClientSmoke {
                 if(model==null||machine==null)throw new IllegalStateException("Missing real model/animation runtime "+id);
                 Object controller=state.getMethod("getAnimationController").invoke(machine);
                 var contains=controller.getClass().getMethod("containPrototype",String.class);
-                for(String animation:new String[]{"shoot","reload_empty","reload_tactical","static_idle"})
+                String[] required=w==Weapon.SCATTER?new String[]{"shoot","reload_intro_empty","reload_intro","reload_loop","reload_end","static_idle"}:new String[]{"shoot","reload_empty","reload_tactical","static_idle"};
+                for(String animation:required)
                     if(!(Boolean)contains.invoke(controller,animation))throw new IllegalStateException("Missing animation "+id+" / "+animation);
                 var texture=(ResourceLocation)displayType.getMethod("getModelTexture").invoke(display);
                 if(!texture.getNamespace().equals("tacz"))throw new IllegalStateException("Unexpected model texture "+id+" "+texture);

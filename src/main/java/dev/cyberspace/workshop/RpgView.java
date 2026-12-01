@@ -10,7 +10,7 @@ public record RpgView(boolean available,int level,int xp,int attributePoints,int
     public record Node(String id,String attribute,int branch,int tier,int cost,String title,String description,String parent,String secondary,String state,String ability,long remaining){}
     public RpgView{
         attributes=List.copyOf(attributes);nodes=List.copyOf(nodes);bindings=List.copyOf(bindings);
-        if(attributes.size()>5||nodes.size()>64||bindings.size()!=3)throw new IllegalArgumentException("Invalid RPG view");
+        if(attributes.size()>5||nodes.size()>80||bindings.size()!=3)throw new IllegalArgumentException("Invalid RPG view");
     }
     static RpgView offline(){return new RpgView(false,0,0,0,0,List.of(),List.of(),List.of("","",""));}
     static RpgView of(WorkshopLedger l,DistrictTalents t,java.util.UUID id){

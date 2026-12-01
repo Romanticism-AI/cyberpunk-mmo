@@ -255,9 +255,12 @@ public final class DistrictFactions {
         return a;
     }
     static boolean playerHit(net.minecraft.server.level.ServerPlayer p,StreetNpc n,float damage,dev.cyberspace.core.CombatRules.Family family,boolean impact){
-        if(!Float.isFinite(damage)||damage<=0||damage>20||!canIntervene(p,n))return false;
-        var r=LIVE.get(p.serverLevel());var a=r.interventionActor(p,n);var l=WorkshopLedger.get(r.level);var id=p.getUUID();
-        if(a==null||!n.hasLineOfSight(p))return false;
+        return playerHit(p,new DistrictTechnology.Impact(n,dev.cyberspace.core.TechnologyRules.Route.DIRECT,null,null),damage,family,impact);
+    }
+    static boolean playerHit(net.minecraft.server.level.ServerPlayer p,DistrictTechnology.Impact resolution,float damage,dev.cyberspace.core.CombatRules.Family family,boolean impact){
+        if(!Float.isFinite(damage)||damage<=0||damage>20||!DistrictTechnology.validImpact(p,resolution))return false;
+        var n=resolution.target();var r=LIVE.get(p.serverLevel());var a=r.interventionActor(p,n);var l=WorkshopLedger.get(r.level);var id=p.getUUID();
+        if(a==null)return false;
         boolean hit=n.contractHit(p,Math.min(damage,Math.max(0,n.getHealth()-1)));
         if(!hit)return false;
         if(!l.combat.claim(id,a.person.id,l.activeTicks()))throw new IllegalStateException("Combat claim changed on server thread");l.setDirty();
