@@ -21,7 +21,7 @@ public final class WorkshopCommands {
                 .then(Commands.literal("factions").requires(s->s.hasPermission(2)).then(Commands.literal("enable").executes(c->DistrictFactions.enable(c.getSource()))).then(Commands.literal("status").executes(c->DistrictFactions.status(c.getSource()))))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
-                .then(Commands.literal("profession").executes(c->skills(c.getSource()))
+                .then(Commands.literal("profession").executes(c->{ProfessionNet.open(c.getSource().getPlayerOrException());return 1;})
                     .then(Commands.literal("uniform").then(Commands.argument("job",com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((c,b)->b.suggest("recolector").suggest("repartidor").suggest("mecanico").buildFuture())
                         .executes(c->uniform(c.getSource(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"job"))))))
@@ -49,14 +49,9 @@ public final class WorkshopCommands {
                     .executes(c->MarketTerminalBlock.buyMaterial(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))));
     }
     private static int uniform(CommandSourceStack s,String job){
-        var p=s.getPlayer();if(p==null||p.isCreative()||p.isSpectator()||!p.isAlive()||p.serverLevel()!=s.getServer().overworld())return fail(s,"Jugador del distrito requerido");
-        var l=WorkshopLedger.get(p.serverLevel());var g=WorkerCycle.Layout.district();
-        var mara=WorkerCycle.unique(WorkerCycle.inhabitants(p.serverLevel(),l)).get(WorkerNpc.Role.MARA);
-        if(!l.mapBound()||!l.workHours()||!WorkerCycle.at(mara,g.fixer())||mara.panicked(l.activeTicks())||p.distanceToSqr(mara)>16||!p.hasLineOfSight(mara))return fail(s,"Visita a Mara en horario de atención");
-        var skill=switch(job){case "recolector"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;case "mecanico"->WorkshopLedger.Profession.MECHANIC;default->null;};
-        if(skill==null)return fail(s,"Profesión sin uniforme disponible");
-        var result=l.claimUniform(p.getUUID(),skill,p.getInventory(),36);
-        p.sendSystemMessage(Component.literal("Uniforme profesional: "+result));return result==WorkshopLedger.UniformResult.OK?1:0;
+        var p=s.getPlayer();if(p==null)return fail(s,"Jugador requerido");
+        var type=switch(job){case "recolector"->ProfessionCatalog.Job.RECOVERY;case "repartidor"->ProfessionCatalog.Job.LOGISTICS;case "mecanico"->ProfessionCatalog.Job.MECHANIC;default->null;};
+        return ProfessionProfileService.claim(p,type);
     }
     private static int skills(CommandSourceStack s){
         var p=s.getPlayer();if(p==null)return fail(s,"Player required");

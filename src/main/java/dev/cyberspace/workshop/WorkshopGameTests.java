@@ -674,4 +674,23 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_mission_tracking");
         LogUtils.getLogger().info("CV_GT_PASS district_mission_journal");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtProfessionProfile(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var skill=WorkshopLedger.Profession.RECOVERY;var job=ProfessionCatalog.Job.RECOVERY;
+        h.assertTrue(!ProfessionProfileService.build(l,a,false).bound(),"No profile outside map");
+        l.bindMap();l.awardProfession(a,skill,60);var profile=ProfessionProfileService.build(l,a,false);
+        var entry=profile.find(job).orElseThrow();
+        h.assertTrue(ProfessionProfile.decode(profile.encode()).equals(profile)&&profile.entries().size()==3,"Owner-only live catalogue");
+        h.assertTrue(entry.level()==2&&entry.availableXp()==0&&entry.canClaim()&&!profile.reception(),"Rank and daily cap reflect ledger");
+        h.assertTrue(ProfessionProfileService.build(l,b,false).find(job).orElseThrow().xp()==0&&profile.find(ProfessionCatalog.Job.RIPPERDOC).isEmpty(),"Other owner and planned roles excluded");
+        var bag=new SimpleContainer(1);h.assertTrue(l.claimUniform(a,skill,bag,1)==WorkshopLedger.UniformResult.OK,"Real reward");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        entry=ProfessionProfileService.build(l,a,false).find(job).orElseThrow();
+        h.assertTrue(entry.uniform()&&!entry.canClaim()&&entry.daily()==60,"Claim and allowance survive reload");
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        entry=ProfessionProfileService.build(l,a,false).find(job).orElseThrow();
+        h.assertTrue(entry.daily()==0&&entry.availableXp()==60&&entry.xp()==60,"New day resets allowance not experience");
+        LogUtils.getLogger().info("CV_GT_PASS district_profession_profile");h.succeed();
+    }
 }
