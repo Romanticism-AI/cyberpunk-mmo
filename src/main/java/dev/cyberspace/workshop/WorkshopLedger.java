@@ -522,24 +522,25 @@ final class WorkshopLedger extends SavedData {
         else merchantKits--;
         balances.put(player,credits(player)-price);merchantBudget=funds;setDirty();return Trade.BOUGHT;
     }
+    static final int RATION_BUY=5,RATION_SELL=2;
     Trade sellRation(UUID player,Container inv,int slots){
         var item=WorkshopContent.RATION.get();
         if(rations>=30)return Trade.FULL;
-        if(foodBudget<2)return Trade.NO_FUNDS;
+        if(foodBudget<RATION_SELL)return Trade.NO_FUNDS;
         if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
-        int balance=Math.addExact(credits(player),2);
+        int balance=Math.addExact(credits(player),RATION_SELL);
         InventoryOps.take(inv,slots,item,1);inv.setChanged();
-        balances.put(player,balance);foodBudget-=2;rations++;setDirty();return Trade.SOLD;
+        balances.put(player,balance);foodBudget-=RATION_SELL;rations++;setDirty();return Trade.SOLD;
     }
     /** Buy one basic ration for 5 credits. Never debit unless full delivery is possible. */
     Trade buyRation(UUID player,Container inv,int slots){
         if(rations<=0)return Trade.NO_STOCK;
-        if(credits(player)<5)return Trade.NO_FUNDS;
+        if(credits(player)<RATION_BUY)return Trade.NO_FUNDS;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.RATION.get(),1);
         if(plan==null)return Trade.FULL;
-        int nextFoodBudget=Math.addExact(foodBudget,5);
+        int nextFoodBudget=Math.addExact(foodBudget,RATION_BUY);
         InventoryOps.apply(inv,plan);
-        balances.put(player,credits(player)-5);foodBudget=nextFoodBudget;rations--;setDirty();return Trade.BOUGHT;
+        balances.put(player,credits(player)-RATION_BUY);foodBudget=nextFoodBudget;rations--;setDirty();return Trade.BOUGHT;
     }
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);

@@ -16,7 +16,8 @@ final class FixerDesk {
                  "incident_accept","incident_finish","incident_cancel","intervention_a","intervention_b","intervention_cancel",
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
-                 "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment"->true;
+                 "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
+                 "buy_ration","sell_ration","home_info","rent_5","rent_6","rent_7","rent_8"->true;
             default->id.matches("transport_[1-8]");
         };
     }
@@ -67,7 +68,8 @@ final class FixerDesk {
         if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
         return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
             CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
-            MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()));
+            MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
+            unit->HousingService.ready(p.serverLevel(),HousingService.unit(unit)));
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
@@ -95,6 +97,11 @@ final class FixerDesk {
             case "incident_accept"->CleanupService.execute(p,"accept","incident");
             case "incident_finish"->CleanupService.execute(p,"finish","incident");
             case "incident_cancel"->CleanupService.execute(p,"cancel","incident");
+            case "buy_ration","sell_ration"->{
+                var result=id.equals("buy_ration")?l.buyRation(player,p.getInventory(),36):l.sellRation(player,p.getInventory(),36);
+                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
+            }
+            case "rent_5","rent_6","rent_7","rent_8"->HousingService.rent(p,Integer.parseInt(id.substring(5)));
             case "intervention_a"->DistrictCombat.contract(p,Rules.Role.A);
             case "intervention_b"->DistrictCombat.contract(p,Rules.Role.B);
             case "intervention_cancel"->DistrictCombat.cancel(p);

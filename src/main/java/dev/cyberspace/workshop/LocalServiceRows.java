@@ -17,6 +17,9 @@ final class LocalServiceRows {
         default->null;
     };}
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots,boolean marketSite,boolean busy){
+        return rows(l,id,role,inv,slots,marketSite,busy,unit->false);
+    }
+    static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots,boolean marketSite,boolean busy,java.util.function.IntPredicate readyUnit){
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();
         var lot=l.activeDelivery(id);
@@ -56,6 +59,26 @@ final class LocalServiceRows {
                 for(int n=1;n<=offer;n++)rows.add(FixerDesk.row("mechanic_"+n,"mechanic:"+n,"Fabricación · "+n+" kits","Pedido del taller con materiales del taller. Pago: "+(n*MechanicJob.PAY)+" cr.","Aceptar",true));
             }
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
+        }else if(role==WorkerNpc.Role.IVO){
+            var item=WorkshopContent.RATION.get();int owned=InventoryOps.count(inv,slots,item);
+            rows.add(FixerDesk.row("buy_ration","ration_buy","Comprar ración",
+                "Una ración · "+WorkshopLedger.RATION_BUY+" cr. Existencias: "+l.rations()+". En inventario: "+owned+".","Comprar",
+                l.rations()>0&&l.credits(id)>=WorkshopLedger.RATION_BUY&&InventoryOps.planAdd(inv,slots,item,1)!=null));
+            rows.add(FixerDesk.row("sell_ration","ration_sell","Vender ración",
+                "Una ración · "+WorkshopLedger.RATION_SELL+" cr. En inventario: "+owned+".","Vender",
+                owned>0&&l.rations()<30&&l.foodBudget()>=WorkshopLedger.RATION_SELL));
+        }else if(role==WorkerNpc.Role.VERA){
+            int home=l.home(id);
+            if(home>0){
+                var unit=HousingService.unit(home);
+                rows.add(FixerDesk.row("home_info","home:"+home,"Tu vivienda · H01-0"+home,
+                    "Entrada: "+unit.entrance().toShortString()+". Uso privado de cama y almacenamiento. No hay renovación automática.","Asignada",false));
+            }else for(int n=5;n<=8;n++){
+                var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
+                rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · H01-0"+n,
+                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":"Asignación piloto: "+WorkshopLedger.RENT+" cr, sin renovación automática. Planta "+unit.entrance().getY()+".",
+                    "Asignar",!occupied&&ready&&l.credits(id)>=WorkshopLedger.RENT));
+            }
         }
         return List.copyOf(rows);
     }

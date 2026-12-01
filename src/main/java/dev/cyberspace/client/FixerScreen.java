@@ -52,7 +52,7 @@ public final class FixerScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         g.fill(0,0,width,height,0xaa071014);g.fill(x,y,x+w,y+h,0xff10191e);g.renderOutline(x,y,x+w,y+h,0xff38535a);
-        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
+        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";case "IVO"->"IVO // COMEDOR";case "VERA"->"VERA // RECEPCIÓN";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
         g.drawString(font,"Saldo "+view.credits()+" cr · Selección voluntaria",x+8,y+22,0xffd3e7e6,false);
         int dx=x+listW+16,dw=x+w-8-dx;
         g.fill(dx-4,body-4,x+w-6,footer-4,0xff1c2c32);

@@ -36,7 +36,10 @@ final class LinkPublicDirectory {
         var result=new EnumMap<LinkPersonalData.Contact,String>(LinkPersonalData.Contact.class);
         if(!l.mapBound())return result;
         // Single bounded census for the five public addresses. Do not request tickets.
-        var workers=WorkerCycle.unique(WorkerCycle.inhabitants(level,l));
+        var workers=new EnumMap<WorkerNpc.Role,WorkerNpc>(WorkerNpc.Role.class);
+        var duplicates=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        for(var worker:WorkerCycle.inhabitants(level,l))if(workers.putIfAbsent(worker.role(),worker)!=null)duplicates.add(worker.role());
+        for(var role:duplicates)workers.remove(role);
         for(var c:PUBLIC){
             var station=LinkContactGuide.station(l,c);
             if(station==null||!level.hasChunkAt(station)){result.put(c,"Sin información en vivo");continue;}

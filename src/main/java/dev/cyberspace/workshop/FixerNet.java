@@ -29,7 +29,7 @@ public final class FixerNet {
         public static View decode(String json){
             if(json==null||json.length()>15000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>16||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>16||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
             return v;
         }
     }
@@ -38,7 +38,7 @@ public final class FixerNet {
         public static final Type<Request> TYPE=new Type<>(FixerNet.key("fixer_request"));
         public static final StreamCodec<ByteBuf,Request> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Request::id,ByteBufCodecs.STRING_UTF8,Request::key,ByteBufCodecs.STRING_UTF8,Request::token,Request::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
-        boolean valid(){return id!=null&&key!=null&&token!=null&&key.length()<=96&&token.length()<=36&&(id.equals("refresh")||id.equals("close")?key.isEmpty():FixerDesk.action(id));}
+        boolean valid(){return id!=null&&key!=null&&token!=null&&key.length()<=96&&token.length()<=36&&id.length()<=32&&(id.equals("refresh")||id.equals("close")?key.isEmpty():FixerDesk.action(id));}
     }
     public record Snapshot(String json,String token,boolean open) implements CustomPacketPayload{
         public static final Type<Snapshot> TYPE=new Type<>(FixerNet.key("fixer_snapshot"));
@@ -47,11 +47,11 @@ public final class FixerNet {
     }
     private static boolean accessible(ServerPlayer p,WorkerNpc.Role role){
         if(role==WorkerNpc.Role.TARO)return MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()));
-        if(role!=WorkerNpc.Role.MARA&&role!=WorkerNpc.Role.NELA)return false;
+        if(role!=WorkerNpc.Role.MARA&&role!=WorkerNpc.Role.NELA&&role!=WorkerNpc.Role.IVO&&role!=WorkerNpc.Role.VERA)return false;
         var level=p.serverLevel();var l=WorkshopLedger.get(level);
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!l.mapBound()||!WorkerCycle.serviceOpen(level,l,role))return false;
         var worker=WorkerCycle.unique(WorkerCycle.inhabitants(level,l)).get(role);
-        var g=WorkerCycle.Layout.district();var station=role==WorkerNpc.Role.MARA?g.fixer():g.merchant();
+        var g=WorkerCycle.Layout.district();var station=switch(role){case MARA->g.fixer();case NELA->g.merchant();case IVO->g.food();case VERA->g.reception();default->g.origin();};
         return worker!=null&&p.distanceToSqr(worker)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(station))<=16&&p.hasLineOfSight(worker);
     }
     private static long now(ServerPlayer p){return p.serverLevel().getServer().overworld().getGameTime();}

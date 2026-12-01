@@ -38,6 +38,13 @@ public final class LinkPhoneGameTests {
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"No foreign delivery");
         h.assertTrue(l.completeDelivery(delivery,a,"workshop")&&LocalServiceRows.rows(l,a,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"Settled cargo removed from desk");
         h.assertTrue(WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get())==10&&WorkshopLedger.sellPrice(WorkshopContent.SCRAP.get())==6,"Same prices in quote and ledger");
+        var dining=LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false);
+        h.assertTrue(dining.size()==2&&dining.stream().allMatch(row->row.id().endsWith("ration")),"Explicit food only");
+        bag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.RATION.get()));
+        h.assertTrue(LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false).stream().anyMatch(row->row.id().equals("sell_ration")&&row.enabled()),"Food quote checks physical stock");
+        var housing=LocalServiceRows.rows(l,a,WorkerNpc.Role.VERA,bag,4,true,false,n->n==5);
+        h.assertTrue(housing.size()==4&&housing.stream().filter(row->!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
+        h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().noneMatch(FixerNet.Row::enabled),"No housing without funds");
         LogUtils.getLogger().info("CV_GT_PASS district_fixer_desk");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

@@ -72,12 +72,13 @@ public final class WorkerNpc extends PathfinderMob {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         DistrictInboxService.meet(p,this);
         if(role==Role.NELA||role==Role.IVO){
-            if(role==Role.NELA&&WorkshopLedger.get(p.serverLevel()).mapBound()){
-                if(!FixerNet.open(p,role))p.sendSystemMessage(Component.literal("Nela no está atendiendo en su puesto."));
+            if(WorkshopLedger.get(p.serverLevel()).mapBound()){
+                if(!FixerNet.open(p,role))p.sendSystemMessage(Component.literal(role.label+" no está atendiendo en su puesto."));
             }else MarketTerminalBlock.interactWorker(p,role);
         }else if(role==Role.VERA){
-            HousingService.status(p);
-            p.sendSystemMessage(Component.literal("En recepción: /district rent 5 (unidad 05 a 08)."));
+            if(WorkshopLedger.get(p.serverLevel()).mapBound()){
+                if(!FixerNet.open(p,role))p.sendSystemMessage(Component.literal("Vera no está atendiendo en recepción."));
+            }else HousingService.status(p);
         }else if(role==Role.MARA){
             if(WorkshopLedger.get(p.serverLevel()).mapBound()){
                 if(!FixerNet.open(p))p.sendSystemMessage(Component.literal("Mara no está atendiendo en su puesto."));

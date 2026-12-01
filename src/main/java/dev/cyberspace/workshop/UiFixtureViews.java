@@ -29,6 +29,10 @@ public final class UiFixtureViews {
             l.publishOffer();
             return new FixerNet.View(true,l.credits(id),FixerDesk.rows(l,id,true,true),role);
         }
+        if(worker==WorkerNpc.Role.IVO||worker==WorkerNpc.Role.VERA){
+            inv.setItem(2,new ItemStack(WorkshopContent.RATION.get(),2));
+            return new FixerNet.View(true,l.credits(id),LocalServiceRows.rows(l,id,worker,inv,12,true,false,unit->unit==5),role);
+        }
         if(l.reserveDelivery(UUID.randomUUID(),id,1)&&worker==WorkerNpc.Role.TARO){
             var lot=l.activeDelivery(id);l.pickUpDelivery(lot.id(),id,"merchant");
         }

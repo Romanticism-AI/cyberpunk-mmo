@@ -36,3 +36,5 @@ El preflight es offline y no sustituye comprobaciones de versiones del loader, r
 Local service loop: Mara reserves transport, Nela collects it, Taro completes it. Nela's menu also exposes market cleanup and explicit material purchases/sales; Taro exposes existing professional fabrication and opens the equipment workshop. Opening a bound district NPC menu alone makes no transaction. The legacy physical terminals and commands remain alternatives. Verify the native screen in the client; headless tests cover ledger transitions, not clicks.
 
 For a new player, open District Link (J). The Distrito tab includes five public addresses and local service status; select Mara and follow the public station. Visiting does not reserve a job or reveal private contacts. Meet NPCs in person to unlock conversations.
+
+Ivo and Vera also have explicit native menus: food purchases and sales with real stock, and one-time prepaid housing assignment only for physically ready, unoccupied units. A housed player sees only their own entrance. The emergency night food terminal is unchanged.
