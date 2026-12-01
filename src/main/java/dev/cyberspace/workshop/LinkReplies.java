@@ -20,7 +20,7 @@ final class LinkReplies extends SavedData {
     static LinkReplies get(ServerLevel level){return level.getDataStorage().computeIfAbsent(FACTORY,"cyberspace_link_replies");}
     static boolean offer(LinkInboxData.Channel c){
         return c!=null&&switch(c){
-            case FIXER_OFFER,DELIVERY_OFFER,MECHANIC_OFFER,MARKET_OFFER,INCIDENT_OFFER->true;
+            case FIXER_OFFER,DELIVERY_OFFER,MECHANIC_OFFER,MARKET_OFFER,INCIDENT_OFFER,COOK_OFFER->true;
             default->false;
         };
     }
@@ -29,7 +29,7 @@ final class LinkReplies extends SavedData {
         return switch(c){
             case FIXER_OFFER,DELIVERY_OFFER,INCIDENT_OFFER->g.fixer();
             case MECHANIC_OFFER->g.mechanic();
-            case MARKET_OFFER->g.merchant();
+            case MARKET_OFFER->g.merchant();case COOK_OFFER->g.food();
             default->throw new IllegalArgumentException("Not an offer");
         };
     }

@@ -80,3 +80,6 @@ Native clinical team screen opens from the selected cyberware part; nearby autho
 
 ### Food production
 Mapped district no longer imports finished rations at midnight. Ingredients cost 2 cr per portion (max 12 per day, cap 24); Ivo must be physically at the bound food stall and work at the bench to convert two portions into two rations, capped at 8 per phase and a target of 20 stock. Eight aggregate outside meal orders per active day, paid 3 cr each on actual service at Ivo's station; this is explicitly aggregate demand, not a claim of individual NPC visits. Public directory and desk expose stock/ingredients/demand. Legacy standalone lab preserves historical trade. Persistence, conservation, active-clock and physical-day assertions added.
+
+### Playable cooking
+Ivo targets a minimum service stock of 16 and leaves production room for player orders up to 20. One active kitchen order reserves ingredients, phase throughput, capacity and escrow; 2 portions at novice, 4 at rank 3, 2 cr and 6 XP per completed portion. Physical timed work next to Ivo, interrupted on departure, panic, closure or disconnect. One completed order per phase; expiry returns escrow. Cook is independently persisted, exposed in phone and desk, no unimplemented rewards. No invented physical ingredients or new art.

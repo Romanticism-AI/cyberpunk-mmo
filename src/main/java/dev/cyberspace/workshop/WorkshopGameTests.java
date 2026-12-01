@@ -122,7 +122,8 @@ public final class WorkshopGameTests {
         var j=l.kitchenJob();h.assertTrue(l.foodBudget()==treasury-j.pay()&&l.ingredients()==raw,"Escrow but no premature transformation");
         h.assertTrue(l.completeKitchen(j.id(),b)==WorkshopLedger.KitchenResult.NOT_OWNER&&l.credits(b)==0,"Owner gate");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
-        h.assertTrue(j.equals(l.kitchenJob()),"Persistent private order");
+        h.assertTrue(j.equals(l.kitchenJob())&&LinkTracking.resolve(l,a,"cook")!=null&&LinkTracking.resolve(l,b,"cook")==null,"Persistent private order");
+        h.assertTrue(DistrictInboxService.notices(l,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.COOK_ACTIVE)&&DistrictInboxService.notices(l,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.COOK_ACTIVE),"Private active kitchen notice");
         h.assertTrue(l.completeKitchen(j.id(),a)==WorkshopLedger.KitchenResult.OK&&l.completeKitchen(j.id(),a)==WorkshopLedger.KitchenResult.STALE,"Single settlement");
         h.assertTrue(l.ingredients()==raw-2&&l.rations()==18&&l.credits(a)==4&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==12&&l.completedDistrictJobs(a)==1,"Conservation, payment and XP");
         h.assertTrue(l.kitchenOffer(b)==0,"One completed order per phase");

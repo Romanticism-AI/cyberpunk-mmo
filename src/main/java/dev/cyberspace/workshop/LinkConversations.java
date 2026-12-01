@@ -72,6 +72,7 @@ final class LinkConversations extends SavedData {
             return switch(contact){
                 case MARA->status+(l.published()||l.deliveryOffer(player)>0?"Hay demanda de suministros o transporte. Ven a "+g.fixer().toShortString()+" para revisar encargos.":"Ahora no tengo una oferta disponible para ti.");
                 case NELA->status+(l.cleanup(CleanupJob.Kind.MARKET)!=null&&l.cleanup(CleanupJob.Kind.MARKET).owner()==null&&l.cleanup(CleanupJob.Kind.MARKET).remaining()>0?"Hay residuos pendientes en el mercado; consulta condiciones en "+g.merchant().toShortString()+".":"No hay limpieza comercial libre en este momento.");
+                case IVO->status+(l.kitchenOffer(player)>0?"Hay pedidos de cocina disponibles en "+g.food().toShortString()+".":"No tengo pedidos libres ahora.");
                 case TARO->status+(l.mechanicOffer(player)>0?"Hay un pedido de fabricación disponible. Consulta el banco "+g.mechanic().toShortString()+".":"No tengo un pedido de fabricación disponible para ti.");
                 default->"No gestiono contratos directamente. Consulta con Mara si buscas trabajo.";
             };

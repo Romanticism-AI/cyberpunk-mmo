@@ -19,14 +19,14 @@ public final class FixerScreen extends Screen {
         case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("uniform","Uniformes"));
         case "NELA"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("jobs","Encargos"));
         case "TARO"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Entrega"),new Filter("mechanic","Profesión"),new Filter("equipment","Equipo"));
-        case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"));
+        case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("cook","Cocina"));
         default->java.util.List.of(new Filter("all","Viviendas"));
     };}
     private boolean accepts(FixerNet.Row r){return switch(filter){
         case "buy","sell"->r.id().startsWith(filter+"_");
         case "combat"->r.id().startsWith("intervention_");
         case "uniform"->r.id().startsWith("uniform_");
-        case "mechanic"->r.id().startsWith("mechanic_");
+        case "mechanic"->r.id().startsWith("mechanic_");case "cook"->r.id().startsWith("cook_")||r.id().equals("food_info");
         case "equipment"->r.id().equals("open_equipment");
         case "jobs"->r.id().startsWith("transport_")||r.id().startsWith("supply_")||r.id().startsWith("market_")||r.id().startsWith("incident_");
         default->true;
