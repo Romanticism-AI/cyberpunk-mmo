@@ -693,4 +693,37 @@ public final class WorkshopGameTests {
         h.assertTrue(entry.daily()==0&&entry.availableXp()==60&&entry.xp()==60,"New day resets allowance not experience");
         LogUtils.getLogger().info("CV_GT_PASS district_profession_profile");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtContactReputation(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        var mara=ContactStanding.Contact.MARA;var nela=ContactStanding.Contact.NELA;var taro=ContactStanding.Contact.TARO;
+        var logistics=WorkshopLedger.Profession.LOGISTICS;
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var id=UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(id,a,1)&&l.pickUpDelivery(id,a,"merchant"),"Reserve and collect");
+        h.assertTrue(l.contact(a,mara).points()==0&&l.contact(a,nela).points()==0,"No trust until settlement");
+        h.assertTrue(l.completeDelivery(id,a,"workshop"),"Complete real delivery");
+        h.assertTrue(l.contact(a,mara).points()==3&&l.contact(a,nela).points()==2&&l.contact(a,taro).points()==3,"Three distinct contacts");
+        h.assertTrue(!l.completeDelivery(id,a,"workshop")&&l.contact(a,taro).completed()==1,"Replay cannot build trust");
+        l.publishCleanup(CleanupJob.Kind.MARKET,0);h.assertTrue(l.acceptCleanup(CleanupJob.Kind.MARKET,b)==WorkshopLedger.CleanupResult.OK,"Other worker");
+        var bag=new SimpleContainer(3);
+        h.assertTrue(l.collectWaste(CleanupJob.Kind.MARKET,b,bag,3)==WorkshopLedger.CleanupResult.OK&&l.settleCleanup(CleanupJob.Kind.MARKET,b,true)==WorkshopLedger.CleanupResult.OK,"Partial cancellation");
+        h.assertTrue(l.contact(b,nela).points()==0&&l.contact(b,mara).points()==0,"No trust from cancellation");
+        // Fixture simulates historical completed jobs across active days; actual settlement checked above.
+        l.recordContact(a,mara,12);l.recordContact(a,taro,12);l.awardProfession(a,logistics,60);l.awardProfession(b,logistics,60);
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l.recordContact(a,taro,12);l.awardProfession(a,logistics,60);l.awardProfession(b,logistics,60);
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l.recordContact(a,taro,5);
+        h.assertTrue(l.preferredSupplier(a)&&!l.preferredSupplier(b)&&l.priorityProcurement(a),"Same skill, different relationships");
+        int baseOffer=l.deliveryOffer(b),preferred=l.deliveryOffer(a);
+        h.assertTrue(preferred>baseOffer&&preferred<=l.deliveryLimit(a),"Priority adds bounded demand");
+        var registry=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
+        h.assertTrue(l.preferredSupplier(a)&&l.deliveryOffer(a)==preferred&&l.contact(a,taro).points()==29,"Contact records survive reload");
+        var profile=ProfessionProfileService.build(l,a,false);
+        h.assertTrue(ProfessionProfile.decode(profile.encode()).equals(profile)&&profile.priority()&&profile.preferredSupplier()&&profile.contact(taro).orElseThrow().points()==29,"Owner profile shows real unlock");
+        h.assertTrue(!ProfessionProfileService.build(l,b,false).preferredSupplier(),"No shared unlock");
+        LogUtils.getLogger().info("CV_GT_PASS district_contact_reputation");h.succeed();
+    }
 }

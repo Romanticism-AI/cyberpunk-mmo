@@ -17,7 +17,9 @@ final class ProfessionProfileService{
             var p=ledger.profession(id,skill);
             rows.add(new ProfessionProfile.Entry(job,p.xp(),ProfessionalProgress.DAILY_LIMIT-p.remainingToday(day),ledger.uniformClaimed(id,skill)));
         }
-        return new ProfessionProfile(true,day+1,reception,rows);
+        var contacts=new ArrayList<ProfessionProfile.ContactView>();
+        for(var who:ContactStanding.Contact.values()){var s=ledger.contact(id,who);contacts.add(new ProfessionProfile.ContactView(who,s.points(),s.completed(),s.day()==day?s.today():0));}
+        return new ProfessionProfile(true,day+1,reception,rows,contacts,ledger.priorityProcurement(id)&&ledger.deliveryOffer(id)>0);
     }
     private static boolean valid(ServerPlayer p){return p.serverLevel()==p.serverLevel().getServer().overworld()&&p.isAlive()&&!p.isCreative()&&!p.isSpectator();}
     static boolean accessible(ServerPlayer p,WorkshopLedger ledger){
