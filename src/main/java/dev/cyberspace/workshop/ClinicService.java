@@ -15,7 +15,7 @@ public final class ClinicService {
     public static Cyberware.Profile profile(ServerLevel l,java.util.UUID id,Cyberware.Profile legacy){return accounts(l).implantProfile(id,legacy);}
     public static void put(ServerLevel l,java.util.UUID id,Cyberware.Profile p){accounts(l).implantPut(id,p);}
     private static boolean near(ServerPlayer p,BlockPos pos){
-        return pos!=null&&p.serverLevel()==p.serverLevel().getServer().overworld()&&p.isAlive()&&!p.isSpectator()&&p.serverLevel().hasChunkAt(pos)&&p.serverLevel().getBlockState(pos).is(Blocks.SMITHING_TABLE)&&p.position().distanceToSqr(Vec3.atCenterOf(pos))<=16;
+        return pos!=null&&p.serverLevel()==p.serverLevel().getServer().overworld()&&p.isAlive()&&!p.isSpectator()&&p.serverLevel().hasChunkAt(pos)&&p.serverLevel().getBlockState(pos).is(Blocks.SMITHING_TABLE)&&p.position().distanceToSqr(Vec3.atCenterOf(pos))<=16&&RecoveryWork.visible(p,pos,4.5);
     }
     public static int bind(ServerPlayer p,BlockPos pos){
         var l=accounts(p.serverLevel());
@@ -30,9 +30,9 @@ public final class ClinicService {
     public static dev.cyberspace.cyberware.ClinicView view(ServerPlayer p){
         var l=accounts(p.serverLevel());
         if(p.isCreative()||!near(p,l.clinicStation()))return dev.cyberspace.cyberware.ClinicView.absent();
-        var stock=new java.util.HashMap<String,Integer>();
-        for(String id:WorkshopLedger.CLINIC_PARTS)stock.put(id,l.professionalImplantAllowed(p.getUUID(),id)?l.clinicStock(id):0);
-        return new dev.cyberspace.cyberware.ClinicView(true,l.workHours(),l.credits(p.getUUID()),stock);
+        var stock=new java.util.HashMap<String,Integer>();var restricted=new java.util.HashSet<String>();
+        for(String id:WorkshopLedger.CLINIC_PARTS){stock.put(id,l.clinicStock(id));if(!l.professionalImplantAllowed(p.getUUID(),id))restricted.add(id);}
+        return new dev.cyberspace.cyberware.ClinicView(true,l.workHours(),l.credits(p.getUUID()),stock,restricted);
     }
     public static void interact(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
         if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;

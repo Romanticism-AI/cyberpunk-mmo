@@ -418,6 +418,12 @@ public final class WorkshopGameTests {
         h.assertTrue(!new dev.cyberspace.cyberware.ClinicView(true,true,89,java.util.Map.of("arm_r1",1)).allowed(empty,part),"Cannot afford");
         h.assertTrue(!new dev.cyberspace.cyberware.ClinicView(true,true,120,java.util.Map.of("arm_r1",0)).allowed(empty,part),"No stock");
         try{dev.cyberspace.cyberware.ClinicView.decode("1;120;arm_r1=1;arm_r1=2");throw new AssertionError("Duplicate stock accepted");}catch(IllegalArgumentException ok){}
+        var locked=new dev.cyberspace.cyberware.ClinicView(true,true,200,java.util.Map.of("arm_r1",2),java.util.Set.of("arm_r1"));
+        h.assertTrue(dev.cyberspace.cyberware.ClinicView.decode(locked.encode()).equals(locked),"Rank gate and real stock round trip");
+        h.assertTrue(locked.reason(empty,part)==dev.cyberspace.cyberware.ClinicView.BlockReason.RANK&&locked.stock().get("arm_r1")==2,"Rank distinguished from stock");
+        h.assertTrue(locked.allowed(installed,part),"Rank never traps installed part");
+        h.assertTrue(new dev.cyberspace.cyberware.ClinicView(true,true,200,java.util.Map.of()).reason(empty,part)==dev.cyberspace.cyberware.ClinicView.BlockReason.NOT_OFFERED,"Unlisted part not confused with stock");
+        h.assertTrue(new dev.cyberspace.cyberware.ClinicView(true,true,200,java.util.Map.of()).allowed(installed,part),"Unlisted installed part can be removed");
         LogUtils.getLogger().info("CV_GT_PASS district_clinic_quotes");h.succeed();
     }
 

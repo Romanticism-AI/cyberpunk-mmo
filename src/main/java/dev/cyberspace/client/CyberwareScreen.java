@@ -26,6 +26,13 @@ final class CyberwareScreen extends Screen {
     private long armedUntil;
     private int pollTicks;
     CyberwareScreen(Cyberware.Profile p,long ticks,ClinicView view){super(Component.literal("BODY LINK / CYBERWARE"));update(p,ticks,view);}
+    static CyberwareScreen clinicFixture(){
+        var p=Cyberware.Profile.empty().install("arm_r1").profile();
+        var screen=new CyberwareScreen(p,0,new ClinicView(true,true,180,Map.of("arm_r1",1,"arm_r2",2),Set.of("arm_r2")));
+        screen.select(Cyberware.Slot.ARM_RIGHT);
+        var list=screen.variants();for(int i=0;i<list.size();i++)if(list.get(i).id().equals("arm_r2"))screen.variant=i;
+        return screen;
+    }
     void update(Cyberware.Profile p,long ticks,ClinicView view){if(profile==null||profile.revision()!=p.revision()||!clinic.equals(view))armed="";profile=p;clinic=view;ready=System.currentTimeMillis()+Math.max(0,ticks)*50L;refreshButtons();}
     private List<Cyberware.Part> variants(){return Cyberware.CATALOG.stream().filter(p->p.slot()==selected).toList();}
     private Cyberware.Part chosen(){var list=variants();return list.isEmpty()?null:list.get(Math.floorMod(variant,list.size()));}
@@ -50,7 +57,7 @@ final class CyberwareScreen extends Screen {
         previous=addRenderableWidget(Button.builder(Component.literal("<"),b->cycle(-1)).bounds(left+7,footer,19,17).build());
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->cycle(1)).bounds(left+29,footer,19,17).build());
         int actionW=Math.min(98,Math.max(58,(panelW-92)/2));
-        activate=addRenderableWidget(Button.builder(Component.literal("Activar"),b->{var p=chosen();if(p!=null)PacketDistributor.sendToServer(new CyberwareNet.Request("activate:"+p.id()));}).bounds(left+panelW-actionW-7,footer,actionW,17).build());
+        activate=addRenderableWidget(Button.builder(Component.literal("Activar"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("activate:"+p.id()));}).bounds(left+panelW-actionW-7,footer,actionW,17).build());
         surgery=addRenderableWidget(Button.builder(Component.literal("Instalar"),b->surgery()).bounds(left+panelW-2*actionW-10,footer,actionW,17).build());
         refreshButtons();
     }
@@ -58,13 +65,13 @@ final class CyberwareScreen extends Screen {
         return p.id().equals(profile.installed().get(p.slot()))?"remove:"+p.slot().name()+":"+profile.revision():"install:"+p.id()+":"+profile.revision();
     }
     private void surgery(){
-        var p=chosen();if(p==null||!clinic.allowed(profile,p)||System.currentTimeMillis()<ready)return;
+        var p=chosen();if(LocalUiSmoke.active()||p==null||!clinic.allowed(profile,p)||System.currentTimeMillis()<ready)return;
         String command=request(p);
         if(!armed.equals(command)||System.currentTimeMillis()>armedUntil){armed=command;armedUntil=System.currentTimeMillis()+8000;return;}
         armed="";PacketDistributor.sendToServer(new CyberwareNet.Request(command));
     }
     @Override public void tick(){
-        if(++pollTicks%20==0&&clinic.present())PacketDistributor.sendToServer(new CyberwareNet.Request("clinic_refresh"));
+        if(!LocalUiSmoke.active()&&++pollTicks%20==0&&clinic.present())PacketDistributor.sendToServer(new CyberwareNet.Request("clinic_refresh"));
     }
     private void addSlot(Cyberware.Slot slot,int x,int y,int step){
         var button=addRenderableWidget(Button.builder(Component.literal(shortName(slot)),b->select(slot)).bounds(x,y,bankW,step-1).build());
@@ -89,6 +96,11 @@ final class CyberwareScreen extends Screen {
         if(s==Cyberware.Stat.COOLDOWN)v=-v;
         return (v>=0?"+":"")+(pct?Math.round(v*100)+"%":String.format(Locale.ROOT,"%.1f",v));
     }
+    private static String reason(ClinicView.BlockReason r){return switch(r){
+        case OK->"Disponible";case OUTSIDE->"Acércate a la clínica";case CLOSED->"Fuera del horario de atención";
+        case NOT_OFFERED->"No forma parte del catálogo clínico";case RANK->"Requiere rango profesional Experto";
+        case OUT_OF_STOCK->"Sin existencias";case FUNDS->"Saldo insuficiente";case CAPACITY->"Capacidad insuficiente";
+    };}
     private int line(GuiGraphics g,String value,int x,int y,int w,int color){
         var lines=font.split(Component.literal(value),Math.max(20,w));
         for(var seq:lines){g.drawString(font,seq,x,y,color,false);y+=10;}
@@ -115,7 +127,7 @@ final class CyberwareScreen extends Screen {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g,cx1,bodyTop,cx2,detailTop-4,scale,.06f,mx,my,minecraft.player);
         }
         g.fill(left+6,detailTop,left+panelW-6,detailBottom,PANEL);
-        g.renderOutline(left+6,detailTop,left+panelW-6,detailBottom,LINE);
+        g.renderOutline(left+6,detailTop,panelW-12,detailBottom-detailTop,LINE);
         var p=chosen();
         activate.active=p!=null&&p.id().equals(profile.installed().get(p.slot()))&&p.ability()!=Cyberware.Ability.NONE&&System.currentTimeMillis()>=ready;
         activate.setMessage(Component.literal(System.currentTimeMillis()<ready?"Recargando":"Activar"));
@@ -139,22 +151,33 @@ final class CyberwareScreen extends Screen {
             if(!active)dy=line(g,"Capacidad estimada: "+resulting+"/"+Cyberware.CAPACITY+(resulting>Cyberware.CAPACITY?" · EXCEDE LÍMITE":""),dx,dy,dw,resulting>Cyberware.CAPACITY?0xffe19182:DIM);
             var stats=p.stats().entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e->statLabel(e.getKey())+" "+statValue(e.getKey(),e.getValue())).toList();
             dy=line(g,stats.isEmpty()?"Sin bonificaciones pasivas":String.join(" · ",stats),dx,dy,dw,ACCENT);
-            dy=line(g,p.origin(),dx,dy,dw,TEXT);
-            dy=line(g,p.tradeoff(),dx,dy,dw,DIM);
+            if(!active&&installed!=null){
+                var old=Cyberware.find(installed).orElseThrow();
+                var delta=new ArrayList<String>();
+                for(var stat:Cyberware.Stat.values()){double d=p.stat(stat)-old.stat(stat);if(Math.abs(d)>1e-8)delta.add(statLabel(stat)+" "+statValue(stat,d));}
+                dy=line(g,"Frente a "+old.label()+": "+(delta.isEmpty()?"sin variación pasiva":String.join(" · ",delta)),dx,dy,dw,ACCENT);
+            }
             if(clinic.present()){
                 boolean remove=p.id().equals(profile.installed().get(p.slot()));
                 dy=line(g,(clinic.open()?"CLÍNICA ABIERTA":"CLÍNICA CERRADA")+" · saldo "+clinic.credits()+" cr · "+(remove?"Retirada":"Cirugía")+" "+clinic.price(profile,p)+" cr"+(remove?"":" · stock "+clinic.stock().getOrDefault(p.id(),0)),dx,dy,dw,clinic.allowed(profile,p)?ACCENT:DIM);
+                dy=line(g,reason(clinic.reason(profile,p))+(System.currentTimeMillis()<ready?" · Implantes en recarga":""),dx,dy,dw,clinic.allowed(profile,p)?ACCENT:0xffe19182);
+                if(armed.equals(request(p))&&System.currentTimeMillis()<=armedUntil)dy=line(g,"Confirma el cargo de "+clinic.price(profile,p)+" cr antes de 8 s.",dx,dy,dw,0xffe5c06c);
                 if(!remove&&profile.installed().containsKey(p.slot()))dy=line(g,"La pieza anterior se descarta; sin devolución.",dx,dy,dw,DIM);
                 if(remove)dy=line(g,"Retirada irreversible; sin devolución de la pieza.",dx,dy,dw,DIM);
             }
-            if(p.ability()!=Cyberware.Ability.NONE)dy=line(g,"Recarga: "+profile.cooldown(p)/20.0+" s",dx,dy,dw,ACCENT);
+            if(p.ability()!=Cyberware.Ability.NONE){
+                var candidate=profile;if(!active&&resulting<=Cyberware.CAPACITY){if(installed!=null)candidate=candidate.remove(p.slot()).profile();candidate=candidate.install(p.id()).profile();}
+                dy=line(g,"Capacidad activa: "+p.ability().name()+" · Recarga "+candidate.cooldown(p)/20.0+" s"+(resulting>Cyberware.CAPACITY?" (orientativa)":"")+(p.pulse().duration()>0?" · Duración "+p.pulse().duration()/20.0+" s":""),dx,dy,dw,ACCENT);
+            }
+            dy=line(g,p.origin(),dx,dy,dw,TEXT);
+            dy=line(g,p.tradeoff(),dx,dy,dw,DIM);
         }else dy=line(g,"No hay variantes en esta región.",dx,dy,dw,DIM);
         g.disableScissor();
         maxScroll=Math.max(0,dy+scroll-detailBottom+3);scroll=Math.min(scroll,maxScroll);
         if(maxScroll>0){int h=detailBottom-detailTop-5;int thumb=Math.max(5,h*h/(h+maxScroll));int yy=detailTop+2+(h-thumb)*scroll/maxScroll;g.fill(left+panelW-10,yy,left+panelW-8,yy+thumb,ACCENT);}
         g.drawString(font,variants().isEmpty()?"0 / 0":(Math.floorMod(variant,variants().size())+1)+" / "+variants().size(),left+54,top+panelH-18,DIM,false);
         super.render(g,mx,my,partial);
-        var b=slotButtons.get(selected);if(b!=null)g.renderOutline(b.getX()-1,b.getY()-1,b.getX()+b.getWidth()+1,b.getY()+b.getHeight()+1,ACCENT);
+        var b=slotButtons.get(selected);if(b!=null)g.renderOutline(b.getX()-1,b.getY()-1,b.getWidth()+2,b.getHeight()+2,ACCENT);
     }
     @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){
         if(mx>=left+6&&mx<left+panelW-6&&my>=detailTop&&my<detailBottom){scroll=Math.max(0,Math.min(maxScroll,scroll-(int)Math.round(sy*20)));return true;}

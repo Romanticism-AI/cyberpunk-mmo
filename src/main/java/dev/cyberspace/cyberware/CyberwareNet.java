@@ -14,6 +14,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /** Private owner snapshots and validated clinical requests; public appearance stays separate. */
 public final class CyberwareNet {
     private CyberwareNet(){}
+    private static final Map<ServerPlayer,Long> LAST_ACTION=new WeakHashMap<>(),LAST_POLL=new WeakHashMap<>();
+    private static boolean rateAllowed(ServerPlayer p,boolean poll){long now=p.serverLevel().getServer().overworld().getGameTime();var map=poll?LAST_POLL:LAST_ACTION;Long before=map.get(p);if(before!=null&&now>=before&&now-before<(poll?10:4))return false;map.put(p,now);return true;}
     private static ResourceLocation key(String name){return ResourceLocation.fromNamespaceAndPath("cyberspace",name);}
     public record Request(String action) implements CustomPacketPayload {
         public static final Type<Request> TYPE=new Type<>(key("cyberware_request"));
@@ -33,7 +35,7 @@ public final class CyberwareNet {
     public static void register(RegisterPayloadHandlersEvent e){
         var registrar=e.registrar("2");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
-            if(ctx.player() instanceof ServerPlayer p&&packet.action().length()<=64){
+            if(ctx.player() instanceof ServerPlayer p&&packet.action()!=null&&packet.action().length()<=64&&rateAllowed(p,packet.action().equals("clinic_refresh"))){
                 if(packet.action().equals("open"))open(p);
                 else if(packet.action().equals("clinic_refresh"))send(p,false);
                 else if(packet.action().startsWith("install:")||packet.action().startsWith("remove:")){
