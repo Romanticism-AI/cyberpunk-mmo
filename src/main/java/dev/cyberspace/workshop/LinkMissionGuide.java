@@ -14,7 +14,7 @@ final class LinkMissionGuide {
         var g = WorkerCycle.Layout.district();
         if (player.equals(ledger.owner())) {
             result.add(new Objective("supply", "Suministros de Mara", "Entregar 3 CH y 1 EL a Mara",
-                    g.fixer(), Math.max(0, (WorkshopLedger.CONTRACT_LIMIT - ledger.contractTicks()) / 20), "s activos del titular"));
+                    g.fixer(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
         }
         var lot = ledger.activeDelivery(player);
         if (lot != null) {

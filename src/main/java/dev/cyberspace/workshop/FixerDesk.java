@@ -28,8 +28,8 @@ final class FixerDesk {
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         if(id.equals(l.owner())){
-            String key="supply_active";
-            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr.","Entregar",true));
+            String key="supply:"+l.supplyContractId();
+            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr. Plazo: "+l.supplyRemaining()/20+" s.","Entregar",true));
             rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera el encargo sin cobrar ni entregar materiales.","Cancelar",true));
         }else rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),"Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
         var lot=l.activeDelivery(id);

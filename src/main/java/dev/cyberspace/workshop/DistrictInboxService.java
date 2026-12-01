@@ -30,7 +30,7 @@ public final class DistrictInboxService {
         String day = Long.toString(ledger.activeTicks() / WorkshopLedger.DAY);
         var g = WorkerCycle.Layout.district();
         if (player.equals(ledger.owner())) {
-            result.add(new Notice(Channel.FIXER_ACTIVE, day, "Mara",
+            result.add(new Notice(Channel.FIXER_ACTIVE, ledger.supplyContractId().toString(), "Mara",
                     "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en el puesto Fixer " + g.fixer().toShortString() + "."));
         } else if (ledger.published() && ledger.workHours()) {
             result.add(new Notice(Channel.FIXER_OFFER, day, "Mara",
@@ -84,6 +84,7 @@ public final class DistrictInboxService {
                         + " residuos pendientes. Consulta conmigo disponibilidad y presupuesto."));
             }
         }
+        var civil=ledger.civilOutcome(player);if(civil!=null)result.add(civil.notice());
         var intervention=ledger.combat.contract(player,ledger.activeTicks());
         if(intervention!=null)result.add(new Notice(Channel.INTERVENTION_ACTIVE,Long.toString(intervention.expires()),"Mara",
             "Intervención voluntaria en apoyo de "+DistrictCombat.label(intervention.sponsor())+". Consulta Encargos para ver el estado. No implica afiliación permanente."));
@@ -106,7 +107,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -363,7 +364,7 @@ public final class DistrictInboxService {
             inbox.observe(id,n);
             personal.record(id,n,ledger.activeTicks());
             var reply=replies.reply(id,n);
-            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":(n.channel()==Channel.INTERVENTION_RESULT||n.channel()==Channel.DELIVERY_RESULT)?"Resultado confirmado":"Encargo activo",
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":(n.channel()==Channel.INTERVENTION_RESULT||n.channel()==Channel.DELIVERY_RESULT||n.channel()==Channel.CIVIL_RESULT)?"Resultado confirmado":"Encargo activo",
                     n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
         }
         var contacts=new ArrayList<LinkPhoneView.Row>();

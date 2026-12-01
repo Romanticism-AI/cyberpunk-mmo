@@ -119,6 +119,7 @@ final class WorkerCycle {
         if(lio!=null&&!g.scrapNodes().isEmpty()){
             BlockPos target=null;
             if(l.canCollectScrap())for(BlockPos node:g.scrapNodes()){
+                if(!level.hasChunkAt(node))continue;
                 var s=level.getBlockState(node);
                 if(s.is(WorkshopContent.SCRAP_NODE.get())&&!s.getValue(RecoveryNodeBlock.DEPLETED)){target=node;break;}
             }
@@ -135,7 +136,7 @@ final class WorkerCycle {
         if(l.collectorCargo()>0){
             if(sima!=null)sima.readyAtRecovery(null,false);
             if(go(sima,g.depot().west(),"Depositar electrónica")&&l.depositCollection())LogUtils.getLogger().info("CV_WORK N07 deposited electronics");
-        }else if(l.canCollect()&&level.getBlockState(g.node()).is(WorkshopContent.ELECTRONICS_NODE.get())&&!level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED)){
+        }else if(l.canCollect()&&level.hasChunkAt(g.node())&&level.getBlockState(g.node()).is(WorkshopContent.ELECTRONICS_NODE.get())&&!level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED)){
             if(sima!=null&&sima.readyAtRecovery(g.node(),go(sima,g.collect(),"Recuperar electrónica"))){
                 var cargo=new SimpleContainer(1);
                 if(WorkshopContent.ELECTRONICS_NODE.get().extract(level,g.node(),cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){
@@ -144,8 +145,9 @@ final class WorkerCycle {
             }
         }else {if(sima!=null)sima.readyAtRecovery(null,false);if(l.workHours())go(sima,g.collect(),"Esperar recursos");else home(sima,g);}
         if(l.workHours()){
-            boolean ready=go(taro,g.mechanic(),l.canProduce()?"Fabricar kits":"Esperar insumos");
-            if(taro!=null&&taro.readyAtBench(ready&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
+            boolean serving=l.mapBound()&&(MechanicService.busy(level)||EquipmentCommission.busy(level));
+            boolean ready=go(taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos");
+            if(taro!=null&&taro.readyAtBench(ready&&!serving&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
         }else {if(taro!=null)taro.readyAtBench(false);home(taro,g);}
         // Carrying goods takes precedence over the schedule. Cargo is persisted in the ledger.
         if(l.hasSupplyCargo()){

@@ -22,6 +22,11 @@ final class WorkshopLedger extends SavedData {
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
     private final Map<UUID,Integer> completedDistrictJobs=new HashMap<>();
     private final LinkReceipts linkReceipts=new LinkReceipts();
+    private final CivilOutcomes civilOutcomes=new CivilOutcomes();
+    CivilOutcomes.Outcome civilOutcome(UUID player){return civilOutcomes.get(player);}
+    private void civilOutcome(UUID player,CivilOutcomes.Kind kind,CivilOutcomes.Reason reason,int paid){
+        if(mapBound)civilOutcomes.put(player,kind,reason,activeTicks,paid);
+    }
     final CombatRecords combat=new CombatRecords();
     java.util.List<LinkReceipts.Receipt> linkReceipts(UUID player){return linkReceipts.forPlayer(player);}
     private void receipt(UUID player,LinkReceipts.Kind kind,int amount){receipt(player,kind,amount,"");}
@@ -64,11 +69,12 @@ final class WorkshopLedger extends SavedData {
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
         awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
     }
-    MechanicResult cancelMechanic(UUID player){
+    MechanicResult cancelMechanic(UUID player){return cancelMechanic(player,CivilOutcomes.Reason.CANCELLED);}
+    private MechanicResult cancelMechanic(UUID player,CivilOutcomes.Reason reason){
         if(mechanicJob==null||!mechanicJob.owner().equals(player))return MechanicResult.NOT_OWNER;
-        budget=Math.addExact(budget,mechanicJob.pay());mechanicJob=null;setDirty();return MechanicResult.OK;
+        budget=Math.addExact(budget,mechanicJob.pay());mechanicJob=null;civilOutcome(player,CivilOutcomes.Kind.MECHANIC,reason,0);setDirty();return MechanicResult.OK;
     }
-    private void expireMechanic(){if(mechanicJob!=null&&activeTicks>=mechanicJob.deadline())cancelMechanic(mechanicJob.owner());}
+    private void expireMechanic(){if(mechanicJob!=null&&activeTicks>=mechanicJob.deadline())cancelMechanic(mechanicJob.owner(),CivilOutcomes.Reason.EXPIRED);}
     private void saveMechanic(CompoundTag tag){
         tag.putLong("MechanicCompletedDay",mechanicCompletedDay);
         if(mechanicJob!=null){var row=new CompoundTag();row.putUUID("Id",mechanicJob.id());row.putUUID("Owner",mechanicJob.owner());row.putInt("Quantity",mechanicJob.quantity());row.putLong("Deadline",mechanicJob.deadline());tag.put("MechanicJob",row);}
@@ -113,7 +119,8 @@ final class WorkshopLedger extends SavedData {
         if(plan!=null)InventoryOps.apply(inv,plan);
         cleanupJobs.put(kind,job.collect());awardProfession(player,Profession.RECOVERY,2);setDirty();return CleanupResult.OK;
     }
-    CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel){
+    CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel){return settleCleanup(kind,player,cancel,CivilOutcomes.Reason.CANCELLED);}
+    private CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel,CivilOutcomes.Reason reason){
         var job=cleanup(kind);if(job==null)return CleanupResult.NO_JOB;
         if(!player.equals(job.owner()))return CleanupResult.NOT_OWNER;
         if(!cancel&&job.remaining()!=0)return CleanupResult.INCOMPLETE;
@@ -123,11 +130,14 @@ final class WorkshopLedger extends SavedData {
         balances.put(player,balance);
         if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
-        if(cancel&&wage>0)receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET_PARTIAL:LinkReceipts.Kind.INCIDENT_PARTIAL,wage,"Residuos retirados: "+(job.assigned()-job.remaining()));
+        if(cancel){
+            if(wage>0)receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET_PARTIAL:LinkReceipts.Kind.INCIDENT_PARTIAL,wage,"Residuos retirados: "+(job.assigned()-job.remaining()));
+            civilOutcome(player,kind==CleanupJob.Kind.MARKET?CivilOutcomes.Kind.MARKET:CivilOutcomes.Kind.INCIDENT,reason,wage);
+        }
         setDirty();return CleanupResult.OK;
     }
     private void expireCleanup(){
-        for(var kind:CleanupJob.Kind.values()){var job=cleanup(kind);if(job!=null&&job.owner()!=null&&job.remaining()>0&&activeTicks>=job.deadline())settleCleanup(kind,job.owner(),true);}
+        for(var kind:CleanupJob.Kind.values()){var job=cleanup(kind);if(job!=null&&job.owner()!=null&&job.remaining()>0&&activeTicks>=job.deadline())settleCleanup(kind,job.owner(),true,CivilOutcomes.Reason.EXPIRED);}
     }
     private void saveCleanup(CompoundTag tag){
         tag.putLong("LastMarketWasteDay",lastMarketWasteDay);tag.putLong("LastCleanupIncident",lastCleanupIncident);
@@ -402,7 +412,17 @@ final class WorkshopLedger extends SavedData {
         DeliveryLot next=lot.returnAndCancel(player,station,quantity);
         merchantScrap+=quantity;archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcome(lot,DeliveryResolution.RETURNED);setDirty();return true;
     }
-    private UUID owner;
+    private UUID owner,supplyContractId;
+    private long supplyDeadline;
+    UUID supplyContractId(){return supplyContractId;}
+    long supplyRemaining(){return owner==null?0:mapBound?Math.min(CONTRACT_LIMIT-contractTicks,Math.max(0,supplyDeadline-activeTicks)):CONTRACT_LIMIT-contractTicks;}
+    private void releaseSupply(){owner=null;supplyContractId=null;supplyDeadline=0;contractTicks=0;}
+    private void expireSupply(){
+        if(owner==null)return;
+        if(contractTicks>=CONTRACT_LIMIT||mapBound&&activeTicks>=supplyDeadline){
+            var previous=owner;releaseSupply();civilOutcome(previous,CivilOutcomes.Kind.SUPPLY,CivilOutcomes.Reason.EXPIRED,0);setDirty();
+        }
+    }
     // Settlement uses the existing workshop procurement budget; no new currency or stock.
     boolean completeDelivery(UUID id,UUID player,String station){
         DeliveryLot lot=deliveryReservations.get(id);
@@ -444,7 +464,8 @@ final class WorkshopLedger extends SavedData {
         expireCleanup();
         expireMechanic();
         if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))offerUntil=0;
-        if(owner!=null&&ownerOnline&&++contractTicks>=CONTRACT_LIMIT){owner=null;contractTicks=0;}
+        if(owner!=null&&ownerOnline)contractTicks++;
+        expireSupply();
         long phaseTick=activeTicks%DAY;
         if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;}
         if(phaseTick==0)dailyTrade();
@@ -499,11 +520,11 @@ final class WorkshopLedger extends SavedData {
         if(mapBound){
             if(!workHours()||!published()||budget-reservedDeliveryBudget()<PAYMENT||scrap+carrierScrap+reservedDeliveryUnits()+3>12||electronics+carrierElectronics+1>6)return Result.NO_DEMAND;
         }else if(!available())return Result.NO_DEMAND;
-        owner=player;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
+        owner=player;supplyContractId=UUID.randomUUID();supplyDeadline=mapBound?Math.addExact(activeTicks,DAY):0;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
     }
     Result cancel(UUID player){
         if(!player.equals(owner))return Result.NO_CONTRACT;
-        owner=null;contractTicks=0;setDirty();return Result.CANCELLED;
+        releaseSupply();civilOutcome(player,CivilOutcomes.Kind.SUPPLY,CivilOutcomes.Reason.CANCELLED,0);setDirty();return Result.CANCELLED;
     }
     Result deliver(UUID player,Container inv,int slots){
         if(!player.equals(owner))return Result.NO_CONTRACT;
@@ -512,7 +533,7 @@ final class WorkshopLedger extends SavedData {
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -583,6 +604,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
         tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
+        if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
         tag.putBoolean("MapBound",mapBound);tag.putLong("OfferUntil",offerUntil);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -654,7 +676,12 @@ final class WorkshopLedger extends SavedData {
             // Legacy Fixer trust was earned at +5 per settled supply contract.
             ledger.trust.forEach((id,n)->ledger.completedDistrictJobs.put(id,Math.max(0,Math.min(10000,n/5))));
         }
-        if(tag.hasUUID("Owner"))ledger.owner=tag.getUUID("Owner");
+        if(tag.hasUUID("Owner")){
+            ledger.owner=tag.getUUID("Owner");ledger.supplyContractId=tag.hasUUID("SupplyContractId")?tag.getUUID("SupplyContractId"):UUID.randomUUID();
+            ledger.supplyDeadline=ledger.mapBound?(tag.contains("SupplyDeadline")?tag.getLong("SupplyDeadline"):Math.addExact(ledger.activeTicks,DAY)):0;
+        }
+        ledger.civilOutcomes.load(tag.getCompound("CivilOutcomes"),ledger.activeTicks);
+        ledger.expireSupply();
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
         var homes=tag.getCompound("HousingOccupants");
@@ -718,7 +745,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
-        ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
+        ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
         return ledger;
     }
 }

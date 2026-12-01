@@ -68,6 +68,25 @@ public final class WorkshopGameTests {
         });
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtCivilDeadlines(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.publishOffer()&&l.accept(a)==WorkshopLedger.Result.ACCEPTED,"Physical offer reservation model");
+        var key=l.supplyContractId();h.assertTrue(key!=null&&l.supplyRemaining()==WorkshopLedger.CONTRACT_LIMIT,"Visible owner deadline");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(key.equals(l.supplyContractId()),"Contract identity persists");
+        l.advance(false,false);h.assertTrue(l.supplyRemaining()==WorkshopLedger.CONTRACT_LIMIT,"Inactive clock pauses");
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        h.assertTrue(l.owner()==null&&l.supplyContractId()==null&&l.credits(a)==0&&l.civilOutcome(a).reason()==CivilOutcomes.Reason.EXPIRED,"Offline player cannot hold shared offer forever");
+        h.assertTrue(l.civilOutcome(b)==null&&DistrictInboxService.notices(l,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.CIVIL_RESULT),"Private actual outcome");
+        h.assertTrue(l.publishOffer()&&l.accept(b)==WorkshopLedger.Result.ACCEPTED&&!key.equals(l.supplyContractId()),"New offer cannot reuse old active identity");
+        h.assertTrue(l.cancel(b)==WorkshopLedger.Result.CANCELLED&&l.civilOutcome(b).kind()==CivilOutcomes.Kind.SUPPLY,"Explicit cancellation");
+        h.assertTrue(l.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK&&l.cancelMechanic(a)==WorkshopLedger.MechanicResult.OK&&l.civilOutcome(a).kind()==CivilOutcomes.Kind.MECHANIC,"Professional cancellation captured");
+        var outcome=l.civilOutcome(a);l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(outcome.equals(l.civilOutcome(a))&&l.credits(a)==0&&l.completedDistrictJobs(a)==0,"Persistent outcome does not award anything");
+        LogUtils.getLogger().info("CV_GT_PASS district_civil_deadlines");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtCustodyLifecycle(GameTestHelper h){
         var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
         l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
@@ -585,7 +604,7 @@ public final class WorkshopGameTests {
         h.assertTrue(l.deliveryRemaining(id)==remaining-100,"Reload preserves deadline");
         for(int i=0;i<remaining-100;i++)l.advance(true,false);
         h.assertTrue(l.activeDelivery(a)==null&&l.deliveryReservation(id).state()==DeliveryLot.State.CANCELLED,"Uncollected lot expires once");
-        h.assertTrue(l.activeDelivery(b)!=null&&l.transitMerchantScrap()==2&&l.reservedDeliveryBudget()==16,"Picked-up cargo never expires");
+        h.assertTrue(l.activeDelivery(b)!=null&&l.transitMerchantScrap()==2&&l.reservedDeliveryBudget()==16,"Picked-up cargo has an independent longer custody deadline");
         h.assertTrue(!l.pickUpDelivery(id,a,"merchant")&&!l.cancelDeliveryReservation(id,a),"Expired id cannot replay");
         h.assertTrue(l.returnDelivery(second,b,"merchant",2)&&l.reservedDeliveryBudget()==0,"Return releases money and capacity");
         h.assertTrue(l.credits(a)==0&&l.credits(b)==0,"No payment on expiry or return");
