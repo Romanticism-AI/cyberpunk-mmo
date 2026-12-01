@@ -46,4 +46,6 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as z:
 with ZipFile(archive) as z:
     assert z.testzip() is None
     assert all(f"data/cyberspace_map/structure/district/{n}" in z.namelist() for n in names)
+    assert z.read("data/cyberspace_map/function/u01_lower.mcfunction").decode()==lower
+    assert "function cyberspace_map:u01_lower" in z.read("data/cyberspace_map/function/place_native_checked.mcfunction").decode()
 print(f"CV_MAP_EXPORT {archive.name}: 6 native structures + vanilla datapack")

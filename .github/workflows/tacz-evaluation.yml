@@ -84,6 +84,10 @@ jobs:
           grep -F "CV_GT_PASS district_retail_batches" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_food_production" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_professional_talents" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_chemist_career" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_clinical_apprenticeship" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_sewer_geometry" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_sewer_waste" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_bioculture" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_bioculture_physical" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_food_menu" build/tacz-api-audit/gametest.log

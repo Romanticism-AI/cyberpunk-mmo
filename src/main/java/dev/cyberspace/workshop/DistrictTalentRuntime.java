@@ -30,6 +30,15 @@ public final class DistrictTalentRuntime {
         if(!eligible(p))return EnumSet.noneOf(Talent.class);
         var level=p.serverLevel();return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
     }
+    static EnumSet<Talent> recoveryPerks(ServerPlayer p){
+        if(eligible(p))return active(p);
+        var level=p.serverLevel();
+        if(p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&level==level.getServer().overworld()
+            &&SewerZone.contains(p.position())&&level.hasChunkAt(DistrictMap.TERMINAL)
+            &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).sewerEnabled())
+            return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
+        return EnumSet.noneOf(Talent.class);
+    }
     static int rank(ServerPlayer p,DistrictTalents.Attribute attribute){
         if(!eligible(p))return DistrictTalents.BASE;
         var level=p.serverLevel();var t=DistrictTalents.get(level);
@@ -73,7 +82,7 @@ public final class DistrictTalentRuntime {
         if(old==null||old.amount()!=n||old.operation()!=op)instance.addOrUpdateTransientModifier(new AttributeModifier(id,n,op));
     }
     static int recoveryTicks(int base,EnumSet<Talent> perks){return Math.max(20,base-(perks.contains(Talent.SALVAGE_PRO)?3:0));}
-    static int recoveryTicks(ServerPlayer p,int base,boolean electronics){var perks=active(p);return Math.max(20,recoveryTicks(base,perks)-(electronics&&perks.contains(Talent.ELECTRONICS_SPECIALIST)?5:0));}
+    static int recoveryTicks(ServerPlayer p,int base,boolean electronics){var perks=recoveryPerks(p);return Math.max(20,recoveryTicks(base,perks)-(electronics&&perks.contains(Talent.ELECTRONICS_SPECIALIST)?5:0));}
     static boolean carrying(WorkshopLedger l,java.util.UUID id){var lot=l.activeDelivery(id);return lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP;}
     static int fabricationTicks(int base,EnumSet<Talent> perks){return Math.max(20,(int)Math.ceil(base*(perks.contains(Talent.INDUSTRIAL_FOCUS)?.65:perks.contains(Talent.BENCH_CALIBRATION)?.8:1)));}
     static int fabricationTicks(ServerPlayer p,int base){return fabricationTicks(base,active(p));}

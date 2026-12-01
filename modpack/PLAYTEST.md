@@ -40,3 +40,10 @@ For a new player, open District Link (J). The Distrito tab includes five public 
 Ivo and Vera also have explicit native menus: food purchases and sales with real stock, and one-time prepaid housing assignment only for physically ready, unoccupied units. A housed player sees only their own entrance. The emergency night food terminal is unchanged.
 
 Distrito tab also lists the bound clinic and official recovery depot. A player with housing sees only their own unit route. HUD includes height difference; follow existing stairs and corridors rather than expecting teleportation or exact pathfinding. Node counts indicate unexhausted blocks, not guaranteed availability.
+
+### Added progression and U01 (new disposable district)
+1. Ivo: inspect B01, feed public culture with surplus substrate, return after 60 active seconds, collect four units, sell to Ivo. Compare the synthetic hot dog, pizza and fresh meal in the local menu. Complete paid cooking work and unlock recipe talents in District Link.
+2. Sable at Q01 in the morning: supply 1 electronics and 2 scrap in distinct maintenance requests. Verify two favors and the chemist tree. Accept one cell order, begin work beside Sable, leave early to verify interruption, return and finish. Test another player's inability to complete your reserved job.
+3. C01: select basic right-arm implant and recovered optics in Body Link; choose Práctica C01 for each, or /district clinic_practice arm_r1 and /district clinic_practice eye_scrap. Bring 4 CH and 2 EL. Verify donated clinical stock, N2, and consent-based installation by a non-admin qualified player, with a second client. Revoke consent and test absence, wrong operator, wrong implant and insufficient funds.
+4. U01: follow the Directory marker to the ladder at 90 65 121, descend to Y58, recover scrap and electronics. Verify depletion persists without factory output and that factory work creates new recoverable residue. Test breaking/piston/explosion protection and ascending again. No rats or food-hunting contracts are implemented.
+Use a new map for B01/U01. Do not run the internal geometry functions over an existing world.

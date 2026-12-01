@@ -77,7 +77,7 @@ public final class RecoveryWork {
             ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
-        p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.active(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
+        p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
     }
     static boolean precisionWindow(int elapsed,int duration,java.util.EnumSet<DistrictTalents.Talent> perks){
         int low=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?40:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?50:60;
@@ -92,7 +92,7 @@ public final class RecoveryWork {
         return perks.contains(DistrictTalents.Talent.MASTER_OPERATOR)?8:perks.contains(DistrictTalents.Talent.EXPERT_HAND)?5:perks.contains(DistrictTalents.Talent.PATIENT_OPERATOR)?3:1;
     }
     private static void precision(ServerPlayer p,Job job){
-        var perks=DistrictTalentRuntime.active(p);var id=p.getUUID();
+        var perks=DistrictTalentRuntime.recoveryPerks(p);var id=p.getUUID();
         if(!perks.contains(DistrictTalents.Talent.PRECISE_HANDS)||job.attempted()||!professionalNode(p.serverLevel(),job.node().pos())||!visible(p,job.node().pos(),4.5))return;
         long elapsed=p.serverLevel().getGameTime()-job.start();
         if(elapsed<0||elapsed>=job.duration())return;
@@ -130,7 +130,7 @@ public final class RecoveryWork {
                     key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
                 }
             }else if(elapsed%2==0){
-                int filled=(int)(10*elapsed/job.duration());p.displayClientMessage(Component.literal("RECUPERANDO ["+"=".repeat(filled)+"-".repeat(10-filled)+"]"+(!job.attempted()&&DistrictTalentRuntime.active(p).contains(DistrictTalents.Talent.PRECISE_HANDS)&&precisionWindow((int)elapsed,job.duration(),DistrictTalentRuntime.active(p))?" · AHORA [clic derecho]":"")),true);
+                int filled=(int)(10*elapsed/job.duration());p.displayClientMessage(Component.literal("RECUPERANDO ["+"=".repeat(filled)+"-".repeat(10-filled)+"]"+(!job.attempted()&&DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)&&precisionWindow((int)elapsed,job.duration(),DistrictTalentRuntime.recoveryPerks(p))?" · AHORA [clic derecho]":"")),true);
             }
         }
     }

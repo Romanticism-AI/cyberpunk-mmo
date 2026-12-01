@@ -22,7 +22,7 @@ final class RpgBreach {
         if(!perks.contains(Talent.DATA_BREACH)||!RpgNeuralInterface.installed(CyberwareRuntime.profile(p))||sessions.containsKey(p.getUUID()))return false;
         if(!(p.pick(4.5,0,false) instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return false;
         var pos=hit.getBlockPos();var level=p.serverLevel();var id=p.getUUID();
-        if(!RecoveryWork.professionalNode(level,pos)||!RecoveryWork.visible(p,pos,4.5)||!level.getBlockState(pos).is(WorkshopContent.ELECTRONICS_NODE.get())||level.getBlockState(pos).getValue(RecoveryNodeBlock.DEPLETED)||t.ram(l,id)<2)return false;
+        if(SewerZone.wasteNode(level,pos)||!RecoveryWork.professionalNode(level,pos)||!RecoveryWork.visible(p,pos,4.5)||!level.getBlockState(pos).is(WorkshopContent.ELECTRONICS_NODE.get())||level.getBlockState(pos).getValue(RecoveryNodeBlock.DEPLETED)||t.ram(l,id)<2)return false;
         if(!RecoveryWork.reserveBreach(id,level,pos))return false;
         if(!t.spendRam(l,id,2)){RecoveryWork.releaseBreach(id,level,pos);return false;}
         long expires=level.getGameTime()+(perks.contains(Talent.CIRCUIT_MASTERY)?600:400);
