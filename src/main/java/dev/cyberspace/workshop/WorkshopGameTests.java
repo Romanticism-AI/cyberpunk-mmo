@@ -68,6 +68,29 @@ public final class WorkshopGameTests {
         });
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtRetailBatches(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(8);
+        var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var kit=WorkshopContent.REPAIR_KIT.get();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        inv.setItem(0,new ItemStack(kit,5));
+        h.assertTrue(l.trade(a,inv,8,kit,false,5)==WorkshopLedger.Trade.SOLD&&l.credits(a)==160&&l.merchantKits()==7,"Single sale of five actual kits");
+        int funds=l.merchantBudget();var lot=UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(lot,b,3),"Reserve shared stock for other player");
+        int stock=l.merchantScrap();
+        h.assertTrue(l.trade(a,inv,8,ch,true,5)==WorkshopLedger.Trade.NO_STOCK&&l.merchantScrap()==stock&&l.credits(a)==160&&l.merchantBudget()==funds,"Cannot buy reserved stock or partially debit");
+        h.assertTrue(l.trade(a,inv,8,ch,true,3)==WorkshopLedger.Trade.BOUGHT&&InventoryOps.count(inv,8,ch)==3&&l.credits(a)==130&&l.merchantScrap()==stock-3,"Exact atomic purchase");
+        h.assertTrue(l.trade(a,inv,8,ch,false,5)==WorkshopLedger.Trade.NO_STOCK&&InventoryOps.count(inv,8,ch)==3,"Cannot sell missing units");
+        var full=new SimpleContainer(2);full.setItem(0,new ItemStack(Items.STONE,64));full.setItem(1,new ItemStack(Items.DIRT,64));
+        h.assertTrue(l.trade(a,full,2,el,true,1)==WorkshopLedger.Trade.FULL&&l.credits(a)==130,"No partial inventory transaction");
+        h.assertTrue(l.trade(a,inv,8,WorkshopContent.RATION.get(),true,5)==WorkshopLedger.Trade.BOUGHT&&l.credits(a)==105,"Batch food");
+        h.assertTrue(l.trade(a,inv,8,ch,true,0)==WorkshopLedger.Trade.INVALID&&TradeBatch.parse("buy_scrap_999")==null,"Invalid quantity rejected");
+        h.assertTrue(l.linkReceipts(a).size()==3&&l.linkReceipts(a).getLast().credits()==25&&l.linkReceipts(a).getLast().detail().contains("×5"),"One receipt per completed batch");
+        h.assertTrue(l.credits(b)==0&&l.linkReceipts(b).isEmpty()&&l.profession(a,WorkshopLedger.Profession.LOGISTICS).xp()==0,"Private account and no trade XP");
+        var batch=TradeBatch.parse("sell_scrap_3");
+        h.assertTrue(batch!=null&&batch.quote(l,a,inv,8).enabled()&&batch.price()==18,"Live quote matches settlement");
+        LogUtils.getLogger().info("CV_GT_PASS district_retail_batches");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void workshopMarket(GameTestHelper h){
         var ledger=new WorkshopLedger();var inv=new SimpleContainer(36);UUID worker=UUID.randomUUID(),other=UUID.randomUUID();
         var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var ration=WorkshopContent.RATION.get();

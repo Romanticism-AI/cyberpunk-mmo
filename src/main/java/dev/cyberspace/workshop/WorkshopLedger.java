@@ -491,62 +491,67 @@ final class WorkshopLedger extends SavedData {
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
-    private static String marketDetail(Item item){return item==WorkshopContent.SCRAP.get()?"Chatarra":item==WorkshopContent.ELECTRONICS.get()?"Electrónica":"Kit de reparación";}
+    private static String marketDetail(Item item){return item==WorkshopContent.SCRAP.get()?"Chatarra":item==WorkshopContent.ELECTRONICS.get()?"Electrónica":item==WorkshopContent.RATION.get()?"Ración":"Kit de reparación";}
     static int sellPrice(Item item){return item==WorkshopContent.SCRAP.get()?6:item==WorkshopContent.ELECTRONICS.get()?18:item==WorkshopContent.REPAIR_KIT.get()?32:0;}
     static int buyPrice(Item item){return item==WorkshopContent.SCRAP.get()?10:item==WorkshopContent.ELECTRONICS.get()?28:item==WorkshopContent.REPAIR_KIT.get()?55:0;}
-    Trade sell(UUID player,Container inv,int slots,Item item){
-        int price=sellPrice(item);
-        if(item==WorkshopContent.SCRAP.get()){if(merchantScrap+transitMerchantScrap()>=30)return Trade.FULL;}
-        else if(item==WorkshopContent.ELECTRONICS.get()){if(merchantElectronics>=15)return Trade.FULL;}
-        else if(item==WorkshopContent.REPAIR_KIT.get()){if(merchantKits>=10)return Trade.FULL;}
-        else return Trade.INVALID;
-        if(merchantBudget<price)return Trade.NO_FUNDS;
-        if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
-        int balance=Math.addExact(credits(player),price);
-        InventoryOps.take(inv,slots,item,1);inv.setChanged();
-        if(item==WorkshopContent.SCRAP.get())merchantScrap++;
-        else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics++;
-        else merchantKits++;
-        merchantBudget-=price;balances.put(player,balance);receipt(player,LinkReceipts.Kind.RETAIL_SELL,price,marketDetail(item));setDirty();return Trade.SOLD;
-    }
-    /** Purchase from N03 at GDD retail prices; source stock and money move together. */
-    Trade buyMaterial(UUID player,Container inv,int slots,Item item){
-        int price=buyPrice(item),stock;
-        if(item==WorkshopContent.SCRAP.get()){stock=merchantScrap-reservedMerchantScrap();}
-        else if(item==WorkshopContent.ELECTRONICS.get()){stock=merchantElectronics;}
-        else if(item==WorkshopContent.REPAIR_KIT.get()){stock=merchantKits;}
-        else return Trade.INVALID;
-        if(stock<=0)return Trade.NO_STOCK;
-        if(credits(player)<price)return Trade.NO_FUNDS;
-        var plan=InventoryOps.planAdd(inv,slots,item,1);
-        if(plan==null)return Trade.FULL;
-        int funds=Math.addExact(merchantBudget,price);
-        InventoryOps.apply(inv,plan);
-        if(item==WorkshopContent.SCRAP.get())merchantScrap--;
-        else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics--;
-        else merchantKits--;
-        balances.put(player,credits(player)-price);merchantBudget=funds;receipt(player,LinkReceipts.Kind.RETAIL_BUY,price,marketDetail(item));setDirty();return Trade.BOUGHT;
-    }
     static final int RATION_BUY=5,RATION_SELL=2;
-    Trade sellRation(UUID player,Container inv,int slots){
-        var item=WorkshopContent.RATION.get();
-        if(rations>=30)return Trade.FULL;
-        if(foodBudget<RATION_SELL)return Trade.NO_FUNDS;
-        if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
-        int balance=Math.addExact(credits(player),RATION_SELL);
-        InventoryOps.take(inv,slots,item,1);inv.setChanged();
-        balances.put(player,balance);foodBudget-=RATION_SELL;rations++;receipt(player,LinkReceipts.Kind.FOOD_SELL,RATION_SELL);setDirty();return Trade.SOLD;
+    int tradeStock(Item item){
+        if(item==WorkshopContent.SCRAP.get())return Math.max(0,merchantScrap-reservedMerchantScrap());
+        if(item==WorkshopContent.ELECTRONICS.get())return merchantElectronics;
+        if(item==WorkshopContent.REPAIR_KIT.get())return merchantKits;
+        if(item==WorkshopContent.RATION.get())return rations;
+        return 0;
     }
-    /** Buy one basic ration for 5 credits. Never debit unless full delivery is possible. */
-    Trade buyRation(UUID player,Container inv,int slots){
-        if(rations<=0)return Trade.NO_STOCK;
-        if(credits(player)<RATION_BUY)return Trade.NO_FUNDS;
-        var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.RATION.get(),1);
-        if(plan==null)return Trade.FULL;
-        int nextFoodBudget=Math.addExact(foodBudget,RATION_BUY);
-        InventoryOps.apply(inv,plan);
-        balances.put(player,credits(player)-RATION_BUY);foodBudget=nextFoodBudget;rations--;receipt(player,LinkReceipts.Kind.FOOD_BUY,RATION_BUY);setDirty();return Trade.BOUGHT;
+    int tradeRoom(Item item){
+        if(item==WorkshopContent.SCRAP.get())return Math.max(0,30-merchantScrap-transitMerchantScrap());
+        if(item==WorkshopContent.ELECTRONICS.get())return 15-merchantElectronics;
+        if(item==WorkshopContent.REPAIR_KIT.get())return 10-merchantKits;
+        if(item==WorkshopContent.RATION.get())return 30-rations;
+        return 0;
     }
+    /** Shared quote and settlement. No client price, no partial batch and no professional XP. */
+    Trade tradeCheck(UUID player,Container inv,int slots,Item item,boolean buy,int quantity){
+        if(player==null||inv==null||slots<1||slots>inv.getContainerSize()||!TradeBatch.validQuantity(quantity))return Trade.INVALID;
+        boolean food=item==WorkshopContent.RATION.get();
+        int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));
+        if(unit<=0)return Trade.INVALID;
+        int amount=unit*quantity,treasury=food?foodBudget:merchantBudget;
+        if(buy){
+            if(tradeStock(item)<quantity)return Trade.NO_STOCK;
+            if(credits(player)<amount||treasury>Integer.MAX_VALUE-amount)return Trade.NO_FUNDS;
+            if(InventoryOps.planAdd(inv,slots,item,quantity)==null)return Trade.FULL;
+            return Trade.BOUGHT;
+        }
+        if(tradeRoom(item)<quantity)return Trade.FULL;
+        if(treasury<amount||credits(player)>Integer.MAX_VALUE-amount)return Trade.NO_FUNDS;
+        if(InventoryOps.count(inv,slots,item)<quantity)return Trade.NO_STOCK;
+        return Trade.SOLD;
+    }
+    Trade trade(UUID player,Container inv,int slots,Item item,boolean buy,int quantity){
+        Trade check=tradeCheck(player,inv,slots,item,buy,quantity);
+        if(check!=Trade.BOUGHT&&check!=Trade.SOLD)return check;
+        boolean food=item==WorkshopContent.RATION.get();
+        int amount=(food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item)))*quantity;
+        if(buy){
+            var plan=InventoryOps.planAdd(inv,slots,item,quantity);
+            if(plan==null)return Trade.FULL;
+            InventoryOps.apply(inv,plan);
+        }else{InventoryOps.take(inv,slots,item,quantity);inv.setChanged();}
+        int delta=buy?-quantity:quantity;
+        if(food)rations+=delta;
+        else if(item==WorkshopContent.SCRAP.get())merchantScrap+=delta;
+        else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics+=delta;
+        else merchantKits+=delta;
+        if(food)foodBudget+=buy?amount:-amount;else merchantBudget+=buy?amount:-amount;
+        balances.put(player,credits(player)+(buy?-amount:amount));
+        var kind=food?(buy?LinkReceipts.Kind.FOOD_BUY:LinkReceipts.Kind.FOOD_SELL):(buy?LinkReceipts.Kind.RETAIL_BUY:LinkReceipts.Kind.RETAIL_SELL);
+        receipt(player,kind,amount,marketDetail(item)+(quantity==1?"":" ×"+quantity));
+        setDirty();return check;
+    }
+    Trade sell(UUID player,Container inv,int slots,Item item){return sellPrice(item)==0?Trade.INVALID:trade(player,inv,slots,item,false,1);}
+    Trade buyMaterial(UUID player,Container inv,int slots,Item item){return buyPrice(item)==0?Trade.INVALID:trade(player,inv,slots,item,true,1);}
+    Trade sellRation(UUID player,Container inv,int slots){return trade(player,inv,slots,WorkshopContent.RATION.get(),false,1);}
+    Trade buyRation(UUID player,Container inv,int slots){return trade(player,inv,slots,WorkshopContent.RATION.get(),true,1);}
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
         tag.putInt("MerchantBudget",merchantBudget);tag.putInt("MerchantScrap",merchantScrap);

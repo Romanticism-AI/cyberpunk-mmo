@@ -36,17 +36,7 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("market_cancel",key,"Limpieza · cancelar","Liquida el trabajo ya realizado.","Cancelar",marketSite));
             }else rows.add(FixerDesk.row("market_accept",job==null?"none":Long.toString(job.source()),"Limpieza comercial",
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
-            String[] ids={"scrap","electronics","repair_kit"};String[] names={"Chatarra","Electrónica","Kit de reparación"};
-            int[] stock={l.merchantScrap()-l.reservedMerchantScrap(),l.merchantElectronics(),l.merchantKits()};
-            boolean[] room={l.merchantScrap()+l.transitMerchantScrap()<30,l.merchantElectronics()<15,l.merchantKits()<10};
-            for(int i=0;i<ids.length;i++){
-                var item=item(ids[i]);int buy=WorkshopLedger.buyPrice(item),sell=WorkshopLedger.sellPrice(item);
-                int owned=InventoryOps.count(inv,slots,item);
-                boolean canBuy=stock[i]>0&&l.credits(id)>=buy&&InventoryOps.planAdd(inv,slots,item,1)!=null;
-                boolean canSell=owned>0&&room[i]&&l.merchantBudget()>=sell;
-                rows.add(FixerDesk.row("buy_"+ids[i],"buy:"+buy,"Comprar · "+names[i],"1 unidad · "+buy+" cr. Stock libre: "+stock[i]+". En inventario: "+owned+".","Comprar",canBuy));
-                rows.add(FixerDesk.row("sell_"+ids[i],"sell:"+sell,"Vender · "+names[i],"1 unidad · "+sell+" cr. En inventario: "+owned+". "+(room[i]?"":"Almacén lleno."),"Vender",canSell));
-            }
+            rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
         }else if(role==WorkerNpc.Role.TARO){
             if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+(2*lot.quantity())+" cr.","Entregar",true));
             var job=l.mechanicJob();
@@ -60,13 +50,7 @@ final class LocalServiceRows {
             }
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
         }else if(role==WorkerNpc.Role.IVO){
-            var item=WorkshopContent.RATION.get();int owned=InventoryOps.count(inv,slots,item);
-            rows.add(FixerDesk.row("buy_ration","ration_buy","Comprar ración",
-                "Una ración · "+WorkshopLedger.RATION_BUY+" cr. Existencias: "+l.rations()+". En inventario: "+owned+".","Comprar",
-                l.rations()>0&&l.credits(id)>=WorkshopLedger.RATION_BUY&&InventoryOps.planAdd(inv,slots,item,1)!=null));
-            rows.add(FixerDesk.row("sell_ration","ration_sell","Vender ración",
-                "Una ración · "+WorkshopLedger.RATION_SELL+" cr. En inventario: "+owned+".","Vender",
-                owned>0&&l.rations()<30&&l.foodBudget()>=WorkshopLedger.RATION_SELL));
+            rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
         }else if(role==WorkerNpc.Role.VERA){
             int home=l.home(id);
             if(home>0){

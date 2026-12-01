@@ -18,7 +18,7 @@ final class FixerDesk {
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
                  "buy_ration","sell_ration","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
-            default->id.matches("transport_[1-8]");
+            default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null;
         };
     }
     static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
@@ -80,6 +80,12 @@ final class FixerDesk {
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
+        var batch=TradeBatch.parse(id);
+        if(batch!=null){
+            var result=l.trade(player,p.getInventory(),36,batch.product().item(),batch.buy(),batch.quantity());
+            p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
+            return;
+        }
         switch(id){
             case "supply_accept","supply_deliver","supply_cancel"->{
                 var result=switch(id){case "supply_accept"->l.accept(player);case "supply_deliver"->l.deliver(player,p.getInventory(),36);default->l.cancel(player);};
@@ -95,19 +101,9 @@ final class FixerDesk {
             case "mechanic_1","mechanic_2"->MechanicService.execute(p,"accept",Integer.parseInt(id.substring(9)));
             case "mechanic_work"->MechanicService.execute(p,"work",0);
             case "mechanic_cancel"->MechanicService.execute(p,"cancel",0);
-            case "buy_scrap","buy_electronics","buy_repair_kit"->MarketTerminalBlock.buyMaterial(p,id.substring(4));
-            case "sell_scrap","sell_electronics","sell_repair_kit"->{
-                var item=LocalServiceRows.item(id.substring(5));
-                var result=l.sell(player,p.getInventory(),36,item);
-                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
-            }
             case "incident_accept"->CleanupService.execute(p,"accept","incident");
             case "incident_finish"->CleanupService.execute(p,"finish","incident");
             case "incident_cancel"->CleanupService.execute(p,"cancel","incident");
-            case "buy_ration","sell_ration"->{
-                var result=id.equals("buy_ration")?l.buyRation(player,p.getInventory(),36):l.sellRation(player,p.getInventory(),36);
-                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
-            }
             case "uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->{
                 var skill=WorkshopLedger.Profession.valueOf(id.substring(8));
                 var result=l.claimUniform(player,skill,p.getInventory(),36);
