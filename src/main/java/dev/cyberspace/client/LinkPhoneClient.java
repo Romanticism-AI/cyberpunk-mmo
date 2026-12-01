@@ -67,6 +67,7 @@ public final class LinkPhoneClient {
         try{
             var view=LinkPhoneView.decode(packet.view());
             if(mc.screen instanceof LinkPhoneScreen screen)screen.update(view);
+            else if(mc.screen instanceof ProfessionalTreeScreen tree)tree.update(view);
             else if(packet.open()&&mc.screen==null)mc.setScreen(new LinkPhoneScreen(view));
         }catch(RuntimeException invalid){/* reject malformed snapshot */}
     }

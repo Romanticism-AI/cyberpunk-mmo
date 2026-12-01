@@ -107,3 +107,5 @@ New maps include two adjacent sealed cultures. Ivo operates one from his existin
 
 ### Professional talent trees
 Five live professions each have four server-authoritative nodes: two independent roots (N2), a convergence (N4) and mastery (N5). One point per attained rank beyond N1, separate from RPG and other careers; saved per UUID with prerequisite/rank validation. Actual effects on extraction duration/XP, logistics capacity/XP, kit fabrication duration/XP, cooking duration/protein supply/XP, and authorized clinical operator fee/XP. Phone careers -> Árbol de talentos -> select node -> Aprender; no remote resource settlement. Rank, ownership, points, branching, persistence and player isolation tested. Amounts provisional pending playtest.
+
+Native professional tree screen now draws the two roots, their convergence and mastery connectors with server-derived locked/available/owned colors. Each node is independently selectable and exposes its cost and prerequisites. A fourteenth real client smoke screenshot is required; fixture uses a partially developed cook.
