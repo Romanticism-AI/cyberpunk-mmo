@@ -19,13 +19,13 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
-    enum Profession { RECOVERY, LOGISTICS, MECHANIC }
+    enum Profession { RECOVERY, LOGISTICS, MECHANIC, RIPPERDOC }
     enum UniformResult { OK, NOT_BOUND, LOCKED, CLAIMED, FULL }
     private final Map<UUID,Integer> uniformClaims=new HashMap<>();
     boolean uniformClaimed(UUID id,Profession skill){return (uniformClaims.getOrDefault(id,0)&(1<<skill.ordinal()))!=0;}
     UniformResult claimUniform(UUID id,Profession skill,Container inv,int slots){
         if(!mapBound)return UniformResult.NOT_BOUND;
-        if(skill==Profession.MECHANIC || profession(id,skill).level()<2)return UniformResult.LOCKED;
+        if((skill==Profession.MECHANIC || skill==Profession.RIPPERDOC) || profession(id,skill).level()<2)return UniformResult.LOCKED;
         if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
         Item item=skill==Profession.RECOVERY?dev.calleviva.gear.DistrictGear.RECLAIMER.get():dev.calleviva.gear.DistrictGear.COURIER_COAT.get();
         var plan=InventoryOps.planAdd(inv,slots,item,1);
@@ -39,11 +39,13 @@ final class WorkshopLedger extends SavedData {
     int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
     private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>();
+    private final Map<UUID,ProfessionalProgress> ripperdocProgress=new HashMap<>();
     private Map<UUID,ProfessionalProgress> progressMap(Profession skill){
         return switch(skill){
             case RECOVERY -> recoveryProgress;
             case LOGISTICS -> logisticsProgress;
             case MECHANIC -> mechanicProgress;
+            case RIPPERDOC -> ripperdocProgress;
         };
     }
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
@@ -119,6 +121,7 @@ final class WorkshopLedger extends SavedData {
         var consent=clinicalConsents.get(patient);
         if(consent==null||!consent.operator().equals(operator)||!consent.part().equals(part)||now>=consent.expires())return Clinic.NO_CONSENT;
         var result=operate(patient,part,null,consent.revision(),now);
+        if(result==Clinic.OK)awardProfession(operator,Profession.RIPPERDOC,12);
         if(result==Clinic.OK||result==Clinic.STALE)clinicalConsents.remove(patient);
         return result;
     }
@@ -445,6 +448,7 @@ final class WorkshopLedger extends SavedData {
         tag.put("Balances",credits);
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         tag.put("MechanicProgress",saveProgress(mechanicProgress));
+        tag.put("RipperdocProgress",saveProgress(ripperdocProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
@@ -523,6 +527,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
+        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&3);
         return ledger;
     }

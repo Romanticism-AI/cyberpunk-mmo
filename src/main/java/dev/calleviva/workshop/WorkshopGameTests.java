@@ -351,6 +351,15 @@ public final class WorkshopGameTests {
         third.consent(patient,operator,"arm_r1",0,603);
         h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.OK,"Consented treatment");
         h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.NO_CONSENT&&third.clinicStock("arm_r1")==0&&third.credits(patient)==90&&third.clinicFunds()==90&&third.implantProfile(patient,empty).installed().containsValue("arm_r1")&&third.implantProfile(operator,empty).installed().isEmpty(),"Single settlement for patient only");
+        var clinical=WorkshopLedger.Profession.RIPPERDOC;
+        h.assertTrue(third.profession(operator,clinical).xp()==12&&third.profession(patient,clinical).xp()==0&&third.profession(q,clinical).xp()==0,"Only successful third-party operator earns XP; no replay or rejected XP");
+        third=WorkshopLedger.load(third.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(third.profession(operator,clinical).xp()==12&&third.treat(operator,patient,"arm_r1",604)==WorkshopLedger.Clinic.NO_CONSENT,"Clinical XP persists without replay");
+        third.awardProfession(operator,clinical,100);
+        third=WorkshopLedger.load(third.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        third.awardProfession(operator,clinical,12);
+        h.assertTrue(third.profession(operator,clinical).xp()==60&&third.profession(operator,WorkshopLedger.Profession.MECHANIC).xp()==0,"Independent clinical daily cap persists");
+        h.assertTrue(third.claimUniform(operator,clinical,new SimpleContainer(1),1)==WorkshopLedger.UniformResult.LOCKED,"Clinical rewards remain disabled");
         LogUtils.getLogger().info("CV_GT_PASS district_clinic_economy");h.succeed();
     }
 
