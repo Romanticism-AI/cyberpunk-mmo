@@ -32,9 +32,20 @@ public final class CombatNet {
         public static final StreamCodec<ByteBuf,Reload> CODEC=StreamCodec.composite(ByteBufCodecs.BOOL,Reload::request,Reload::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
+    public record Use(boolean request) implements CustomPacketPayload{
+        public static final Type<Use> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("cyberspace","combat_use"));
+        public static final StreamCodec<ByteBuf,Use> CODEC=StreamCodec.composite(ByteBufCodecs.BOOL,Use::request,Use::new);
+        public Type<? extends CustomPacketPayload> type(){return TYPE;}
+    }
+    private static final WeakHashMap<ServerPlayer,Long> lastUse=new WeakHashMap<>();
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("1");
+        var registrar=e.registrar("2");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.CombatClient.receive(packet));
+        registrar.playToServer(Use.TYPE,Use.CODEC,(packet,ctx)->{
+            if(!(ctx.player() instanceof ServerPlayer p)||!packet.request()||TaczCompatibility.managedWeapon(p.getMainHandItem())==null)return;
+            long now=p.serverLevel().getGameTime();Long old=lastUse.get(p);if(old!=null&&now>=old&&now-old<5)return;
+            lastUse.put(p,now);DistrictCombat.fire(p);update(p);
+        });
         registrar.playToServer(Reload.TYPE,Reload.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.request())return;
             long now=p.serverLevel().getGameTime();Long old=lastReload.get(p);if(old!=null&&now>=old&&now-old<5)return;
@@ -44,5 +55,5 @@ public final class CombatNet {
     static void update(ServerPlayer p){
         var view=DistrictCombat.view(p);if(!view.equals(last.put(p,view)))PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(view)));
     }
-    static void clear(){last.clear();lastReload.clear();}
+    static void clear(){last.clear();lastReload.clear();lastUse.clear();}
 }

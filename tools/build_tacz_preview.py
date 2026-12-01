@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / "src/main/resources/assets/cyberspace"
 OUT = ROOT / "build/tacz-api-audit/nd_preview"
+MANAGED = False
 NS = "nd_preview"
 GUNS = {"vector_c3": ("sidearm","Vector C-3","pistol"),
         "inductor_t4": ("tech_lance","Inductor T-4","rifle")}
@@ -93,36 +94,57 @@ def build():
         write(assets/f"geo_models/{folder}/{item}.json",geometry(item,model,gun))
         copy(atlas,assets/f"textures/{folder}/uv/{item}.png")
         png(OUT/assets/f"textures/{folder}/slot/{item}.png",32,32,icon(item,model,pixels))
-        labels[f"{NS}.{item}.name"]=label+" [exposición]"
+        labels[f"{NS}.{item}.name"]=label+("" if MANAGED else " [exposición]")
         display={"model":f"{NS}:{folder}/{item}","texture":f"{NS}:{folder}/uv/{item}","slot":f"{NS}:{folder}/slot/{item}"}
         if gun:
             display.update({"use_default_animation":kind,"show_crosshair":False,"transform":{"scale":{"thirdperson":[.7,.7,.7],"ground":[.6,.6,.6],"fixed":[.8,.8,.8]}}})
             write(data/f"index/guns/{item}.json",{"name":f"{NS}.{item}.name","tooltip":f"{NS}.preview.desc","display":f"{NS}:{item}_display","data":f"{NS}:{item}_data","type":kind,"sort":900})
-            # All action settings are deliberately inert test fixtures, not gameplay balance.
-            write(data/f"data/guns/{item}_data.json",{"ammo":f"{NS}:display_cell","ammo_amount":1,"bolt":"open_bolt","rpm":1,"fire_mode":["semi"],"can_crawl":False,"can_slide":False,
+            # TaCZ never delivers gameplay damage. Managed actions are resolved by native Cyberspace.
+            write(data/f"data/guns/{item}_data.json",{"ammo":f"{NS}:display_cell","ammo_amount":CAPACITIES.get(item,1) if MANAGED else 1,"bolt":"open_bolt","rpm":1,"fire_mode":["semi"],"can_crawl":False,"can_slide":False,
                 "bullet":{"damage":0,"life":.05,"bullet_amount":1,"knockback":0,"pierce":1},"reload":{"type":"magazine","infinite":False},"allow_attachment_types":[],"allow_ammo_unload":False})
         else:
             display["enable_bullet_hole"]=False
             write(data/f"index/ammo/{item}.json",{"name":f"{NS}.{item}.name","display":f"{NS}:{item}_display","stack_size":1,"sort":900})
         write(assets/f"display/{plural}/{item}_display.json",display)
-    labels[f"{NS}.preview.desc"]="Prototipo visual inerte. No habilitado para combate."
+    labels[f"{NS}.preview.desc"]="Equipamiento gestionado por NEON DISTRICT. Acción H; recarga R." if MANAGED else "Prototipo visual inerte. No habilitado para combate."
     for lang in ("es_es","en_us"):write(assets/f"lang/{lang}.json",labels)
     for item in GUNS:
         gun=json.loads((OUT/data/f"data/guns/{item}_data.json").read_text())
         assert gun["bullet"]["damage"]==0 and not gun["reload"]["infinite"]
     assert not any(p.name in {"recipe","recipes","loot_table","loot_tables","scripts"} for p in OUT.rglob("*"))
-    print("TaCZ preview generated: 2 original devices, 1 inert resource, no recipe or damage")
+    print(f"TaCZ pack {NS}: {len(GUNS)} original devices, no external damage or recipe")
+
+# Native catalog is the authority, not manually duplicated balance values.
+CAPACITIES = {}
+def managed_catalog():
+    import re
+    source=(ROOT/"src/main/java/dev/cyberspace/core/CombatRules.java").read_text(encoding="utf-8")
+    pattern=r'^\s+[A-Z_]+\("([a-z_]+)","([^"]+)",Family\.([A-Z]+),Energy\.([A-Z]+),[^,]+,\d+,\d+,(\d+),'
+    rows=re.findall(pattern,source,re.M)
+    assert len(rows)==13,rows
+    guns={}
+    for item,label,family,energy,capacity in rows:
+        if energy=="NONE":continue
+        guns[item]=(item,label,"pistol" if family=="SIDEARM" else "rifle")
+        CAPACITIES[item]=int(capacity)
+    assert len(guns)==8,guns
+    return guns
+
+def stage():
+    for mode in ("gametest","client","server"):
+        dest=ROOT/"runs"/"pack-tacz-evaluation"/mode/"tacz"/NS
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        if dest.exists():shutil.rmtree(dest)
+        shutil.copytree(OUT,dest)
 
 def main():
+    global NS,OUT,GUNS,ALL,MANAGED
     parser=argparse.ArgumentParser()
     parser.add_argument("--stage",action="store_true",help="Stage only in isolated evaluation game directories")
     args=parser.parse_args()
     build()
-    if args.stage:
-        for mode in ("gametest","client","server"):
-            dest=ROOT/"runs"/"pack-tacz-evaluation"/mode/"tacz"/NS
-            dest.parent.mkdir(parents=True,exist_ok=True)
-            if dest.exists():shutil.rmtree(dest)
-            shutil.copytree(OUT,dest)
-        print("Staged in tacz-evaluation only")
+    if args.stage:stage()
+    MANAGED=True;NS="nd_arsenal";OUT=ROOT/"build/tacz-api-audit"/NS;GUNS=managed_catalog();ALL={**GUNS,**AMMO}
+    build()
+    if args.stage:stage();print("Staged both packs in tacz-evaluation only")
 if __name__=="__main__":main()

@@ -27,6 +27,9 @@ public final class CombatArsenal {
     private CombatArsenal(){}
     public static void register(IEventBus bus){ITEMS.register(bus);}
     public static ItemStack npcStack(Weapon w,int count){var s=new ItemStack(item(w));magazine(s,w,count);return s;}
+    static Weapon weapon(ItemStack stack){return stack.getItem() instanceof CombatWeaponItem nativeItem?nativeItem.weapon:TaczCompatibility.managedWeapon(stack);}
+    static ItemStack preferred(Weapon w){var external=TaczCompatibility.createManaged(w);return external.isEmpty()?new ItemStack(item(w)):external;}
+    static ItemStack equippedStack(Weapon w,int count){var stack=preferred(w);magazine(stack,w,count);return stack;}
     static Item item(Weapon w){return GEAR.get(w).get();}
     static Item ammo(Weapon w){return w.energy==CombatRules.Energy.KINETIC?KINETIC.get():CELL.get();}
     static int magazine(ItemStack s,Weapon w){
@@ -35,10 +38,13 @@ public final class CombatArsenal {
     }
     static void magazine(ItemStack s,Weapon w,int n){
         var data=s.get(DataComponents.CUSTOM_DATA);var tag=data==null?new CompoundTag():data.copyTag();
-        tag.putInt("NdMagazine",Math.clamp(n,0,w.capacity));s.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+        tag.putInt("NdMagazine",Math.clamp(n,0,w.capacity));s.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));TaczCompatibility.mirror(s,w,n);
     }
     static boolean craft(Container inventory,int slots,Item output,int count,int scrap,int el){
-        if(count<1||scrap<0||el<0||InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())<scrap||InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())<el)return false;
+        return craft(inventory,slots,new ItemStack(output),count,scrap,el);
+    }
+    static boolean craft(Container inventory,int slots,ItemStack output,int count,int scrap,int el){
+        if(output.isEmpty()||count<1||scrap<0||el<0||InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())<scrap||InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())<el)return false;
         var copy=new SimpleContainer(slots);for(int i=0;i<slots;i++)copy.setItem(i,inventory.getItem(i).copy());
         InventoryOps.take(copy,slots,WorkshopContent.SCRAP.get(),scrap);InventoryOps.take(copy,slots,WorkshopContent.ELECTRONICS.get(),el);
         var plan=InventoryOps.planAdd(copy,slots,output,count);if(plan==null)return false;

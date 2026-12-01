@@ -2,6 +2,11 @@ package dev.cyberspace.workshop;
 
 import java.lang.reflect.Method;
 import java.util.Optional;
+import dev.cyberspace.core.CombatRules.Weapon;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.server.level.ServerPlayer;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -23,10 +28,12 @@ import dev.cyberspace.game.StreetNpc;
  * Preview equipment cannot execute attacks, even outside the district.
  */
 public final class TaczCompatibility {
-    static final String PREVIEW="nd_preview";
+    static final String PREVIEW="nd_preview", MANAGED="nd_arsenal";
     private static final String API="com.tacz.guns.api.";
     private static final String EVENTS=API+"event.common.";
     private static Bridge bridge;
+    private static Builder builder;
+    private record Builder(Method create,Method id,Method mode,Method ammo,Method build,Object semi,Method mirror){}
     private TaczCompatibility(){}
     public static void setup(FMLCommonSetupEvent event){
         if(ModList.get().isLoaded("tacz"))event.enqueueWork(TaczCompatibility::install);
@@ -42,6 +49,9 @@ public final class TaczCompatibility {
             Bridge checked=new Bridge(gun,gun.getMethod("getGunId",ItemStack.class),gun.getMethod("getCurrentAmmoCount",ItemStack.class),
                 operator.getMethod("fromLivingEntity",LivingEntity.class),operator.getMethod("getSynIsAiming"),operator.getMethod("getSynReloadState"),type(API+"entity.ReloadState").getMethod("getStateType"),type(API+"entity.ReloadState").getMethod("getCountDown"),operator.getMethod("getSynShootCoolDown"),
                 type(API+"TimelessAPI").getMethod("getCommonGunIndex",ResourceLocation.class));
+            var b=type(API+"item.builder.GunItemBuilder");var mode=type(API+"item.gun.FireMode");
+            Builder factory=new Builder(b.getMethod("create"),b.getMethod("setId",ResourceLocation.class),b.getMethod("setFireMode",mode),
+                b.getMethod("setAmmoCount",int.class),b.getMethod("build"),mode.getField("SEMI").get(null),gun.getMethod("setCurrentAmmoCount",ItemStack.class,int.class));
             var hooks=new java.util.ArrayList<Hook>();
             for(String name:java.util.List.of("GunShootEvent","GunFireEvent","GunMeleeEvent","GunReloadEvent")){
                 var c=type(EVENTS+name).asSubclass(Event.class);
@@ -51,19 +61,25 @@ public final class TaczCompatibility {
                 hooks.add(new Hook(c,e->{
                     if(invoke(side,e)!=LogicalSide.SERVER)return;
                     var entity=(Entity)invoke(actor,e);var item=(ItemStack)invoke(stack,e);
-                    if(protectedEntity(entity)||preview(item))((ICancellableEvent)e).setCanceled(true);
+                    if(protectedEntity(entity)||externalDistrictItem(item)){
+                        ((ICancellableEvent)e).setCanceled(true);
+                        if(entity instanceof ServerPlayer p&&item==p.getMainHandItem()&&managedWeapon(item)!=null&&enabled()){
+                            if(name.equals("GunShootEvent"))DistrictCombat.fire(p);
+                            else if(name.equals("GunReloadEvent"))DistrictCombat.reload(p);
+                        }
+                    }
                 }));
             }
             var hit=type(EVENTS+"EntityHurtByGunEvent$Pre").asSubclass(Event.class);requireCancelable(hit);
             var victim=hit.getMethod("getHurtEntity");var attacker=hit.getMethod("getAttacker");var side=hit.getMethod("getLogicalSide");var id=hit.getMethod("getGunId");
             hooks.add(new Hook(hit,e->{
                 if(invoke(side,e)!=LogicalSide.SERVER)return;
-                if(protectedEntity((Entity)invoke(victim,e))||protectedEntity((Entity)invoke(attacker,e))||previewId((ResourceLocation)invoke(id,e)))((ICancellableEvent)e).setCanceled(true);
+                if(protectedEntity((Entity)invoke(victim,e))||protectedEntity((Entity)invoke(attacker,e))||districtId((ResourceLocation)invoke(id,e)))((ICancellableEvent)e).setCanceled(true);
             }));
             // Resolve every required interface before registering any listener.
-            bridge=checked;
+            bridge=checked;builder=factory;
             for(var hook:hooks)subscribe(hook.type(),hook.callback());
-            com.mojang.logging.LogUtils.getLogger().info("NEON DISTRICT: TaCZ compatibility guard installed (preview only)");
+            com.mojang.logging.LogUtils.getLogger().info("NEON DISTRICT: TaCZ compatibility guard installed (native authority, optional presentation)");
         }catch(ReflectiveOperationException|LinkageError e){throw new IllegalStateException("Unsupported TaCZ API; refuse a second combat backend",e);}
     }
     private static void requireCancelable(Class<?> type){if(!ICancellableEvent.class.isAssignableFrom(type))throw new IllegalStateException("Expected cancellable TaCZ event "+type.getName());}
@@ -79,6 +95,28 @@ public final class TaczCompatibility {
         return l==l.getServer().overworld()&&DistrictFactions.inside(e.position())&&WorkshopLedger.get(l).mapBound();
     }
     static boolean previewId(ResourceLocation id){return id!=null&&PREVIEW.equals(id.getNamespace());}
+    static boolean enabled(){return installed()&&Boolean.getBoolean("cyberspace.tacz.presentation");}
+    static boolean districtId(ResourceLocation id){return previewId(id)||id!=null&&MANAGED.equals(id.getNamespace());}
+    static boolean externalDistrictItem(ItemStack stack){return gunId(stack).map(TaczCompatibility::districtId).orElse(false);}
+    static ResourceLocation managedId(Weapon w){return ResourceLocation.fromNamespaceAndPath(MANAGED,w.id);}
+    static Weapon managedWeapon(ItemStack stack){
+        if(!enabled())return null;
+        var id=gunId(stack).orElse(null);if(id==null||!MANAGED.equals(id.getNamespace()))return null;
+        var data=stack.get(DataComponents.CUSTOM_DATA);
+        if(data==null||!data.copyTag().getBoolean("NdManaged"))return null;
+        var w=Weapon.parse(id.getPath());return w!=null&&!w.melee()?w:null;
+    }
+    static ItemStack createManaged(Weapon w){
+        if(!enabled()||w.melee()||!hasIndex(managedId(w)))return ItemStack.EMPTY;
+        Object b=invoke(builder.create(),null);invoke(builder.id(),b,managedId(w));invoke(builder.mode(),b,builder.semi());invoke(builder.ammo(),b,0);
+        var stack=(ItemStack)invoke(builder.build(),b);if(stack.isEmpty())return stack;
+        var old=stack.get(DataComponents.CUSTOM_DATA);var tag=old==null?new CompoundTag():old.copyTag();
+        tag.putBoolean("NdManaged",true);tag.putInt("NdMagazine",0);stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+        return stack;
+    }
+    static void mirror(ItemStack stack,Weapon w,int count){
+        if(managedWeapon(stack)==w)invoke(builder.mirror(),stack.getItem(),stack,Math.clamp(count,0,w.capacity));
+    }
     static boolean preview(ItemStack stack){return gunId(stack).map(TaczCompatibility::previewId).orElse(false);}
     static Optional<ResourceLocation> gunId(ItemStack stack){
         if(bridge==null||stack==null||stack.isEmpty()||!bridge.gun().isInstance(stack.getItem()))return Optional.empty();

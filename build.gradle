@@ -22,17 +22,19 @@ if (packManifest.mods) {
     }
 }
 def runRoot = packProfile == 'baseline' ? 'runs' : "runs/pack-${packProfile}"
+def taczPresentation = packProfile == 'tacz-evaluation'
 
 neoForge {
     version = '21.1.267'
     runs {
-        client { client(); gameDirectory = project.file("${runRoot}/client") }
-        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui' }
+        client { client(); gameDirectory = project.file("${runRoot}/client"); systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
+        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file("${runRoot}/gametest")
             systemProperty 'neoforge.enabledGameTestNamespaces', 'cyberspace'
             systemProperty 'cyberspace.pack.expected', packIds
+            systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
             systemProperty 'cyberspace.map.geometry', project.file('world/district_01/data/cyberspace_map/function/geometry.mcfunction').absolutePath
             systemProperty 'cyberspace.map.export', project.file("build/world/native-${packProfile}").absolutePath
         }

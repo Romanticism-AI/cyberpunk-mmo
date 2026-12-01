@@ -14,10 +14,12 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class CombatClient {
     private static final KeyMapping RELOAD=new KeyMapping("key.cyberspace.combat_reload",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_R,"key.categories.cyberspace");
+    private static final KeyMapping USE=new KeyMapping("key.cyberspace.combat_use",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_H,"key.categories.cyberspace");
     private static CombatNet.View view;
-    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(RELOAD);}
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(RELOAD);e.register(USE);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
-        var mc=Minecraft.getInstance();while(RELOAD.consumeClick())if(mc.player!=null&&mc.screen==null)PacketDistributor.sendToServer(new CombatNet.Reload(true));
+        var mc=Minecraft.getInstance();while(USE.consumeClick())if(mc.player!=null&&mc.screen==null)PacketDistributor.sendToServer(new CombatNet.Use(true));
+        while(RELOAD.consumeClick())if(mc.player!=null&&mc.screen==null)PacketDistributor.sendToServer(new CombatNet.Reload(true));
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){view=null;}
     public static void receive(CombatNet.Snapshot p){try{view=CombatNet.View.decode(p.json());}catch(RuntimeException ignored){view=null;}}

@@ -13,9 +13,12 @@ final class InventoryOps {
         return n;
     }
     static ItemStack[] planAdd(Container inv,int slots,Item item,int quantity){
+        return planAdd(inv,slots,new ItemStack(item),quantity);
+    }
+    static ItemStack[] planAdd(Container inv,int slots,ItemStack sample,int quantity){
+        if(sample.isEmpty()||quantity<1)return null;
         ItemStack[] plan=new ItemStack[slots];
         for(int i=0;i<slots;i++)plan[i]=inv.getItem(i).copy();
-        ItemStack sample=new ItemStack(item);
         int left=quantity;
         for(ItemStack s:plan){
             if(left==0)break;
@@ -26,7 +29,7 @@ final class InventoryOps {
         }
         for(int i=0;i<slots&&left>0;i++)if(plan[i].isEmpty()){
             int add=Math.min(left,Math.min(sample.getMaxStackSize(),inv.getMaxStackSize()));
-            plan[i]=new ItemStack(item,add);left-=add;
+            plan[i]=sample.copyWithCount(add);left-=add;
         }
         return left==0?plan:null;
     }

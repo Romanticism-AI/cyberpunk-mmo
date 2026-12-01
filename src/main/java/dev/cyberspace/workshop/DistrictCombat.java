@@ -31,7 +31,7 @@ public final class DistrictCombat {
     static boolean eligible(ServerPlayer p){return DistrictTalentRuntime.eligible(p)&&DistrictFactions.enabled(p.serverLevel());}
     static boolean inStreet(ServerPlayer p){return eligible(p)&&DistrictFactions.publicSpace(p.position());}
     private static boolean authorized(ServerPlayer p,WorkshopLedger l){return inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
-    static Weapon held(ServerPlayer p){return p.getMainHandItem().getItem() instanceof CombatWeaponItem item?item.weapon:null;}
+    static Weapon held(ServerPlayer p){return CombatArsenal.weapon(p.getMainHandItem());}
     static void fire(ServerPlayer p){
         var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
@@ -117,7 +117,7 @@ public final class DistrictCombat {
         for(var p:e.getServer().getPlayerList().getPlayers()){
             if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
-            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()){pending.remove(p);continue;}
+            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null){pending.remove(p);continue;}
             long now=WorkshopLedger.get(p.serverLevel()).activeTicks();
             if(action.reload()&&now>=action.ready()){
                 pending.remove(p);int n=CombatArsenal.reload(p.getInventory(),36,action.stack(),held(p));message(p,"Recarga: "+n+" unidades");
@@ -165,7 +165,7 @@ public final class DistrictCombat {
         if(w!=null){
             if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<w.mechanicRank)return say(p,"Fabricación: nivel mecánico "+w.mechanicRank+" requerido.",false);
             if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación favorable y una intervención con esta familia.",false);
-            success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.item(w),1,w.scrap,w.electronics);
+            success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.preferred(w),1,w.scrap,w.electronics);
         }else if(key.equals("field_guard")){if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<2)return say(p,"Proyector: mecánica 2 requerida.",false);success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.FIELD_GUARD.get(),1,6,4);}
         else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
         else if(key.equals("cell"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.CELL.get(),4,1,2);
