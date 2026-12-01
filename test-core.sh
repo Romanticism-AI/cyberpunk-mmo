@@ -10,5 +10,5 @@ java -cp build/core-test dev.cyberspace.cyberware.CyberwareTest
 javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspace/workshop/DeliveryLot.java src/test/java/dev/cyberspace/workshop/DeliveryLotTest.java
 java -cp build/core-test dev.cyberspace.workshop.DeliveryLotTest
 
-javac --release 21 -encoding UTF-8 -cp build/core-test -d build/core-test src/main/java/dev/cyberspace/core/CombatRules.java src/test/java/dev/cyberspace/core/CombatRulesTest.java
+javac --release 21 -encoding UTF-8 -cp build/core-test -d build/core-test src/main/java/dev/cyberspace/core/CombatRules.java src/main/java/dev/cyberspace/core/DistrictOrganization.java src/test/java/dev/cyberspace/core/CombatRulesTest.java
 java -cp build/core-test dev.cyberspace.core.CombatRulesTest

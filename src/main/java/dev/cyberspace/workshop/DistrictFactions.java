@@ -21,7 +21,7 @@ import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
-/** Opt-in experimental factions. The workshop clock is the sole time authority.
+/** District organization encounters. The workshop clock is the sole time authority.
  * Player engagements are opt-in, bounded and resolved by this same controller. Lab entities remain independent.
  */
 public final class DistrictFactions {
@@ -32,7 +32,7 @@ public final class DistrictFactions {
     enum Duty { LEADER, GUARD, PATROL, SCOUT }
     enum Person {
         BRONCE("A01","Bronce",Rules.Role.A,Duty.LEADER,69,10),
-        REMACHE("A02","Remache",Rules.Role.A,Duty.GUARD,74,10),
+        MECANICO_GUARDIA("A02","Vigía del desguace",Rules.Role.A,Duty.GUARD,74,10),
         COBRE("A03","Cobre",Rules.Role.A,Duty.PATROL,79,10),
         TIZA("A04","Tiza",Rules.Role.A,Duty.SCOUT,84,10),
         SABLE("B01","Sable",Rules.Role.B,Duty.LEADER,7,48),
@@ -48,7 +48,7 @@ public final class DistrictFactions {
         BlockPos relief(){return east()?DistrictMap.at(78,24):DistrictMap.at(18,39);}
         BlockPos scoutGate(){return east()?DistrictMap.at(79,24):DistrictMap.at(19,39);}
         BlockPos briefing(){return east()?DistrictMap.at(78,13):DistrictMap.at(16,52);}
-        Person guard(){return east()?REMACHE:HILO;}
+        Person guard(){return east()?MECANICO_GUARDIA:HILO;}
         BlockPos center(){return east()?DistrictMap.at(52,32):DistrictMap.at(44,32);}
         static Person of(String id){for(Person p:values())if(p.id.equals(id))return p;return null;}
     }
@@ -70,13 +70,14 @@ public final class DistrictFactions {
         final EnumMap<Person,Integer> magazine=new EnumMap<>(Person.class),reserve=new EnumMap<>(Person.class);
         static State get(ServerLevel level){return level.getDataStorage().computeIfAbsent(FACTORY,"cyberspace_factions_experiment");}
         static State load(CompoundTag tag,HolderLookup.Provider provider){
-            State s=new State();s.enabled=tag.getBoolean("Enabled");s.lastEnd=tag.getLong("LastEnd");s.incidentId=tag.getInt("IncidentId");
+            State s=new State();boolean current=tag.getInt("RosterSchema")==2;s.enabled=tag.getBoolean("Enabled");s.lastEnd=tag.getLong("LastEnd");s.incidentId=tag.getInt("IncidentId");
             s.unfinished=tag.contains("Unfinished")?tag.getLong("Unfinished"):-1;
             s.openEast=tag.getString("OpenEast");s.openWest=tag.getString("OpenWest");
             s.openShots=tag.getInt("OpenShots");s.openHits=tag.getInt("OpenHits");
+            if(!current){s.unfinished=-1;s.openEast="";s.openWest="";s.openShots=0;s.openHits=0;s.incidentId=0;s.lastEnd=-Rules.GLOBAL_COOLDOWN;}
             for(Rules.Role role:List.of(Rules.Role.A,Rules.Role.B))if(tag.contains("Support"+role.name()))s.lastSupport.put(role,tag.getLong("Support"+role.name()));
             var log=tag.getList("History",10);
-            for(int i=0;i<log.size();i++){var row=log.getCompound(i);s.report(new Report(row.getInt("Id"),row.getString("East"),row.getString("West"),row.getLong("Start"),row.getLong("End"),row.getInt("Shots"),row.getInt("Hits"),row.getString("Result")));}
+            for(int i=0;current&&i<log.size();i++){var row=log.getCompound(i);s.report(new Report(row.getInt("Id"),row.getString("East"),row.getString("West"),row.getLong("Start"),row.getLong("End"),row.getInt("Shots"),row.getInt("Hits"),row.getString("Result")));}
             var roster=tag.getCompound("Roster");
             for(Person p:Person.values()){
                 var row=roster.getCompound(p.id);
@@ -90,7 +91,7 @@ public final class DistrictFactions {
             return s;
         }
         @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider provider){
-            tag.putBoolean("Enabled",enabled);tag.putLong("LastEnd",lastEnd);tag.putInt("IncidentId",incidentId);
+            tag.putInt("RosterSchema",2);tag.putBoolean("Enabled",enabled);tag.putLong("LastEnd",lastEnd);tag.putInt("IncidentId",incidentId);
             tag.putLong("Unfinished",unfinished);tag.putString("OpenEast",openEast);tag.putString("OpenWest",openWest);
             tag.putInt("OpenShots",openShots);tag.putInt("OpenHits",openHits);
             for(var e:lastSupport.entrySet())tag.putLong("Support"+e.getKey().name(),e.getValue());
@@ -166,7 +167,7 @@ public final class DistrictFactions {
         Person p=Person.of(n.districtIdentity());if(p==null)return;
         State state=State.get((ServerLevel)n.level());
         if(!state.enabled||!n.getUUID().equals(state.identities.get(p)))return;
-        String faction=p.east()?"Los Remaches":"La Sutura";
+        String faction=dev.cyberspace.core.DistrictOrganization.combatSide(p.faction).label;
         String line=switch(p.duty){
             case LEADER->"Soy responsable del grupo. Incidentes registrados: "+state.history.size()+". No estamos reclutando.";
             case GUARD->"Vigilo nuestro refugio. El acceso está reservado; la calle es neutral.";
@@ -194,7 +195,7 @@ public final class DistrictFactions {
             spawned.add(n);
         }
         for(StreetNpc n:spawned)s.identities.put(Person.of(n.districtIdentity()),n.getUUID());
-        s.enabled=true;s.setDirty();source.sendSuccess(()->Component.literal("Bandas activadas: 8 identidades persistentes, sin agresión al jugador neutral."),false);return 1;
+        s.enabled=true;s.setDirty();source.sendSuccess(()->Component.literal("Organizaciones activadas: 8 identidades persistentes, sin agresión al jugador neutral."),false);return 1;
     }
     static int status(CommandSourceStack source){
         State s=State.get(source.getLevel());source.sendSuccess(()->Component.literal("Facciones: "+s.enabled+" | censo "+s.identities.size()+" | incapacitados "+s.downUntil.size()+" | incidentes "+s.incidentId+" | en recuperación "+s.retreating.size()),false);
@@ -224,6 +225,7 @@ public final class DistrictFactions {
         for(StreetNpc n:loaded){
             Person p=Person.of(n.districtIdentity());if(p==null)continue;
             if(counts.get(p)!=1||!n.getUUID().equals(state.identities.get(p))||state.downUntil.containsKey(p)){n.getNavigation().stop();continue;}
+            if(n.getCustomName()==null||!n.getCustomName().getString().equals(p.id+" · "+p.name))n.assignDistrict(p.faction,p.id,p.name);
             actors.computeIfAbsent(p,k->new Actor(p,n,state));
         }
     }

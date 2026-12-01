@@ -149,12 +149,12 @@ public final class DistrictCombat {
         if(!fixer(p,l)||!l.combat.cancel(p.getUUID(),l.activeTicks()))return 0;
         l.setDirty();return say(p,"Intervención cancelada; sin recompensa.",true);
     }
-    static String label(Rules.Role side){return side==Rules.Role.A?"Los Remaches":"La Sutura";}
+    static String label(Rules.Role side){return dev.cyberspace.core.DistrictOrganization.combatSide(side).label;}
     private static int status(ServerPlayer p){
         if(!eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var c=l.combat.contract(id,l.activeTicks());
         say(p,"COMBATE · energía "+l.combat.stamina(id,l.activeTicks())+"/100 · victorias "+l.combat.wins(id)+" · derrotas "+l.combat.losses(id)+" · XP "+l.combat.xp(id),true);
-        say(p,"Reputación experimental: Remaches "+l.combat.reputation(id,Rules.Role.A)+" · Sutura "+l.combat.reputation(id,Rules.Role.B),true);
-        say(p,c==null?"Sin intervención. Visita a Mara: /districtcombat contract remaches|sutura":"Apoyas "+label(c.sponsor())+" · "+(c.expires()-l.activeTicks())/20+" s activos restantes",true);
+        say(p,"Reputación de intervención: Chatarreros "+l.combat.reputation(id,Rules.Role.A)+" · Quimiobarones "+l.combat.reputation(id,Rules.Role.B),true);
+        say(p,c==null?"Sin intervención. Visita a Mara: /districtcombat contract chatarreros|quimiobarones":"Apoyas "+label(c.sponsor())+" · "+(c.expires()-l.activeTicks())/20+" s activos restantes",true);
         for(var f:CombatRules.Family.values())say(p,f.name()+" · intervenciones resueltas "+l.combat.mastery(id,f),true);
         return 1;
     }
@@ -175,8 +175,8 @@ public final class DistrictCombat {
     public static void register(RegisterCommandsEvent e){
         e.getDispatcher().register(Commands.literal("districtcombat").executes(c->status(c.getSource().getPlayerOrException()))
             .then(Commands.literal("contract")
-                .then(Commands.literal("remaches").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.A)))
-                .then(Commands.literal("sutura").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
+                .then(Commands.literal("chatarreros").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.A)))
+                .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();

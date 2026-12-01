@@ -413,7 +413,7 @@ public final class DistrictMapGameTests {
                 if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
                 panic[0]|=civil.panicked(time);
                 if(n==5000){
-                    h.assertTrue(gang.get(DistrictFactions.Person.REMACHE).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.REMACHE.gate()))<2,"East guard at gate");
+                    h.assertTrue(gang.get(DistrictFactions.Person.MECANICO_GUARDIA).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.MECANICO_GUARDIA.gate()))<2,"East guard at gate");
                     h.assertTrue(gang.get(DistrictFactions.Person.HILO).position().distanceToSqr(Vec3.atBottomCenterOf(DistrictFactions.Person.HILO.gate()))<2,"West guard at gate");
                 }
                 if(n==11980){
@@ -449,7 +449,7 @@ public final class DistrictMapGameTests {
     /** Explicit support fixture, followed by the existing safety and economic recovery tests. */
     private static void supportRecovery(GameTestHelper h,Runnable[] phase){
         var level=h.getLevel();var state=new DistrictFactions.State();state.enabled=true;
-        var caller=DistrictFactions.Person.TIZA;var ally=DistrictFactions.Person.COBRE;var guard=DistrictFactions.Person.REMACHE;var rival=DistrictFactions.Person.VELO;
+        var caller=DistrictFactions.Person.TIZA;var ally=DistrictFactions.Person.COBRE;var guard=DistrictFactions.Person.MECANICO_GUARDIA;var rival=DistrictFactions.Person.VELO;
         var roster=java.util.Map.of(caller,DistrictMap.at(50,32),ally,DistrictMap.at(66,32),guard,DistrictMap.at(54,32),rival,DistrictMap.at(40,32));
         var entities=new java.util.EnumMap<DistrictFactions.Person,dev.cyberspace.game.StreetNpc>(DistrictFactions.Person.class);
         for(var e:roster.entrySet()){

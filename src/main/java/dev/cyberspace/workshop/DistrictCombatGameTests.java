@@ -24,13 +24,14 @@ public final class DistrictCombatGameTests{
         h.assertTrue(l.combat.claim(a,"B03",now)&&!l.combat.claim(a,"B04",now),"One reserved target");
         h.assertTrue(l.combat.accept(b,Rules.Role.A,now)&&!l.combat.claim(b,"B03",now),"No stolen target");
         h.assertTrue(!l.combat.win(a,Rules.Role.A,"B03",CombatRules.Family.BLUNT,now)&&!l.combat.win(b,Rules.Role.B,"B03",CombatRules.Family.BLUNT,now),"No allied or foreign settlement");
+        var legacy=l.combat.save();legacy.remove("OrganizationSchema");var migrated=new CombatRecords();migrated.load(legacy,now);h.assertTrue(migrated.contract(a,now)==null&&migrated.reputation(a,Rules.Role.A)==0,"No inherited legacy affiliation or contract");
         var registry=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
         h.assertTrue(l.combat.claimant("B03",now).equals(a)&&!l.combat.canClaim(b,"B03",now),"Claim survives restart");
         h.assertTrue(l.combat.spend(a,now,25,20)&&!l.combat.spend(a,now,25,20)&&l.combat.stamina(a,now)==75,"Shared action delay");
         h.assertTrue(l.combat.win(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT,now)&&!l.combat.win(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT,now),"One real settlement");
         h.assertTrue(l.combat.xp(a)==30&&l.combat.reputation(a,Rules.Role.A)==2&&l.combat.reputation(a,Rules.Role.B)==-3&&l.combat.mastery(a,CombatRules.Family.BLUNT)==1,"Standing, XP and familiarity");
         h.assertTrue(!l.combat.accept(a,Rules.Role.A,now)&&l.credits(a)==0&&l.completedDistrictJobs(a)==0,"No instant farm or invented money");
-        h.assertTrue(l.combat.claimant("B03",now)==null&&l.combat.blueprint(a,Weapon.RIVET)&&!l.combat.blueprint(a,Weapon.SUTURE)&&!l.combat.blueprint(b,Weapon.RIVET),"Claim released and faction blueprint earned");
+        h.assertTrue(l.combat.claimant("B03",now)==null&&l.combat.blueprint(a,Weapon.INDUSTRIAL_RAM)&&!l.combat.blueprint(a,Weapon.ION_DRIVER)&&!l.combat.blueprint(b,Weapon.INDUSTRIAL_RAM),"Claim released and faction blueprint earned");
         h.assertTrue(l.combat.claim(b,"B03",now)&&l.combat.cancel(b,now)&&l.combat.claimant("B03",now)==null,"Cancellation releases reservation");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.combat.xp(a)==30&&l.combat.stamina(a,now)==75&&!l.combat.ready(a,now)&&l.combat.xp(b)==0,"Persistence and isolation");
@@ -47,7 +48,7 @@ public final class DistrictCombatGameTests{
         h.assertTrue(CombatArsenal.reload(inv,4,gun,Weapon.SIDEARM)==1&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==1,"Partial refill exact");
         var packed=new SimpleContainer(3);packed.setItem(0,new ItemStack(scrap,6));packed.setItem(1,new ItemStack(el,3));packed.setItem(2,new ItemStack(Items.STONE,64));
         h.assertTrue(!CombatArsenal.craft(packed,3,CombatArsenal.item(Weapon.SIDEARM),1,5,2)&&InventoryOps.count(packed,3,scrap)==6,"Full inventory fails atomically");
-        var view=new CombatNet.View(true,"Vector",2,5,75,"Remaches","B03",300,"",true);
+        var view=new CombatNet.View(true,"Vector",2,5,75,"Chatarreros","B03",300,"",true);
         h.assertTrue(view.valid()&&CombatNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Private HUD codec");
         h.assertTrue(l.combat.defend(a,now,100)&&!l.combat.defend(a,now,60),"Defensive cooldown is shared across devices");
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
