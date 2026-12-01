@@ -9,6 +9,10 @@ on:
   pull_request:
     paths:
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
+      - 'src/main/java/dev/cyberspace/workshop/EquipmentCommission.java'
+      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
+      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
       - 'src/main/java/dev/cyberspace/client/Tacz*.java'
       - 'tools/build_tacz_preview.py'
       - 'tools/inspect_tacz_api.py'
@@ -20,6 +24,10 @@ on:
       - 'tools/inspect_tacz_api.py'
       - 'tools/build_tacz_preview.py'
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
+      - 'src/main/java/dev/cyberspace/workshop/EquipmentCommission.java'
+      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
+      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
       - '.github/workflows/tacz-evaluation.yml'
 permissions:
   contents: read
@@ -50,6 +58,7 @@ jobs:
           grep -F "CV_GT_PASS tacz_managed_arsenal" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_external_asset_mapping" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_equipment_commission" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
       - name: Validate real client assets in disposable world

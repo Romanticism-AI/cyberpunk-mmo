@@ -107,4 +107,33 @@ public final class DistrictCombatGameTests{
         h.assertTrue(DistrictTechnology.publicPath(new net.minecraft.world.phys.Vec3(46,65,96),new net.minecraft.world.phys.Vec3(50,65,96)),"Public street permits game route");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_geometry");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEquipmentCommission(GameTestHelper h){
+        var l=new WorkshopLedger();var id=UUID.randomUUID();var other=UUID.randomUUID();
+        var w=Weapon.SIDEARM;var gun=new ItemStack(CombatArsenal.item(w));var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
+        var inv=new SimpleContainer(4);inv.setItem(0,new ItemStack(scrap,6));inv.setItem(1,new ItemStack(el,3));inv.setItem(2,new ItemStack(Items.STONE,64));inv.setItem(3,new ItemStack(WorkshopContent.REPAIR_KIT.get(),1));
+        h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.CLOSED,"No service before district installation");
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.NO_FUNDS,"No unpaid fabrication");
+        h.assertTrue(l.sell(id,inv,4,WorkshopContent.REPAIR_KIT.get())==WorkshopLedger.Trade.SOLD,"Earn legitimate service funds");
+        inv.setItem(3,new ItemStack(Items.DIRT,64));int balance=l.credits(id),funds=l.workshopFunds(),stock=l.scrap(),electronics=l.electronics(),budget=l.budget();
+        h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.MATERIALS_OR_SPACE&&l.credits(id)==balance&&l.workshopFunds()==funds,"Full inventory preserves money");
+        h.assertTrue(InventoryOps.count(inv,4,scrap)==6&&InventoryOps.count(inv,4,el)==3,"Full inventory preserves materials");
+        inv.setItem(3,ItemStack.EMPTY);
+        h.assertTrue(l.commission(id,inv,4,Weapon.PRECISION,new ItemStack(CombatArsenal.item(Weapon.PRECISION)))==WorkshopLedger.CommissionResult.LOCKED,"Elite cannot be bought from civilian workshop");
+        var forged=gun.copy();WeaponQuality.write(forged,w,2);
+        h.assertTrue(l.commission(id,inv,4,w,forged)==WorkshopLedger.CommissionResult.NO_ASSET,"No upgraded delivery at starter price");
+        CombatArsenal.magazine(forged,w,3);WeaponQuality.write(forged,w,1);
+        h.assertTrue(l.commission(id,inv,4,w,forged)==WorkshopLedger.CommissionResult.NO_ASSET,"No preloaded delivery");
+        h.assertTrue(l.commission(id,inv,4,w,ItemStack.EMPTY)==WorkshopLedger.CommissionResult.NO_ASSET,"Unavailable model does not consume resources");
+        h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.OK,"Starter service settles");
+        int fee=dev.cyberspace.core.WeaponProgression.commissionFee(w);
+        h.assertTrue(l.credits(id)==balance-fee&&l.workshopFunds()==funds+fee&&l.scrap()==stock&&l.electronics()==electronics&&l.budget()==budget,"Conserved credits; no public material or procurement fund consumed");
+        h.assertTrue(InventoryOps.count(inv,4,scrap)==1&&InventoryOps.count(inv,4,el)==1&&CombatArsenal.weapon(inv.getItem(3))==w&&CombatArsenal.magazine(inv.getItem(3),w)==0,"One empty equipment output, exact physical materials");
+        h.assertTrue(l.profession(id,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.completedDistrictJobs(id)==0&&l.credits(other)==0,"No farmed XP, job credit or foreign funds");
+        h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.MATERIALS_OR_SPACE&&l.credits(id)==balance-fee,"Repeat with missing materials never pays again");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.credits(id)==balance-fee&&l.workshopFunds()==funds+fee,"Settlement survives save");
+        LogUtils.getLogger().info("CV_GT_PASS district_equipment_commission");h.succeed();
+    }
 }
