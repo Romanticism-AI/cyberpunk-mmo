@@ -19,7 +19,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 public final class RecoveryWork {
     private RecoveryWork(){}
     private record Node(ServerLevel level,BlockPos pos){}
-    private record Job(Node node,RecoveryNodeBlock block,long start,int duration,boolean attempted,boolean precise){}
+    private record Job(Node node,RecoveryNodeBlock block,long start,int duration,boolean attempted,int precisionBonus){}
     private static final Map<UUID,Job> jobs=new HashMap<>();
     private static final Map<Node,UUID> owners=new HashMap<>();
     private static final Map<Node,UUID> breachOwners=new HashMap<>();
@@ -49,7 +49,7 @@ public final class RecoveryWork {
     static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
         var key=new Node(level,pos.immutable());
         if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>40)return false;
-        jobs.put(player,new Job(key,block,start,duration,false,false));owners.put(key,player);return true;
+        jobs.put(player,new Job(key,block,start,duration,false,0));owners.put(key,player);return true;
     }
     static boolean reserveBreach(UUID player,ServerLevel level,BlockPos pos){
         if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos))return false;
@@ -79,8 +79,8 @@ public final class RecoveryWork {
         p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.active(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
     }
     static boolean precisionWindow(int elapsed,int duration,java.util.EnumSet<DistrictTalents.Talent> perks){
-        int low=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?45:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?55:65;
-        int high=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?95:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?90:85;
+        int low=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?40:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?50:60;
+        int high=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?95:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?92:90;
         return elapsed*100>=duration*low&&elapsed*100<=duration*high;
     }
     static int precisionDuration(int duration,int elapsed,java.util.EnumSet<DistrictTalents.Talent> perks){
@@ -97,7 +97,7 @@ public final class RecoveryWork {
         if(elapsed<0||elapsed>=job.duration())return;
         boolean hit=precisionWindow((int)elapsed,job.duration(),perks);
         int duration=hit?precisionDuration(job.duration(),(int)elapsed,perks):job.duration();
-        jobs.put(id,new Job(job.node(),job.block(),job.start(),duration,true,hit));
+        jobs.put(id,new Job(job.node(),job.block(),job.start(),duration,true,hit?precisionXp(perks):0));
         p.displayClientMessage(Component.literal(hit?"TEMPLE · corte preciso":"TEMPLE · ventana perdida; extracción normal"),true);
     }
     static boolean professionalNode(ServerLevel level,BlockPos pos){
@@ -122,13 +122,13 @@ public final class RecoveryWork {
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
                     if(professionalNode(key.level(),key.pos())){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,(job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5)+(job.precise()?precisionXp(DistrictTalentRuntime.active(p)):0));
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,(job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5)+job.precisionBonus());
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
                     key.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,key.pos().getX()+.5,key.pos().getY()+.8,key.pos().getZ()+.5,10,.2,.2,.2,.03);
                 }
-            }else if(elapsed%5==0){
+            }else if(elapsed%2==0){
                 int filled=(int)(10*elapsed/job.duration());p.displayClientMessage(Component.literal("RECUPERANDO ["+"=".repeat(filled)+"-".repeat(10-filled)+"]"+(!job.attempted()&&DistrictTalentRuntime.active(p).contains(DistrictTalents.Talent.PRECISE_HANDS)&&precisionWindow((int)elapsed,job.duration(),DistrictTalentRuntime.active(p))?" · AHORA [clic derecho]":"")),true);
             }
         }
@@ -145,7 +145,7 @@ public final class RecoveryWork {
         if(elapsed<0||elapsed>=job.duration())return false;
         int next=acceleratedDuration(job.duration(),elapsed);
         if(next>=job.duration())return false;
-        jobs.put(id,new Job(job.node(),job.block(),job.start(),next,job.attempted(),job.precise()));return true;
+        jobs.put(id,new Job(job.node(),job.block(),job.start(),next,job.attempted(),job.precisionBonus()));return true;
     }
     public static void scan(ServerPlayer p,double range){scan(p,range,false);}
     public static void scan(ServerPlayer p,double range,boolean mapped){

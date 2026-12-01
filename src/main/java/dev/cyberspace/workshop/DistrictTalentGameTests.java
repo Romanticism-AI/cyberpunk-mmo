@@ -98,6 +98,29 @@ public final class DistrictTalentGameTests {
             h.assertTrue(solved,"Guaranteed valid circuit "+seed);
             h.assertTrue(q.pick(16)==RpgCircuit.Result.INVALID&&q.progress==0,"Invalid selection cannot mutate puzzle");
         }
+        for(int i=0;i<6;i++)h.assertTrue(t.raise(l,b,Attribute.COOL)==Result.OK,"Cool requirement");
+        l.awardProfession(b,WorkshopLedger.Profession.RECOVERY,60);
+        h.assertTrue(t.unlock(l,b,Talent.PRECISE_HANDS)==Result.OK&&t.unlock(l,b,Talent.MEASURED_CUT)==Result.OK,"Precision path");
+        h.assertTrue(t.check(l,b,Talent.PATIENT_OPERATOR)==Result.EXCLUSIVE,"Exclusive path rejected by authority");
+        h.assertTrue(t.refund(l,b,Talent.PRECISE_HANDS)==Result.PREREQUISITE,"Cannot sever live dependency");
+        h.assertTrue(t.refund(l,b,Talent.MEASURED_CUT)==Result.OK&&t.unlock(l,b,Talent.PATIENT_OPERATOR)==Result.OK,"Change specialization safely");
+        var world=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,3));
+        var block=WorkshopContent.ELECTRONICS_NODE.get();world.setBlockAndUpdate(pos,block.defaultBlockState());
+        h.assertTrue(RecoveryWork.reserveBreach(a,world,pos)&&!RecoveryWork.reserveBreach(b,world,pos),"Exclusive firmware claim");
+        h.assertTrue(!RecoveryWork.reserve(b,world,pos,block,world.getGameTime(),40),"Ordinary recovery cannot steal circuit");
+        h.assertTrue(!RecoveryWork.reserveNpc(b,world,pos,world.getGameTime()),"NPC cannot steal circuit");
+        RecoveryWork.releaseBreach(b,world,pos);
+        h.assertTrue(RecoveryWork.ownsBreach(a,world,pos),"Foreign release denied");
+        RecoveryWork.releaseBreach(a,world,pos);
+        var bag=new net.minecraft.world.SimpleContainer(1);
+        bag.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(block.extractFirmware(world,pos,bag,1)==RecoveryNodeBlock.Result.FULL&&!world.getBlockState(pos).getValue(RecoveryNodeBlock.DEPLETED),"Full inventory keeps node");
+        bag.setItem(0,net.minecraft.world.item.ItemStack.EMPTY);
+        h.assertTrue(block.extractFirmware(world,pos,bag,1)==RecoveryNodeBlock.Result.EXTRACTED&&InventoryOps.count(bag,1,WorkshopContent.FIRMWARE.get())==1,"Actual firmware extraction");
+        h.assertTrue(block.extract(world,pos,bag,1)==RecoveryNodeBlock.Result.DEPLETED&&InventoryOps.count(bag,1,WorkshopContent.ELECTRONICS.get())==0,"Cannot extract both outputs");
+        var packed=new net.minecraft.world.SimpleContainer(3);
+        packed.setItem(0,new net.minecraft.world.item.ItemStack(scrap,4));packed.setItem(1,new net.minecraft.world.item.ItemStack(el,2));packed.setItem(2,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(!RpgFieldEngineering.craft(packed,3)&&InventoryOps.count(packed,3,scrap)==4&&InventoryOps.count(packed,3,el)==2,"No materials lost if output will not fit");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }

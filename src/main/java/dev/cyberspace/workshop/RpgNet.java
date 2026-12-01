@@ -31,7 +31,7 @@ public final class RpgNet {
         public static final StreamCodec<ByteBuf,Quickbar> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Quickbar::json,Quickbar::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
-    public record Slot(String name,long remaining){}
+    public record Slot(String name,long remaining,String requirement){}
     public record Bar(Slot[] slots,int ram,int capacity){}
     public record CircuitView(boolean open,int[] cells,int[] target,int[] chosen,int progress,long seconds,String message){}
     public record CircuitPacket(String json) implements CustomPacketPayload {
@@ -41,7 +41,7 @@ public final class RpgNet {
     }
     static void breach(ServerPlayer p,CircuitView view){PacketDistributor.sendToPlayer(p,new CircuitPacket(new com.google.gson.Gson().toJson(view)));}
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("4");
+        var registrar=e.registrar("5");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
@@ -80,13 +80,13 @@ public final class RpgNet {
         registrar.playToClient(CircuitPacket.TYPE,CircuitPacket.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.circuit(packet));
     }
     static void quickbar(ServerPlayer p){
-        var slots=new Slot[]{new Slot("",0),new Slot("",0),new Slot("",0)};int ram=0,capacity=0;
+        var slots=new Slot[]{new Slot("",0,""),new Slot("",0,""),new Slot("",0,"")};int ram=0,capacity=0;
         if(DistrictTalentRuntime.eligible(p)){
             var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var active=t.active(l,p.getUUID());
             if(RpgNeuralInterface.installed(dev.cyberspace.cyberware.CyberwareRuntime.profile(p))){ram=t.ram(l,p.getUUID());capacity=t.ramMax(l,p.getUUID());}
             for(int i=0;i<3;i++)try{
                 var ability=DistrictRpgActions.Ability.valueOf(t.binding(p.getUUID(),i));
-                if(active.contains(ability.required))slots[i]=new Slot(ability.label,(t.remaining(l,p.getUUID(),ability.required)+19)/20);
+                if(active.contains(ability.required))slots[i]=new Slot(ability.label,(t.remaining(l,p.getUUID(),ability.required)+19)/20,DistrictRpgActions.requirement(p,l,t,ability,active));
             }catch(IllegalArgumentException ignored){}
         }
         String json=new com.google.gson.Gson().toJson(new Bar(slots,ram,capacity));

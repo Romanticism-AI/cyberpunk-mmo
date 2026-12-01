@@ -10,7 +10,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import static dev.cyberspace.workshop.DistrictTalents.Talent;
 
-/** Six real activated skills; validation, resource use and cooldown are server-owned. */
+/** Resource- and hardware-backed activated skills; validation, resource use and cooldown are server-owned. */
 final class DistrictRpgActions {
     enum Ability {
         RATION(Talent.FIELD_RATION,"Ración de emergencia"), BASTION(Talent.BULWARK,"Bastión"),
@@ -22,11 +22,27 @@ final class DistrictRpgActions {
     static void tick(ServerPlayer p){if(p.onGround()||!DistrictTalentRuntime.eligible(p))airborne.remove(p);}
     static int rationHealing(EnumSet<Talent> perks,boolean critical){return (perks.contains(Talent.FIELD_MEDIC)?4:2)+(critical&&perks.contains(Talent.EMERGENCY_PROTOCOL)?2:0);}
     static int dashCooldown(EnumSet<Talent> perks,boolean cargo){return cargo&&perks.contains(Talent.EXPRESS)?40:80;}
+    static String requirement(ServerPlayer p,WorkshopLedger l,DistrictTalents t,Ability ability,EnumSet<Talent> perks){
+        var uuid=p.getUUID();var profile=dev.cyberspace.cyberware.CyberwareRuntime.profile(p);
+        boolean deck=RpgNeuralInterface.installed(profile);
+        return switch(ability){
+            case SCAN->!deck?"Falta cyberdeck":t.ram(l,uuid)<RpgNeuralInterface.scanCost(perks)?"Falta RAM":"";
+            case REBOOT->!deck?"Falta cyberdeck":t.ram(l,uuid)<RpgNeuralInterface.rebootCost(perks)?"Falta RAM":profile.readyAt()-p.serverLevel().getGameTime()<40?"Sin recarga vigente":perks.contains(Talent.OVERCLOCK)&&p.getHealth()<=4?"Salud insuficiente":"";
+            case BREACH->!deck?"Falta cyberdeck":t.ram(l,uuid)<2?"Falta RAM":"";
+            case LOAD->!deck?"Falta cyberdeck":InventoryOps.count(p.getInventory(),36,WorkshopContent.FIRMWARE.get())<1?"Falta firmware":t.ram(l,uuid)>=t.ramMax(l,uuid)?"RAM completa":"";
+            case PATCH->InventoryOps.count(p.getInventory(),36,WorkshopContent.SCRAP.get())<RpgFieldEngineering.repairCost(perks)?"Falta chatarra":"";
+            case KIT->InventoryOps.count(p.getInventory(),36,WorkshopContent.SCRAP.get())<3||InventoryOps.count(p.getInventory(),36,WorkshopContent.ELECTRONICS.get())<1?"Faltan materiales":"";
+            case RATION->InventoryOps.count(p.getInventory(),36,WorkshopContent.RATION.get())<1?"Falta ración":p.getHealth()>=p.getMaxHealth()?"Salud completa":"";
+            case BASTION->!profile.has(dev.cyberspace.cyberware.Cyberware.Ability.BRACE)?"Falta implante":profile.readyAt()>p.serverLevel().getGameTime()?"Recarga de implante":"";
+            case DASH->p.getFoodData().getFoodLevel()<=6?"Sin energía":"";
+        };
+    }
     static boolean cast(ServerPlayer p,String id){
         if(!DistrictTalentRuntime.eligible(p))return false;
         Ability ability;try{ability=Ability.valueOf(id.toUpperCase(Locale.ROOT));}catch(RuntimeException e){return false;}
         var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var uuid=p.getUUID();var perks=t.active(l,uuid);
         if(!t.ready(l,uuid,ability.required))return fail(p,"Ventaja no aprendida o en recarga.");
+        String requirement=requirement(p,l,t,ability,perks);if(!requirement.isEmpty())return fail(p,requirement);
         int cd=switch(ability){
             case RATION->perks.contains(Talent.SURVIVOR)?400:600;
             case BASTION->800;case DASH->dashCooldown(perks,DistrictTalentRuntime.carrying(l,uuid));

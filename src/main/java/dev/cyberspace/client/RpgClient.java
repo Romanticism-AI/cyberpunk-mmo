@@ -35,7 +35,7 @@ public final class RpgClient {
         if(packet.json().length()>1024)return;
         try{
             var data=new com.google.gson.Gson().fromJson(packet.json(),RpgNet.Bar.class);var next=data.slots();
-            if(next!=null&&next.length==3&&java.util.Arrays.stream(next).allMatch(s->s!=null&&s.name()!=null&&s.name().length()<=96&&s.remaining()>=0)&&data.ram()>=0&&data.capacity()>=data.ram()&&data.capacity()<=10){bar=next;ram=data.ram();capacity=data.capacity();}
+            if(next!=null&&next.length==3&&java.util.Arrays.stream(next).allMatch(s->s!=null&&s.name()!=null&&s.name().length()<=96&&s.remaining()>=0&&s.requirement()!=null&&s.requirement().length()<=96)&&data.ram()>=0&&data.capacity()>=data.ram()&&data.capacity()<=10){bar=next;ram=data.ram();capacity=data.capacity();}
         }catch(RuntimeException ignored){}
     }
     public static void circuit(RpgNet.CircuitPacket packet){
@@ -60,9 +60,10 @@ public final class RpgClient {
         for(int i=0;i<3;i++){
             var slot=bar[i];if(slot.name().isEmpty())continue;
             int x=g.guiWidth()/2-115+i*77;
-            g.fill(x,y,x+w,y+22,0xd9101a20);g.renderOutline(x,y,w,22,slot.remaining()==0?0xff69d8c6:0xff52616a);
+            g.fill(x,y,x+w,y+22,0xd9101a20);g.renderOutline(x,y,w,22,slot.remaining()==0&&slot.requirement().isEmpty()?0xff69d8c6:0xff52616a);
             g.drawString(mc.font,mc.font.plainSubstrByWidth(slot.name(),w-6),x+3,y+3,0xffe4f0f0,false);
-            g.drawString(mc.font,"["+key(i)+"] "+(slot.remaining()==0?"LISTA":slot.remaining()+" s"),x+3,y+13,slot.remaining()==0?0xff69d8c6:0xffe5c06c,false);
+            String status="["+key(i)+"] "+(slot.remaining()>0?slot.remaining()+" s":slot.requirement().isEmpty()?"LISTA":slot.requirement());
+            g.drawString(mc.font,mc.font.plainSubstrByWidth(status,w-6),x+3,y+13,slot.remaining()==0&&slot.requirement().isEmpty()?0xff69d8c6:0xffe5c06c,false);
         }
     }
     static void request(String action,String value){PacketDistributor.sendToServer(new RpgNet.Request(action,value));}
