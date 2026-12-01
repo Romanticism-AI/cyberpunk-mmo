@@ -39,6 +39,19 @@ public final class LinkContactGuideGameTests {
         h.assertTrue(!p.known(b,Contact.MARA)&&!p.known(b,Contact.NELA),"Directory never discovers contacts");
         var publicView=view.withDirectory(directory);
         h.assertTrue(LinkPhoneView.decode(publicView.encode()).equals(publicView),"Public directory codec");
+        h.assertTrue(LinkPublicDirectory.resolve(l,"directory:CLINIC")==null,"Unconfigured clinic not advertised");
+        h.assertTrue(l.setClinicStation(DistrictMap.CLINIC)&&LinkPublicDirectory.resolve(l,"directory:CLINIC").target().equals(DistrictMap.CLINIC),"Bound clinic address");
+        h.assertTrue(LinkPublicDirectory.resolve(l,"directory:RECOVERY").target().equals(WorkerCycle.Layout.district().depot()),"Actual recovery depot address");
+        h.assertTrue(LinkPublicDirectory.resolve(l,"home:own")==null&&LinkTracking.personalHome(l,b,"home:own")==null,"No public or unassigned housing route");
+        var inv=new net.minecraft.world.SimpleContainer(4);
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(l.sell(a,inv,4,WorkshopContent.REPAIR_KIT.get())==WorkshopLedger.Trade.SOLD&&l.sell(a,inv,4,WorkshopContent.REPAIR_KIT.get())==WorkshopLedger.Trade.SOLD,"Earn real housing funds");
+        h.assertTrue(l.rent(a,7)==WorkshopLedger.Housing.RENTED,"Allocate upper floor");
+        var home=LinkTracking.personalHome(l,a,"home:own");
+        h.assertTrue(home!=null&&home.target().equals(HousingService.unit(7).entrance())&&LinkTracking.personalHome(l,b,"home:own")==null,"Only occupant route");
+        var below=LinkTracking.detail3d(home,home.target().getX()+.5,65,home.target().getZ()+.5);
+        h.assertTrue(below.contains("arriba")&&!below.contains("junto"),"No false arrival below upper floor");
+        h.assertTrue(LinkTracking.detail3d(home,home.target().getX()+.5,80,home.target().getZ()+.5).contains("junto"),"Correct floor arrival");
         LogUtils.getLogger().info("CV_GT_PASS district_link_contact_guide");h.succeed();
     }
 }

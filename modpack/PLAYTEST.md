@@ -38,3 +38,5 @@ Local service loop: Mara reserves transport, Nela collects it, Taro completes it
 For a new player, open District Link (J). The Distrito tab includes five public addresses and local service status; select Mara and follow the public station. Visiting does not reserve a job or reveal private contacts. Meet NPCs in person to unlock conversations.
 
 Ivo and Vera also have explicit native menus: food purchases and sales with real stock, and one-time prepaid housing assignment only for physically ready, unoccupied units. A housed player sees only their own entrance. The emergency night food terminal is unchanged.
+
+Distrito tab also lists the bound clinic and official recovery depot. A player with housing sees only their own unit route. HUD includes height difference; follow existing stairs and corridors rather than expecting teleportation or exact pathfinding. Node counts indicate unexhausted blocks, not guaranteed availability.

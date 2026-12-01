@@ -26,6 +26,14 @@ final class LinkPublicDirectory {
     }
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,String id){
         if(id==null||!id.startsWith(PREFIX)||!l.mapBound())return null;
+        if(id.equals(PREFIX+"CLINIC")){
+            var station=l.clinicStation();
+            return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
+        }
+        if(id.equals(PREFIX+"RECOVERY")){
+            var target=WorkerCycle.Layout.district().depot();
+            return new LinkMissionGuide.Objective(id,"Depósito de recuperación","Zona pública de recuperación · sigue señalización de nodos",target,-1,"");
+        }
         var c=LinkPersonalData.Contact.parse(id.substring(PREFIX.length()));
         if(c==null||!PUBLIC.contains(c)||!id.equals(PREFIX+c.name()))return null;
         var target=LinkContactGuide.station(l,c);
@@ -62,5 +70,36 @@ final class LinkPublicDirectory {
                 false,false,o.id().equals(tracking)?"TRACKED":""));
         }
         return List.copyOf(result);
+    }
+    static List<LinkPhoneView.Row> extraRows(ServerLevel level,WorkshopLedger l,java.util.UUID owner,double x,double y,double z,String tracking){
+        var result=new ArrayList<LinkPhoneView.Row>();
+        var clinic=resolve(l,PREFIX+"CLINIC");
+        if(clinic!=null){
+            var pos=clinic.target();
+            String status=!level.hasChunkAt(pos)?"Sin información en vivo":
+                !level.getBlockState(pos).is(Blocks.SMITHING_TABLE)?"Estación no habilitada":
+                l.workHours()?"Horario de atención · confirma existencias":"Fuera del horario de atención";
+            result.add(extra(clinic,status,"Instalación y retirada de implantes de la clínica piloto. La disponibilidad depende del stock, capacidad, rango y créditos. No es atención médica de terceros.",x,y,z,tracking));
+        }
+        var recovery=resolve(l,PREFIX+"RECOVERY");
+        if(recovery!=null){
+            int intact=0,depleted=0,unknown=0;
+            for(var marker:DistrictMap.markers()){
+                if(!(marker.replacement() instanceof RecoveryNodeBlock))continue;
+                if(!level.hasChunkAt(marker.pos())){unknown++;continue;}
+                var state=level.getBlockState(marker.pos());
+                if(!state.is(marker.replacement()))continue;
+                if(state.getValue(RecoveryNodeBlock.DEPLETED))depleted++;else intact++;
+            }
+            result.add(extra(recovery,"Nodos sin agotar: "+intact+" · agotados: "+depleted+(unknown>0?" · sin señal: "+unknown:""),
+                "Recupera materiales de nodos oficiales. La presencia de recursos no garantiza una reserva: los habitantes y otros jugadores comparten los nodos.",x,y,z,tracking));
+        }
+        var home=LinkTracking.personalHome(l,owner,"home:own");
+        if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
+        return List.copyOf(result);
+    }
+    private static LinkPhoneView.Row extra(LinkMissionGuide.Objective o,String status,String body,double x,double y,double z,String tracking){
+        return new LinkPhoneView.Row(o.id(),"place",o.title(),status+" · "+LinkTracking.detail3d(o,x,y,z),
+            body+" Dirección: "+o.target().toShortString()+".",false,false,o.id().equals(tracking)?"TRACKED":"");
     }
 }

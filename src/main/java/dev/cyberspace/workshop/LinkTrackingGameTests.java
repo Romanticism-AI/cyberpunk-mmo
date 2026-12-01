@@ -26,6 +26,7 @@ public final class LinkTrackingGameTests{
         h.assertTrue(LinkTracking.resolve(l,a,"transport").target().equals(WorkerCycle.Layout.district().mechanic()),"Live target changes");
         h.assertTrue(l.completeDelivery(id,a,"workshop"),"Settle delivery");
         h.assertTrue(LinkTracking.resolve(l,a,"transport")==null,"Completed target removed");
+        h.assertTrue(LinkTracking.detail3d(first,first.target().getX()+.5,first.target().getY()+6,first.target().getZ()+.5).contains("abajo"),"Vertical direction");
         LogUtils.getLogger().info("CV_GT_PASS district_link_tracking");h.succeed();
     }
 }
