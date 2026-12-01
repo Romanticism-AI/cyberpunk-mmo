@@ -65,5 +65,6 @@
   "item.cyberspace.kinetic_charge": "Kinetic charge",
   "item.cyberspace.pulse_cell": "Pulse cell",
   "item.cyberspace.rivet": "Remache H-3",
-  "item.cyberspace.suture": "Sutura S-9"
+  "item.cyberspace.suture": "Sutura S-9",
+  "key.cyberspace.combat_reload": "Reload district weapon"
 }

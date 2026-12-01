@@ -47,6 +47,8 @@ public final class DistrictCombatGameTests{
         h.assertTrue(CombatArsenal.reload(inv,4,gun,Weapon.SIDEARM)==1&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==1,"Partial refill exact");
         var packed=new SimpleContainer(3);packed.setItem(0,new ItemStack(scrap,6));packed.setItem(1,new ItemStack(el,3));packed.setItem(2,new ItemStack(Items.STONE,64));
         h.assertTrue(!CombatArsenal.craft(packed,3,CombatArsenal.item(Weapon.SIDEARM),1,5,2)&&InventoryOps.count(packed,3,scrap)==6,"Full inventory fails atomically");
+        var view=new CombatNet.View(true,"Vector",2,5,75,"Remaches","B03",300,"",true);
+        h.assertTrue(view.valid()&&CombatNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Private HUD codec");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
 }

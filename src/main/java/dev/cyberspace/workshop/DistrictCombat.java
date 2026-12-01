@@ -114,6 +114,7 @@ public final class DistrictCombat {
     public static boolean interactWeapon(ServerPlayer p){if(held(p)==null)return false;if(p.isShiftKeyDown())reload(p);else fire(p);return true;}
     public static void tick(ServerTickEvent.Post e){
         for(var p:e.getServer().getPlayerList().getPlayers()){
+            if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
             if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()){pending.remove(p);continue;}
             long now=WorkshopLedger.get(p.serverLevel()).activeTicks();
@@ -123,7 +124,13 @@ public final class DistrictCombat {
             else if(now>action.expires())pending.remove(p);
         }
     }
-    public static void stopped(ServerStoppedEvent e){pending.clear();}
+    static CombatNet.View view(ServerPlayer p){
+        if(!eligible(p))return CombatNet.View.offline();
+        var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();long now=l.activeTicks();var c=l.combat.contract(id,now);var w=held(p);var a=pending.get(p);
+        String state=a==null?"":a.reload()?"RECARGA":now<a.ready()?"CARGANDO":"PULSO LISTO";
+        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label,w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
+    }
+    public static void stopped(ServerStoppedEvent e){pending.clear();CombatNet.clear();}
     static void message(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}
     private static int say(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
     private static boolean fixer(ServerPlayer p,WorkshopLedger l){

@@ -20,3 +20,7 @@ Aprender Extracción de firmware, instalar cyberdeck, apuntar a un nodo electró
 Schema 4 preserva atributos y nodos compatibles por ID, devuelve puntos de retirados y finales antiguos (cambió coste), conserva recargas compatibles. No toca balances ni progreso profesional. Se retiran bonificaciones civiles de RPG 03 (precios, recargas de contactos, plazos y referencias) y se restaura su conducta original. El coste y balance de economía quedan a prueba. No se tocó ninguna rama de agentes.
 ## Validación
 GameTest district_talents ampliado con 51 nodos, costes, exclusiones, devolución segura, migración, RAM finita, recuperación y persistencia, hardware, recetas materiales, reparación física, inventario lleno, 64 semillas de circuito, reserva compartida, liberación de propietario y extracción alternativa sin duplicar. CI pendiente. No se afirma que la UI, interacción real con jugadores o equilibrio estén validados. Próximos: comprobar CI, probar la experiencia jugador real, expandir combate autorizado y netrunning de dispositivos de mundo cuando se integren sus respectivas mecánicas; no llenar el árbol con efectos sin uso.
+
+
+## Combate 01
+RPG04 validado por CI 46671565072. Nueve nodos adicionales enlazados a la ejecución real de armas, recarga, aguante, RAM y concentración (60 en total); ver DISTRICT_COMBAT_01.md. Nueva CI y prueba cliente pendientes.
