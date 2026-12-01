@@ -24,6 +24,20 @@ public final class LinkPhoneGameTests {
         h.assertTrue(FixerDesk.rows(l,a,true,true).stream().anyMatch(r->r.id().equals("intervention_cancel"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(r->r.id().equals("intervention_cancel")),"Owner-only cancellation");
         var view=new FixerNet.View(true,l.credits(a),FixerDesk.rows(l,a,true,true));
         h.assertTrue(FixerNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Bounded snapshot round trip");
+        var bag=new net.minecraft.world.SimpleContainer(4);
+        bag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
+        var market=LocalServiceRows.rows(l,a,WorkerNpc.Role.NELA,bag,4,true,false);
+        h.assertTrue(market.stream().anyMatch(row->row.id().equals("sell_scrap")&&row.enabled())&&market.stream().noneMatch(row->row.id().startsWith("intervention")),"Local commerce and no cross-station action");
+        var delivery=UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(delivery,a,1),"Reserve actual cargo");
+        market=LocalServiceRows.rows(l,a,WorkerNpc.Role.NELA,bag,4,true,false);
+        h.assertTrue(market.stream().anyMatch(row->row.id().equals("transport_pickup")&&row.enabled())&&LocalServiceRows.rows(l,b,WorkerNpc.Role.NELA,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_pickup")),"Only owner can collect");
+        h.assertTrue(l.pickUpDelivery(delivery,a,"merchant"),"Collect at existing ledger");
+        var workshop=LocalServiceRows.rows(l,a,WorkerNpc.Role.TARO,bag,4,true,false);
+        h.assertTrue(workshop.stream().anyMatch(row->row.id().equals("transport_deliver")&&row.enabled())&&workshop.stream().anyMatch(row->row.id().equals("open_equipment")),"Workshop completion and equipment route");
+        h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"No foreign delivery");
+        h.assertTrue(l.completeDelivery(delivery,a,"workshop")&&LocalServiceRows.rows(l,a,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"Settled cargo removed from desk");
+        h.assertTrue(WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get())==10&&WorkshopLedger.sellPrice(WorkshopContent.SCRAP.get())==6,"Same prices in quote and ledger");
         LogUtils.getLogger().info("CV_GT_PASS district_fixer_desk");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

@@ -72,8 +72,9 @@ public final class WorkerNpc extends PathfinderMob {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         DistrictInboxService.meet(p,this);
         if(role==Role.NELA||role==Role.IVO){
-            MarketTerminalBlock.interactWorker(p,role);
-            if(role==Role.NELA){DeliveryService.status(p);CleanupService.status(p);}
+            if(role==Role.NELA&&WorkshopLedger.get(p.serverLevel()).mapBound()){
+                if(!FixerNet.open(p,role))p.sendSystemMessage(Component.literal("Nela no está atendiendo en su puesto."));
+            }else MarketTerminalBlock.interactWorker(p,role);
         }else if(role==Role.VERA){
             HousingService.status(p);
             p.sendSystemMessage(Component.literal("En recepción: /district rent 5 (unidad 05 a 08)."));
@@ -84,7 +85,11 @@ public final class WorkerNpc extends PathfinderMob {
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
             p.sendSystemMessage(Component.literal(serviceAdvice(role,WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level()))));
-            if(role==Role.TARO){DeliveryService.status(p);MechanicService.status(p);if(!p.isShiftKeyDown())EquipmentNet.open(p);}
+            if(role==Role.TARO){
+                if(WorkshopLedger.get(p.serverLevel()).mapBound()){
+                    if(!FixerNet.open(p,role))p.sendSystemMessage(Component.literal("Taro no está atendiendo en el banco."));
+                }else {DeliveryService.status(p);MechanicService.status(p);if(!p.isShiftKeyDown())EquipmentNet.open(p);}
+            }
             if(role==Role.ADA)MechanicService.status(p);
         }
         return InteractionResult.CONSUME;

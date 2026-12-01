@@ -253,6 +253,7 @@ final class WorkshopLedger extends SavedData {
     // In the mapped district, a fixer publishes and reserves a real offer before acceptance.
     private long offerUntil;
     boolean published(){return mapBound&&owner==null&&offerUntil>activeTicks;}
+    long supplyOfferDeadline(){return offerUntil;}
     boolean publishOffer(){
         if(!mapBound||!workHours()||published()||!available())return false;
         offerUntil=activeTicks+PHASE;setDirty();return true;
@@ -486,11 +487,13 @@ final class WorkshopLedger extends SavedData {
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
+    static int sellPrice(Item item){return item==WorkshopContent.SCRAP.get()?6:item==WorkshopContent.ELECTRONICS.get()?18:item==WorkshopContent.REPAIR_KIT.get()?32:0;}
+    static int buyPrice(Item item){return item==WorkshopContent.SCRAP.get()?10:item==WorkshopContent.ELECTRONICS.get()?28:item==WorkshopContent.REPAIR_KIT.get()?55:0;}
     Trade sell(UUID player,Container inv,int slots,Item item){
-        int price;
-        if(item==WorkshopContent.SCRAP.get()){price=6;if(merchantScrap+transitMerchantScrap()>=30)return Trade.FULL;}
-        else if(item==WorkshopContent.ELECTRONICS.get()){price=18;if(merchantElectronics>=15)return Trade.FULL;}
-        else if(item==WorkshopContent.REPAIR_KIT.get()){price=32;if(merchantKits>=10)return Trade.FULL;}
+        int price=sellPrice(item);
+        if(item==WorkshopContent.SCRAP.get()){if(merchantScrap+transitMerchantScrap()>=30)return Trade.FULL;}
+        else if(item==WorkshopContent.ELECTRONICS.get()){if(merchantElectronics>=15)return Trade.FULL;}
+        else if(item==WorkshopContent.REPAIR_KIT.get()){if(merchantKits>=10)return Trade.FULL;}
         else return Trade.INVALID;
         if(merchantBudget<price)return Trade.NO_FUNDS;
         if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
@@ -503,10 +506,10 @@ final class WorkshopLedger extends SavedData {
     }
     /** Purchase from N03 at GDD retail prices; source stock and money move together. */
     Trade buyMaterial(UUID player,Container inv,int slots,Item item){
-        int price,stock;
-        if(item==WorkshopContent.SCRAP.get()){price=10;stock=merchantScrap-reservedMerchantScrap();}
-        else if(item==WorkshopContent.ELECTRONICS.get()){price=28;stock=merchantElectronics;}
-        else if(item==WorkshopContent.REPAIR_KIT.get()){price=55;stock=merchantKits;}
+        int price=buyPrice(item),stock;
+        if(item==WorkshopContent.SCRAP.get()){stock=merchantScrap-reservedMerchantScrap();}
+        else if(item==WorkshopContent.ELECTRONICS.get()){stock=merchantElectronics;}
+        else if(item==WorkshopContent.REPAIR_KIT.get()){stock=merchantKits;}
         else return Trade.INVALID;
         if(stock<=0)return Trade.NO_STOCK;
         if(credits(player)<price)return Trade.NO_FUNDS;

@@ -13,7 +13,10 @@ final class FixerDesk {
         if(id==null)return false;
         return switch(id){
             case "supply_accept","supply_deliver","supply_cancel","transport_cancel",
-                 "incident_accept","incident_finish","incident_cancel","intervention_a","intervention_b","intervention_cancel"->true;
+                 "incident_accept","incident_finish","incident_cancel","intervention_a","intervention_b","intervention_cancel",
+                 "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
+                 "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
+                 "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment"->true;
             default->id.matches("transport_[1-8]");
         };
     }
@@ -27,7 +30,7 @@ final class FixerDesk {
             String key="supply_active";
             rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr.","Entregar",true));
             rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera el encargo sin cobrar ni entregar materiales.","Cancelar",true));
-        }else rows.add(row("supply_accept","supply_offer","Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
+        }else rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),"Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
         var lot=l.activeDelivery(id);
         if(lot!=null){
             String key=lot.id()+":"+lot.state();
@@ -59,9 +62,12 @@ final class FixerDesk {
     static FixerNet.Row resolve(List<FixerNet.Row> rows,String id,String key){
         return rows.stream().filter(r->r.enabled()&&r.id().equals(id)&&r.key().equals(key)).findFirst().orElse(null);
     }
-    static List<FixerNet.Row> rows(ServerPlayer p){
+    static List<FixerNet.Row> rows(ServerPlayer p,WorkerNpc.Role role){
         var l=WorkshopLedger.get(p.serverLevel());
-        return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
+        if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
+        return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
+            CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
+            MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()));
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
@@ -71,6 +77,21 @@ final class FixerDesk {
                 p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.contract."+result.name().toLowerCase(java.util.Locale.ROOT)));
             }
             case "transport_cancel"->DeliveryService.execute(p,DeliveryService.Action.CANCEL,0);
+            case "transport_pickup"->DeliveryService.execute(p,DeliveryService.Action.PICKUP,0);
+            case "transport_deliver"->DeliveryService.execute(p,DeliveryService.Action.DELIVER,0);
+            case "transport_return"->DeliveryService.execute(p,DeliveryService.Action.RETURN,0);
+            case "market_accept"->CleanupService.execute(p,"accept","market");
+            case "market_finish"->CleanupService.execute(p,"finish","market");
+            case "market_cancel"->CleanupService.execute(p,"cancel","market");
+            case "mechanic_1","mechanic_2"->MechanicService.execute(p,"accept",Integer.parseInt(id.substring(9)));
+            case "mechanic_work"->MechanicService.execute(p,"work",0);
+            case "mechanic_cancel"->MechanicService.execute(p,"cancel",0);
+            case "buy_scrap","buy_electronics","buy_repair_kit"->MarketTerminalBlock.buyMaterial(p,id.substring(4));
+            case "sell_scrap","sell_electronics","sell_repair_kit"->{
+                var item=LocalServiceRows.item(id.substring(5));
+                var result=l.sell(player,p.getInventory(),36,item);
+                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
+            }
             case "incident_accept"->CleanupService.execute(p,"accept","incident");
             case "incident_finish"->CleanupService.execute(p,"finish","incident");
             case "incident_cancel"->CleanupService.execute(p,"cancel","incident");
