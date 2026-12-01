@@ -134,7 +134,8 @@ public final class DistrictInboxService {
     }
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("districtlink")
-                 .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException())))
+                 .then(Commands.literal("phone").executes(c -> {LinkPhoneNet.send(c.getSource().getPlayerOrException(),true);return 1;}))
+                .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("receipts").executes(c -> receipts(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("interests").executes(c -> interests(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("reply").then(Commands.argument("channel",com.mojang.brigadier.arguments.StringArgumentType.word())
@@ -301,5 +302,70 @@ public final class DistrictInboxService {
         p.sendSystemMessage(Component.literal("[District Link] Comprobantes de trabajo · "+list.size()));
         for(var receipt:list)p.sendSystemMessage(Component.literal("Día "+(receipt.tick()/WorkshopLedger.DAY+1)+" · "+receipt.kind().sender+" · "+receipt.notice().body()));
         return 1;
+    }
+
+    static LinkPhoneView phoneView(ServerPlayer p){
+        var level=p.serverLevel().getServer().overworld();
+        if(!eligible(p,level)||!available(level))return LinkPhoneView.offline();
+        return phoneView(WorkshopLedger.get(level),LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ());
+    }
+    static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z){
+        if(!ledger.mapBound())return LinkPhoneView.offline();
+        var live=reachableNotices(ledger,personal,id);
+        var messages=new ArrayList<LinkPhoneView.Row>();
+        for(var n:live){
+            // Opening the phone may deliver a message, but never marks it read.
+            inbox.observe(id,n);
+            personal.record(id,n,ledger.activeTicks());
+            var reply=replies.reply(id,n);
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Pago confirmado":"Encargo activo",
+                    n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
+        }
+        var contacts=new ArrayList<LinkPhoneView.Row>();
+        for(var c:LinkPersonalData.Contact.values()){
+            if(!personal.known(id,c))continue;
+            var state=personal.contacts(id).get(c);
+            String detail=state.met()?"Conocido en persona":"Presentado por mensaje";
+            if(c==LinkPersonalData.Contact.MARA)detail+=" · confianza "+ledger.trust(id);
+            contacts.add(new LinkPhoneView.Row(c.name(),"",c.label,c.occupation,detail,false,false,state.muted()?"MUTED":""));
+        }
+        var jobs=new ArrayList<LinkPhoneView.Row>();
+        for(var o:LinkMissionGuide.objectives(ledger,id)){
+            double dx=o.target().getX()+.5-x,dz=o.target().getZ()+.5-z;
+            jobs.add(new LinkPhoneView.Row(o.id(),"",o.title(),Math.round(Math.hypot(dx,dz))+" bloques · "+LinkMissionGuide.direction(dx,dz),
+                    o.action()+" · "+o.target().toShortString()+(o.seconds()<0?"":" · "+o.seconds()+" "+o.timing()),false,false,""));
+        }
+        var history=new ArrayList<LinkPhoneView.Row>();
+        for(var e:personal.history(id)){
+            var n=e.notice();boolean current=live.stream().anyMatch(v->LinkPersonalData.same(v,n));
+            history.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),"Día "+(e.tick()/WorkshopLedger.DAY+1)+(current?" · Vigente":" · Archivado"),n.body(),false,false,""));
+        }
+        java.util.Collections.reverse(history);
+        var receipts=new ArrayList<LinkPhoneView.Row>();
+        for(var receipt:ledger.linkReceipts(id)){
+            var n=receipt.notice();
+            receipts.add(new LinkPhoneView.Row("receipt",n.key(),n.sender(),"+"+receipt.credits()+" cr · Día "+(receipt.tick()/WorkshopLedger.DAY+1),n.body(),false,false,""));
+        }
+        java.util.Collections.reverse(receipts);
+        return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts);
+    }
+    static void phoneAction(ServerPlayer p,LinkPhoneNet.Request request){
+        var level=p.serverLevel().getServer().overworld();
+        if(!eligible(p,level)||!available(level))return;
+        var id=p.getUUID();var ledger=WorkshopLedger.get(level);var personal=LinkPersonalData.get(level);
+        switch(request.action()){
+            case "read"->markPhoneRead(ledger,personal,LinkInboxData.get(level),id,request.channel(),request.key());
+            case "reply"->reply(p,request.channel(),request.key(),request.choice());
+            case "mute","unmute"->{
+                var contact=LinkPersonalData.Contact.parse(request.channel());
+                if(personal.known(id,contact))personal.mute(id,contact,request.action().equals("mute"));
+            }
+            default->{}
+        }
+    }
+    static boolean markPhoneRead(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,UUID id,String channel,String key){
+        var notice=reachableNotices(ledger,personal,id).stream().filter(n->n.channel().name().equals(channel)&&n.key().equals(key)).findFirst().orElse(null);
+        if(notice==null)return false;
+        personal.record(id,notice,ledger.activeTicks());inbox.read(id,notice);return true;
     }
 }

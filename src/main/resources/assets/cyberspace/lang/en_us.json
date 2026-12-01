@@ -48,5 +48,6 @@
   "item.cyberspace.caretaker_jacket": "Caretaker jacket",
   "item.cyberspace.trauma_response": "Trauma response vest T-8",
   "item.cyberspace.chem_lab_coat": "Synthesis coat Q-6",
-  "key.cyberspace.cyberware_quick": "Activate default implant"
+  "key.cyberspace.cyberware_quick": "Activate default implant",
+  "key.cyberspace.district_link": "District Link phone"
 }

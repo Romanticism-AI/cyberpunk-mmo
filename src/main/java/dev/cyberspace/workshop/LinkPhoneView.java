@@ -1,0 +1,36 @@
+package dev.cyberspace.workshop;
+
+import com.google.gson.Gson;
+import java.util.List;
+
+/** Bounded display-only snapshot. No player UUID, inventory or mutation authority crosses the wire. */
+public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts){
+    private static final Gson GSON=new Gson();
+    public record Row(String id,String key,String title,String subtitle,String body,boolean unread,boolean reply,String choice){
+        public Row{
+            if(id==null||key==null||title==null||subtitle==null||body==null||choice==null
+                    ||id.length()>64||key.length()>96||title.length()>96||subtitle.length()>160||body.length()>640||choice.length()>16)
+                throw new IllegalArgumentException("Invalid phone row");
+        }
+    }
+    public LinkPhoneView{
+        messages=bounded(messages,11);contacts=bounded(contacts,9);jobs=bounded(jobs,5);
+        history=bounded(history,32);receipts=bounded(receipts,16);
+    }
+    private static List<Row> bounded(List<Row> rows,int max){
+        if(rows==null||rows.size()>max)throw new IllegalArgumentException("Invalid phone list");
+        return List.copyOf(rows);
+    }
+    public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of());}
+    public String encode(){
+        String text=GSON.toJson(this);
+        if(text.length()>30000)throw new IllegalArgumentException("Phone snapshot too large");
+        return text;
+    }
+    public static LinkPhoneView decode(String text){
+        if(text==null||text.length()>30000)throw new IllegalArgumentException("Invalid snapshot size");
+        var view=GSON.fromJson(text,LinkPhoneView.class);
+        if(view==null)throw new IllegalArgumentException("Missing snapshot");
+        return view;
+    }
+}
