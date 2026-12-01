@@ -25,6 +25,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ci-evidence
+          python3 -m unittest discover -s tools -p 'test_*playtest_server.py' -v 2>&1 | tee ci-evidence/server-preflight.log
+          python3 -m unittest discover -s tools -p 'test_check_mod_parity.py' -v 2>&1 | tee ci-evidence/mod-parity.log
           bash test-core.sh | tee ci-evidence/core.log
           python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
           python3 tools/audit_external_gunpack.py --self-test | tee ci-evidence/external-pack-audit.log

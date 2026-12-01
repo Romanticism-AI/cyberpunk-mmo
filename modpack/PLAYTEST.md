@@ -19,3 +19,15 @@ Este paquete reúne el JAR propio, TaCZ oficial fijado en la versión compatible
 
 ## Retorno
 Conserva la carpeta de esta instancia aislada. Si modificas config/neon-district-arsenal.json, usa exactamente la misma selección en servidor y clientes. No quitar TaCZ de un mundo que conserva sus objetos: esta versión no tiene migración automática segura al retirar la dependencia. El mapa no reemplaza contenido de una partida existente.
+
+## Servidor dedicado (preparación local, no certificación de conexión)
+Usa el ZIP privado obtenido del CI de este mismo commit, importa primero el mrpack y espera a que el launcher termine de instalar las dos dependencias. Cierra Minecraft. Desde la raíz del repositorio, con Python 3.11 o superior:
+```bash
+python tools/stage_playtest_server.py neon-district-private-playtest.zip "C:/cliente/instancia" "C:/servidores/neon-district"
+```
+La ruta del cliente contiene mods/ y config/; la carpeta destino NO debe existir y su padre sí. El script comprueba las sumas del bundle, la plataforma, los dos JARs reales (cyberspace y tacz), el catálogo exacto y el datapack. Copia el TaCZ ya instalado desde origen oficial sin redistribuirlo ni modificarlo. Rechaza mods adicionales en esta evaluación. Prepara mods/, config/, world/datapacks/ y server.properties con autenticación online y whitelist habilitadas. No instala el loader ni acepta la EULA: instala el servidor oficial NeoForge 21.1.267/Java 21 en ese directorio, revisa su EULA y arranca según las instrucciones del instalador. No regeneres server.properties sin revisar nivel plano y whitelist. Autoriza por consola las dos cuentas legítimas. No abras puertos a Internet para esta prueba; usa LAN o conexión privada autorizada. Verifica que ambos clientes sean del mismo bundle.
+```bash
+python tools/stage_playtest_server.py neon-district-private-playtest.zip "C:/cliente/instancia" "C:/servidores/neon-district" --verify-only
+```
+El modo de verificación también comprueba el datapack del servidor. Si el primer arranque no reconoce el datapack, detén el servidor y revisa la ruta world/datapacks antes de continuar. Tras cargar, instala el distrito una sola vez por consola/operador siguiendo el recorrido anterior; no ejecutar geometry directamente. La prueba real debe comprobar conexión simultánea, persistencia al reconectar, visibilidad de equipamiento, encargos independientes y que las acciones de un jugador no alteren el saldo/contrato del otro. No marcar esta aceptación como superada hasta registrar los dos clientes y los logs del servidor.
+El preflight es offline y no sustituye comprobaciones de versiones del loader, recursos de paquetes adicionales, autenticidad del bundle (obtenerlo del CI privado), o prueba gráfica. No cambia main ni las ramas de agentes.
