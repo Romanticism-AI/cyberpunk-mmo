@@ -80,13 +80,12 @@ public final class DistrictCombat {
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         if(w.neuralLink()){DistrictTechnology.launch(p,target,w,damage);message(p,"SMART · pulso en tránsito");return;}
         boolean hit=resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
-        if(hit&&timed)message(p,"TECH · pulso sincronizado");
         if(hit&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,6,.1,.1,.1,.02);
         }
-        message(p,(hit?"Impacto":target==null?"Sin impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
+        message(p,(hit?(timed?"TECH · sincronizado":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.REFLECTOR?"POWER · rebote":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.PHASE_SCREEN?"TECH · fase":"Impacto"):target==null?"Sin impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
     }
     static boolean smartHardware(ServerPlayer p){
         var profile=CyberwareRuntime.profile(p);return RpgNeuralInterface.installed(profile)&&profile.installed().containsKey(Cyberware.Slot.HANDS);

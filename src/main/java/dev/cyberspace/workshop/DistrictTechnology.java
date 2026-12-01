@@ -23,7 +23,7 @@ final class DistrictTechnology {
     private DistrictTechnology(){}
     record Impact(StreetNpc target,Route route,BlockPos panel,Vec3 anchor){}
     private record Lock(ItemStack stack,ServerLevel level,StreetNpc target,long since,long seen){}
-    private record Guided(ServerLevel level,StreetNpc target,long due,long contractExpiry,float damage,Weapon weapon){}
+    private record Guided(ServerLevel level,StreetNpc target,Vec3 origin,long due,long contractExpiry,float damage,Weapon weapon){}
     private static final WeakHashMap<ServerPlayer,Lock> locks=new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer,Guided> flights=new WeakHashMap<>();
     static boolean publicPath(Vec3 a,Vec3 b){
@@ -64,12 +64,13 @@ final class DistrictTechnology {
             var target=acquiredCandidate(p,w);
             if(target!=null){
                 locks.put(p,new Lock(stack,p.serverLevel(),target,old!=null&&old.target()==target?old.since():now,now));
-            }else if(old==null||now-old.seen()>TechnologyRules.LOCK_GRACE||!validDirect(p,old.target())||p.distanceTo(old.target())>w.range)locks.remove(p);
+            }else if(old==null||!TechnologyRules.locked(now,old.since(),old.seen(),DistrictTalentRuntime.active(p).contains(Talent.SMART_ACQUISITION))||!validDirect(p,old.target())||p.distanceTo(old.target())>w.range)locks.remove(p);
         }
         var shot=flights.get(p);if(shot==null)return;
-        var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();
+        if(p.serverLevel()!=shot.level()){flights.remove(p);return;}
+        var l=WorkshopLedger.get(shot.level());long now=l.activeTicks();
         var contract=l.combat.contract(p.getUUID(),now);
-        if(p.serverLevel()!=shot.level()||contract==null||contract.expires()!=shot.contractExpiry()||!DistrictCombat.inStreet(p)||!validDirect(p,shot.target())||p.distanceTo(shot.target())>shot.weapon().range){
+        if(p.serverLevel()!=shot.level()||contract==null||contract.expires()!=shot.contractExpiry()||!DistrictCombat.inStreet(p)||!validDirect(p,shot.target())||shot.origin().distanceTo(shot.target().getBoundingBox().getCenter())>shot.weapon().range||!clearTo(shot.level(),p,shot.origin(),shot.target())){
             flights.remove(p);DistrictCombat.message(p,"SMART · señal perdida");return;
         }
         if(now>=shot.due()){
@@ -79,7 +80,7 @@ final class DistrictTechnology {
             var at=n.getBoundingBox().getCenter();shot.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,5,.1,.1,.1,.02);
         }else{
             // Purely visual fictional guided pulse. No second damage entity or world mutation.
-            var at=p.getEyePosition().lerp(shot.target().getBoundingBox().getCenter(),1-Math.max(0,shot.due()-now)/(double)TechnologyRules.GUIDED_DELAY);
+            var at=shot.origin().lerp(shot.target().getBoundingBox().getCenter(),1-Math.max(0,shot.due()-now)/(double)TechnologyRules.GUIDED_DELAY);
             shot.level().sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,1,0,0,0,0);
         }
     }
@@ -97,14 +98,14 @@ final class DistrictTechnology {
     static void launch(ServerPlayer p,StreetNpc target,Weapon weapon,float damage){
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var c=l.combat.contract(p.getUUID(),now);
         if(c==null||target==null||flights.containsKey(p))return;
-        flights.put(p,new Guided(p.serverLevel(),target,now+TechnologyRules.GUIDED_DELAY,c.expires(),damage,weapon));
+        flights.put(p,new Guided(p.serverLevel(),target,p.getEyePosition(),now+TechnologyRules.GUIDED_DELAY,c.expires(),damage,weapon));
     }
     static Impact directOrPanel(ServerPlayer p,Weapon w,boolean allowReflect,boolean charged){
         var level=p.serverLevel();var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));
         var block=level.clip(new ClipContext(eye,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
         var stop=block.getType()==HitResult.Type.MISS?end:block.getLocation();
         var first=DistrictCombat.first(level,p,eye,stop);
-        if(first instanceof StreetNpc n)return publicPath(eye,stop)&&publicPath(eye,n.getBoundingBox().getCenter())?new Impact(n,Route.DIRECT,null,null):null;
+        if(first instanceof StreetNpc n)return publicPath(eye,n.getBoundingBox().getCenter())?new Impact(n,Route.DIRECT,null,null):null;
         if(first!=null||block.getType()==HitResult.Type.MISS||!publicPath(eye,stop))return null;
         Route mode=panelMode(level.getBlockState(block.getBlockPos()));
         if(mode==Route.REFLECTOR&&(!allowReflect||w.technology()!=Technology.POWER)||mode==Route.PHASE_SCREEN&&(!charged||w.technology()!=Technology.TECH)||mode==Route.DIRECT)return null;
@@ -113,7 +114,7 @@ final class DistrictTechnology {
         if(c==null||c.target().isEmpty()||!DistrictFactions.publicSpace(Vec3.atCenterOf(block.getBlockPos())))return null;
         var side=Vec3.atLowerCornerOf(block.getDirection().getNormal()).scale(mode==Route.REFLECTOR?.52:-.52);
         var anchor=Vec3.atCenterOf(block.getBlockPos()).add(side);
-        for(var n:level.getEntitiesOfClass(StreetNpc.class,p.getBoundingBox().inflate(w.range),v->v.isAlive()&&v.districtIdentity().equals(c.target()))){
+        for(var n:level.getEntitiesOfClass(StreetNpc.class,p.getBoundingBox().inflate(w.range),v->v.isAlive()&&c.target().equals(v.districtIdentity()))){
             if(p.distanceTo(n)>w.range||eye.distanceTo(stop)+anchor.distanceTo(n.getBoundingBox().getCenter())>w.range||!DistrictFactions.canIntervene(p,n)||!clearTo(level,p,anchor,n))continue;
             // Both segments must remain in public space; the only crossed block is the designated game panel.
             if(!publicPath(stop,anchor))continue;
@@ -124,6 +125,9 @@ final class DistrictTechnology {
     static boolean validImpact(ServerPlayer p,Impact impact){
         if(impact==null||!DistrictFactions.canIntervene(p,impact.target()))return false;
         if(impact.route()==Route.DIRECT)return validDirect(p,impact.target());
+        var w=DistrictCombat.held(p);if(w==null)return false;
+        var recomputed=directOrPanel(p,w,impact.route()==Route.REFLECTOR,impact.route()==Route.PHASE_SCREEN);
+        if(!impact.equals(recomputed))return false;
         var level=p.serverLevel();return impact.panel()!=null&&impact.anchor()!=null&&level.hasChunkAt(impact.panel())
             &&panelMode(level.getBlockState(impact.panel()))==impact.route()&&DistrictFactions.publicSpace(Vec3.atCenterOf(impact.panel()))
             &&clearTo(level,p,impact.anchor(),impact.target());
