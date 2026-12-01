@@ -95,6 +95,7 @@ jobs:
           grep -F "CV_GT_PASS district_chemical_exchange" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_salvage_operator" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_chemical_operator" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_staffed_production" build/tacz-api-audit/gametest.log
       - name: Validate real client assets in disposable world
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         env:

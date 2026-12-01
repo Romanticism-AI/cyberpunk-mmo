@@ -95,3 +95,9 @@ S02 is now discoverable in the public directory, with actual loaded-site, factio
 
 ### Q01 product and ledger foundation
 Added the fictional effort cell (native borrowed dragon-breath icon, not a custom weapon model) and finite Q01 production state. Two abstract reagent portions -> one cell, max two prepared per morning shift; paid raw imports (3 cr/portion, 6/day) and finite treasury. Cell price 12 cr, restores 30 combat stamina only at <=70 stamina, shared persistent 60-active-second cooldown, no health damage, no automatic use, no use outside the bound combat district. Item consumption occurs only on authoritative successful restoration. No real-world chemical formula. Q01 physical service wiring follows in a separate commit.
+
+### Staffed production across both organizations
+- S02: Bronce, afternoon, buy real scrap 7 cr/unit and convert 3 scrap to 1 electronics, up to two batches; sell at 24 cr. Commercial history is independent of combat reputation.
+- Q01: Sable, morning, two fictional effort cells per shift, raw imports paid from its own treasury; 12 cr/cell, +30 effort subject to deficit and cooldown. Native placeholder icon; no new weapon models or real-world chemical instructions.
+- Both desks are local authenticated sessions; no cross-desk execution, no offline production. Public directory has address, live availability and stock, not remote buying.
+- Physical faction-day test now seeds a real supplier inventory, confirms no production without staff, and requires both sites to convert inputs during actual NPC navigation. Render smoke requires thirteen screens. Final head must complete the ordinary NeoForge and TaCZ workflows before release.

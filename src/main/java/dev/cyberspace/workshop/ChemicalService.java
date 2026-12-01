@@ -22,7 +22,10 @@ final class ChemicalService {
         return l.chemicalHours()&&l.chemicalEligible(p.getUUID())&&physical(p.serverLevel())&&worker!=null&&p.distanceToSqr(worker)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(OPERATOR))<=16&&p.hasLineOfSight(worker);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
-        if(l.activeTicks()%200==0&&l.chemicalHours()&&physical(level)&&DistrictFactions.chemicalOperator(level)!=null)l.prepareChemical();
+        step(level,l,DistrictFactions.chemicalOperator(level));
+    }
+    static boolean step(ServerLevel level,WorkshopLedger l,dev.cyberspace.game.StreetNpc worker){
+        return l.activeTicks()%200==0&&l.chemicalHours()&&physical(level)&&worker!=null&&worker.isAlive()&&worker.level()==level&&worker.position().distanceToSqr(Vec3.atBottomCenterOf(OPERATOR))<=1.0&&l.prepareChemical();
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots){
         var rows=new ArrayList<FixerNet.Row>();

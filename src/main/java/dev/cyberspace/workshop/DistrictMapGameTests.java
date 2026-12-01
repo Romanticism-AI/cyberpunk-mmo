@@ -420,6 +420,10 @@ public final class DistrictMapGameTests {
         var r=new DistrictFactions(level,state);
         // Real street route: no teleport after initial home spawn. Accelerate rest to morning only.
         final long start=WorkshopLedger.PHASE;
+        var exchange=new WorkshopLedger();exchange.bindMap();for(long i=0;i<start;i++)exchange.advance(true,false);
+        h.assertTrue(!ChemicalService.step(level,exchange,null),"No Q01 production without operator");
+        var supplier=java.util.UUID.randomUUID();var materials=new net.minecraft.world.SimpleContainer(4);
+        materials.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),6));
         var civil=Cyberspace.WORKER.get().create(level);h.assertTrue(civil!=null,"Civil created");
         civil.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(48,30);civil.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(civil);
         boolean[] warning={false},panic={false},sorting={false},chemical={false};long[] firstWarn={-1};
@@ -427,7 +431,13 @@ public final class DistrictMapGameTests {
         phase[0]=()->{
                 if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
                 int n=++elapsed[0];long time=start+n;
+                exchange.advance(true,false);
                 r.step(time,java.util.List.of(civil));sorting[0]|=r.salvageOperator()!=null;chemical[0]|=r.chemicalOperator()!=null;
+                if(n==WorkshopLedger.PHASE){
+                    h.assertTrue(exchange.salvageTrade(supplier,materials,4,false,3)==WorkshopLedger.Trade.SOLD&&exchange.salvageTrade(supplier,materials,4,false,3)==WorkshopLedger.Trade.SOLD,"Seed real scrap from supplier inventory");
+                    h.assertTrue(!SalvageService.step(level,exchange,null),"No S02 production without operator");
+                }
+                if(time%200==0){SalvageService.step(level,exchange,r.salvageOperator());ChemicalService.step(level,exchange,r.chemicalOperator());}
                 if(r.warning()){warning[0]=true;if(firstWarn[0]<0)firstWarn[0]=time;}
                 if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
                 panic[0]|=civil.panicked(time);
@@ -441,6 +451,8 @@ public final class DistrictMapGameTests {
                     LogUtils.getLogger().info("CV_GT_PASS district_salvage_operator");
                     h.assertTrue(chemical[0],"Sable physically staffs Q01 in the morning");
                     LogUtils.getLogger().info("CV_GT_PASS district_chemical_operator");
+                    h.assertTrue(exchange.chemicalStock()==2&&exchange.chemicalRaw()==0&&exchange.salvageElectronics()==2&&exchange.salvageRaw()==0,"Both physical stations convert bounded inputs into real stock");
+                    LogUtils.getLogger().info("CV_GT_PASS district_staffed_production");
                     h.assertTrue(panic[0],"Civil perceives actual warning");
                     h.assertTrue(r.shots>0&&r.hits>0,"Physical encounter produces a valid simulated hit");
                     h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"No civilian harm");
