@@ -44,8 +44,8 @@ public final class EquipmentScreen extends Screen {
                 int at=page*rows+index;var list=offers();if(at<list.size()){selected=list.get(at).id();buttons();}
             }).bounds(x+8,body+i*20,listW,18).build()));
         }
-        previous=addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;buttons();}).bounds(x+8,footer,22,18).build());
-        next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;buttons();}).bounds(x+33,footer,22,18).build());
+        previous=addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;selected="";buttons();}).bounds(x+8,footer,22,18).build());
+        next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;selected="";buttons();}).bounds(x+33,footer,22,18).build());
         addRenderableWidget(Button.builder(Component.literal("Catálogo"),b->{all=!all;page=0;selected="";buttons();}).bounds(x+58,footer,listW-50,18).build());
         int dx=x+listW+16,dw=x+w-8-dx;
         order=addRenderableWidget(Button.builder(Component.literal("Encargar"),b->{var offer=chosen();if(offer!=null&&offer.blocked().isEmpty()&&!view.busy())send("start",offer.id());}).bounds(dx,footer,dw,18).build());
@@ -80,10 +80,11 @@ public final class EquipmentScreen extends Screen {
             line(g,o.technology()+" · T"+o.tier(),dx,body+12,dw,TEXT);
             line(g,"Nivel "+o.level()+" · "+o.jobs()+" trabajos",dx,body+25,dw,DIM);
             line(g,"Mecánica "+o.rank()+" (fabricación propia)",dx,body+37,dw,DIM);
-            line(g,"Servicio: "+o.fee()+" cr · "+o.seconds()+" s",dx,body+51,dw,TEXT);
+            line(g,o.blocked().equals("Sólo fabricación especializada")?"No se ofrece este servicio":"Servicio: "+o.fee()+" cr · "+o.seconds()+" s",dx,body+51,dw,TEXT);
             line(g,o.scrap()+" CH + "+o.electronics()+" EL",dx,body+63,dw,TEXT);
             if(!view.active().isEmpty()){
-                line(g,"Servicio: "+view.active()+" · "+view.percent()+"%",dx,body+77,dw,ACCENT);
+                var activeLabel=view.offers().stream().filter(row->row.id().equals(view.active())).map(EquipmentNet.Offer::label).findFirst().orElse(view.active());
+                line(g,activeLabel+" · "+view.percent()+"%",dx,body+77,dw,ACCENT);
                 if(body+95<footer){g.fill(dx,body+89,dx+dw,body+94,LINE);g.fill(dx,body+89,dx+dw*view.percent()/100,body+94,ACCENT);}
             }else{
                 int at=body+77;

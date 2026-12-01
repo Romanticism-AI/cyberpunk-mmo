@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class EquipmentNet {
     private EquipmentNet(){}
     private static final Gson GSON=new Gson();
-    private static final WeakHashMap<ServerPlayer,Long> sessions=new WeakHashMap<>(), last=new WeakHashMap<>();
+    private static final WeakHashMap<ServerPlayer,Long> sessions=new WeakHashMap<>(), last=new WeakHashMap<>(), lastPoll=new WeakHashMap<>();
     public record Offer(String id,String label,String technology,int tier,int level,int rank,int jobs,int fee,int scrap,int electronics,int seconds,boolean asset,String blocked){
         boolean valid(){var w=Weapon.parse(id);return w!=null&&label!=null&&label.length()<=80&&technology!=null&&technology.equals(w.technology().name())
             &&tier>=1&&tier<=5&&level>=1&&level<=30&&rank>=1&&rank<=5&&jobs>=0&&jobs<=12&&fee>=0&&fee<=100&&scrap>=0&&scrap<=100&&electronics>=0&&electronics<=100&&seconds>=0&&seconds<=30&&blocked!=null&&blocked.length()<=120;}
@@ -40,9 +40,9 @@ public final class EquipmentNet {
         public static final StreamCodec<ByteBuf,Snapshot> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Snapshot::json,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
-    static void open(ServerPlayer p){
-        var l=WorkshopLedger.get(p.serverLevel());if(!MechanicService.accessible(p,l))return;
-        sessions.put(p,p.serverLevel().getServer().overworld().getGameTime());send(p,true);
+    static boolean open(ServerPlayer p){
+        var l=WorkshopLedger.get(p.serverLevel());if(!MechanicService.accessible(p,l))return false;
+        sessions.put(p,p.serverLevel().getServer().overworld().getGameTime());send(p,true);return true;
     }
     static void send(ServerPlayer p,boolean open){PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(EquipmentCommission.view(p)),open));}
     public static void register(RegisterPayloadHandlersEvent e){
@@ -50,11 +50,12 @@ public final class EquipmentNet {
         reg.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.EquipmentScreen.receive(packet));
         reg.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
-            if(packet.action().equals("close")){sessions.remove(p);last.remove(p);return;}
+            if(packet.action().equals("close")){sessions.remove(p);last.remove(p);lastPoll.remove(p);return;}
             long now=p.serverLevel().getServer().overworld().getGameTime();var seen=sessions.get(p);
             if(seen==null||now<seen||now-seen>120){sessions.remove(p);sendClosed(p);return;}
-            var prev=last.get(p);if(prev!=null&&now>=prev&&now-prev<5)return;
-            last.put(p,now);
+            var limit=packet.action().equals("refresh")?lastPoll:last;
+            var prev=limit.get(p);if(prev!=null&&now>=prev&&now-prev<5)return;
+            limit.put(p,now);
             if(!MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()))){sessions.remove(p);sendClosed(p);return;}
             sessions.put(p,now);
             switch(packet.action()){case "start"->EquipmentCommission.start(p,Weapon.parse(packet.id()));case "cancel"->EquipmentCommission.cancel(p);default->{}}
@@ -62,5 +63,5 @@ public final class EquipmentNet {
         });
     }
     private static void sendClosed(ServerPlayer p){PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(View.closed()),false));}
-    static void clear(){sessions.clear();last.clear();}
+    static void clear(){sessions.clear();last.clear();lastPoll.clear();}
 }
