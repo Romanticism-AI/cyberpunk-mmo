@@ -166,6 +166,7 @@ public final class DistrictCombat {
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);p.getInventory().setChanged();
         return say(p,"Presentación convertida; se conserva el cargador.",true);
     }
+    static boolean idleEquipment(ServerPlayer p,WorkshopLedger l){return !pending.containsKey(p)&&!DistrictTechnology.inFlight(p)&&l.combat.ready(p.getUUID(),l.activeTicks());}
     private static int upgrade(ServerPlayer p){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var w=held(p);
         if(w==null||!permitted(p,w)||!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(id,l.activeTicks()))return say(p,"Requiere equipo disponible y banco de Taro sin acción pendiente.",false);
@@ -203,6 +204,7 @@ public final class DistrictCombat {
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
+            .then(Commands.literal("refit").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->EquipmentCommission.refit(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"id")))))
             .then(Commands.literal("workshop").executes(c->EquipmentNet.open(c.getSource().getPlayerOrException())?1:0))
             .then(Commands.literal("commission").executes(c->EquipmentCommission.status(c.getSource().getPlayerOrException()))
                 .then(Commands.literal("cancel").executes(c->EquipmentCommission.cancel(c.getSource().getPlayerOrException())))

@@ -22,9 +22,14 @@ public final class EquipmentNet {
         boolean valid(){var w=Weapon.parse(id);return w!=null&&label!=null&&label.length()<=80&&technology!=null&&technology.equals(w.technology().name())
             &&tier>=1&&tier<=5&&level>=1&&level<=30&&rank>=1&&rank<=5&&jobs>=0&&jobs<=12&&fee>=0&&fee<=100&&scrap>=0&&scrap<=100&&electronics>=0&&electronics<=100&&seconds>=0&&seconds<=30&&blocked!=null&&blocked.length()<=120;}
     }
-    public record View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers){
+    public record Refit(String id,String label,int tier,int level,int jobs,int fee,int scrap,int electronics,int seconds,String blocked){
+        boolean valid(){return EquipmentRefit.validId(id)&&label!=null&&label.length()<=80&&tier>=1&&tier<=5&&level>=1&&level<=30&&jobs>=0&&jobs<=12&&fee>=0&&fee<=100&&scrap>=0&&scrap<=100&&electronics>=0&&electronics<=100&&seconds>=0&&seconds<=30&&blocked!=null&&blocked.length()<=120;}
+    }
+    public record View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers,String activeLabel,List<Refit> refits){
+        View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers){this(accessible,credits,level,jobs,scrap,electronics,active,percent,busy,offers,"",List.of());}
         static View closed(){return new View(false,0,0,0,0,0,"",0,false,List.of());}
         boolean valid(){return credits>=0&&level>=0&&level<=30&&jobs>=0&&jobs<=10000&&scrap>=0&&electronics>=0&&active!=null&&(active.isEmpty()||Weapon.parse(active)!=null)&&percent>=0&&percent<=100
+            &&activeLabel!=null&&activeLabel.length()<=80&&refits!=null&&refits.size()<=7&&refits.stream().allMatch(q->q!=null&&q.valid())&&refits.stream().map(Refit::id).distinct().count()==refits.size()
             &&offers!=null&&offers.size()<=Weapon.values().length&&offers.stream().allMatch(o->o!=null&&o.valid())&&offers.stream().map(Offer::id).distinct().count()==offers.size();}
         public static View decode(String json){if(json==null||json.length()>12000)throw new IllegalArgumentException("Workshop view too large");var v=GSON.fromJson(json,View.class);if(v==null||!v.valid())throw new IllegalArgumentException("Invalid workshop view");return v;}
     }
@@ -33,7 +38,7 @@ public final class EquipmentNet {
         public static final Type<Request> TYPE=new Type<>(key("equipment_request"));
         public static final StreamCodec<ByteBuf,Request> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Request::action,ByteBufCodecs.STRING_UTF8,Request::id,Request::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
-        boolean valid(){return action!=null&&id!=null&&id.length()<=32&&switch(action){case "refresh","cancel","close"->id.isEmpty();case "start"->Weapon.parse(id)!=null;default->false;};}
+        boolean valid(){return action!=null&&id!=null&&id.length()<=32&&switch(action){case "refresh","cancel","close"->id.isEmpty();case "start"->Weapon.parse(id)!=null;case "refit"->EquipmentRefit.validId(id);default->false;};}
     }
     public record Snapshot(String json,boolean open) implements CustomPacketPayload{
         public static final Type<Snapshot> TYPE=new Type<>(key("equipment_view"));
@@ -46,7 +51,7 @@ public final class EquipmentNet {
     }
     static void send(ServerPlayer p,boolean open){PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(EquipmentCommission.view(p)),open));}
     public static void register(RegisterPayloadHandlersEvent e){
-        var reg=e.registrar("1");
+        var reg=e.registrar("2");
         reg.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.EquipmentScreen.receive(packet));
         reg.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
@@ -58,7 +63,7 @@ public final class EquipmentNet {
             limit.put(p,now);
             if(!MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()))){sessions.remove(p);sendClosed(p);return;}
             sessions.put(p,now);
-            switch(packet.action()){case "start"->EquipmentCommission.start(p,Weapon.parse(packet.id()));case "cancel"->EquipmentCommission.cancel(p);default->{}}
+            switch(packet.action()){case "start"->EquipmentCommission.start(p,Weapon.parse(packet.id()));case "cancel"->EquipmentCommission.cancel(p);case "refit"->EquipmentCommission.refit(p,packet.id());default->{}}
             send(p,false);
         });
     }

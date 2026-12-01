@@ -452,6 +452,12 @@ final class WorkshopLedger extends SavedData {
         if(!CombatArsenal.craft(inv,slots,output,1,dev.cyberspace.core.WeaponProgression.fabricationScrap(w),dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)))return CommissionResult.MATERIALS_OR_SPACE;
         balances.put(id,credits(id)-fee);workshopFunds+=fee;receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,fee);setDirty();return CommissionResult.OK;
     }
+    boolean refit(UUID id,Container inv,int slots,net.minecraft.world.item.ItemStack stack,String action){
+        var q=EquipmentRefit.quote(this,id,inv,slots,stack,action);
+        if(q==null||!q.blocked().isEmpty()||workshopFunds>Integer.MAX_VALUE-q.fee())return false;
+        if(!EquipmentRefit.apply(this,id,inv,slots,stack,action))return false;
+        balances.put(id,credits(id)-q.fee());workshopFunds+=q.fee();receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,q.fee());setDirty();return true;
+    }
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
     UUID owner(){return owner;}
