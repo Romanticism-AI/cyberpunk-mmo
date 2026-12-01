@@ -76,6 +76,8 @@ public final class DistrictInboxService {
                         + " residuos pendientes. Consulta conmigo disponibilidad y presupuesto."));
             }
         }
+        var receipts=ledger.linkReceipts(player);
+        if(!receipts.isEmpty())result.add(receipts.getLast().notice());
         return List.copyOf(result);
     }
     static List<Notice> reachableNotices(WorkshopLedger ledger, LinkPersonalData personal, UUID player) {
@@ -84,7 +86,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -133,6 +135,16 @@ public final class DistrictInboxService {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("districtlink")
                  .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("receipts").executes(c -> receipts(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("interests").executes(c -> interests(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("reply").then(Commands.argument("channel",com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .then(Commands.argument("key",com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(Commands.argument("choice",com.mojang.brigadier.arguments.StringArgumentType.word())
+                            .suggests((c,b)->b.suggest("interested").suggest("later").buildFuture())
+                            .executes(c->reply(c.getSource().getPlayerOrException(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(c,"channel"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(c,"key"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(c,"choice")))))))
                 .then(Commands.literal("contacts").executes(c -> contacts(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("history").executes(c -> history(c.getSource().getPlayerOrException(), ""))
                         .then(Commands.argument("contact", com.mojang.brigadier.arguments.StringArgumentType.word())
@@ -163,6 +175,16 @@ public final class DistrictInboxService {
             boolean fresh = inbox.unread(p.getUUID(), notice);
             p.sendSystemMessage(Component.literal((fresh ? "[Nuevo] " : "") + notice.sender() + " · " + notice.body()));
             inbox.read(p.getUUID(), notice);
+            if(LinkReplies.offer(notice.channel())){
+                var choice=LinkReplies.get(level).reply(p.getUUID(),notice);
+                if(choice!=null)p.sendSystemMessage(Component.literal("Tu respuesta: "+(choice.choice()==LinkReplies.Choice.INTERESTED?"Me interesa":"Ahora no")));
+                var prefix="/districtlink reply "+notice.channel().name().toLowerCase(java.util.Locale.ROOT)+" "+notice.key()+" ";
+                // Clicks carry only a stable server-validated offer identity; no privileged action.
+                p.sendSystemMessage(Component.literal("[Me interesa]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.AQUA)
+                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,prefix+"interested")))
+                    .append(Component.literal("  ")).append(Component.literal("[Ahora no]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GRAY)
+                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,prefix+"later")))));
+            }
         }
         if (!messages.isEmpty()) p.sendSystemMessage(Component.literal("Los encargos requieren presencia física, horario y validación del NPC."));
         return 1;
@@ -236,6 +258,48 @@ public final class DistrictInboxService {
                     + (o.seconds() < 0 ? "" : " · " + o.seconds() + " " + o.timing())));
         }
         if (!ledger.workHours()) p.sendSystemMessage(Component.literal("Fuera del horario de atención; algunos objetivos requieren esperar."));
+        return 1;
+    }
+
+    private static int reply(ServerPlayer p,String name,String key,String answer){
+        var level=signal(p);if(level==null)return 0;
+        LinkInboxData.Channel channel;LinkReplies.Choice choice;
+        try{
+            channel=LinkInboxData.Channel.valueOf(name.toUpperCase(java.util.Locale.ROOT));
+            choice=LinkReplies.Choice.valueOf(answer.toUpperCase(java.util.Locale.ROOT));
+        }catch(IllegalArgumentException ex){p.sendSystemMessage(Component.literal("Respuesta no disponible."));return 0;}
+        var ledger=WorkshopLedger.get(level);var personal=LinkPersonalData.get(level);
+        var result=LinkReplies.get(level).choose(ledger,personal,p.getUUID(),channel,key,choice);
+        if(result==LinkReplies.Result.INVALID||result==LinkReplies.Result.STALE){
+            p.sendSystemMessage(Component.literal("El mensaje ya no está disponible. Actualiza /districtlink inbox."));return 0;
+        }
+        if(result==LinkReplies.Result.UNCHANGED){p.sendSystemMessage(Component.literal("Ya enviaste esa respuesta."));return 1;}
+        var notice=reachableNotices(ledger,personal,p.getUUID()).stream().filter(n->n.channel()==channel&&n.key().equals(key)).findFirst().orElseThrow();
+        if(choice==LinkReplies.Choice.INTERESTED){
+            p.sendSystemMessage(Component.literal("Tú: Me interesa."));
+            p.sendSystemMessage(Component.literal(notice.sender()+": Perfecto. Pásate por mi puesto "+LinkReplies.issuer(channel).toShortString()+". Si sigue disponible, hablamos."));
+        }else{
+            p.sendSystemMessage(Component.literal("Tú: Ahora no."));
+            p.sendSystemMessage(Component.literal(notice.sender()+": Entendido. Lo ofreceré a quien pueda venir."));
+        }
+        return 1;
+    }
+    private static int interests(ServerPlayer p){
+        var level=signal(p);if(level==null)return 0;
+        var replies=LinkReplies.get(level);var ledger=WorkshopLedger.get(level);
+        var selected=reachableNotices(ledger,LinkPersonalData.get(level),p.getUUID()).stream().filter(n->{
+            var reply=replies.reply(p.getUUID(),n);return reply!=null&&reply.choice()==LinkReplies.Choice.INTERESTED;
+        }).toList();
+        p.sendSystemMessage(Component.literal("[District Link] Oportunidades guardadas: "+selected.size()));
+        for(var n:selected)p.sendSystemMessage(Component.literal(n.sender()+" · "+n.body()+" · Visita "+LinkReplies.issuer(n.channel()).toShortString()));
+        if(!selected.isEmpty())p.sendSystemMessage(Component.literal("El interés no reserva trabajos. Confirma disponibilidad presencialmente."));
+        return 1;
+    }
+    private static int receipts(ServerPlayer p){
+        var level=signal(p);if(level==null)return 0;
+        var list=WorkshopLedger.get(level).linkReceipts(p.getUUID());
+        p.sendSystemMessage(Component.literal("[District Link] Comprobantes de trabajo · "+list.size()));
+        for(var receipt:list)p.sendSystemMessage(Component.literal("Día "+(receipt.tick()/WorkshopLedger.DAY+1)+" · "+receipt.kind().sender+" · "+receipt.notice().body()));
         return 1;
     }
 }
