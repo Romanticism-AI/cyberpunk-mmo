@@ -35,19 +35,18 @@ final class LinkConversations extends SavedData {
         var e=new Exchange(UUID.randomUUID(),topic,question,answer,tick);
         list.add(e);if(list.size()>LIMIT)list.removeFirst();setDirty();return e;
     }
-    Exchange ask(WorkshopLedger ledger,LinkPersonalData personal,UUID player,LinkPersonalData.Contact contact,Topic topic,boolean available){return ask(ledger,personal,player,contact,topic,available,java.util.EnumSet.noneOf(DistrictTalents.Talent.class));}
-    Exchange ask(WorkshopLedger ledger,LinkPersonalData personal,UUID player,LinkPersonalData.Contact contact,Topic topic,boolean available,java.util.EnumSet<DistrictTalents.Talent> perks){
+    Exchange ask(WorkshopLedger ledger,LinkPersonalData personal,UUID player,LinkPersonalData.Contact contact,Topic topic,boolean available){
         if(!ledger.mapBound()||contact==null||!personal.known(player,contact)||topic==null||(topic==Topic.OFFER||topic==Topic.INTRODUCTION))return null;
         long now=ledger.activeTicks();
         var previous=thread(player,contact).stream().filter(e->e.topic()!=Topic.OFFER&&e.topic()!=Topic.INTRODUCTION).reduce((a,b)->b).orElse(null);
-        if(previous!=null&&now>=previous.tick()&&now-previous.tick()<(perks.contains(DistrictTalents.Talent.CONTACT_CADENCE)?100:COOLDOWN))return null;
+        if(previous!=null&&now>=previous.tick()&&now-previous.tick()<COOLDOWN)return null;
         if(topic==Topic.REFERRAL){
             if(contact!=LinkPersonalData.Contact.MARA)return null;
             String question="¿Puedes presentarme a alguien del distrito?";
             if(ledger.completedDistrictJobs(player)<LinkReferrals.CIVIL_JOBS)
                 return append(player,contact,topic,question,"Primero completa algún encargo. No doy referencias sin conocer cómo trabajas.",now);
             if(!available)return append(player,contact,topic,question,"Ahora no estoy atendiendo. Hablamos cuando vuelva a mi puesto.",now);
-            var candidates=LinkReferrals.eligible(ledger,personal,player,perks);
+            var candidates=LinkReferrals.eligible(ledger,personal,player);
             if(candidates.isEmpty())return append(player,contact,topic,question,"Por ahora no tengo nuevas referencias acordes a tu experiencia.",now);
             var target=candidates.getFirst();
             // No reward, fabricated meeting, contract reservation or faction enrollment.

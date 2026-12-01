@@ -33,7 +33,7 @@ public final class RpgNet {
     }
     public record Slot(String name,long remaining){}
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("2");
+        var registrar=e.registrar("3");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();

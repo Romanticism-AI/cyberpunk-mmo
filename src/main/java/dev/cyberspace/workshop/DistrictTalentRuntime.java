@@ -37,7 +37,7 @@ public final class DistrictTalentRuntime {
     }
     public static void tick(ServerTickEvent.Post e){
         if(e.getServer().getTickCount()%5!=0)return;
-        for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);refresh(p);if(e.getServer().getTickCount()%20==0)RpgNet.quickbar(p);}
+        for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);RpgComposure.tick(p);refresh(p);if(e.getServer().getTickCount()%20==0)RpgNet.quickbar(p);}
     }
     private static void refresh(ServerPlayer p){
         var attrs=new EnumMap<DistrictTalents.Attribute,Integer>(DistrictTalents.Attribute.class);
@@ -93,10 +93,7 @@ public final class DistrictTalentRuntime {
         return timed&&active(p).contains(Talent.CHROME_OVERDRIVE)?Math.max(base,(int)Math.ceil(base*1.2)):base;
     }
     private static int scan(ServerPlayer p){
-        if(!eligible(p))return 0;
-        var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());
-        if(!t.beginScan(l,p.getUUID())){p.sendSystemMessage(Component.literal("Lector de señales no aprendido o en recarga."));return 0;}
-        RecoveryWork.scan(p,scanRange(p,12),active(p).contains(Talent.DEEP_SCAN));return 1;
+        return DistrictRpgActions.cast(p,"SCAN")?1:0;
     }
     public static void register(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("district_rpg")
@@ -125,7 +122,7 @@ public final class DistrictTalentRuntime {
             for(var perk:Talent.values())if(perk.attribute==a){
                 var state=t.check(l,id,perk);
                 String text="  "+perk.label+" ["+perk.rank+"] · "+perk.description+" · "+switch(state){
-                    case OWNED->"Aprendida";case PREREQUISITE->"Requiere "+perk.required();case ATTRIBUTE->"Atributo insuficiente";case NO_POINTS->"Sin puntos";case OK->"1 pt";default->"No disponible";
+                    case OWNED->"Aprendida";case PREREQUISITE->"Requiere "+perk.required();case ATTRIBUTE->"Atributo insuficiente";case NO_POINTS->"Sin puntos";case EXCLUSIVE->"Incompatible con otra especialización";case OK->perk.cost()+" pt";default->"No disponible";
                 };
                 p.sendSystemMessage(state==DistrictTalents.Result.OK?clickable(text,"/district_rpg unlock "+perk.name().toLowerCase(Locale.ROOT)):Component.literal(text));
             }

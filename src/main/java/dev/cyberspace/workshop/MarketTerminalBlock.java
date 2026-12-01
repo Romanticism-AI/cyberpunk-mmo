@@ -27,7 +27,7 @@ final class MarketTerminalBlock extends Block {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return ItemInteractionResult.FAIL;
         WorkshopLedger ledger=WorkshopLedger.get((ServerLevel)level);
         if(!WorkerCycle.serviceOpen((ServerLevel)level,ledger,food?WorkerNpc.Role.IVO:WorkerNpc.Role.NELA)){closed(p);return ItemInteractionResult.CONSUME;}
-        var result=food?ledger.sellRation(p.getUUID(),p.getInventory(),36):ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem(),DistrictTalentRuntime.active(p));
+        var result=food?ledger.sellRation(p.getUUID(),p.getInventory(),36):ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem());
         report(p,ledger,result);return ItemInteractionResult.CONSUME;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
@@ -37,7 +37,7 @@ final class MarketTerminalBlock extends Block {
         // Night food terminal remains a basic emergency service, as in the GDD.
         if(food){
             if(ledger.workHours()&&!WorkerCycle.serviceOpen((ServerLevel)level,ledger,WorkerNpc.Role.IVO)){closed(p);return InteractionResult.CONSUME;}
-            report(p,ledger,ledger.buyRation(p.getUUID(),p.getInventory(),36,DistrictTalentRuntime.active(p)));
+            report(p,ledger,ledger.buyRation(p.getUUID(),p.getInventory(),36));
         }
         else if(!WorkerCycle.serviceOpen((ServerLevel)level,ledger,WorkerNpc.Role.NELA))closed(p);
         else menu(p,ledger);
@@ -47,17 +47,17 @@ final class MarketTerminalBlock extends Block {
         ServerLevel level=(ServerLevel)p.level();WorkshopLedger ledger=WorkshopLedger.get(level);
         if(!WorkerCycle.serviceOpen(level,ledger,role)){closed(p);return;}
         if(role==WorkerNpc.Role.IVO){
-            var result=p.getMainHandItem().is(WorkshopContent.RATION.get())&&!p.isShiftKeyDown()?ledger.sellRation(p.getUUID(),p.getInventory(),36):ledger.buyRation(p.getUUID(),p.getInventory(),36,DistrictTalentRuntime.active(p));
+            var result=p.getMainHandItem().is(WorkshopContent.RATION.get())&&!p.isShiftKeyDown()?ledger.sellRation(p.getUUID(),p.getInventory(),36):ledger.buyRation(p.getUUID(),p.getInventory(),36);
             report(p,ledger,result);return;
         }
         var stack=p.getMainHandItem();
         if(stack.isEmpty()||p.isShiftKeyDown())menu(p,ledger);
-        else report(p,ledger,ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem(),DistrictTalentRuntime.active(p)));
+        else report(p,ledger,ledger.sell(p.getUUID(),p.getInventory(),36,stack.getItem()));
     }
     static void menu(ServerPlayer p,WorkshopLedger ledger){
         p.sendSystemMessage(Component.translatable("workshop.cyberspace.market.offer",ledger.merchantBudget(),ledger.merchantScrap(),ledger.merchantElectronics(),ledger.merchantKits()));
         for(String item:new String[]{"scrap","electronics","repair_kit"}){
-            int price=DistrictRpgEconomy.buy(switch(item){case "scrap"->10;case "electronics"->28;default->55;},item.equals("repair_kit"),DistrictTalentRuntime.active(p));
+            int price=switch(item){case "scrap"->10;case "electronics"->28;default->55;};
             p.sendSystemMessage(Component.translatable("workshop.cyberspace.buy",Component.translatable("item.cyberspace."+item),price)
                 .withStyle(style->style.withColor(net.minecraft.ChatFormatting.AQUA).withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/district buy "+item))));
         }
@@ -70,7 +70,7 @@ final class MarketTerminalBlock extends Block {
         }
         var selected=switch(item){case "scrap"->WorkshopContent.SCRAP.get();case "electronics"->WorkshopContent.ELECTRONICS.get();case "repair_kit"->WorkshopContent.REPAIR_KIT.get();default->null;};
         if(selected==null)return 0;
-        var result=ledger.buyMaterial(p.getUUID(),p.getInventory(),36,selected,DistrictTalentRuntime.active(p));
+        var result=ledger.buyMaterial(p.getUUID(),p.getInventory(),36,selected);
         report(p,ledger,result);return result==WorkshopLedger.Trade.BOUGHT?1:0;
     }
     private static void closed(ServerPlayer p){p.sendSystemMessage(Component.translatable("workshop.cyberspace.market.closed"));}

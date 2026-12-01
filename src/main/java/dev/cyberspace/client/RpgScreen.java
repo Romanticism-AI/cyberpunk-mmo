@@ -23,7 +23,7 @@ final class RpgScreen extends Screen {
     private void refreshWidgets(){
         clearWidgets();
         w=Math.min(490,width-10);h=Math.min(330,height-10);left=(width-w)/2;top=(height-h)/2;
-        nodeW=Math.max(50,(w-100)/2);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
+        nodeW=Math.max(42,(w-104)/3);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
         int tabW=(w-12)/5;
         String[] ids={"BODY","REFLEXES","TECHNICAL","INTELLIGENCE","COOL"};
         String[] labels={"Constitución","Reflejos","Técnica","Inteligencia","Temple"};
@@ -52,6 +52,7 @@ final class RpgScreen extends Screen {
             if(bind.active&&n.ability().equals(view.bindings().get(slot)))bind.setMessage(Component.literal("Quitar"));
         }
     }
+    private void edge(GuiGraphics g,RpgView.Node from,RpgView.Node to,int color){int a=x(from.branch())+nodeW/2,b=x(to.branch())+nodeW/2,y1=y(from.tier())+19,y2=y(to.tier());int middle=(y1+y2)/2;g.fill(a,Math.min(y1,middle),a+1,Math.max(y1,middle)+1,color);g.fill(Math.min(a,b),middle,Math.max(a,b)+1,middle+1,color);g.fill(b,Math.min(middle,y2),b+1,Math.max(middle,y2)+1,color);}
     private int color(RpgView.Node n){return n.state().equals("OWNED")?ACTIVE:n.state().equals("OK")?AVAILABLE:LOCKED;}
     private String name(String id){return view.nodes().stream().filter(n->n.id().equals(id)).map(RpgView.Node::title).findFirst().orElse(id);}
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
@@ -61,26 +62,26 @@ final class RpgScreen extends Screen {
         if(view.available()){
             String[] lanes=switch(attribute){
                 case "BODY"->new String[]{"Choque","Supervivencia"};case "REFLEXES"->new String[]{"Movilidad","Mensajería"};
-                case "TECHNICAL"->new String[]{"Fabricación","Cromo"};case "INTELLIGENCE"->new String[]{"Escaneo","Red urbana"};
-                default->new String[]{"Comercio","Relaciones"};
+                case "TECHNICAL"->new String[]{"Fabricación","Cromo","Materiales"};case "INTELLIGENCE"->new String[]{"Sondeo","Firmware","Memoria"};
+                default->new String[]{"Precisión","Autocontrol","Práctica"};
             };
-            for(int i=0;i<2;i++)g.drawCenteredString(font,lanes[i],x(i)+nodeW/2,firstY-12,ACTIVE);
+            for(int i=0;i<lanes.length;i++)g.drawCenteredString(font,lanes[i],x(i)+nodeW/2,firstY-12,ACTIVE);
             for(int tier:new int[]{4,9,15,20})g.drawString(font,""+tier,left+9,y(tier)+6,LOCKED,false);
             for(var n:view.nodes())if(n.attribute().equals(attribute)){
                 if(!n.parent().isEmpty()){
                     var parent=view.nodes().stream().filter(o->o.id().equals(n.parent())).findFirst().orElse(null);
-                    if(parent!=null)g.fill(x(n.branch())+nodeW/2,y(parent.tier())+19,x(n.branch())+nodeW/2+1,y(n.tier()),parent.state().equals("OWNED")?ACTIVE:LINE);
+                    if(parent!=null)edge(g,parent,n,parent.state().equals("OWNED")?ACTIVE:LINE);
                 }
                 g.renderOutline(x(n.branch())-1,y(n.tier())-1,nodeW+2,21,n.id().equals(selected)?ACTIVE:color(n));
-                if(!n.secondary().isEmpty())g.drawString(font,"+",x(n.branch())+nodeW+3,y(n.tier())+5,AVAILABLE,false);
+                if(!n.secondary().isEmpty()){var other=view.nodes().stream().filter(o->o.id().equals(n.secondary())).findFirst().orElse(null);if(other!=null)edge(g,other,n,AVAILABLE);}
             }
             var n=node();if(n!=null&&detailY<top+h-30){
                 g.fill(left+7,detailY,left+w-7,top+h-28,PANEL);
                 g.enableScissor(left+8,detailY,left+w-8,top+h-29);
                 int yy=detailY+4-detailScroll;
-                g.drawString(font,n.title()+" · "+n.tier()+" atributo · 1 pt",left+12,yy,color(n),false);yy+=11;
+                g.drawString(font,n.title()+" · "+n.tier()+" atributo · "+n.cost()+" pt",left+12,yy,color(n),false);yy+=11;
                 for(var line:font.split(Component.literal(n.description()),w-25)){g.drawString(font,line,left+12,yy,0xffe4f0f0,false);yy+=10;}
-                String reason=switch(n.state()){case "OWNED"->"Aprendida";case "OK"->"Disponible";case "ATTRIBUTE"->"Atributo insuficiente";case "NO_POINTS"->"Sin puntos";case "PREREQUISITE"->"Requisitos pendientes";default->"No disponible";};
+                String reason=switch(n.state()){case "OWNED"->"Aprendida";case "OK"->"Disponible";case "ATTRIBUTE"->"Atributo insuficiente";case "NO_POINTS"->"Sin puntos";case "PREREQUISITE"->"Requisitos pendientes";case "EXCLUSIVE"->"Especialización incompatible";default->"No disponible";};
                 if(!n.parent().isEmpty())reason+=" · "+name(n.parent());if(!n.secondary().isEmpty())reason+=" + "+name(n.secondary());
                 for(var line:font.split(Component.literal(reason),w-25)){g.drawString(font,line,left+12,yy,LOCKED,false);yy+=10;}
                 if(!n.ability().isEmpty()){g.drawString(font,n.remaining()>0?"Recarga "+((n.remaining()+19)/20)+" s":"Capacidad activa · asigna ranura",left+12,yy,AVAILABLE,false);yy+=11;}

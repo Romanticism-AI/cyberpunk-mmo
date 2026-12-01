@@ -54,17 +54,14 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");npc.discard();
         var old=new CompoundTag();old.put("Players",new CompoundTag());
         h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
-        h.assertTrue(Talent.values().length==40,"Forty functional nodes");
-        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==40&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
+        h.assertTrue(Talent.values().length==48,"Forty-seven graph nodes");
+        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==48&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
         h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
-        for(var attr:Attribute.values())for(int branch=0;branch<2;branch++){final int lane=branch;h.assertTrue(java.util.Arrays.stream(Talent.values()).filter(n->n.attribute==attr&&n.branch==lane).count()==4,"Four connected nodes in each lane");}
         h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
         h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");
         h.assertTrue(DistrictRpgActions.rationHealing(EnumSet.of(Talent.FIELD_MEDIC,Talent.EMERGENCY_PROTOCOL),true)==6,"Critical ration");
         h.assertTrue(DistrictRpgActions.dashCooldown(EnumSet.of(Talent.EXPRESS),true)==40,"Cargo dash cooldown");
         h.assertTrue(DistrictTalentRuntime.fabricationTicks(80,EnumSet.of(Talent.INDUSTRIAL_FOCUS))==52,"Industrial fabrication");
-        h.assertTrue(DistrictRpgEconomy.buy(55,true,EnumSet.of(Talent.MARKET_MASTER))==47&&DistrictRpgEconomy.sale(32,true,EnumSet.of(Talent.BROKER))==34,"Bounded prices");
-        h.assertTrue(DistrictRpgEconomy.ration(EnumSet.of(Talent.LOCAL_MEAL))==4&&DistrictRpgEconomy.deliveryDeadline(EnumSet.of(Talent.DEADLINE))==30000,"Civil benefits");
         h.assertTrue(t.raise(l,a,Attribute.INTELLIGENCE)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK,"Unlock active skill");
         h.assertTrue(t.bind(l,a,0,"SCAN")&&t.bind(l,a,1,"SCAN")&&t.binding(a,0).isEmpty()&&t.binding(a,1).equals("SCAN"),"Move ability between slots");
         h.assertTrue(!t.bind(l,b,0,"SCAN")&&!t.bind(l,a,3,"SCAN")&&!t.bind(l,a,2,"DASH"),"Binding authority and range");
@@ -72,15 +69,25 @@ public final class DistrictTalentGameTests {
         t=DistrictTalents.load(t.save(new CompoundTag(),reg),reg);
         h.assertTrue(t.remaining(l,a,Talent.SIGNAL_READER)==600&&!t.ready(l,a,Talent.SIGNAL_READER)&&t.binding(a,1).equals("SCAN"),"Cooldown and binding survive reload");
         h.assertTrue(t.refund(l,a,Talent.SIGNAL_READER)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK&&!t.ready(l,a,Talent.SIGNAL_READER)&&t.binding(a,1).isEmpty(),"Refund cannot reset cooldown or retain binding");
-        var trade=new WorkshopLedger();var inv=new net.minecraft.world.SimpleContainer(36);var actor=UUID.randomUUID();
-        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
-        var perks=EnumSet.of(Talent.STREET_DEAL,Talent.BROKER,Talent.LOCAL_MEAL,Talent.MARKET_MASTER);
-        int funds=trade.merchantBudget(),food=trade.foodBudget();
-        h.assertTrue(trade.sell(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.SOLD&&trade.credits(actor)==34,"Actual premium transfer");
-        h.assertTrue(trade.sell(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.SOLD&&trade.credits(actor)==68,"Actual funds");
-        h.assertTrue(trade.buyMaterial(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.BOUGHT&&trade.credits(actor)==21,"Actual discount transfer");
-        h.assertTrue(trade.merchantBudget()+trade.credits(actor)==funds,"Trade preserves credits");
-        h.assertTrue(trade.buyRation(actor,inv,36,perks)==WorkshopLedger.Trade.BOUGHT&&trade.credits(actor)==17&&trade.foodBudget()==food+4,"Actual ration discount");
+        h.assertTrue(Talent.MEASURED_CUT.exclusive(Talent.PATIENT_OPERATOR)&&Talent.PATIENT_OPERATOR.exclusive(Talent.MEASURED_CUT),"Mutually exclusive specialization");
+        h.assertTrue(Talent.PERFECT_TIMING.cost()==2&&Talent.PRECISE_HANDS.cost()==1,"Capstone budget");
+        h.assertTrue(RecoveryWork.precisionWindow(30,40,EnumSet.of(Talent.PRECISE_HANDS))&&!RecoveryWork.precisionWindow(10,40,EnumSet.of(Talent.PRECISE_HANDS)),"Timing window");
+        h.assertTrue(RecoveryWork.precisionDuration(40,27,EnumSet.of(Talent.MEASURED_CUT))==34&&RecoveryWork.precisionXp(EnumSet.of(Talent.MASTER_OPERATOR))==8,"Timing alternatives");
+        h.assertTrue(RpgComposure.required(EnumSet.of(Talent.CONTROLLED_BREATH))==20&&RpgComposure.mitigation(EnumSet.of(Talent.UNFLINCHING),true)==.25f,"Composure");
+        var inv=new net.minecraft.world.SimpleContainer(3);var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(scrap,3));inv.setItem(1,new net.minecraft.world.item.ItemStack(el));
+        h.assertTrue(RpgFieldEngineering.craft(inv,3)&&InventoryOps.count(inv,3,scrap)==0&&InventoryOps.count(inv,3,el)==0&&InventoryOps.count(inv,3,WorkshopContent.REPAIR_KIT.get())==1,"Physical kit recipe");
+        h.assertTrue(!RpgFieldEngineering.craft(inv,3),"Cannot fabricate from nothing");
+        var armor=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);armor.setDamageValue(100);
+        h.assertTrue(!RpgFieldEngineering.repair(inv,3,armor,EnumSet.of(Talent.TOOL_PATCH))&&armor.getDamageValue()==100,"No free repair");
+        inv.setItem(1,new net.minecraft.world.item.ItemStack(scrap,2));
+        h.assertTrue(RpgFieldEngineering.repair(inv,3,armor,EnumSet.of(Talent.TOOL_PATCH))&&armor.getDamageValue()<100&&InventoryOps.count(inv,3,scrap)==0,"Repair consumes material");
+        h.assertTrue(RpgNeuralInterface.installed(Cyberware.Profile.empty().install("os_deck").profile())&&!RpgNeuralInterface.installed(Cyberware.Profile.empty()),"Hardware gate");
+        int ram=t.ram(l,a);h.assertTrue(t.spendRam(l,a,ram)&&!t.spendRam(l,a,1),"Finite RAM");
+        t=DistrictTalents.load(t.save(new CompoundTag(),reg),reg);
+        h.assertTrue(t.ram(l,a)==0,"RAM persists");
+        for(int i=0;i<200;i++)l.advance(true,false);
+        h.assertTrue(t.ram(l,a)==1&&RpgNeuralInterface.rebootRemaining(100,true)==60,"Regeneration and firmware effect");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }

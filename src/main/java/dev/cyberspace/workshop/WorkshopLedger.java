@@ -196,7 +196,7 @@ final class WorkshopLedger extends SavedData {
     private final Map<String,Integer> clinicStock=new HashMap<>();
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
-    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap");
+    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck");
     enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
     dev.cyberspace.cyberware.Cyberware.Profile implantProfile(UUID id,dev.cyberspace.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;
@@ -348,10 +348,9 @@ final class WorkshopLedger extends SavedData {
     DeliveryLot activeDelivery(UUID player){
         return deliveryReservations.values().stream().filter(x->player.equals(x.acceptant())&&(x.state()==DeliveryLot.State.RESERVED||x.state()==DeliveryLot.State.PICKED_UP)).findFirst().orElse(null);
     }
-    boolean reserveDelivery(UUID id,UUID player,int quantity){return reserveDelivery(id,player,quantity,java.util.EnumSet.noneOf(DistrictTalents.Talent.class));}
-    boolean reserveDelivery(UUID id,UUID player,int quantity,java.util.EnumSet<DistrictTalents.Talent> perks){
+    boolean reserveDelivery(UUID id,UUID player,int quantity){
         if(!mapBound||!workHours()||id==null||player==null||quantity<=0||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||quantity>(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8)return false;
-        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));deliveryDeadlines.put(id,Math.addExact(activeTicks,DistrictRpgEconomy.deliveryDeadline(perks)));setDirty();return true;
+        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));setDirty();return true;
     }
     boolean cancelDeliveryReservation(UUID id,UUID player){
         DeliveryLot lot=deliveryReservations.get(id);
@@ -468,14 +467,12 @@ final class WorkshopLedger extends SavedData {
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
-    Trade sell(UUID player,Container inv,int slots,Item item){return sell(player,inv,slots,item,java.util.EnumSet.noneOf(DistrictTalents.Talent.class));}
-    Trade sell(UUID player,Container inv,int slots,Item item,java.util.EnumSet<DistrictTalents.Talent> perks){
+    Trade sell(UUID player,Container inv,int slots,Item item){
         int price;
         if(item==WorkshopContent.SCRAP.get()){price=6;if(merchantScrap+transitMerchantScrap()>=30)return Trade.FULL;}
         else if(item==WorkshopContent.ELECTRONICS.get()){price=18;if(merchantElectronics>=15)return Trade.FULL;}
         else if(item==WorkshopContent.REPAIR_KIT.get()){price=32;if(merchantKits>=10)return Trade.FULL;}
         else return Trade.INVALID;
-        price=DistrictRpgEconomy.sale(price,item!=WorkshopContent.SCRAP.get(),perks);
         if(merchantBudget<price)return Trade.NO_FUNDS;
         if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
         int balance=Math.addExact(credits(player),price);
@@ -486,14 +483,12 @@ final class WorkshopLedger extends SavedData {
         merchantBudget-=price;balances.put(player,balance);setDirty();return Trade.SOLD;
     }
     /** Purchase from N03 at GDD retail prices; source stock and money move together. */
-    Trade buyMaterial(UUID player,Container inv,int slots,Item item){return buyMaterial(player,inv,slots,item,java.util.EnumSet.noneOf(DistrictTalents.Talent.class));}
-    Trade buyMaterial(UUID player,Container inv,int slots,Item item,java.util.EnumSet<DistrictTalents.Talent> perks){
+    Trade buyMaterial(UUID player,Container inv,int slots,Item item){
         int price,stock;
         if(item==WorkshopContent.SCRAP.get()){price=10;stock=merchantScrap-reservedMerchantScrap();}
         else if(item==WorkshopContent.ELECTRONICS.get()){price=28;stock=merchantElectronics;}
         else if(item==WorkshopContent.REPAIR_KIT.get()){price=55;stock=merchantKits;}
         else return Trade.INVALID;
-        price=DistrictRpgEconomy.buy(price,item==WorkshopContent.REPAIR_KIT.get(),perks);
         if(stock<=0)return Trade.NO_STOCK;
         if(credits(player)<price)return Trade.NO_FUNDS;
         var plan=InventoryOps.planAdd(inv,slots,item,1);
@@ -515,16 +510,14 @@ final class WorkshopLedger extends SavedData {
         balances.put(player,balance);foodBudget-=2;rations++;setDirty();return Trade.SOLD;
     }
     /** Buy one basic ration for 5 credits. Never debit unless full delivery is possible. */
-    Trade buyRation(UUID player,Container inv,int slots){return buyRation(player,inv,slots,java.util.EnumSet.noneOf(DistrictTalents.Talent.class));}
-    Trade buyRation(UUID player,Container inv,int slots,java.util.EnumSet<DistrictTalents.Talent> perks){
-        int price=DistrictRpgEconomy.ration(perks);
+    Trade buyRation(UUID player,Container inv,int slots){
         if(rations<=0)return Trade.NO_STOCK;
-        if(credits(player)<price)return Trade.NO_FUNDS;
+        if(credits(player)<5)return Trade.NO_FUNDS;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.RATION.get(),1);
         if(plan==null)return Trade.FULL;
-        int nextFoodBudget=Math.addExact(foodBudget,price);
+        int nextFoodBudget=Math.addExact(foodBudget,5);
         InventoryOps.apply(inv,plan);
-        balances.put(player,credits(player)-price);foodBudget=nextFoodBudget;rations--;setDirty();return Trade.BOUGHT;
+        balances.put(player,credits(player)-5);foodBudget=nextFoodBudget;rations--;setDirty();return Trade.BOUGHT;
     }
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
