@@ -1,10 +1,19 @@
 name: TaCZ isolated API evaluation
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'tools/build_tacz_preview.py'
+      - 'tools/inspect_tacz_api.py'
+      - 'modpack/profiles/tacz-evaluation.json'
+      - '.github/workflows/tacz-evaluation.yml'
   push:
     paths:
       - 'modpack/profiles/tacz-evaluation.json'
       - 'tools/inspect_tacz_api.py'
+      - 'tools/build_tacz_preview.py'
+      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
       - '.github/workflows/tacz-evaluation.yml'
 permissions:
   contents: read
@@ -25,11 +34,13 @@ jobs:
         run: |
           python3 tools/inspect_tacz_api.py
           python3 tools/prepare_modpack.py tacz-evaluation
+          python3 tools/build_tacz_preview.py --stage
       - name: Boot isolated NeoForge profile and run regressions
         run: |
           set -o pipefail
           gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS tacz_preview_equipment" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
@@ -39,6 +50,7 @@ jobs:
           name: tacz-api-evaluation
           path: |
             build/tacz-api-audit/api-report.json
+            build/tacz-api-audit/nd_preview/
             build/tacz-api-audit/gametest.log
             build/modpack/tacz-evaluation/resolved.json
           if-no-files-found: warn

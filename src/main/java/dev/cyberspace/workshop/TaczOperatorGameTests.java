@@ -34,4 +34,46 @@ public final class TaczOperatorGameTests {
             h.fail("TaCZ API is incompatible: "+ex);
         } finally {if(npc!=null)npc.discard();}
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void taczPreviewEquipment(GameTestHelper h){
+        if(!ModList.get().isLoaded("tacz")){h.succeed();return;}
+        var npc=Cyberspace.NPC.get().create(h.getLevel());
+        var player=h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        h.assertTrue(npc!=null&&TaczCompatibility.installed(),"TaCZ guard installed");
+        try{
+            var builder=Class.forName("com.tacz.guns.api.item.builder.GunItemBuilder");
+            var mode=Class.forName("com.tacz.guns.api.item.gun.FireMode");
+            var semimode=mode.getField("SEMI").get(null);
+            var operator=Class.forName("com.tacz.guns.api.entity.IGunOperator");
+            var factory=operator.getMethod("fromLivingEntity",LivingEntity.class);
+            var hand=net.minecraft.world.entity.EquipmentSlot.MAINHAND;
+            var idType=net.minecraft.resources.ResourceLocation.class;
+            for(String key:java.util.List.of("vector_c3","inductor_t4")){
+                var id=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(TaczCompatibility.PREVIEW,key);
+                h.assertTrue(TaczCompatibility.hasIndex(id),"Custom pack index "+key);
+                Object b=builder.getMethod("create").invoke(null);
+                builder.getMethod("setId",idType).invoke(b,id);
+                builder.getMethod("setFireMode",mode).invoke(b,semimode);
+                builder.getMethod("setAmmoCount",int.class).invoke(b,0);
+                var item=(net.minecraft.world.item.ItemStack)builder.getMethod("build").invoke(b);
+                h.assertTrue(!item.isEmpty()&&TaczCompatibility.preview(item),"Real TaCZ custom item "+key);
+                npc.setItemSlot(hand,item.copy());player.setItemSlot(hand,item.copy());
+                h.assertTrue(operator.isInstance(factory.invoke(null,npc))&&operator.isInstance(factory.invoke(null,player)),"Shared entity operator");
+                h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().id().equals(id)&&TaczCompatibility.snapshot(player).orElseThrow().id().equals(id),"Same item identity for both actors");
+                h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().magazine()==0&&TaczCompatibility.snapshot(player).orElseThrow().magazine()==0,"Preview empty");
+                // Exercise actual registered event hooks, not firing or mutation.
+                for(String name:java.util.List.of("GunShootEvent","GunFireEvent","GunMeleeEvent","GunReloadEvent")){
+                    var event=Class.forName("com.tacz.guns.api.event.common."+name);
+                    for(var actor:java.util.List.<LivingEntity>of(npc,player)){
+                        var instance=(net.neoforged.bus.api.Event)event.getConstructor(LivingEntity.class,net.minecraft.world.item.ItemStack.class,net.neoforged.fml.LogicalSide.class)
+                            .newInstance(actor,actor.getMainHandItem(),net.neoforged.fml.LogicalSide.SERVER);
+                        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(instance);
+                        h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)instance).isCanceled(),"Preview denied before external resource consumption: "+name);
+                    }
+                }
+            }
+            LogUtils.getLogger().info("CV_GT_PASS tacz_preview_equipment");h.succeed();
+        }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ custom preview API mismatch: "+ex);}
+        finally{if(npc!=null)npc.discard();player.discard();}
+    }
 }

@@ -1,0 +1,128 @@
+"""Generate a strictly inert, original TaCZ presentation pack from native Cyberspace geometry.
+
+No upstream assets, recipes, loot, scripts or real-world weapon data. Only the isolated profile stages it.
+"""
+import argparse
+import json
+import math
+import shutil
+import struct
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NATIVE = ROOT / "src/main/resources/assets/cyberspace"
+OUT = ROOT / "build/tacz-api-audit/nd_preview"
+NS = "nd_preview"
+GUNS = {"vector_c3": ("sidearm","Vector C-3","pistol"),
+        "inductor_t4": ("tech_lance","Inductor T-4","rifle")}
+AMMO = {"display_cell": ("pulse_cell","Celda de exposición","ammo")}
+ALL = {**GUNS, **AMMO}
+FACES = {"north":"west","south":"east","east":"north","west":"south","up":"up","down":"down"}
+
+def write(path, data):
+    p=OUT/path
+    p.parent.mkdir(parents=True,exist_ok=True)
+    p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+
+def copy(src,path):
+    p=OUT/path
+    p.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(src,p)
+
+def png(path,width,height,rgba):
+    def chunk(name,data):
+        return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data))
+    lines=b"".join(b"\0"+bytes(rgba[y*width*4:(y+1)*width*4]) for y in range(height))
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(lines))+chunk(b"IEND",b""))
+
+def atlas_pixels(path):
+    # Native atlas is the project's own RGBA texture, filter 0 on each row.
+    data=path.read_bytes();pos=8;payload=b""
+    while pos<len(data):
+        size=struct.unpack(">I",data[pos:pos+4])[0];name=data[pos+4:pos+8]
+        if name==b"IDAT":payload+=data[pos+8:pos+8+size]
+        pos+=size+12
+    raw=zlib.decompress(payload)
+    assert len(raw)==16*65 and all(raw[y*65]==0 for y in range(16))
+    return [raw[y*65+1:y*65+65] for y in range(16)]
+
+def geometry(item,model,gun):
+    cubes=[]
+    for element in model["elements"]:
+        x,y,z=element["from"];X,Y,Z=element["to"]
+        uv={}
+        for face,target in FACES.items():
+            u,v,U,V=element["faces"][face]["uv"]
+            uv[target]={"uv":[u,v],"uv_size":[U-u,V-v]}
+        cubes.append({"origin":[z-8,y-8,8-X],"size":[Z-z,Y-y,X-x],"uv":uv})
+    bones=[{"name":"root","pivot":[0,0,0],"cubes":cubes}]
+    if gun:
+        # Minimal mounting anchors; full animated rig is a separate client milestone.
+        for name,pivot in [("lefthand",[0,-2,-2]),("righthand",[0,-3,2]),("muzzle",[0,2,-8]),("magazine",[0,-3,0])]:
+            bones.append({"name":name,"parent":"root","pivot":pivot})
+    return {"format_version":"1.12.0","minecraft:geometry":[{"description":{"identifier":"geometry."+item,
+        "texture_width":16,"texture_height":16,"visible_bounds_width":3,"visible_bounds_height":3,"visible_bounds_offset":[0,0,0]},"bones":bones}]}
+
+def icon(item,model,texture):
+    # Side orthographic icon generated from the same original geometry/materials.
+    pixels=bytearray(32*32*4)
+    for el in sorted(model["elements"],key=lambda el:el["to"][2]):
+        x,y,_=el["from"];X,Y,_=el["to"];u,v,U,V=el["faces"]["south"]["uv"]
+        px=min(15,max(0,int((u+U)/2)));py=min(15,max(0,int((v+V)/2)))
+        color=texture[py][px*4:px*4+4]
+        for iy in range(max(0,math.floor((16-Y)*2)),min(32,math.ceil((16-y)*2))):
+            for ix in range(max(0,math.floor(x*2)),min(32,math.ceil(X*2))):
+                i=(iy*32+ix)*4;pixels[i:i+4]=color
+    assert any(pixels[3::4])
+    return pixels
+
+def build():
+    if OUT.exists():shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
+    write("gunpack.meta.json",{"namespace":NS,"dependencies":{"minecraft":"[1.21.1]"}})
+    atlas=NATIVE/"textures/item/arsenal_materials.png"
+    pixels=atlas_pixels(atlas)
+    data=Path("data")/NS; assets=Path("assets")/NS
+    labels={}
+    for item,(native,label,kind) in ALL.items():
+        gun=item in GUNS;folder="gun" if gun else "ammo";plural="guns" if gun else "ammo"
+        model=json.loads((NATIVE/"models/item"/(native+".json")).read_text(encoding="utf-8"))
+        assert model["elements"] and model["textures"]["metal"]=="cyberspace:item/arsenal_materials"
+        write(assets/f"geo_models/{folder}/{item}.json",geometry(item,model,gun))
+        copy(atlas,assets/f"textures/{folder}/uv/{item}.png")
+        png(OUT/assets/f"textures/{folder}/slot/{item}.png",32,32,icon(item,model,pixels))
+        labels[f"{NS}.{item}.name"]=label+" [exposición]"
+        display={"model":f"{NS}:{folder}/{item}","texture":f"{NS}:{folder}/uv/{item}","slot":f"{NS}:{folder}/slot/{item}"}
+        if gun:
+            display.update({"use_default_animation":kind,"show_crosshair":False,"transform":{"scale":{"thirdperson":[.7,.7,.7],"ground":[.6,.6,.6],"fixed":[.8,.8,.8]}}})
+            write(data/f"index/guns/{item}.json",{"name":f"{NS}.{item}.name","tooltip":f"{NS}.preview.desc","display":f"{NS}:{item}_display","data":f"{NS}:{item}_data","type":kind,"sort":900})
+            # All action settings are deliberately inert test fixtures, not gameplay balance.
+            write(data/f"data/guns/{item}_data.json",{"ammo":f"{NS}:display_cell","ammo_amount":1,"bolt":"open_bolt","rpm":1,"fire_mode":["semi"],"can_crawl":False,"can_slide":False,
+                "bullet":{"damage":0,"life":.05,"bullet_amount":1,"knockback":0,"pierce":1},"reload":{"type":"magazine","infinite":False},"allow_attachment_types":[],"allow_ammo_unload":False})
+        else:
+            display["enable_bullet_hole"]=False
+            write(data/f"index/ammo/{item}.json",{"name":f"{NS}.{item}.name","display":f"{NS}:{item}_display","stack_size":1,"sort":900})
+        write(assets/f"display/{plural}/{item}_display.json",display)
+    labels[f"{NS}.preview.desc"]="Prototipo visual inerte. No habilitado para combate."
+    for lang in ("es_es","en_us"):write(assets/f"lang/{lang}.json",labels)
+    for item in GUNS:
+        gun=json.loads((OUT/data/f"data/guns/{item}_data.json").read_text())
+        assert gun["bullet"]["damage"]==0 and not gun["reload"]["infinite"]
+    assert not any(p.name in {"recipe","recipes","loot_table","loot_tables","scripts"} for p in OUT.rglob("*"))
+    print("TaCZ preview generated: 2 original devices, 1 inert resource, no recipe or damage")
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--stage",action="store_true",help="Stage only in isolated evaluation game directories")
+    args=parser.parse_args()
+    build()
+    if args.stage:
+        for mode in ("gametest","client","server"):
+            dest=ROOT/"runs"/"pack-tacz-evaluation"/mode/"tacz"/NS
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            if dest.exists():shutil.rmtree(dest)
+            shutil.copytree(OUT,dest)
+        print("Staged in tacz-evaluation only")
+if __name__=="__main__":main()
