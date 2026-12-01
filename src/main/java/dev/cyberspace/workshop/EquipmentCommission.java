@@ -17,12 +17,12 @@ final class EquipmentCommission {
     static boolean busy(ServerLevel level){return jobs.containsKey(level);}
     static int start(ServerPlayer p,Weapon w){
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();
-        String blocked=reason(p,l,w);
+        String blocked=reason(p,l,w,MechanicService.accessible(p,l));
         if(!blocked.isEmpty())return msg(p,blocked,false);
         jobs.put(level,new Work(id,w,level.getGameTime(),0));
         return msg(p,"Taro · servicio de taller · "+w.label+" · permanece aquí "+WeaponProgression.commissionTicks(w)/20+" s; pago sólo al entregar.",true);
     }
-    static String reason(ServerPlayer p,WorkshopLedger l,Weapon w){
+    static String reason(ServerPlayer p,WorkshopLedger l,Weapon w,boolean accessible){
         if(w==null)return "Equipo desconocido";
         var tier=WeaponProgression.base(w);var id=p.getUUID();
         if(w.sponsor()!=null||tier.number>3)return "Sólo fabricación especializada";
@@ -30,7 +30,7 @@ final class EquipmentCommission {
         if(DistrictTalents.level(l,id)<tier.level)return "Requiere nivel "+tier.level;
         if(l.completedDistrictJobs(id)<(tier.number-1)*3)return "Requiere "+(tier.number-1)*3+" trabajos";
         if(!l.combat.blueprint(id,w))return "Plano no disponible";
-        if(!MechanicService.accessible(p,l))return "Taller fuera de alcance u horario";
+        if(!accessible)return "Taller fuera de alcance u horario";
         if(MechanicService.busy(p.serverLevel())||busy(p.serverLevel()))return "Banco ocupado";
         if(l.credits(id)<WeaponProgression.commissionFee(w))return "Créditos insuficientes";
         if(InventoryOps.count(p.getInventory(),36,WorkshopContent.SCRAP.get())<WeaponProgression.fabricationScrap(w)||InventoryOps.count(p.getInventory(),36,WorkshopContent.ELECTRONICS.get())<WeaponProgression.fabricationElectronics(w))return "Materiales insuficientes";
@@ -46,7 +46,7 @@ final class EquipmentCommission {
         for(var w:Weapon.values()){
             var t=WeaponProgression.base(w);
             rows.add(new EquipmentNet.Offer(w.id,w.label,w.technology().name(),t.number,t.level,Math.max(w.mechanicRank,t.rank),(t.number-1)*3,
-                WeaponProgression.commissionFee(w),WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),WeaponProgression.commissionTicks(w)/20,available(w),reason(p,l,w)));
+                WeaponProgression.commissionFee(w),WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),WeaponProgression.commissionTicks(w)/20,available(w),reason(p,l,w,true)));
         }
         rows.sort(java.util.Comparator.comparingInt(EquipmentNet.Offer::tier).thenComparing(EquipmentNet.Offer::label));
         var job=jobs.get(p.serverLevel());boolean owned=job!=null&&job.owner().equals(id);

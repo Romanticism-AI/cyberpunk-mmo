@@ -134,6 +134,19 @@ public final class DistrictCombatGameTests{
         h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.MATERIALS_OR_SPACE&&l.credits(id)==balance-fee,"Repeat with missing materials never pays again");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.credits(id)==balance-fee&&l.workshopFunds()==funds+fee,"Settlement survives save");
+        var receipts=l.linkReceipts(id);h.assertTrue(receipts.size()==1&&receipts.getFirst().kind()==LinkReceipts.Kind.EQUIPMENT_SERVICE&&receipts.getFirst().kind().debit()&&receipts.getFirst().credits()==fee&&l.linkReceipts(other).isEmpty(),"One private persisted debit receipt");
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_commission");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEquipmentProtocol(GameTestHelper h){
+        h.assertTrue(new EquipmentNet.Request("start","sidearm").valid()&&new EquipmentNet.Request("refresh","").valid()&&new EquipmentNet.Request("cancel","").valid(),"Only catalogue intentions");
+        h.assertTrue(!new EquipmentNet.Request("start","unknown").valid()&&!new EquipmentNet.Request("price","sidearm").valid()&&!new EquipmentNet.Request("cancel","other").valid(),"Reject arbitrary state and foreign cancel IDs");
+        var o=new EquipmentNet.Offer("sidearm","Vector","POWER",1,1,1,0,12,5,2,5,true,"");
+        var v=new EquipmentNet.View(true,20,1,0,5,2,"",0,false,java.util.List.of(o));
+        var gson=new com.google.gson.Gson();
+        h.assertTrue(EquipmentNet.View.decode(gson.toJson(v)).equals(v),"Catalogue snapshot round trip");
+        h.assertTrue(!new EquipmentNet.View(true,20,1,0,5,2,"",0,false,java.util.List.of(o,o)).valid(),"No duplicate catalogue IDs");
+        h.assertTrue(!new EquipmentNet.Offer("sidearm","Vector","SMART",1,1,1,0,12,5,2,5,true,"").valid(),"No mismatched technology");
+        LogUtils.getLogger().info("CV_GT_PASS district_equipment_protocol");h.succeed();
     }
 }
