@@ -1,0 +1,70 @@
+package dev.cyberspace.workshop;
+
+import dev.cyberspace.core.CombatRules;
+import dev.cyberspace.core.Rules;
+import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+
+/** Ledger-owned private records: contracts, actual victories, weapon familiarity and finite stamina. */
+final class CombatRecords {
+    record Contract(Rules.Role sponsor,long expires){}
+    private static final class Account {
+        Contract contract;long next,ready,staminaAt;int stamina=100,xp,wins,losses,a,b;
+        final EnumMap<CombatRules.Family,Integer> mastery=new EnumMap<>(CombatRules.Family.class);
+    }
+    private final Map<UUID,Account> accounts=new HashMap<>();
+    private Account get(UUID id){return accounts.computeIfAbsent(id,k->new Account());}
+    Contract contract(UUID id,long now){var a=accounts.get(id);return a!=null&&a.contract!=null&&now<a.contract.expires()?a.contract:null;}
+    boolean accept(UUID id,Rules.Role side,long now){
+        if(side==null||side==Rules.Role.C||contract(id,now)!=null)return false;
+        var a=get(id);if(now<a.next)return false;
+        a.contract=new Contract(side,now+CombatRules.CONTRACT_TICKS);return true;
+    }
+    boolean cancel(UUID id,long now){
+        if(contract(id,now)==null)return false;var a=get(id);a.contract=null;a.next=now+CombatRules.REST_TICKS;return true;
+    }
+    boolean win(UUID id,Rules.Role defeated,CombatRules.Family family,long now){
+        var c=contract(id,now);if(c==null||!CombatRules.rival(c.sponsor(),defeated))return false;
+        var a=get(id);a.contract=null;a.next=now+CombatRules.REST_TICKS;
+        a.wins=Math.min(10000,a.wins+1);a.xp=Math.min(10000,a.xp+30);
+        a.mastery.merge(family,1,(old,n)->Math.min(100,old+n));
+        if(c.sponsor()==Rules.Role.A){a.a=Math.min(100,a.a+2);a.b=Math.max(-100,a.b-3);}
+        else{a.b=Math.min(100,a.b+2);a.a=Math.max(-100,a.a-3);}
+        return true;
+    }
+    boolean lose(UUID id,long now){if(!cancel(id,now))return false;var a=get(id);a.losses=Math.min(10000,a.losses+1);return true;}
+    int xp(UUID id){var a=accounts.get(id);return a==null?0:a.xp;}
+    int wins(UUID id){var a=accounts.get(id);return a==null?0:a.wins;}
+    int losses(UUID id){var a=accounts.get(id);return a==null?0:a.losses;}
+    int reputation(UUID id,Rules.Role role){var a=accounts.get(id);return a==null?0:role==Rules.Role.A?a.a:role==Rules.Role.B?a.b:0;}
+    int mastery(UUID id,CombatRules.Family family){var a=accounts.get(id);return a==null?0:a.mastery.getOrDefault(family,0);}
+    int stamina(UUID id,long now){
+        var a=accounts.get(id);if(a==null)return 100;
+        long steps=Math.max(0,now-a.staminaAt)/5;return (int)Math.min(100,a.stamina+steps);
+    }
+    boolean ready(UUID id,long now){var a=accounts.get(id);return a==null||now>=a.ready;}
+    boolean spend(UUID id,long now,int cost,int delay){
+        if(cost<0||cost>100||delay<1||delay>200||!ready(id,now)||stamina(id,now)<cost)return false;
+        var a=get(id);a.stamina=stamina(id,now)-cost;a.staminaAt=now;a.ready=now+delay;return true;
+    }
+    CompoundTag save(){
+        var all=new CompoundTag();accounts.forEach((id,a)->{
+            var row=new CompoundTag();if(a.contract!=null){row.putString("Sponsor",a.contract.sponsor().name());row.putLong("Expires",a.contract.expires());}
+            row.putLong("Next",a.next);row.putLong("Ready",a.ready);row.putLong("StaminaAt",a.staminaAt);row.putInt("Stamina",a.stamina);
+            row.putInt("XP",a.xp);row.putInt("Wins",a.wins);row.putInt("Losses",a.losses);row.putInt("A",a.a);row.putInt("B",a.b);
+            var m=new CompoundTag();a.mastery.forEach((f,n)->m.putInt(f.name(),n));row.put("Mastery",m);all.put(id.toString(),row);
+        });return all;
+    }
+    void load(CompoundTag all,long now){
+        for(String key:all.getAllKeys())try{
+            UUID id=UUID.fromString(key);var row=all.getCompound(key);var a=get(id);
+            a.next=Math.clamp(row.getLong("Next"),0,now+CombatRules.REST_TICKS);
+            a.ready=Math.clamp(row.getLong("Ready"),0,now+200);a.staminaAt=Math.clamp(row.getLong("StaminaAt"),0,now);
+            a.stamina=Math.clamp(row.getInt("Stamina"),0,100);a.xp=Math.clamp(row.getInt("XP"),0,10000);
+            a.wins=Math.clamp(row.getInt("Wins"),0,10000);a.losses=Math.clamp(row.getInt("Losses"),0,10000);
+            a.a=Math.clamp(row.getInt("A"),-100,100);a.b=Math.clamp(row.getInt("B"),-100,100);
+            if(row.contains("Sponsor")){var side=Rules.Role.valueOf(row.getString("Sponsor"));long expires=row.getLong("Expires");if(side!=Rules.Role.C&&expires>now&&expires<=now+CombatRules.CONTRACT_TICKS)a.contract=new Contract(side,expires);}
+            var m=row.getCompound("Mastery");for(var f:CombatRules.Family.values())a.mastery.put(f,Math.clamp(m.getInt(f.name()),0,100));
+        }catch(IllegalArgumentException ignored){}
+    }
+}

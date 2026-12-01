@@ -22,6 +22,7 @@ final class WorkshopLedger extends SavedData {
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
     private final Map<UUID,Integer> completedDistrictJobs=new HashMap<>();
     private final LinkReceipts linkReceipts=new LinkReceipts();
+    final CombatRecords combat=new CombatRecords();
     java.util.List<LinkReceipts.Receipt> linkReceipts(UUID player){return linkReceipts.forPlayer(player);}
     private void receipt(UUID player,LinkReceipts.Kind kind,int amount){
         if(mapBound)linkReceipts.add(player,kind,amount,activeTicks);
@@ -536,7 +537,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
-        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());
+        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
@@ -634,7 +635,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
-        ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);
+        ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
         return ledger;
     }
 }

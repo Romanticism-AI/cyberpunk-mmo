@@ -54,8 +54,8 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");npc.discard();
         var old=new CompoundTag();old.put("Players",new CompoundTag());
         h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
-        h.assertTrue(Talent.values().length==51,"Fifty-one graph nodes");
-        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==51&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
+        h.assertTrue(Talent.values().length==60,"Sixty graph nodes");
+        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==60&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
         h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
         h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
         h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");

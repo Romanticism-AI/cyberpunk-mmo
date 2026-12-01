@@ -24,6 +24,7 @@ public final class RpgComposure {
         if(ready&&(old==null||!old.ready()))p.displayClientMessage(net.minecraft.network.chat.Component.literal("TEMPLE · concentración preparada"),true);
         focus.put(p,new Focus(pos,still,ready));
     }
+    static boolean consume(ServerPlayer p){var f=focus.remove(p);return f!=null&&f.ready();}
     public static void damage(LivingIncomingDamageEvent e){
         if(!(e.getEntity() instanceof ServerPlayer p)||!DistrictTalentRuntime.eligible(p)||e.getAmount()<=0||e.isCanceled())return;
         var f=focus.remove(p);if(f==null||!f.ready()||e.getSource().getEntity()==null)return;

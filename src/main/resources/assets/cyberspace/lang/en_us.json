@@ -54,5 +54,14 @@
   "key.cyberspace.rpg_cast": "Activate assigned perk",
   "key.cyberspace.rpg_cast_2": "Activate ability slot 2",
   "key.cyberspace.rpg_cast_3": "Activate ability slot 3",
-  "item.cyberspace.firmware": "Recovered firmware"
+  "item.cyberspace.firmware": "Recovered firmware",
+  "item.cyberspace.baton": "Service baton",
+  "item.cyberspace.cutter": "Rescue blade",
+  "item.cyberspace.sidearm": "Vector C-3",
+  "item.cyberspace.repeater": "Ráfaga R-8",
+  "item.cyberspace.scatter": "Martillo M-6",
+  "item.cyberspace.tech_lance": "Arco T-4",
+  "item.cyberspace.smart_link": "Nexo N-2",
+  "item.cyberspace.kinetic_charge": "Kinetic charge",
+  "item.cyberspace.pulse_cell": "Pulse cell"
 }

@@ -26,6 +26,8 @@ final class DistrictTalents extends SavedData {
         ADRENALINE(Attribute.BODY,0,15,"Adrenalina","+2 armadura bajo 50% salud",PAIN_EDITOR),
         EMERGENCY_PROTOCOL(Attribute.BODY,1,15,"Protocolo de crisis","Ración cura 2 salud extra bajo 30% salud",FIELD_MEDIC),
         BULWARK(Attribute.BODY,0,20,"Bastión","Amplía 25% el pulso de resistencia del implante; requiere BRACE instalado y disponible",ADRENALINE,FIELD_MEDIC),
+        HEAVY_FRAME(Attribute.BODY,2,4,"Armazón pesado","Porra y proyector de dispersión consumen 5 menos de energía",BRUTE_FORCE),
+        IMPACT_CONTROL(Attribute.BODY,2,9,"Impacto controlado","Golpe contundente demora brevemente la respuesta rival",HEAVY_FRAME),
         SURVIVOR(Attribute.BODY,1,20,"Superviviente","Ración concede absorción I durante 15 s; recarga 20 s",EMERGENCY_PROTOCOL,PAIN_EDITOR),
         QUICK_HANDS(Attribute.REFLEXES,0,4,"Respuesta rápida","+8% velocidad de ataque",null),
         CARGO_RUNNER(Attribute.REFLEXES,1,4,"Mensajero","+4% movimiento con carga recogida",null),
@@ -34,6 +36,9 @@ final class DistrictTalents extends SavedData {
         SOFT_LANDING(Attribute.REFLEXES,0,15,"Aterrizaje controlado","+3 bloques de caída segura",DASH),
         CARGO_BALANCE(Attribute.REFLEXES,1,15,"Carga estabilizada","+2 bloques de caída segura con carga recogida",STREET_LEGS),
         AIR_DASH(Attribute.REFLEXES,0,20,"Impulso aéreo","Un impulso aéreo por salto con implante de impulso vertical instalado",SOFT_LANDING,STREET_LEGS),
+        BLADE_FLOW(Attribute.REFLEXES,2,4,"Flujo de cuchilla","Cuchilla: +0,75 daño y recuperación más corta",QUICK_HANDS),
+        BURST_CONTROL(Attribute.REFLEXES,2,9,"Control de ráfaga","Repetidor consume 4 menos de energía",BLADE_FLOW),
+        QUICK_RELOAD(Attribute.REFLEXES,2,15,"Recarga entrenada","Recarga de armas del distrito 8 ticks menor",BURST_CONTROL),
         EXPRESS(Attribute.REFLEXES,1,20,"Entrega exprés","Impulso recarga 2 s con carga recogida",CARGO_BALANCE,DASH),
         SALVAGE_PRO(Attribute.TECHNICAL,0,4,"Desmontaje preciso","Extracción -3 ticks; mínimo 20",null),
         TOOL_PATCH(Attribute.TECHNICAL,1,4,"Reparación improvisada","Consume 2 chatarra para recuperar 10% de armadura equipada",null),
@@ -43,10 +48,13 @@ final class DistrictTalents extends SavedData {
         BENCH_CALIBRATION(Attribute.TECHNICAL,0,15,"Banco calibrado","Fabricación de encargos 20% más rápida",ELECTRONICS_SPECIALIST),
         MATERIAL_EFFICIENCY(Attribute.TECHNICAL,2,15,"Despiece experto","Reparación improvisada consume 1 chatarra en vez de 2",KIT_FABRICATION),
         CHROME_TUNING(Attribute.TECHNICAL,1,15,"Ajuste de cromo","Recarga de implantes no informáticos -10%",FIELD_TECH),
+        PULSE_ENGINEER(Attribute.TECHNICAL,3,9,"Bobina calibrada","Carga del Arco T-4 8 ticks menor",ELECTRONICS_SPECIALIST),
+        CELL_EFFICIENCY(Attribute.TECHNICAL,3,15,"Ciclo eficiente","Arco T-4 consume 1 celda en vez de 2",PULSE_ENGINEER),
         INDUSTRIAL_FOCUS(Attribute.TECHNICAL,0,20,"Producción industrial","Fabricación 35% más rápida; exige ambas ramas",BENCH_CALIBRATION,FIELD_TECH),
         CHROME_OVERDRIVE(Attribute.TECHNICAL,1,20,"Sobremarcha","Pulsos temporales no informáticos duran 20% más",CHROME_TUNING,ELECTRONICS_SPECIALIST),
         FIELD_ENGINEER(Attribute.TECHNICAL,2,20,"Ingeniero de campo","Reparación improvisada recupera 25% de durabilidad",MATERIAL_EFFICIENCY,FIELD_TECH),
         SIGNAL_READER(Attribute.INTELLIGENCE,0,4,"Interfaz neural","Con un cyberdeck instalado: sondea nodos físicos visibles por 2 RAM",null),
+        SMART_LINK(Attribute.INTELLIGENCE,2,4,"Enlace inteligente","Nexo N-2: asistencia de objetivo con cyberdeck y manos cibernéticas; 1 RAM por uso",SIGNAL_READER),
         BUFFER(Attribute.INTELLIGENCE,1,4,"Buffer optimizado","+2 RAM máxima con cyberdeck",null),
         NETWORK_MAPPING(Attribute.INTELLIGENCE,0,9,"Análisis de señales","+4 alcance de sondeo; requiere cyberdeck",SIGNAL_READER),
         REBOOT(Attribute.INTELLIGENCE,1,9,"Reinicio de firmware","Reduce 25% de la recarga vigente de un implante, consume 3 RAM",BUFFER),
@@ -61,6 +69,7 @@ final class DistrictTalents extends SavedData {
         CIRCUIT_MASTERY(Attribute.INTELLIGENCE,3,20,"Ruteo adaptativo","Circuito: admite un error de símbolo por 1 RAM y concede 10 s adicionales",BUFFER_DUMP,MEMORY_RECOVERY),
         PRECISE_HANDS(Attribute.COOL,0,4,"Mano firme","Segunda interacción durante extracción: ventana de precisión",null),
         COMPOSURE(Attribute.COOL,1,4,"Autocontrol","Al permanecer quieto 2 s acumula concentración; protege un golpe físico",null),
+        AIM_DISCIPLINE(Attribute.COOL,3,4,"Disciplina de tiro","Consume concentración preparada: Vector y Arco +25% daño",COMPOSURE),
         MEASURED_CUT(Attribute.COOL,0,9,"Corte medido","Ventana de precisión se amplía; éxito adelanta hasta 6 ticks",PRECISE_HANDS),
         RECOVERY_NERVE(Attribute.COOL,1,9,"Sangre fría","Concentración protege 15% del daño físico en vez de 10%",COMPOSURE),
         PATIENT_OPERATOR(Attribute.COOL,2,9,"Operador paciente","Precisión: +3 XP de oficio; incompatible con corte medido",PRECISE_HANDS),
@@ -93,7 +102,7 @@ final class DistrictTalents extends SavedData {
     private final Map<UUID,Build> players=new HashMap<>();
     static DistrictTalents get(ServerLevel level){return level.getDataStorage().computeIfAbsent(FACTORY,"cyberspace_district_talents");}
     static int xp(WorkshopLedger ledger,UUID id){
-        int xp=25*ledger.completedDistrictJobs(id);
+        int xp=25*ledger.completedDistrictJobs(id)+ledger.combat.xp(id);
         for(var profession:WorkshopLedger.Profession.values())xp+=ledger.profession(id,profession).xp();
         return xp;
     }

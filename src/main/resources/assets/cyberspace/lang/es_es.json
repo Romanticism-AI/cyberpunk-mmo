@@ -54,5 +54,14 @@
   "key.cyberspace.rpg_cast": "Activar ventaja asignada",
   "key.cyberspace.rpg_cast_2": "Activar capacidad de ranura 2",
   "key.cyberspace.rpg_cast_3": "Activar capacidad de ranura 3",
-  "item.cyberspace.firmware": "Firmware recuperado"
+  "item.cyberspace.firmware": "Firmware recuperado",
+  "item.cyberspace.baton": "Porra de servicio",
+  "item.cyberspace.cutter": "Cuchilla de rescate",
+  "item.cyberspace.sidearm": "Vector C-3",
+  "item.cyberspace.repeater": "Ráfaga R-8",
+  "item.cyberspace.scatter": "Martillo M-6",
+  "item.cyberspace.tech_lance": "Arco T-4",
+  "item.cyberspace.smart_link": "Nexo N-2",
+  "item.cyberspace.kinetic_charge": "Carga cinética",
+  "item.cyberspace.pulse_cell": "Celda de pulso"
 }
