@@ -30,7 +30,7 @@ final class RecoveryNodeBlock extends Block {
         return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2);
     }
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
-        if(!electronic)return Result.INVALID;
+        if(!electronic||SewerZone.wasteNode(level,pos))return Result.INVALID;
         return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1);
     }
     private Result extractProduct(ServerLevel level,BlockPos pos,Container inv,int slots,net.minecraft.world.item.Item output,int quantity){
@@ -40,11 +40,21 @@ final class RecoveryNodeBlock extends Block {
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
         var plan=InventoryOps.planAdd(inv,slots,output,quantity);
         if(plan==null)return Result.FULL;
+        if(SewerZone.wasteNode(level,pos)){
+            var l=WorkshopLedger.get(level);
+            int available=l.sewerWaste(electronic);
+            if(available<quantity)return Result.DEPLETED;
+            boolean exhausted=available-quantity<quantity;
+            if(exhausted&&!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
+            if(!l.takeSewerWaste(electronic,quantity))return Result.INVALID;
+            InventoryOps.apply(inv,plan);return Result.EXTRACTED;
+        }
         if(!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
         InventoryOps.apply(inv,plan);
         level.scheduleTick(pos,this,cooldown());return Result.EXTRACTED;
     }
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random){
+        if(SewerZone.wasteNode(level,pos))return;
         if(state.getValue(DEPLETED))level.setBlock(pos,state.setValue(DEPLETED,false),Block.UPDATE_ALL);
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){

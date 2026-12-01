@@ -112,6 +112,22 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSewerWaste(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.enableSewer();var a=UUID.randomUUID();
+        h.assertTrue(l.sewerWaste(false)==2&&l.sewerWaste(true)==1,"Initial finite site deposits");
+        h.assertTrue(l.takeSewerWaste(false,2)&&l.takeSewerWaste(true,1)&&!l.takeSewerWaste(false,2)&&!l.takeSewerWaste(true,1),"Shared stock exhausted");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.sewerWaste(false)==0&&l.sewerWaste(true)==0,"Time alone produces no waste");
+        h.assertTrue(l.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK,"Actual kit reserved");
+        h.assertTrue(l.produceOne()&&l.sewerWaste(false)==1&&l.sewerWaste(true)==0&&!l.takeSewerWaste(false,2),"Actual NPC offcut insufficient for a lot");
+        h.assertTrue(l.completeMechanic(l.mechanicJob().id(),a)==WorkshopLedger.MechanicResult.OK&&l.sewerWaste(false)==2,"Player fabrication contributes second offcut");
+        h.assertTrue(l.takeSewerWaste(false,2)&&l.sewerWaste(false)==0,"Only accumulated material recovered");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.sewerEnabled()&&l.sewerWaste(false)==0&&l.sewerWaste(true)==0&&!l.takeSewerWaste(false,2),"Persistence no free refill");
+        LogUtils.getLogger().info("CV_GT_PASS district_sewer_waste");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtChemistCareer(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);

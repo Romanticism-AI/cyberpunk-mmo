@@ -111,7 +111,7 @@ final class LinkPublicDirectory {
         var bio=resolve(l,PREFIX+"BIOFOOD");
         if(bio!=null){long left=l.cultureRemaining(1);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":!BioFoodService.tank(level,1)?"Cuba ausente":!l.workHours()?"Fuera de turno":left<0?"Disponible para iniciar":left==0?"Lista para cosecha":"Cultivo: "+((left+19)/20)+" s activos";result.add(extra(bio,status,"Inicia el cultivo público con sustrato de Ivo si hay excedente; después recoge cuatro bioproteínas y véndelas al comedor. Sin entrega remota.",x,y,z,tracking));}
         var sewer=resolve(l,PREFIX+"SEWER");
-        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos con dos fuentes compartidas. Desciende y recupera chatarra y electrónica; no hay teletransporte ni combate de facciones.",x,y,z,tracking));
+        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" EL acumuladas. El taller y los servicios generan desechos; sin producción no hay reposición. Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);

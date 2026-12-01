@@ -65,7 +65,7 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound||!workHours()||activeTicks>=job.deadline())return MechanicResult.CLOSED;
         if(scrap<job.scrap()||electronics<job.electronics()||workshopKits+carrierKits+job.quantity()>6)return MechanicResult.NO_MATERIALS;
         int balance=Math.addExact(credits(player),job.pay());
-        scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();
+        scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();workshopWaste(job.quantity());
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
         awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)));recordDistrictJob(player);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
     }
@@ -333,7 +333,22 @@ final class WorkshopLedger extends SavedData {
     private int collectedPhase,producedPhase,deliveredPhase,loadedPhase;
     private boolean mapBound,sewerEnabled;
     boolean sewerEnabled(){return sewerEnabled;}
-    void enableSewer(){if(mapBound&&!sewerEnabled){sewerEnabled=true;setDirty();}}
+    private int sewerScrap,sewerElectronics,sewerElectronicResidue;
+    void enableSewer(){if(mapBound&&!sewerEnabled){sewerEnabled=true;sewerScrap=2;sewerElectronics=1;setDirty();}}
+    int sewerWaste(boolean electronic){return electronic?sewerElectronics:sewerScrap;}
+    private void workshopWaste(int kits){
+        if(!sewerEnabled)return;
+        // Offcuts from the two scrap units and damaged electronics already consumed per kit.
+        sewerScrap=Math.min(12,sewerScrap+kits);
+        int residue=sewerElectronicResidue+kits;
+        sewerElectronics=Math.min(6,sewerElectronics+residue/4);
+        sewerElectronicResidue=residue%4;
+    }
+    boolean takeSewerWaste(boolean electronic,int quantity){
+        if(!sewerEnabled||quantity!=(electronic?1:2)||sewerWaste(electronic)<quantity)return false;
+        if(electronic)sewerElectronics-=quantity;else sewerScrap-=quantity;
+        setDirty();return true;
+    }
     // In the mapped district, a fixer publishes and reserves a real offer before acceptance.
     private long offerUntil;
     boolean published(){return mapBound&&owner==null&&offerUntil>activeTicks;}
@@ -523,7 +538,7 @@ final class WorkshopLedger extends SavedData {
     }
     boolean processSalvage(){
         if(!salvageHours()||salvageRaw<3||salvageElectronics>=SALVAGE_OUTPUT_CAP||salvageProcessed>=2)return false;
-        salvageRaw-=3;salvageElectronics++;salvageProcessed++;setDirty();return true;
+        salvageRaw-=3;salvageElectronics++;salvageProcessed++;if(sewerEnabled)sewerScrap=Math.min(12,sewerScrap+1);setDirty();return true;
     }
     Trade salvageCheck(UUID id,Container inv,int slots,boolean purchase,int quantity){
         if(!salvageHours()||!salvageEligible(id)||slots<1||slots>inv.getContainerSize()||(purchase?(quantity!=1&&quantity!=2):(quantity!=1&&quantity!=3)))return Trade.INVALID;
@@ -584,7 +599,7 @@ final class WorkshopLedger extends SavedData {
     private int chemicalEscrow(){return chemicalJob==null?0:chemicalJob.pay();}
     private boolean chemicalInputs(int n){return chemicalRaw>=2*n&&chemicalStock+n<=CHEM_CAP&&chemicalPrepared+n<=3&&chemicalCalibration+(chemicalBoards>0&&chemicalCasings>0?12:0)>=n;}
     private void convertChemical(int n){
-        if(chemicalCalibration<n){chemicalBoards--;chemicalCasings--;chemicalCalibration+=12;}
+        if(chemicalCalibration<n){chemicalBoards--;chemicalCasings--;chemicalCalibration+=12;if(sewerEnabled)sewerScrap=Math.min(12,sewerScrap+1);}
         chemicalCalibration-=n;chemicalRaw-=2*n;chemicalStock+=n;chemicalPrepared+=n;
     }
     Trade chemicalSupplyCheck(UUID id,Container inv,int slots,boolean board){
@@ -851,7 +866,7 @@ final class WorkshopLedger extends SavedData {
         if(!canProduce())return false;
         // Reserve room for a returning lot.
         if(workshopKits+carrierKits>=6)return false;
-        scrap-=2;electronics--;workshopKits++;producedPhase++;setDirty();return true;
+        scrap-=2;electronics--;workshopKits++;producedPhase++;workshopWaste(1);setDirty();return true;
     }
     private void dailyTrade(){
         // Export only surplus and cap external income to 120 credits per active day.
@@ -991,7 +1006,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putLong("OfferUntil",offerUntil);
+        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);tag.putLong("OfferUntil",offerUntil);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
         tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
@@ -1042,7 +1057,9 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
+        if(ledger.sewerEnabled){ledger.sewerScrap=tag.contains("SewerScrap")?tag.getInt("SewerScrap"):2;ledger.sewerElectronics=tag.contains("SewerElectronics")?tag.getInt("SewerElectronics"):1;ledger.sewerElectronicResidue=tag.getInt("SewerElectronicResidue");
+            if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");}ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");
