@@ -51,4 +51,25 @@ public final class DistrictCombatGameTests{
         h.assertTrue(view.valid()&&CombatNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Private HUD codec");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtCombatGeometry(GameTestHelper h){
+        var level=h.getLevel();var from=h.absolutePos(new net.minecraft.core.BlockPos(1,2,3));var middle=h.absolutePos(new net.minecraft.core.BlockPos(3,2,3));var end=h.absolutePos(new net.minecraft.core.BlockPos(5,2,3));
+        var source=Cyberspace.NPC.get().create(level);var blocker=Cyberspace.WORKER.get().create(level);var target=Cyberspace.NPC.get().create(level);
+        h.assertTrue(source!=null&&blocker!=null&&target!=null,"Three entities");
+        for(var pos:java.util.List.of(from,middle,end)){level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(pos.above(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}
+        source.moveTo(from.getX()+.5,from.getY(),from.getZ()+.5,0,0);
+        blocker.moveTo(middle.getX()+.5,middle.getY(),middle.getZ()+.5,0,0);
+        target.moveTo(end.getX()+.5,end.getY(),end.getZ()+.5,0,0);
+        level.addFreshEntity(source);level.addFreshEntity(blocker);level.addFreshEntity(target);
+        try{
+            var a=source.getBoundingBox().getCenter();var b=target.getBoundingBox().getCenter();
+            h.assertTrue(DistrictCombat.first(level,source,a,b)==blocker,"Intervening civilian blocks ray");
+            blocker.discard();h.assertTrue(DistrictCombat.first(level,source,a,b)==target,"Target is first after obstruction leaves");
+            level.setBlockAndUpdate(middle,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            h.assertTrue(!DistrictCombat.clear(level,source,a,b),"Wall blocks attack");
+            level.setBlockAndUpdate(middle,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            h.assertTrue(DistrictCombat.clear(level,source,a,b),"Clear ray when wall removed");
+        }finally{source.discard();blocker.discard();target.discard();}
+        LogUtils.getLogger().info("CV_GT_PASS district_combat_geometry");h.succeed();
+    }
 }
