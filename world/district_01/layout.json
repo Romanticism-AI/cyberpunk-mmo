@@ -396,6 +396,40 @@
         65,
         108
       ]
+    },
+    {
+      "id": "Q01",
+      "kind": "quimiobarones",
+      "entry": [
+        16,
+        65,
+        104
+      ],
+      "operator": [
+        24,
+        65,
+        117
+      ],
+      "workstation": [
+        24,
+        65,
+        116
+      ],
+      "instrument": [
+        25,
+        65,
+        116
+      ],
+      "storage": [
+        25,
+        65,
+        117
+      ],
+      "sign": [
+        26,
+        65,
+        117
+      ]
     }
   ],
   "cleanupSites": [

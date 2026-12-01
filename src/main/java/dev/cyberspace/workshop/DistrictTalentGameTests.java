@@ -57,6 +57,11 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Talent.values().length==66,"Sixty-six graph nodes");
         var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==66&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
         h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
+        h.assertTrue(view.nextLevelXp()==41&&view.levelProgress()==18,"XP to next level from real earned total");
+        var invalidNodes=new java.util.ArrayList<>(view.nodes());invalidNodes.add(invalidNodes.getFirst());
+        boolean rejected=false;
+        try{new RpgView(true,view.level(),view.xp(),view.attributePoints(),view.perkPoints(),view.attributes(),invalidNodes,view.bindings());}catch(IllegalArgumentException expected){rejected=true;}
+        h.assertTrue(rejected,"Reject duplicate node coordinates and identity");
         h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
         h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");
         h.assertTrue(DistrictRpgActions.rationHealing(EnumSet.of(Talent.FIELD_MEDIC,Talent.EMERGENCY_PROTOCOL),true)==6,"Critical ration");

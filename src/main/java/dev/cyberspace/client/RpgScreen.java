@@ -42,7 +42,9 @@ final class RpgScreen extends Screen {
                 String label=switch(filter){case 1->"Disponibles";case 2->"Aprendidas";default->"Todas";};
                 addRenderableWidget(Button.builder(Component.literal(label),b->{filter=(filter+1)%3;page=0;refreshWidgets();}).bounds(left+64,top+48,79,18).build());
                 var list=visibleNodes();listCount=Math.max(1,Math.min(6,(h-145)/21));
-                int pages=Math.max(1,(list.size()+listCount-1)/listCount);page=Math.min(page,pages-1);
+                int pages=Math.max(1,(list.size()+listCount-1)/listCount);page=Math.min(Math.max(0,page),pages-1);
+                var onPage=list.subList(page*listCount,Math.min(list.size(),(page+1)*listCount));
+                if(onPage.stream().noneMatch(n->n.id().equals(selected))){selected=onPage.isEmpty()?"":onPage.getFirst().id();detailScroll=0;}
                 addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;refreshWidgets();}).bounds(left+w-76,top+48,19,18).build()).active=page>0;
                 addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;refreshWidgets();}).bounds(left+w-27,top+48,19,18).build()).active=page+1<pages;
                 for(int i=page*listCount;i<Math.min(list.size(),(page+1)*listCount);i++){
@@ -50,10 +52,13 @@ final class RpgScreen extends Screen {
                     addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label2,w-24)),b->{selected=n.id();detailScroll=0;refreshWidgets();}).bounds(left+8,top+70+(i%listCount)*21,w-16,19).build());
                 }
                 detailY=top+72+listCount*21;
-            }else for(var n:view.nodes())if(n.attribute().equals(attribute)){
+            }else {
+                if(node()==null||!node().attribute().equals(attribute))selected=view.nodes().stream().filter(n->n.attribute().equals(attribute)).findFirst().map(RpgView.Node::id).orElse("");
+                for(var n:view.nodes())if(n.attribute().equals(attribute)){
                 String prefix=n.state().equals("OWNED")?"● ":n.state().equals("OK")?"+ ":"";
                 var b=Button.builder(Component.literal(font.plainSubstrByWidth(prefix+n.title(),nodeW-6)),btn->{selected=n.id();detailScroll=0;refreshWidgets();})
                     .bounds(x(n.branch()),y(n.tier()),nodeW,19).build();addRenderableWidget(b);
+            }
             }
             int bw=Math.max(24,(w-16)/5);
             raise=addRenderableWidget(Button.builder(Component.literal("+ Atributo"),b->RpgClient.request("raise",attribute)).bounds(left+6,top+h-24,bw-2,18).build());

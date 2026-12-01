@@ -1525,3 +1525,11 @@ setblock 33 65 102 minecraft:composter[level=0] keep
 setblock 82 65 108 minecraft:grindstone[face=floor,facing=south] keep
 setblock 83 65 109 minecraft:barrel[facing=west] keep
 setblock 84 65 108 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"S02"}','{"text":"CHATARREROS"}','{"text":"CLASIFICACION"}','{"text":""}']}} keep
+
+# Q01: Quimiobarones preparation bay; native fixtures in west compound, clear central aisle.
+setblock 24 65 116 minecraft:brewing_stand keep
+setblock 25 65 117 minecraft:barrel[facing=west] keep
+setblock 25 65 116 minecraft:cauldron keep
+setblock 26 65 116 minecraft:purple_concrete keep
+setblock 26 66 116 minecraft:lantern keep
+setblock 26 65 117 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"Q01"}','{"text":"QUIMIOBARONES"}','{"text":"PREPARACION"}','{"text":""}']}} keep

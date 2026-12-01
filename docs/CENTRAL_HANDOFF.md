@@ -68,3 +68,6 @@ Real stock is separate from rank authorization. Clinic reasons distinguish closu
 
 ### RPG screen and logistics regression
 The prior DistrictLinkPersonal regression expected unlimited picked-up custody (-1 seconds); updated it to assert the actual finite ledger deadline and destination, without weakening the independent custody lifecycle test. RPG view rejects malformed catalogue/position/ability/binding data; skill tree gains compact paged list and state filters, actual XP progress and key assignment context. Added tenth native screenshot, no new skill or XP source.
+
+### World workstream integration
+Ported Q01 native fixtures and layout metadata from organizations commit 3dd9fef; S02 was already present. Actual geometry and bidirectional paths tested in both workflows. No gameplay, reagents, faction membership or private economic rights created by furnishing. Added RPG malformed-packet and actual-XP regression assertions and fixed selection when filtering/page-changing. Both agent branches untouched.
