@@ -403,6 +403,38 @@ public final class WorkshopGameTests {
     }
 
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtClinicalTreatment(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.setClinicStation(new BlockPos(40,65,84));
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var other=UUID.randomUUID();
+        var empty=dev.cyberspace.cyberware.Cyberware.Profile.empty();
+        h.assertTrue(l.fabricateImplant("arm_r1")==WorkshopLedger.Clinic.OK,"Actual fabricated stock");
+        var bag=new SimpleContainer(36);bag.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),10));
+        for(int i=0;i<10;i++)h.assertTrue(l.sell(a,bag,36,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Fund patient with actual inventory");
+        h.assertTrue(l.treat(a,a,"arm_r1",0)==WorkshopLedger.Clinic.SELF_SERVICE&&l.treat(b,a,"arm_r1",0)==WorkshopLedger.Clinic.NO_CONSENT,"No self payment or unsolicited treatment");
+        h.assertTrue(l.consent(a,b,"arm_r1",0,0)==WorkshopLedger.Clinic.OK,"Patient explicitly authorizes");
+        h.assertTrue(l.treat(other,a,"arm_r1",1)==WorkshopLedger.Clinic.NO_CONSENT&&l.treat(b,a,"eye_scrap",1)==WorkshopLedger.Clinic.NO_CONSENT,"Consent bound to exact operator and implant");
+        h.assertTrue(l.treat(b,a,"arm_r1",600)==WorkshopLedger.Clinic.NO_CONSENT,"Consent expires");
+        l.consent(a,b,"arm_r1",0,601);l.revokeConsent(a);
+        h.assertTrue(l.treat(b,a,"arm_r1",601)==WorkshopLedger.Clinic.NO_CONSENT,"Revocation");
+        l.consent(a,b,"arm_r1",0,602);
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.treat(b,a,"arm_r1",602)==WorkshopLedger.Clinic.NO_CONSENT,"Restart revokes consent");
+        l.consent(a,b,"arm_r1",0,603);
+        h.assertTrue(l.treat(b,a,"arm_r1",603)==WorkshopLedger.Clinic.OK,"Consented treatment succeeds");
+        h.assertTrue(l.treat(b,a,"arm_r1",604)==WorkshopLedger.Clinic.NO_CONSENT&&l.clinicStock("arm_r1")==0&&l.credits(a)==90&&l.credits(b)==18&&l.clinicFunds()==72,"Exact single settlement, fee conserved");
+        var skill=WorkshopLedger.Profession.RIPPERDOC;
+        h.assertTrue(l.implantProfile(a,empty).installed().containsValue("arm_r1")&&l.implantProfile(b,empty).installed().isEmpty(),"Only patient receives implant");
+        h.assertTrue(l.profession(b,skill).xp()==12&&l.profession(a,skill).xp()==0&&l.profession(other,skill).xp()==0,"Only successful operator earns independent practice");
+        h.assertTrue(l.linkReceipts(b).size()==1&&l.linkReceipts(b).getFirst().kind()==LinkReceipts.Kind.CLINIC_SERVICE&&l.linkReceipts(b).getFirst().credits()==18,"Operator receipt");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.profession(b,skill).xp()==12&&l.credits(b)==18&&l.linkReceipts(b).size()==1,"Ledger persists");
+        l.awardProfession(b,skill,100);
+        h.assertTrue(l.profession(b,skill).xp()==60&&l.profession(b,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.claimUniform(b,skill,new SimpleContainer(1),1)==WorkshopLedger.UniformResult.LOCKED,"Daily cap and no premature rewards");
+        LogUtils.getLogger().info("CV_GT_PASS district_clinical_treatment");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtClinicQuotes(GameTestHelper h){
         var empty=dev.cyberspace.cyberware.Cyberware.Profile.empty();
         var part=dev.cyberspace.cyberware.Cyberware.find("arm_r1").orElseThrow();

@@ -71,3 +71,6 @@ The prior DistrictLinkPersonal regression expected unlimited picked-up custody (
 
 ### World workstream integration
 Ported Q01 native fixtures and layout metadata from organizations commit 3dd9fef; S02 was already present. Actual geometry and bidirectional paths tested in both workflows. No gameplay, reagents, faction membership or private economic rights created by furnishing. Added RPG malformed-packet and actual-XP regression assertions and fixed selection when filtering/page-changing. Both agent branches untouched.
+
+### Clinical workstream integration
+Adapted agent A commit 5d1323f to the renamed central namespace and existing ledger. Patient grants operator+part+revision consent for 600 server ticks; session-only, revocable, invalid after successful mutation or restart. Actual third-party procedure pays 20% to operator, retains the remainder in clinic funds; consumes one implant and writes both private receipts. Independent RIPPERDOC practice (12 XP, existing daily cap); authorized operator only (permission 2), no uniform or professional implant promises. Commands /district clinic_service consent|revoke|treat for this pilot. No agent branches rewritten. New mandatory clinical treatment regression.

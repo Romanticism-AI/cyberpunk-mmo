@@ -60,7 +60,7 @@ final class FixerDesk {
         }
         for(var skill:WorkshopLedger.Profession.values()){
             var p=l.profession(id,skill);
-            if(p.level()>=2&&!l.uniformClaimed(id,skill)){
+            if(skill!=WorkshopLedger.Profession.RIPPERDOC&&p.level()>=2&&!l.uniformClaimed(id,skill)){
                 var job=ProfessionCatalog.Job.valueOf(skill.name());
                 rows.add(row("uniform_"+skill.name(),"uniform:"+skill.name(),"Uniforme · "+job.label,"Reconocimiento profesional N2. Una sola entrega, sin coste. Requiere espacio en inventario.","Reclamar",true));
             }

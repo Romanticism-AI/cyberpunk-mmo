@@ -46,7 +46,7 @@ public final class LinkPhoneGameTests {
         h.assertTrue(housing.size()==4&&housing.stream().filter(row->!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().noneMatch(FixerNet.Row::enabled),"No housing without funds");
         var novice=UUID.randomUUID();
-        h.assertTrue(CareerGuide.rows(l,novice).size()==3&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
+        h.assertTrue(CareerGuide.rows(l,novice).size()==4&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
         l.awardProfession(novice,WorkshopLedger.Profession.RECOVERY,30);
         h.assertTrue(CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("RECOVERY")&&row.choice().equals("CLAIMABLE")),"Rank reward available");
         h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().anyMatch(row->row.id().equals("uniform_RECOVERY"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY")),"Owner rank gate");

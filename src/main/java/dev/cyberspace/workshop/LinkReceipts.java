@@ -25,6 +25,7 @@ final class LinkReceipts {
         HOUSING_RENT("Vera","Asignación de vivienda.",true,false),
         CLINIC_INSTALL("Clínica","Instalación clínica.",true,false),
         CLINIC_REMOVE("Clínica","Retirada clínica.",true,false),
+        CLINIC_SERVICE("Clínica","Comisión por tratamiento autorizado.",false,false),
         MARKET_PARTIAL("Nela","Liquidación parcial de limpieza.",false,false),
         INCIDENT_PARTIAL("Mara","Liquidación parcial de retirada.",false,false);
         boolean debit(){return debit;}

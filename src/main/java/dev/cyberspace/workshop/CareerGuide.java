@@ -13,10 +13,16 @@ final class CareerGuide {
         for(var skill:WorkshopLedger.Profession.values()){
             var job=ProfessionCatalog.Job.valueOf(skill.name());
             var p=l.profession(id,skill);int level=p.level();
+            if(skill==WorkshopLedger.Profession.RIPPERDOC){
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · "+p.xp()+" XP",
+                    "Piloto de atención a terceros. Solo operadores autorizados; consentimiento expreso del paciente, pago de cirugía real y 12 XP por tratamiento completado. XP diaria restante: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Sin uniforme ni implante profesional habilitados.",false,false,""));
+                continue;
+            }
             String unlocks=switch(skill){
                 case RECOVERY->"Extrae recursos de nodos y recoge residuos. N3: habilita limpieza tras incidentes.";
                 case LOGISTICS->"Entrega lotes y abastece a Mara. Capacidad máxima actual: "+l.deliveryLimit(id)+" CH; N3: 5, N5: 6.";
                 case MECHANIC->"Completa pedidos del taller. N3: pedidos de hasta dos kits según demanda.";
+                case RIPPERDOC->throw new IllegalStateException("Pilot handled separately");
             };
             String uniform=l.uniformClaimed(id,skill)?"Reclamado":level>=2?"Disponible con Mara":"Bloqueado hasta N2";
             String implant=dev.cyberspace.cyberware.Cyberware.find(job.implant).map(part->part.label()).orElse(job.implant);

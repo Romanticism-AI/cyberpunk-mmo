@@ -37,7 +37,7 @@ final class WorkshopLedger extends SavedData {
     private void recordDistrictJob(UUID id){
         if(mapBound)completedDistrictJobs.put(id,Math.min(10000,completedDistrictJobs(id)+1));
     }
-    enum Profession { RECOVERY, LOGISTICS, MECHANIC }
+    enum Profession { RECOVERY, LOGISTICS, MECHANIC, RIPPERDOC }
     enum MechanicResult { OK, CLOSED, NO_DEMAND, LOCKED, BUSY, NOT_OWNER, STALE, NO_MATERIALS }
     private MechanicJob mechanicJob;
     private long mechanicCompletedDay=-1;
@@ -158,9 +158,9 @@ final class WorkshopLedger extends SavedData {
     boolean uniformClaimed(UUID id,Profession skill){return (uniformClaims.getOrDefault(id,0)&(1<<skill.ordinal()))!=0;}
     UniformResult claimUniform(UUID id,Profession skill,Container inv,int slots){
         if(!mapBound)return UniformResult.NOT_BOUND;
-        if(profession(id,skill).level()<2)return UniformResult.LOCKED;
+        if(skill==Profession.RIPPERDOC||profession(id,skill).level()<2)return UniformResult.LOCKED;
         if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
-        Item item=switch(skill){case RECOVERY->dev.cyberspace.gear.DistrictGear.RECLAIMER.get();case LOGISTICS->dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();case MECHANIC->dev.cyberspace.gear.DistrictGear.MECHANIC.get();};
+        Item item=switch(skill){case RECOVERY->dev.cyberspace.gear.DistrictGear.RECLAIMER.get();case LOGISTICS->dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();case MECHANIC->dev.cyberspace.gear.DistrictGear.MECHANIC.get();case RIPPERDOC->throw new IllegalStateException("Clinical uniform not enabled");};
         var plan=InventoryOps.planAdd(inv,slots,item,1);
         if(plan==null)return UniformResult.FULL;
         InventoryOps.apply(inv,plan);uniformClaims.merge(id,1<<skill.ordinal(),(a,b)->a|b);setDirty();return UniformResult.OK;
@@ -171,8 +171,8 @@ final class WorkshopLedger extends SavedData {
     }
     int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
-    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>();
-    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;};}
+    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>(),ripperdocProgress=new HashMap<>();
+    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;};}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
     void awardProfession(UUID id,Profession skill,int amount){
         if(!mapBound)return;
@@ -210,7 +210,7 @@ final class WorkshopLedger extends SavedData {
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
     static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck","skeleton_mil");
-    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
+    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED, SELF_SERVICE, NO_CONSENT }
     dev.cyberspace.cyberware.Cyberware.Profile implantProfile(UUID id,dev.cyberspace.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;
         implants.put(id,legacy);setDirty();return legacy;
@@ -230,7 +230,34 @@ final class WorkshopLedger extends SavedData {
         if(scrap-mechanicReservedScrap()<2||electronics-mechanicReservedElectronics()<1)return Clinic.NO_MATERIALS;
         scrap-=2;electronics--;clinicStock.put(id,clinicStock(id)+1);setDirty();return Clinic.OK;
     }
+    // Adapted from clinical workstream 5d1323f; consent is session-only and exact to the operator, part and revision.
+    private record ClinicalConsent(UUID operator,String part,long revision,long expires) {}
+    private final Map<UUID,ClinicalConsent> clinicalConsents=new HashMap<>();
+    Clinic consent(UUID patient,UUID operator,String part,long revision,long now){
+        if(patient.equals(operator))return Clinic.SELF_SERVICE;
+        if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
+        if(!CLINIC_PARTS.contains(part))return Clinic.UNKNOWN;
+        if(implants.getOrDefault(patient,dev.cyberspace.cyberware.Cyberware.Profile.empty()).revision()!=revision)return Clinic.STALE;
+        if(now<0||now>Long.MAX_VALUE-600)return Clinic.STALE;
+        clinicalConsents.entrySet().removeIf(e->now>=e.getValue().expires());
+        clinicalConsents.put(patient,new ClinicalConsent(operator,part,revision,now+600));return Clinic.OK;
+    }
+    void revokeConsent(UUID patient){clinicalConsents.remove(patient);}
+    Clinic treat(UUID operator,UUID patient,String part,long now){
+        if(operator.equals(patient))return Clinic.SELF_SERVICE;
+        var consent=clinicalConsents.get(patient);
+        if(consent==null)return Clinic.NO_CONSENT;
+        if(now>=consent.expires()||now<consent.expires()-600){clinicalConsents.remove(patient);return Clinic.NO_CONSENT;}
+        if(!consent.operator().equals(operator)||!consent.part().equals(part))return Clinic.NO_CONSENT;
+        var result=operate(patient,part,null,consent.revision(),now,operator);
+        if(result==Clinic.OK){awardProfession(operator,Profession.RIPPERDOC,12);clinicalConsents.remove(patient);}
+        else if(result==Clinic.STALE)clinicalConsents.remove(patient);
+        return result;
+    }
     Clinic operate(UUID id,String partId,dev.cyberspace.cyberware.Cyberware.Slot remove,long revision,long now){
+        return operate(id,partId,remove,revision,now,null);
+    }
+    private Clinic operate(UUID id,String partId,dev.cyberspace.cyberware.Cyberware.Slot remove,long revision,long now,UUID operator){
         if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
         var old=implants.getOrDefault(id,dev.cyberspace.cyberware.Cyberware.Profile.empty());
         if(old.revision()!=revision)return Clinic.STALE;
@@ -250,11 +277,18 @@ final class WorkshopLedger extends SavedData {
             if(clinicStock(partId)<=0)return Clinic.NO_STOCK;
         }
         if(credits(id)<cost)return Clinic.NO_FUNDS;
-        int funds=Math.addExact(clinicFunds,cost);
-        balances.put(id,credits(id)-cost);clinicFunds=funds;implants.put(id,next);
+        int fee=operator==null?0:cost/5;
+        if(clinicFunds>Integer.MAX_VALUE-(cost-fee)||operator!=null&&credits(operator)>Integer.MAX_VALUE-fee)return Clinic.FULL;
+        int funds=clinicFunds+cost-fee,operatorBalance=operator==null?0:credits(operator)+fee;
+        balances.put(id,credits(id)-cost);
+        if(operator!=null)balances.put(operator,operatorBalance);
+        clinicFunds=funds;implants.put(id,next);
         if(remove==null)clinicStock.put(partId,clinicStock(partId)-1);
         receipt(id,remove==null?LinkReceipts.Kind.CLINIC_INSTALL:LinkReceipts.Kind.CLINIC_REMOVE,cost,
             remove==null?dev.cyberspace.cyberware.Cyberware.find(partId).orElseThrow().label():remove.name());
+        if(operator!=null)receipt(operator,LinkReceipts.Kind.CLINIC_SERVICE,fee,dev.cyberspace.cyberware.Cyberware.find(partId).orElseThrow().label());
+        // Any successful profile mutation invalidates the previous authorization.
+        clinicalConsents.remove(id);
         setDirty();return Clinic.OK;
     }
     static final int DAY=24000, PHASE=6000, CONTRACT_LIMIT=12000;
@@ -622,7 +656,7 @@ final class WorkshopLedger extends SavedData {
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
         saveCleanup(tag);saveMechanic(tag);
-        tag.put("MechanicProgress",saveProgress(mechanicProgress));
+        tag.put("MechanicProgress",saveProgress(mechanicProgress));tag.put("RipperdocProgress",saveProgress(ripperdocProgress));
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
@@ -745,6 +779,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
+        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);
         ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
         return ledger;
     }

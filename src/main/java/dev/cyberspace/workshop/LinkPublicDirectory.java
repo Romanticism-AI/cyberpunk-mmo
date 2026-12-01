@@ -79,7 +79,7 @@ final class LinkPublicDirectory {
             String status=!level.hasChunkAt(pos)?"Sin información en vivo":
                 !level.getBlockState(pos).is(Blocks.SMITHING_TABLE)?"Estación no habilitada":
                 l.workHours()?"Horario de atención · confirma existencias":"Fuera del horario de atención";
-            result.add(extra(clinic,status,"Instalación y retirada de implantes de la clínica piloto. La disponibilidad depende del stock, capacidad, rango y créditos. No es atención médica de terceros.",x,y,z,tracking));
+            result.add(extra(clinic,status,"Instalación y retirada de implantes de la clínica piloto. La disponibilidad depende del stock, capacidad, rango y créditos. Atención a terceros disponible únicamente con operador autorizado y consentimiento expreso.",x,y,z,tracking));
         }
         var recovery=resolve(l,PREFIX+"RECOVERY");
         if(recovery!=null){

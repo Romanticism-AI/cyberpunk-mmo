@@ -84,6 +84,7 @@ jobs:
           grep -F "CV_GT_PASS district_retail_batches" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_custody_lifecycle" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_civil_deadlines" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_clinical_treatment" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_quimiobarones_site" build/tacz-api-audit/gametest.log
