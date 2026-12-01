@@ -10,19 +10,20 @@ final class RpgScreen extends Screen {
     private static final int BG=0xff101a20,PANEL=0xff1e2e35,LINE=0xff3f5d66,ACTIVE=0xff69d8c6,LOCKED=0xff89979f,AVAILABLE=0xffe5c06c;
     private RpgView view;private String attribute="BODY",selected="BRUTE_FORCE";
     private int left,top,w,h,nodeW,rowStep,firstY,poll,detailY;
-    private Button raise,unlock,refund,bind;
+    private Button raise,unlock,refund;
+    private int slot=0;private Button bind,selectSlot;private int detailScroll=0,maxScroll=0;
     RpgScreen(RpgView view){super(Component.literal("NEON DISTRICT // PERSONAJE"));this.view=view;}
     private RpgView.Node node(){return view.nodes().stream().filter(n->n.id().equals(selected)).findFirst().orElse(null);}
     private RpgView.Attribute attr(){return view.attributes().stream().filter(a->a.id().equals(attribute)).findFirst().orElse(null);}
     void update(RpgView next){view=next;refreshWidgets();}
-    private void choose(String id){attribute=id;selected=view.nodes().stream().filter(n->n.attribute().equals(id)).findFirst().map(RpgView.Node::id).orElse("");refreshWidgets();}
+    private void choose(String id){detailScroll=0;attribute=id;selected=view.nodes().stream().filter(n->n.attribute().equals(id)).findFirst().map(RpgView.Node::id).orElse("");refreshWidgets();}
     private int x(int branch){return left+36+branch*(nodeW+20);}
     private int y(int tier){return firstY+(tier==4?0:tier==9?1:tier==15?2:3)*rowStep;}
     @Override protected void init(){refreshWidgets();}
     private void refreshWidgets(){
         clearWidgets();
         w=Math.min(490,width-10);h=Math.min(330,height-10);left=(width-w)/2;top=(height-h)/2;
-        nodeW=Math.max(50,(w-100)/2);rowStep=Math.max(22,(h-165)/4);firstY=top+65;detailY=firstY+rowStep*4;
+        nodeW=Math.max(50,(w-100)/2);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
         int tabW=(w-12)/5;
         String[] ids={"BODY","REFLEXES","TECHNICAL","INTELLIGENCE","COOL"};
         String[] labels={"Constitución","Reflejos","Técnica","Inteligencia","Temple"};
@@ -34,20 +35,21 @@ final class RpgScreen extends Screen {
         if(view.available()){
             for(var n:view.nodes())if(n.attribute().equals(attribute)){
                 String prefix=n.state().equals("OWNED")?"● ":n.state().equals("OK")?"+ ":"";
-                var b=Button.builder(Component.literal(font.plainSubstrByWidth(prefix+n.title(),nodeW-6)),btn->{selected=n.id();refreshWidgets();})
+                var b=Button.builder(Component.literal(font.plainSubstrByWidth(prefix+n.title(),nodeW-6)),btn->{selected=n.id();detailScroll=0;refreshWidgets();})
                     .bounds(x(n.branch()),y(n.tier()),nodeW,19).build();addRenderableWidget(b);
             }
-            int bw=Math.max(40,(w-16)/4);
+            int bw=Math.max(32,(w-16)/5);
             raise=addRenderableWidget(Button.builder(Component.literal("+ Atributo"),b->RpgClient.request("raise",attribute)).bounds(left+6,top+h-24,bw-2,18).build());
             unlock=addRenderableWidget(Button.builder(Component.literal("Aprender"),b->RpgClient.request("unlock",selected)).bounds(left+6+bw,top+h-24,bw-2,18).build());
             refund=addRenderableWidget(Button.builder(Component.literal("Devolver"),b->RpgClient.request("refund",selected)).bounds(left+6+bw*2,top+h-24,bw-2,18).build());
-            bind=addRenderableWidget(Button.builder(Component.literal("Asignar [V]"),b->{var n=node();if(n!=null&&!n.ability().isEmpty()){RpgClient.bind(n.ability());refreshWidgets();}}).bounds(left+6+bw*3,top+h-24,bw-2,18).build());
+            selectSlot=addRenderableWidget(Button.builder(Component.literal("Ranura "+RpgClient.key(slot)),b->{slot=(slot+1)%3;refreshWidgets();}).bounds(left+6+bw*3,top+h-24,bw-2,18).build());
+            bind=addRenderableWidget(Button.builder(Component.literal("Asignar"),b->{var n=node();if(n!=null&&!n.ability().isEmpty())RpgClient.request("bind",slot+":"+(view.bindings().get(slot).equals(n.ability())?"":n.ability()));}).bounds(left+6+bw*4,top+h-24,bw-2,18).build());
             var a=attr();var n=node();
             raise.active=a!=null&&a.rank()<20&&view.attributePoints()>0;
             unlock.active=n!=null&&n.state().equals("OK");
             refund.active=n!=null&&n.state().equals("OWNED")&&view.nodes().stream().noneMatch(o->o.state().equals("OWNED")&&(o.parent().equals(n.id())||o.secondary().equals(n.id())));
             bind.active=n!=null&&n.state().equals("OWNED")&&!n.ability().isEmpty();
-            if(bind.active&&n.ability().equals(RpgClient.bound()))bind.setMessage(Component.literal("Asignada [V]"));
+            if(bind.active&&n.ability().equals(view.bindings().get(slot)))bind.setMessage(Component.literal("Quitar"));
         }
     }
     private int color(RpgView.Node n){return n.state().equals("OWNED")?ACTIVE:n.state().equals("OK")?AVAILABLE:LOCKED;}
@@ -72,20 +74,23 @@ final class RpgScreen extends Screen {
                 g.renderOutline(x(n.branch())-1,y(n.tier())-1,nodeW+2,21,n.id().equals(selected)?ACTIVE:color(n));
                 if(!n.secondary().isEmpty())g.drawString(font,"+",x(n.branch())+nodeW+3,y(n.tier())+5,AVAILABLE,false);
             }
-            var n=node();if(n!=null){
+            var n=node();if(n!=null&&detailY<top+h-30){
                 g.fill(left+7,detailY,left+w-7,top+h-28,PANEL);
                 g.enableScissor(left+8,detailY,left+w-8,top+h-29);
-                int yy=detailY+4;
+                int yy=detailY+4-detailScroll;
                 g.drawString(font,n.title()+" · "+n.tier()+" atributo · 1 pt",left+12,yy,color(n),false);yy+=11;
                 for(var line:font.split(Component.literal(n.description()),w-25)){g.drawString(font,line,left+12,yy,0xffe4f0f0,false);yy+=10;}
                 String reason=switch(n.state()){case "OWNED"->"Aprendida";case "OK"->"Disponible";case "ATTRIBUTE"->"Atributo insuficiente";case "NO_POINTS"->"Sin puntos";case "PREREQUISITE"->"Requisitos pendientes";default->"No disponible";};
                 if(!n.parent().isEmpty())reason+=" · "+name(n.parent());if(!n.secondary().isEmpty())reason+=" + "+name(n.secondary());
                 for(var line:font.split(Component.literal(reason),w-25)){g.drawString(font,line,left+12,yy,LOCKED,false);yy+=10;}
-                if(!n.ability().isEmpty())g.drawString(font,n.remaining()>0?"Recarga "+((n.remaining()+19)/20)+" s":"Capacidad activa · tecla V asignable",left+12,yy,AVAILABLE,false);
-                g.disableScissor();
+                if(!n.ability().isEmpty()){g.drawString(font,n.remaining()>0?"Recarga "+((n.remaining()+19)/20)+" s":"Capacidad activa · asigna ranura",left+12,yy,AVAILABLE,false);yy+=11;}
+                g.disableScissor();maxScroll=Math.max(0,yy+detailScroll-(top+h-29));detailScroll=Math.min(maxScroll,detailScroll);
             }
         }else g.drawCenteredString(font,"Entra al Distrito 01 para consultar tu personaje.",width/2,height/2,LOCKED);
         super.render(g,mx,my,partial);
+    }
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){
+        if(mx>=left&&mx<=left+w&&my>=detailY&&my<top+h-25){detailScroll=Math.max(0,Math.min(maxScroll,detailScroll-(int)Math.round(sy*12)));return true;}return super.mouseScrolled(mx,my,sx,sy);
     }
     @Override public void tick(){if(++poll%40==0)RpgClient.request("refresh","");}
     @Override public boolean isPauseScreen(){return false;}

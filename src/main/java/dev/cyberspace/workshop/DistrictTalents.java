@@ -26,7 +26,7 @@ final class DistrictTalents extends SavedData {
         ADRENALINE(Attribute.BODY,0,15,"Adrenalina","+2 armadura bajo 50% salud",PAIN_EDITOR),
         EMERGENCY_PROTOCOL(Attribute.BODY,1,15,"Protocolo de crisis","Ración cura 2 salud extra bajo 30% salud",FIELD_MEDIC),
         BULWARK(Attribute.BODY,0,20,"Bastión","Activa resistencia I durante 5 s; exige alimento, recarga 40 s",ADRENALINE,FIELD_MEDIC),
-        SURVIVOR(Attribute.BODY,1,20,"Superviviente","Ración concede 2 absorción, máximo 2; recarga 20 s",EMERGENCY_PROTOCOL,PAIN_EDITOR),
+        SURVIVOR(Attribute.BODY,1,20,"Superviviente","Ración concede absorción I durante 15 s; recarga 20 s",EMERGENCY_PROTOCOL,PAIN_EDITOR),
         QUICK_HANDS(Attribute.REFLEXES,0,4,"Respuesta rápida","+8% velocidad de ataque",null),
         CARGO_RUNNER(Attribute.REFLEXES,1,4,"Mensajero","+4% movimiento con carga recogida",null),
         DASH(Attribute.REFLEXES,0,9,"Impulso","Desplazamiento horizontal terrestre, recarga 4 s",QUICK_HANDS),
@@ -73,6 +73,7 @@ final class DistrictTalents extends SavedData {
         final EnumMap<Attribute,Integer> attributes=new EnumMap<>(Attribute.class);
         final EnumSet<Talent> perks=EnumSet.noneOf(Talent.class);
         final EnumMap<Talent,Long> ready=new EnumMap<>(Talent.class);
+        final String[] bindings={"","",""};
     }
     private static final Factory<DistrictTalents> FACTORY=new Factory<>(DistrictTalents::new,DistrictTalents::load,null);
     private final Map<UUID,Build> players=new HashMap<>();
@@ -127,10 +128,25 @@ final class DistrictTalents extends SavedData {
     }
     boolean beginScan(WorkshopLedger l,UUID id){return begin(l,id,Talent.SIGNAL_READER,600);}
     long remaining(WorkshopLedger l,UUID id,Talent ability){var b=players.get(id);return b==null?0:Math.max(0,b.ready.getOrDefault(ability,0L)-l.activeTicks());}
+    String binding(UUID id,int slot){
+        if(slot<0||slot>=3)return "";var b=players.get(id);return b==null?"":b.bindings[slot];
+    }
+    boolean bind(WorkshopLedger l,UUID id,int slot,String ability){
+        if(slot<0||slot>=3||!valid(l,id)||ability==null)return false;
+        if(!ability.isEmpty()){
+            DistrictRpgActions.Ability parsed;
+            try{parsed=DistrictRpgActions.Ability.valueOf(ability);}catch(IllegalArgumentException ex){return false;}
+            if(!active(l,id).contains(parsed.required))return false;
+        }
+        var b=build(id);
+        // Moving an ability between slots is atomic; never duplicate the same cooldown.
+        if(!ability.isEmpty())for(int i=0;i<3;i++)if(b.bindings[i].equals(ability))b.bindings[i]="";
+        b.bindings[slot]=ability;setDirty();return true;
+    }
     Result refund(WorkshopLedger l,UUID id,Talent t){
         if(!valid(l,id)||t==null||!purchased(id).contains(t))return Result.INVALID;
         if(purchased(id).stream().anyMatch(other->other.prerequisite==t||other.secondary==t))return Result.PREREQUISITE;
-        build(id).perks.remove(t);setDirty();return Result.OK;
+        var b=build(id);b.perks.remove(t);for(var a:DistrictRpgActions.Ability.values())if(a.required==t)for(int i=0;i<3;i++)if(b.bindings[i].equals(a.name()))b.bindings[i]="";setDirty();return Result.OK;
     }
     @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider){
         root.putInt("Schema",3);
@@ -138,7 +154,7 @@ final class DistrictTalents extends SavedData {
         players.forEach((id,b)->{
             var row=new CompoundTag();var attrs=new CompoundTag();var perks=new CompoundTag();
             b.attributes.forEach((a,n)->attrs.putInt(a.name(),n));b.perks.forEach(t->perks.putBoolean(t.name(),true));
-            var cooldowns=new CompoundTag();b.ready.forEach((ability,ready)->cooldowns.putLong(ability.name(),ready));row.put("Attributes",attrs);row.put("Perks",perks);row.put("Cooldowns",cooldowns);all.put(id.toString(),row);
+            var cooldowns=new CompoundTag();b.ready.forEach((ability,ready)->cooldowns.putLong(ability.name(),ready));row.put("Attributes",attrs);row.put("Perks",perks);row.put("Cooldowns",cooldowns);for(int i=0;i<3;i++)row.putString("Slot"+i,b.bindings[i]);all.put(id.toString(),row);
         });root.put("Players",all);return root;
     }
     static DistrictTalents load(CompoundTag root,HolderLookup.Provider provider){
@@ -152,7 +168,13 @@ final class DistrictTalents extends SavedData {
             for(var a:Attribute.values())if(attrs.contains(a.name()))b.attributes.put(a,Math.max(BASE,Math.min(MAX,attrs.getInt(a.name()))));
             for(var t:Talent.values())if(perks.getBoolean(t.name())&&b.attributes.getOrDefault(t.attribute,BASE)>=t.rank&&t.requirements(b.perks))b.perks.add(t);
             var cooldowns=row.getCompound("Cooldowns");for(var ability:Talent.values())if(cooldowns.contains(ability.name()))b.ready.put(ability,Math.max(0,cooldowns.getLong(ability.name())));
-            if(schema==2)b.ready.put(Talent.SIGNAL_READER,Math.max(0,row.getLong("ScanReady")));result.players.put(id,b);
+            if(schema==2)b.ready.put(Talent.SIGNAL_READER,Math.max(0,row.getLong("ScanReady")));
+            var seen=new java.util.HashSet<String>();
+            for(int i=0;i<3;i++){
+                String name=row.getString("Slot"+i);
+                try{var ability=DistrictRpgActions.Ability.valueOf(name);if(b.perks.contains(ability.required)&&seen.add(name))b.bindings[i]=name;}catch(IllegalArgumentException ignored){}
+            }
+            result.players.put(id,b);
         }return result;
     }
 }

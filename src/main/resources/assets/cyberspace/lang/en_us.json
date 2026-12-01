@@ -51,5 +51,7 @@
   "key.cyberspace.cyberware_quick": "Activate default implant",
   "key.cyberspace.district_link": "District Link phone",
   "key.cyberspace.rpg": "Character talents",
-  "key.cyberspace.rpg_cast": "Activate assigned perk"
+  "key.cyberspace.rpg_cast": "Activate assigned perk",
+  "key.cyberspace.rpg_cast_2": "Activate ability slot 2",
+  "key.cyberspace.rpg_cast_3": "Activate ability slot 3"
 }

@@ -13,6 +13,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class RpgNet {
     private RpgNet(){}
     private static final WeakHashMap<ServerPlayer,Long> last=new WeakHashMap<>(),poll=new WeakHashMap<>();
+    private static final WeakHashMap<ServerPlayer,String> previousBar=new WeakHashMap<>();
     private static ResourceLocation id(String path){return ResourceLocation.fromNamespaceAndPath("cyberspace",path);}
     public record Request(String action,String value) implements CustomPacketPayload {
         public static final Type<Request> TYPE=new Type<>(id("rpg_request"));
@@ -25,8 +26,14 @@ public final class RpgNet {
         public static final StreamCodec<ByteBuf,Snapshot> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Snapshot::json,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
+    public record Quickbar(String json) implements CustomPacketPayload {
+        public static final Type<Quickbar> TYPE=new Type<>(id("rpg_quickbar"));
+        public static final StreamCodec<ByteBuf,Quickbar> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Quickbar::json,Quickbar::new);
+        public Type<? extends CustomPacketPayload> type(){return TYPE;}
+    }
+    public record Slot(String name,long remaining){}
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("1");
+        var registrar=e.registrar("2");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
@@ -38,11 +45,40 @@ public final class RpgNet {
                 case "raise"->{DistrictTalentRuntime.raise(p,DistrictTalents.Attribute.parse(packet.value()));send(p,false);}
                 case "unlock"->{DistrictTalentRuntime.unlock(p,DistrictTalents.Talent.parse(packet.value()));send(p,false);}
                 case "refund"->{DistrictTalentRuntime.refund(p,DistrictTalents.Talent.parse(packet.value()));send(p,false);}
-                case "cast"->{DistrictRpgActions.cast(p,packet.value());send(p,false);}
+                case "cast"->{DistrictRpgActions.cast(p,packet.value());send(p,false);quickbar(p);}
+                case "bind"->{
+                    if(DistrictTalentRuntime.eligible(p)){
+                        var pieces=packet.value().split(":",2);
+                        if(pieces.length==2)try{
+                            DistrictTalents.get(p.serverLevel()).bind(WorkshopLedger.get(p.serverLevel()),p.getUUID(),Integer.parseInt(pieces[0]),pieces[1]);
+                        }catch(NumberFormatException invalid){}
+                    }
+                    send(p,false);quickbar(p);
+                }
+                case "slot"->{
+                    if(DistrictTalentRuntime.eligible(p))try{
+                        String ability=DistrictTalents.get(p.serverLevel()).binding(p.getUUID(),Integer.parseInt(packet.value()));
+                        if(!ability.isEmpty())DistrictRpgActions.cast(p,ability);
+                    }catch(NumberFormatException invalid){}
+                    quickbar(p);
+                }
                 default->{}
             }
         });
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.receive(packet));
+        registrar.playToClient(Quickbar.TYPE,Quickbar.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.quickbar(packet));
+    }
+    static void quickbar(ServerPlayer p){
+        var slots=new Slot[]{new Slot("",0),new Slot("",0),new Slot("",0)};
+        if(DistrictTalentRuntime.eligible(p)){
+            var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var active=t.active(l,p.getUUID());
+            for(int i=0;i<3;i++)try{
+                var ability=DistrictRpgActions.Ability.valueOf(t.binding(p.getUUID(),i));
+                if(active.contains(ability.required))slots[i]=new Slot(ability.label,(t.remaining(l,p.getUUID(),ability.required)+19)/20);
+            }catch(IllegalArgumentException ignored){}
+        }
+        String json=new com.google.gson.Gson().toJson(slots);
+        if(!json.equals(previousBar.put(p,json)))PacketDistributor.sendToPlayer(p,new Quickbar(json));
     }
     private static void send(ServerPlayer p,boolean open){
         var l=p.serverLevel();var view=DistrictTalentRuntime.eligible(p)?RpgView.of(WorkshopLedger.get(l),DistrictTalents.get(l),p.getUUID()):RpgView.offline();

@@ -66,10 +66,21 @@ public final class DistrictTalentGameTests {
         h.assertTrue(DistrictRpgEconomy.buy(55,true,EnumSet.of(Talent.MARKET_MASTER))==47&&DistrictRpgEconomy.sale(32,true,EnumSet.of(Talent.BROKER))==34,"Bounded prices");
         h.assertTrue(DistrictRpgEconomy.ration(EnumSet.of(Talent.LOCAL_MEAL))==4&&DistrictRpgEconomy.deliveryDeadline(EnumSet.of(Talent.DEADLINE))==30000,"Civil benefits");
         h.assertTrue(t.raise(l,a,Attribute.INTELLIGENCE)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK,"Unlock active skill");
+        h.assertTrue(t.bind(l,a,0,"SCAN")&&t.bind(l,a,1,"SCAN")&&t.binding(a,0).isEmpty()&&t.binding(a,1).equals("SCAN"),"Move ability between slots");
+        h.assertTrue(!t.bind(l,b,0,"SCAN")&&!t.bind(l,a,3,"SCAN")&&!t.bind(l,a,2,"DASH"),"Binding authority and range");
         h.assertTrue(t.begin(l,a,Talent.SIGNAL_READER,600)&&!t.begin(l,a,Talent.SIGNAL_READER,600),"Single activation per cooldown");
         t=DistrictTalents.load(t.save(new CompoundTag(),reg),reg);
-        h.assertTrue(t.remaining(l,a,Talent.SIGNAL_READER)==600&&!t.ready(l,a,Talent.SIGNAL_READER),"Cooldown survives reload");
-        h.assertTrue(t.refund(l,a,Talent.SIGNAL_READER)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK&&!t.ready(l,a,Talent.SIGNAL_READER),"Refund cannot reset cooldown");
+        h.assertTrue(t.remaining(l,a,Talent.SIGNAL_READER)==600&&!t.ready(l,a,Talent.SIGNAL_READER)&&t.binding(a,1).equals("SCAN"),"Cooldown and binding survive reload");
+        h.assertTrue(t.refund(l,a,Talent.SIGNAL_READER)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK&&!t.ready(l,a,Talent.SIGNAL_READER)&&t.binding(a,1).isEmpty(),"Refund cannot reset cooldown or retain binding");
+        var trade=new WorkshopLedger();var inv=new net.minecraft.world.SimpleContainer(36);var actor=UUID.randomUUID();
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        var perks=EnumSet.of(Talent.STREET_DEAL,Talent.BROKER,Talent.LOCAL_MEAL,Talent.MARKET_MASTER);
+        int funds=trade.merchantBudget(),food=trade.foodBudget();
+        h.assertTrue(trade.sell(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.SOLD&&trade.credits(actor)==34,"Actual premium transfer");
+        h.assertTrue(trade.sell(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.SOLD&&trade.credits(actor)==68,"Actual funds");
+        h.assertTrue(trade.buyMaterial(actor,inv,36,WorkshopContent.REPAIR_KIT.get(),perks)==WorkshopLedger.Trade.BOUGHT&&trade.credits(actor)==21,"Actual discount transfer");
+        h.assertTrue(trade.merchantBudget()+trade.credits(actor)==funds,"Trade preserves credits");
+        h.assertTrue(trade.buyRation(actor,inv,36,perks)==WorkshopLedger.Trade.BOUGHT&&trade.credits(actor)==17&&trade.foodBudget()==food+4,"Actual ration discount");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }

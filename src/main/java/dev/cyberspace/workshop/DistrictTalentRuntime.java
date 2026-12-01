@@ -37,7 +37,7 @@ public final class DistrictTalentRuntime {
     }
     public static void tick(ServerTickEvent.Post e){
         if(e.getServer().getTickCount()%5!=0)return;
-        for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);refresh(p);}
+        for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);refresh(p);if(e.getServer().getTickCount()%20==0)RpgNet.quickbar(p);}
     }
     private static void refresh(ServerPlayer p){
         var attrs=new EnumMap<DistrictTalents.Attribute,Integer>(DistrictTalents.Attribute.class);

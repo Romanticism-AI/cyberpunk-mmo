@@ -51,5 +51,7 @@
   "key.cyberspace.cyberware_quick": "Activar implante predeterminado",
   "key.cyberspace.district_link": "Teléfono District Link",
   "key.cyberspace.rpg": "Talentos del personaje",
-  "key.cyberspace.rpg_cast": "Activar ventaja asignada"
+  "key.cyberspace.rpg_cast": "Activar ventaja asignada",
+  "key.cyberspace.rpg_cast_2": "Activar capacidad de ranura 2",
+  "key.cyberspace.rpg_cast_3": "Activar capacidad de ranura 3"
 }

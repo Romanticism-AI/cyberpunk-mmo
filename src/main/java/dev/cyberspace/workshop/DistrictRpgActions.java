@@ -51,7 +51,7 @@ final class DistrictRpgActions {
         for(int i=0;i<36;i++)if(inv.getItem(i).is(WorkshopContent.RATION.get())){
             inv.getItem(i).shrink(1);inv.setChanged();
             p.heal(rationHealing(perks,p.getHealth()<p.getMaxHealth()*.3));
-            if(perks.contains(Talent.SURVIVOR))p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(),2));
+            if(perks.contains(Talent.SURVIVOR))p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,300,0,false,true));
             return true;
         }return false;
     }
