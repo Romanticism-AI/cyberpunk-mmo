@@ -28,3 +28,5 @@ CI tecnología 46710416386 y 46710416301 ambos aprobados (61 GT, cliente 5 stock
 Servicio Taro CI 46712316242 / 46712316301 aprobado. Nueva UI local EquipmentScreen/EquipmentNet, cotización exacta, sesión privada, requisitos y progreso, recibo negativo persistente District Link. CI nuevo pendiente; falta prueba visual específica de UI. No modelos ni ramas de agentes alterados.
 
 CI catálogo 46714296832 / 46714296876 aprobado. Taller refit T1–T3: calibración y módulo como servicio pagado, objeto exacto, cancelación y revalidación, pestaña de mejoras, tests. CI nuevo pendiente. Sin modelos ni agentes modificados.
+
+Deployment phase: explicit installed arsenal JSON (default disabled, evaluation export config enables 5 validated stock assets); client smoke uses actual file rather than JVM enable flag. Private .mrpack export gate, strict external archive metadata audit with self-test, candidate review registry. No approved additional art; no modifications to agents. Current CI pending.
