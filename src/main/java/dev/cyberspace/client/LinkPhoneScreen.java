@@ -18,7 +18,7 @@ final class LinkPhoneScreen extends Screen {
     private LinkPhoneView view;
     private Tab tab=Tab.MESSAGES;
     private int index,poll,left,top,pw,ph,detailTop,detailBottom,scroll,maxScroll;
-    private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral;
+    private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral,visit;
     private String contactFilter="";
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
@@ -57,6 +57,7 @@ final class LinkPhoneScreen extends Screen {
         track=addRenderableWidget(Button.builder(Component.literal("Seguir objetivo"),b->{var row=selected();if(row!=null)action(row.choice().equals("TRACKED")?"untrack":"track","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
         thread=addRenderableWidget(Button.builder(Component.literal("Conversación"),b->openThread()).bounds(left+7,detailBottom+24,aw,18).build());
         referral=addRenderableWidget(Button.builder(Component.literal("Referencias"),b->action("ask","REFERRAL")).bounds(left+9+aw,detailBottom+24,aw,18).build());
+        visit=addRenderableWidget(Button.builder(Component.literal("Visitar puesto"),b->{var row=selected();if(row!=null)action(row.key().equals("tracked")?"untrack":"visit","");}).bounds(left+11+aw*2,detailBottom+24,aw,18).build());
         addRenderableWidget(Button.builder(Component.literal("Cerrar"),b->onClose()).bounds(left+pw-62,footer,54,18).build());
         buttons();
     }
@@ -70,6 +71,8 @@ final class LinkPhoneScreen extends Screen {
         mute.visible=active&&tab==Tab.CONTACTS;mute.active=mute.visible;
         askWork.visible=askServices.visible=thread.visible=mute.visible;askWork.active=askServices.active=thread.active=mute.visible;
         referral.visible=mute.visible&&row.id().equals("MARA");referral.active=referral.visible;
+        visit.visible=mute.visible&&!row.key().isEmpty();visit.active=visit.visible;
+        if(visit.visible)visit.setMessage(Component.literal(row.key().equals("tracked")?"Dejar de seguir":"Visitar puesto"));
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
         track.visible=active&&tab==Tab.JOBS;track.active=track.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));

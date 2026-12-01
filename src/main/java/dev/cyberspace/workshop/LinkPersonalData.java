@@ -57,7 +57,7 @@ final class LinkPersonalData extends SavedData {
     }
     boolean mute(UUID player, Contact contact, boolean muted) {
         var a = players.get(player);
-        if (a == null || contact == null || !a.contacts.containsKey(contact)) return false;
+        if (a == null || !known(player,contact)) return false;
         var previous = a.contacts.get(contact);
         if (previous.muted() != muted) {
             a.contacts.put(contact, new ContactState(previous.met(), muted, previous.introduced()));

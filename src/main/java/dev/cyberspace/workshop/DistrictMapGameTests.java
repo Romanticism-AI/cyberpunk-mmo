@@ -153,16 +153,32 @@ public final class DistrictMapGameTests {
     /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
      * Translate every coordinate triple in the actual source guard, not an alternate guard implementation.
      */
-    @GameTest(template="lab_flat",timeoutTicks=200)
+    @GameTest(template="lab_flat",timeoutTicks=600)
     public static void districtInstallPreflight(GameTestHelper h){
         var l=h.getLevel();
         for(int x=10;x<16;x++)for(int z=4;z<8;z++){l.setChunkForced(x,z,true);l.getChunk(x,z);}
-        var started=new java.util.concurrent.atomic.AtomicBoolean();
-        h.runAfterDelay(40,()->{
-            if(!started.compareAndSet(false,true))return;
-            try{testPreflight(h);h.succeed();}
-            finally{for(int x=10;x<16;x++)for(int z=4;z<8;z++)l.setChunkForced(x,z,false);}
-        });
+        h.runAfterDelay(10,()->awaitPreflightChunks(h,0));
+    }
+    /** Wait for the actual vanilla loaded predicate, not a fixed number of ticks. */
+    private static void awaitPreflightChunks(GameTestHelper h,int attempt){
+        var l=h.getLevel();
+        var source=l.getServer().createCommandSourceStack().withLevel(l).withPermission(4).withSuppressedOutput();
+        var marker=h.absolutePos(new BlockPos(0,2,0));
+        var before=l.getBlockState(marker);
+        boolean ready=true;
+        try{
+            l.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
+            String mark=" run setblock "+marker.getX()+" "+marker.getY()+" "+marker.getZ()+" minecraft:redstone_block";
+            outer:for(int x=10;x<16;x++)for(int z=4;z<8;z++){
+                l.getServer().getCommands().performPrefixedCommand(source,"execute unless loaded "+(x*16)+" 64 "+(z*16)+mark);
+                if(l.getBlockState(marker).is(Blocks.REDSTONE_BLOCK)){ready=false;break outer;}
+            }
+        }finally{l.setBlockAndUpdate(marker,before);}
+        if(!ready&&attempt<50){h.runAfterDelay(10,()->awaitPreflightChunks(h,attempt+1));return;}
+        try{
+            h.assertTrue(ready,"Preflight fixture chunks did not satisfy vanilla loaded predicate");
+            testPreflight(h);h.succeed();
+        }finally{for(int x=10;x<16;x++)for(int z=4;z<8;z++)l.setChunkForced(x,z,false);}
     }
     private static String shiftGuard(String line){
         var m=java.util.regex.Pattern.compile("(?<![\\w.-])(-?\\d+) (-?\\d+) (-?\\d+)(?=\\s|$)").matcher(line);

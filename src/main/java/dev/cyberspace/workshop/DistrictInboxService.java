@@ -350,7 +350,13 @@ public final class DistrictInboxService {
             var state=personal.contacts(id).get(c);
             String detail=state.met()?"Conocido en persona":"Presentado por mensaje";
             if(c==LinkPersonalData.Contact.MARA)detail+=" · confianza "+ledger.trust(id);
-            contacts.add(new LinkPhoneView.Row(c.name(),"",c.label,c.occupation,detail,false,false,state.muted()?"MUTED":""));
+            var station=LinkContactGuide.resolve(ledger,personal,id,LinkContactGuide.PREFIX+c.name());
+            String key="";
+            if(station!=null){
+                key=station.id().equals(tracking)?"tracked":"station";
+                detail+=" · "+station.action()+" · "+station.target().toShortString()+" · "+LinkTracking.detail(station,x,z);
+            }
+            contacts.add(new LinkPhoneView.Row(c.name(),key,c.label,c.occupation,detail,false,false,state.muted()?"MUTED":""));
         }
         var jobs=new ArrayList<LinkPhoneView.Row>();
         for(var o:LinkMissionGuide.objectives(ledger,id)){
@@ -380,6 +386,7 @@ public final class DistrictInboxService {
             case "read"->markPhoneRead(ledger,personal,LinkInboxData.get(level),id,request.channel(),request.key());
             case "track"->{if(LinkTracking.choose(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
             case "untrack"->LinkTracking.clear(p);
+            case "visit"->{if(LinkTracking.chooseContact(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
             case "ask"->{
                 var contact=LinkPersonalData.Contact.parse(request.channel());
                 try{

@@ -16,6 +16,11 @@ final class LinkTracking {
         if(resolve(ledger,p.getUUID(),id)==null)return false;
         selected.put(p,id);return true;
     }
+    static boolean chooseContact(ServerPlayer p,WorkshopLedger ledger,String contact){
+        String id=LinkContactGuide.PREFIX+contact;
+        if(LinkContactGuide.resolve(ledger,LinkPersonalData.get(p.serverLevel().getServer().overworld()),p.getUUID(),id)==null)return false;
+        selected.put(p,id);return true;
+    }
     static void clear(ServerPlayer p){
         if(selected.remove(p)!=null)LinkPhoneNet.hud(p,"clear","","");
     }
@@ -25,7 +30,9 @@ final class LinkTracking {
     }
     static void update(ServerPlayer p,WorkshopLedger ledger){
         String id=current(p);if(id.isEmpty())return;
-        var objective=resolve(ledger,p.getUUID(),id);
+        var objective=id.startsWith(LinkContactGuide.PREFIX)
+            ?LinkContactGuide.resolve(ledger,LinkPersonalData.get(p.serverLevel().getServer().overworld()),p.getUUID(),id)
+            :resolve(ledger,p.getUUID(),id);
         if(objective==null){clear(p);return;}
         LinkPhoneNet.hud(p,"track",objective.title(),detail(objective,p.getX(),p.getZ())+" · "+objective.action());
     }

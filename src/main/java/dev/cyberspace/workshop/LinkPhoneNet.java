@@ -50,7 +50,7 @@ public final class LinkPhoneNet {
             switch(packet.action()){
                 case "open"->send(p,true);
                 case "refresh"->send(p,false);
-                case "read","reply","mute","unmute","track","untrack","ask"->{
+                case "read","reply","mute","unmute","track","untrack","ask","visit"->{
                     DistrictInboxService.phoneAction(p,packet);
                     send(p,false);
                 }
