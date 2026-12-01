@@ -19,10 +19,11 @@ final class LinkPhoneScreen extends Screen {
     private Tab tab=Tab.MESSAGES;
     private int index,poll,left,top,pw,ph,detailTop,detailBottom,scroll,maxScroll;
     private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral,visit;
-    private String contactFilter="";
+    private String contactFilter="",careerFilter="";
+    private Button careerTree,careerBack,careerUnlock;
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;if(view.signal()&&view.contacts().isEmpty()&&view.messages().isEmpty()&&!view.district().isEmpty()){tab=Tab.DISTRICT;index=view.district().size()>1?1:0;}}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
-        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case CAREERS->view.careers();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
+        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case CAREERS->view.careers().stream().filter(r->careerFilter.isEmpty()?r.key().equals("career"):r.key().equals("talent:"+careerFilter)).toList();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
     };}
     private LinkPhoneView.Row selected(){var list=rows();return list.isEmpty()?null:list.get(Math.min(index,list.size()-1));}
     void update(LinkPhoneView nextView){
@@ -33,7 +34,7 @@ final class LinkPhoneScreen extends Screen {
         buttons();
     }
     static LinkPhoneScreen careerFixture(LinkPhoneView view){var screen=new LinkPhoneScreen(view);screen.tab=Tab.CAREERS;screen.index=0;return screen;}
-    private void tab(Tab target){tab=target;contactFilter="";index=0;scroll=0;buttons();}
+    private void tab(Tab target){tab=target;contactFilter="";careerFilter="";index=0;scroll=0;buttons();}
     private void openThread(){var row=selected();if(row==null)return;contactFilter=row.id();tab=Tab.THREADS;index=0;scroll=0;buttons();}
     private void change(int delta){index=Math.max(0,Math.min(rows().size()-1,index+delta));scroll=0;buttons();}
     private void action(String action,String choice){
@@ -59,6 +60,9 @@ final class LinkPhoneScreen extends Screen {
         thread=addRenderableWidget(Button.builder(Component.literal("Conversación"),b->openThread()).bounds(left+7,detailBottom+24,aw,18).build());
         referral=addRenderableWidget(Button.builder(Component.literal("Referencias"),b->action("ask","REFERRAL")).bounds(left+9+aw,detailBottom+24,aw,18).build());
         visit=addRenderableWidget(Button.builder(Component.literal("Visitar puesto"),b->{var row=selected();if(row!=null)action(row.key().equals("tracked")?"untrack":"visit","");}).bounds(left+11+aw*2,detailBottom+24,aw,18).build());
+        careerTree=addRenderableWidget(Button.builder(Component.literal("Árbol de talentos"),b->{var r=selected();if(r!=null){careerFilter=r.id();index=0;scroll=0;buttons();}}).bounds(left+7,detailBottom+4,aw*2,18).build());
+        careerBack=addRenderableWidget(Button.builder(Component.literal("Profesiones"),b->{careerFilter="";index=0;scroll=0;buttons();}).bounds(left+7,detailBottom+4,aw,18).build());
+        careerUnlock=addRenderableWidget(Button.builder(Component.literal("Aprender"),b->action("prof_unlock","")).bounds(left+9+aw,detailBottom+4,aw*2,18).build());
         addRenderableWidget(Button.builder(Component.literal("Cerrar"),b->onClose()).bounds(left+pw-62,footer,54,18).build());
         buttons();
     }
@@ -76,6 +80,8 @@ final class LinkPhoneScreen extends Screen {
         if(visit.visible)visit.setMessage(Component.literal(row.key().equals("tracked")?"Dejar de seguir":"Visitar puesto"));
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
         track.visible=active&&((tab==Tab.JOBS&&!row.key().equals("status"))||(tab==Tab.DISTRICT&&(row.id().startsWith("directory:")||row.id().equals("home:own"))));track.active=track.visible;
+        careerTree.visible=active&&tab==Tab.CAREERS&&careerFilter.isEmpty();careerTree.active=careerTree.visible;
+        careerBack.visible=careerUnlock.visible=active&&tab==Tab.CAREERS&&!careerFilter.isEmpty();careerBack.active=careerBack.visible;careerUnlock.active=careerUnlock.visible&&row.choice().equals("UNLOCK");
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
     @Override public void tick(){if(!LocalUiSmoke.active()&&++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
@@ -88,7 +94,7 @@ final class LinkPhoneScreen extends Screen {
         g.drawString(font,view.signal()?view.credits()+" cr · "+view.renown()+" trabajos completados":"Fuera de cobertura del distrito",left+8,top+18,DIM,false);
         var row=selected();
         g.fill(left+7,top+71,left+pw-7,detailBottom,PANEL);
-        g.drawString(font,tab.label+" · "+rows().size(),left+12,top+77,ACCENT,false);
+        g.drawString(font,(tab==Tab.CAREERS&&!careerFilter.isEmpty()?"Talentos · "+careerFilter:tab.label)+" · "+rows().size(),left+12,top+77,ACCENT,false);
         if(row!=null&&view.signal()){
             g.drawString(font,(row.unread()?"● ":"")+row.title(),left+12,top+88,TEXT,false);
             int yy=detailTop+4-scroll;g.enableScissor(left+9,detailTop,left+pw-9,detailBottom);

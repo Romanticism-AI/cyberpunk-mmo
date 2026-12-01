@@ -175,6 +175,26 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_kitchen_contracts");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtProfessionalTalents(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        var t=l.professionalTalents;var n=ProfessionalTalents.Node.COOK_SPEED;
+        h.assertTrue(!t.unlock(l,a,n)&&t.points(l,a,WorkshopLedger.Profession.COOK)==0,"Novices have no points");
+        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        h.assertTrue(t.unlock(l,a,n)&&!t.unlock(l,a,n)&&!t.unlock(l,a,ProfessionalTalents.Node.COOK_SUPPLY)&&t.cookTicks(a,100)==80&&t.cookTicks(b,100)==100,"One point per rank, no foreign effect");
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.COOK_SUPPLY)&&!t.unlock(l,a,ProfessionalTalents.Node.COOK_PRECISION),"Branch prerequisite and rank");
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.COOK_PRECISION)&&t.cookTicks(a,100)==65,"Capstone effective");
+        l.awardProfession(a,WorkshopLedger.Profession.LOGISTICS,30);
+        h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.LOGISTICS_LOAD)&&l.deliveryLimit(a)==5,"Separate professional currency and effect");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.professionalTalents.has(a,n)&&l.professionalTalents.cookTicks(a,100)==65&&l.professionalTalents.cookTicks(b,100)==100,"Persistent private tree");
+        h.assertTrue(CareerGuide.treeRows(l,a).size()==25&&CareerGuide.treeRows(l,b).stream().noneMatch(r->r.choice().equals("OWNED")),"Server career snapshots contain all five trees without leaking");
+        LogUtils.getLogger().info("CV_GT_PASS district_professional_talents");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtBioculture(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();l.enableBioFood();
         var a=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();

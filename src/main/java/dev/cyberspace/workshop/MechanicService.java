@@ -52,7 +52,7 @@ public final class MechanicService {
         }
         if(now<=work.lastTick())return;
         int elapsed=work.elapsed()+1;
-        int required=DistrictTalentRuntime.fabricationTicks(p,j.workTicks());
+        int required=l.professionalTalents.mechanicTicks(p.getUUID(),DistrictTalentRuntime.fabricationTicks(p,j.workTicks()));
         if(elapsed>=required){
             working.remove(level);var result=l.completeMechanic(j.id(),p.getUUID());msg(p,"Fabricación: "+result+(result==WorkshopLedger.MechanicResult.OK?" · "+j.pay()+" cr · "+j.quantity()*MechanicJob.XP+" XP potencial":"") ,result==WorkshopLedger.MechanicResult.OK);
         }else{

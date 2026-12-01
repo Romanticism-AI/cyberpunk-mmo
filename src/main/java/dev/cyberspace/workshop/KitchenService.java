@@ -35,8 +35,9 @@ final class KitchenService {
         if(p==null||p.serverLevel()!=level||j==null||!j.id().equals(w.job())||now-w.tick()>1||!near(p,l)){pause(level);if(p!=null)tell(p,"Preparación interrumpida. El pedido permanece hasta su plazo.");return;}
         if(now<=w.tick())return;
         int elapsed=w.elapsed()+1;
-        if(elapsed>=j.workTicks()){pause(level);tell(p,"Cocina: "+l.completeKitchen(j.id(),w.owner()));}
-        else{work.put(level,new Work(w.job(),w.owner(),now,elapsed));if(elapsed%10==0)p.displayClientMessage(Component.literal("Preparación · "+elapsed*100/j.workTicks()+"%"),true);}
+        int required=l.professionalTalents.cookTicks(w.owner(),j.workTicks());
+        if(elapsed>=required){pause(level);tell(p,"Cocina: "+l.completeKitchen(j.id(),w.owner()));}
+        else{work.put(level,new Work(w.job(),w.owner(),now,elapsed));if(elapsed%10==0)p.displayClientMessage(Component.literal("Preparación · "+elapsed*100/required+"%"),true);}
     }
     private static void tell(ServerPlayer p,String s){p.sendSystemMessage(Component.literal(s));}
 }

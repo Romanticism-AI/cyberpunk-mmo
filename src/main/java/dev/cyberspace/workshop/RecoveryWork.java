@@ -74,6 +74,7 @@ public final class RecoveryWork {
         if(professionalNode(level,pos)){
             ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
             ticks=DistrictTalentRuntime.recoveryTicks(p,ticks,block==WorkshopContent.ELECTRONICS_NODE.get());
+            ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.active(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
@@ -122,7 +123,7 @@ public final class RecoveryWork {
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
                     if(professionalNode(key.level(),key.pos())){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,(job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5)+job.precisionBonus());
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,(job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5)+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id));
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }

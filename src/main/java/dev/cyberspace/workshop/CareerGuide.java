@@ -7,6 +7,15 @@ import java.util.UUID;
 /** Read-only career view of currently live progression; never awards XP. */
 final class CareerGuide {
     private CareerGuide(){}
+    static List<LinkPhoneView.Row> treeRows(WorkshopLedger l,UUID id){
+        var result=new ArrayList<LinkPhoneView.Row>(rows(l,id));if(!l.mapBound())return List.of();
+        for(var n:ProfessionalTalents.Node.values()){
+            String status=l.professionalTalents.status(l,id,n);
+            String needs=n.needs.isEmpty()?"Raíz independiente":n.needs.stream().map(v->v.label).collect(java.util.stream.Collectors.joining(" + "));
+            result.add(new LinkPhoneView.Row(n.name(),"talent:"+n.profession.name(),n.label,"N"+n.rank+" · "+(status.equals("OWNED")?"Aprendido":status.equals("UNLOCK")?"Disponible":"Bloqueado")+" · Puntos: "+l.professionalTalents.points(l,id,n.profession),n.description+"\nRequisitos: "+needs+". Cada nodo cuesta un punto de esta profesión.",false,false,status));
+        }
+        return List.copyOf(result);
+    }
     static List<LinkPhoneView.Row> rows(WorkshopLedger l,UUID id){
         if(!l.mapBound())return List.of();
         var rows=new ArrayList<LinkPhoneView.Row>();

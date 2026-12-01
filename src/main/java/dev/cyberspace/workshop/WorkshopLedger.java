@@ -67,7 +67,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),job.pay());
         scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
-        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)));recordDistrictJob(player);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
     }
     MechanicResult cancelMechanic(UUID player){return cancelMechanic(player,CivilOutcomes.Reason.CANCELLED);}
     private MechanicResult cancelMechanic(UUID player,CivilOutcomes.Reason reason){
@@ -169,7 +169,8 @@ final class WorkshopLedger extends SavedData {
         var required=ProfessionCatalog.requiredForImplant(part);
         return required==null||profession(id,Profession.valueOf(required.name())).level()>=4;
     }
-    int deliveryLimit(UUID player){return ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level());}
+    final ProfessionalTalents professionalTalents=new ProfessionalTalents();
+    int deliveryLimit(UUID player){return Math.min(8,ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level())+professionalTalents.cargoBonus(player));}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
     private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>(),ripperdocProgress=new HashMap<>(),cookProgress=new HashMap<>();
     private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;case COOK->cookProgress;};}
@@ -261,7 +262,7 @@ final class WorkshopLedger extends SavedData {
         if(now>=consent.expires()||now<consent.expires()-600){clinicalConsents.remove(patient);return Clinic.NO_CONSENT;}
         if(!consent.operator().equals(operator)||!consent.part().equals(part))return Clinic.NO_CONSENT;
         var result=operate(patient,part,null,consent.revision(),now,operator);
-        if(result==Clinic.OK){awardProfession(operator,Profession.RIPPERDOC,12);clinicalConsents.remove(patient);}
+        if(result==Clinic.OK){awardProfession(operator,Profession.RIPPERDOC,12+professionalTalents.clinicXp(operator));clinicalConsents.remove(patient);}
         else if(result==Clinic.STALE)clinicalConsents.remove(patient);
         return result;
     }
@@ -288,7 +289,7 @@ final class WorkshopLedger extends SavedData {
             if(clinicStock(partId)<=0)return Clinic.NO_STOCK;
         }
         if(credits(id)<cost)return Clinic.NO_FUNDS;
-        int fee=operator==null?0:cost/5;
+        int fee=operator==null?0:professionalTalents.clinicFee(operator,cost);
         if(clinicFunds>Integer.MAX_VALUE-(cost-fee)||operator!=null&&credits(operator)>Integer.MAX_VALUE-fee)return Clinic.FULL;
         int funds=clinicFunds+cost-fee,operatorBalance=operator==null?0:credits(operator)+fee;
         balances.put(id,credits(id)-cost);
@@ -478,7 +479,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player));recordDistrictJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -621,6 +622,7 @@ final class WorkshopLedger extends SavedData {
         int pay=quantity*PROTEIN_PRICE;
         InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),quantity);inv.setChanged();
         protein+=quantity;foodBudget-=pay;balances.put(id,credits(id)+pay);
+        if(professionalTalents.has(id,ProfessionalTalents.Node.COOK_SUPPLY))awardProfession(id,Profession.COOK,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
@@ -647,7 +649,7 @@ final class WorkshopLedger extends SavedData {
         if(!j.owner().equals(owner))return KitchenResult.NOT_OWNER;
         if(!workHours()||activeTicks>=j.deadline()||cookingStock()<j.quantity()||rations+j.quantity()>FOOD_CAP||foodPreparedPhase+j.quantity()>FOOD_PHASE_CAP||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
         consumeCookingStock(j.quantity());rations+=j.quantity();foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
-        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*KitchenJob.XP);recordDistrictJob(owner);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.quantity()+" raciones preparadas");setDirty();return KitchenResult.OK;
+        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(KitchenJob.XP+professionalTalents.cookXp(owner)));recordDistrictJob(owner);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.quantity()+" raciones preparadas");setDirty();return KitchenResult.OK;
     }
     KitchenResult cancelKitchen(UUID owner){return releaseKitchen(owner,CivilOutcomes.Reason.CANCELLED);}
     private KitchenResult releaseKitchen(UUID owner,CivilOutcomes.Reason reason){
@@ -896,7 +898,7 @@ final class WorkshopLedger extends SavedData {
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
         saveCleanup(tag);saveMechanic(tag);
-        tag.put("MechanicProgress",saveProgress(mechanicProgress));tag.put("RipperdocProgress",saveProgress(ripperdocProgress));tag.put("CookProgress",saveProgress(cookProgress));
+        tag.put("MechanicProgress",saveProgress(mechanicProgress));tag.put("RipperdocProgress",saveProgress(ripperdocProgress));tag.put("CookProgress",saveProgress(cookProgress));tag.put("ProfessionalTalents",professionalTalents.save());
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
@@ -1019,7 +1021,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
-        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);
+        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);ledger.professionalTalents.load(ledger,tag.getCompound("ProfessionalTalents"));
         ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
         return ledger;
     }
