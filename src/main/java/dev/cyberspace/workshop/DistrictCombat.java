@@ -65,7 +65,7 @@ public final class DistrictCombat {
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
-        if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.OPTIC))damage+=1;
+        if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         boolean hit=target!=null&&DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();

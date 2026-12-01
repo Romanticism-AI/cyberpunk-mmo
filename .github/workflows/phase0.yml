@@ -26,6 +26,7 @@ jobs:
           set -o pipefail
           mkdir -p ci-evidence
           bash test-core.sh | tee ci-evidence/core.log
+          python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
       - name: Compile and build the actual mod
         run: |
           set -o pipefail

@@ -128,9 +128,10 @@ public final class DistrictFactions {
             if(weapon.charge>0){if(chargeReady<0){chargeReady=tick+weapon.charge;return false;}if(tick<chargeReady)return false;}
             brain.magazine-=CombatRules.ammoCost(weapon,false);brain.lastShot=tick;chargeReady=-1;return true;
         }
-        void reload(long tick){
+        boolean reload(long tick){
             chargeReady=-1;if(brain.reloadUntil<0)brain.reloadUntil=tick+weapon.reload;
-            if(tick>=brain.reloadUntil){int count=CombatRules.loaded(brain.magazine,brain.reserve,weapon.capacity);brain.magazine+=count;brain.reserve-=count;brain.reloadUntil=-1;}
+            if(tick<brain.reloadUntil)return false;
+            int count=CombatRules.loaded(brain.magazine,brain.reserve,weapon.capacity);brain.magazine+=count;brain.reserve-=count;brain.reloadUntil=-1;return true;
         }
     }
     private record Bolt(Person from,Person to,Vec3 position,Vec3 velocity,int age,int incident,float damage){}
@@ -270,13 +271,13 @@ public final class DistrictFactions {
         var threat=threats.get(a.person);if(threat==null)return false;
         var p=level.getServer().getPlayerList().getPlayer(threat.player());var l=WorkshopLedger.get(level);
         if(p==null||p.level()!=level||!DistrictCombat.inStreet(p)||!publicSpace(a.npc.position())||l.combat.contract(p.getUUID(),l.activeTicks())==null||now>=threat.until()||a.npc.distanceToSqr(p)>18*18){
-            threats.remove(a.person);stop(a);return false;
+            threats.remove(a.person);a.chargeReady=-1;a.brain.reloadUntil=-1;stop(a);return false;
         }
         stop(a);a.npc.getLookControl().setLookAt(p,30,30);
         if(now<threat.warnUntil())return true;
         if(a.needsReload()){
             if(a.empty()){threats.remove(a.person);state.retreating.add(a.person);state.setDirty();return true;}
-            a.reload(now);saveAmmo(a);
+            if(a.reload(now))saveAmmo(a);
             return true;
         }
         Vec3 start=a.npc.getEyePosition(),end=p.getBoundingBox().getCenter();
@@ -430,7 +431,7 @@ public final class DistrictFactions {
         if(now<state.regroupUntil.getOrDefault(a.person,-1L)&&now%WorkshopLedger.DAY>=WorkshopLedger.PHASE){move(a,a.person.scoutGate(),1.15);return;}
         if(respondToPlayer(a))return;
         if(active()&&supportOrders.containsKey(a.person)){move(a,supportOrders.get(a.person),1.15);return;}
-        if(!active()||a.person!=east&&a.person!=west){a.cover=null;a.exposure=null;move(a,routine(a),1);return;}
+        if(!active()||a.person!=east&&a.person!=west){a.chargeReady=-1;a.brain.reloadUntil=-1;a.cover=null;a.exposure=null;move(a,routine(a),1);return;}
         Actor foe=actors.get(a.person==east?west:east);if(foe==null){end();return;}
         boolean seen=visible(a,foe);if(seen)a.brain.lastSeen=now;
         if(warning()){stop(a);a.npc.getLookControl().setLookAt(foe.npc,30,30);return;}
@@ -443,7 +444,7 @@ public final class DistrictFactions {
         if(a.needsReload()){
             if(a.cover==null){retreat(a);return;}
             if(!at(a,a.cover)){move(a,a.cover,1.1);return;}
-            stop(a);a.reload(now);saveAmmo(a);
+            stop(a);if(a.reload(now))saveAmmo(a);
             return;
         }
         if(a.cover!=null&&a.exposure!=null){move(a,Math.floorMod(now,100)<60?a.cover:a.exposure,1.1);}
