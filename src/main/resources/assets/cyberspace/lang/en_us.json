@@ -53,5 +53,6 @@
   "key.cyberspace.rpg": "Character talents",
   "key.cyberspace.rpg_cast": "Activate assigned perk",
   "key.cyberspace.rpg_cast_2": "Activate ability slot 2",
-  "key.cyberspace.rpg_cast_3": "Activate ability slot 3"
+  "key.cyberspace.rpg_cast_3": "Activate ability slot 3",
+  "item.cyberspace.firmware": "Recovered firmware"
 }

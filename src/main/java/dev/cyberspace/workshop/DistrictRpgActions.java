@@ -15,7 +15,7 @@ final class DistrictRpgActions {
     enum Ability {
         RATION(Talent.FIELD_RATION,"Ración de emergencia"), BASTION(Talent.BULWARK,"Bastión"),
         DASH(Talent.DASH,"Impulso"), PATCH(Talent.TOOL_PATCH,"Reparación improvisada"), KIT(Talent.KIT_FABRICATION,"Fabricar kit"),
-        SCAN(Talent.SIGNAL_READER,"Sondeo neural"), REBOOT(Talent.REBOOT,"Reinicio de firmware");
+        SCAN(Talent.SIGNAL_READER,"Sondeo neural"), REBOOT(Talent.REBOOT,"Reinicio de firmware"), BREACH(Talent.DATA_BREACH,"Extraer firmware"), LOAD(Talent.BUFFER_DUMP,"Cargar memoria");
         final Talent required;final String label;Ability(Talent required,String label){this.required=required;this.label=label;}
     }
     private static final WeakHashMap<ServerPlayer,Boolean> airborne=new WeakHashMap<>();
@@ -30,19 +30,21 @@ final class DistrictRpgActions {
         int cd=switch(ability){
             case RATION->perks.contains(Talent.SURVIVOR)?400:600;
             case BASTION->800;case DASH->dashCooldown(perks,DistrictTalentRuntime.carrying(l,uuid));
-            case PATCH->400;case KIT->100;case SCAN->100;case REBOOT->600;
+            case PATCH->400;case KIT->100;case SCAN->100;case REBOOT->600;case BREACH->200;case LOAD->100;
         };
         boolean success=switch(ability){
             case RATION->ration(p,perks);
-            case BASTION->dev.cyberspace.cyberware.CyberwareRuntime.profile(p).has(dev.cyberspace.cyberware.Cyberware.Ability.BRACE)&&p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,0,false,true));
+            case BASTION->dev.cyberspace.cyberware.CyberwareRuntime.activateInstalledAbility(p,dev.cyberspace.cyberware.Cyberware.Ability.BRACE);
             case DASH->dash(p,perks);
             case PATCH->RpgFieldEngineering.repair(p,perks);
             case KIT->RpgFieldEngineering.craft(p,l,perks);
             case SCAN->RpgNeuralInterface.scan(p,l,t,perks);
             case REBOOT->RpgNeuralInterface.reboot(p,l,t,perks);
+            case BREACH->RpgBreach.start(p,l,t,perks);
+            case LOAD->RpgNeuralInterface.load(p,l,t);
         };
         if(!success)return fail(p,"Condiciones de la habilidad no satisfechas.");
-        if(ability==Ability.BASTION||ability==Ability.DASH)p.causeFoodExhaustion(3);
+        if(ability==Ability.DASH)p.causeFoodExhaustion(3);
         if(!t.begin(l,uuid,ability.required,cd))throw new IllegalStateException("RPG activation changed during server tick");
         p.displayClientMessage(Component.literal(ability.label+" · recarga "+cd/20+" s"),true);return true;
     }

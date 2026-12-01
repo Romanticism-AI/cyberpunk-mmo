@@ -32,8 +32,16 @@ public final class RpgNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     public record Slot(String name,long remaining){}
+    public record Bar(Slot[] slots,int ram,int capacity){}
+    public record CircuitView(boolean open,int[] cells,int[] target,int[] chosen,int progress,long seconds,String message){}
+    public record CircuitPacket(String json) implements CustomPacketPayload {
+        public static final Type<CircuitPacket> TYPE=new Type<>(id("rpg_circuit"));
+        public static final StreamCodec<ByteBuf,CircuitPacket> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,CircuitPacket::json,CircuitPacket::new);
+        public Type<? extends CustomPacketPayload> type(){return TYPE;}
+    }
+    static void breach(ServerPlayer p,CircuitView view){PacketDistributor.sendToPlayer(p,new CircuitPacket(new com.google.gson.Gson().toJson(view)));}
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("3");
+        var registrar=e.registrar("4");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
@@ -41,6 +49,8 @@ public final class RpgNet {
             if(old!=null&&now>=old&&now-old<4)return;limit.put(p,now);
             switch(packet.action()){
                 case "open"->send(p,true);
+                case "breach_pick"->{try{RpgBreach.pick(p,Integer.parseInt(packet.value()));}catch(NumberFormatException ignored){}}
+                case "breach_cancel"->RpgBreach.cancel(p);
                 case "refresh"->send(p,false);
                 case "raise"->{DistrictTalentRuntime.raise(p,DistrictTalents.Attribute.parse(packet.value()));send(p,false);}
                 case "unlock"->{DistrictTalentRuntime.unlock(p,DistrictTalents.Talent.parse(packet.value()));send(p,false);}
@@ -67,17 +77,19 @@ public final class RpgNet {
         });
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.receive(packet));
         registrar.playToClient(Quickbar.TYPE,Quickbar.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.quickbar(packet));
+        registrar.playToClient(CircuitPacket.TYPE,CircuitPacket.CODEC,(packet,ctx)->dev.cyberspace.client.RpgClient.circuit(packet));
     }
     static void quickbar(ServerPlayer p){
-        var slots=new Slot[]{new Slot("",0),new Slot("",0),new Slot("",0)};
+        var slots=new Slot[]{new Slot("",0),new Slot("",0),new Slot("",0)};int ram=0,capacity=0;
         if(DistrictTalentRuntime.eligible(p)){
             var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var active=t.active(l,p.getUUID());
+            if(RpgNeuralInterface.installed(dev.cyberspace.cyberware.CyberwareRuntime.profile(p))){ram=t.ram(l,p.getUUID());capacity=t.ramMax(l,p.getUUID());}
             for(int i=0;i<3;i++)try{
                 var ability=DistrictRpgActions.Ability.valueOf(t.binding(p.getUUID(),i));
                 if(active.contains(ability.required))slots[i]=new Slot(ability.label,(t.remaining(l,p.getUUID(),ability.required)+19)/20);
             }catch(IllegalArgumentException ignored){}
         }
-        String json=new com.google.gson.Gson().toJson(slots);
+        String json=new com.google.gson.Gson().toJson(new Bar(slots,ram,capacity));
         if(!json.equals(previousBar.put(p,json)))PacketDistributor.sendToPlayer(p,new Quickbar(json));
     }
     private static void send(ServerPlayer p,boolean open){

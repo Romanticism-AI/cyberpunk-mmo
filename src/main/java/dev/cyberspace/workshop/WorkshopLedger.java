@@ -196,7 +196,7 @@ final class WorkshopLedger extends SavedData {
     private final Map<String,Integer> clinicStock=new HashMap<>();
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
-    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck");
+    static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck","skeleton_mil");
     enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
     dev.cyberspace.cyberware.Cyberware.Profile implantProfile(UUID id,dev.cyberspace.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;

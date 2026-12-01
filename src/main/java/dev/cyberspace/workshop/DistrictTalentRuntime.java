@@ -37,6 +37,7 @@ public final class DistrictTalentRuntime {
     }
     public static void tick(ServerTickEvent.Post e){
         if(e.getServer().getTickCount()%5!=0)return;
+        RpgBreach.tick(e.getServer());
         for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);RpgComposure.tick(p);refresh(p);if(e.getServer().getTickCount()%20==0)RpgNet.quickbar(p);}
     }
     private static void refresh(ServerPlayer p){
@@ -90,7 +91,9 @@ public final class DistrictTalentRuntime {
     public static int cooldown(ServerPlayer p,int base,Cyberware.Ability ability){return cooldown(base,ability,active(p));}
     public static int duration(ServerPlayer p,int base,Cyberware.Ability ability){
         boolean timed=ability==Cyberware.Ability.RUSH||ability==Cyberware.Ability.LOW_LIGHT||ability==Cyberware.Ability.BRACE||ability==Cyberware.Ability.STABILIZE;
-        return timed&&active(p).contains(Talent.CHROME_OVERDRIVE)?Math.max(base,(int)Math.ceil(base*1.2)):base;
+        var perks=active(p);double factor=timed&&perks.contains(Talent.CHROME_OVERDRIVE)?1.2:1;
+        if(ability==Cyberware.Ability.BRACE&&perks.contains(Talent.BULWARK))factor*=1.25;
+        return Math.max(base,(int)Math.ceil(base*factor));
     }
     private static int scan(ServerPlayer p){
         return DistrictRpgActions.cast(p,"SCAN")?1:0;

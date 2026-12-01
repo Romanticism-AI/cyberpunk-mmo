@@ -69,6 +69,10 @@ public final class CyberwareRuntime {
     private static int activate(CommandSourceStack s,String id)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
         return activatePart(s.getPlayerOrException(),id)?1:0;
     }
+    public static boolean activateInstalledAbility(ServerPlayer p,Cyberware.Ability ability){
+        var id=profile(p).installed().values().stream().sorted().filter(key->Cyberware.find(key).orElseThrow().ability()==ability).findFirst().orElse(null);
+        return id!=null&&activatePart(p,id);
+    }
     static boolean activatePart(ServerPlayer p,String id){
         if(!p.isAlive()||p.isSpectator())return false;
         var profile=profile(p);

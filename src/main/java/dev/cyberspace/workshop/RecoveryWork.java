@@ -22,6 +22,7 @@ public final class RecoveryWork {
     private record Job(Node node,RecoveryNodeBlock block,long start,int duration,boolean attempted,boolean precise){}
     private static final Map<UUID,Job> jobs=new HashMap<>();
     private static final Map<Node,UUID> owners=new HashMap<>();
+    private static final Map<Node,UUID> breachOwners=new HashMap<>();
     // NPC lease is separate from player jobs. Renewed only while at an eligible node.
     private record Lease(UUID worker,long until){}
     private static final Map<Node,Lease> npcLeases=new HashMap<>();
@@ -31,11 +32,11 @@ public final class RecoveryWork {
         return lease;
     }
     static boolean reserved(ServerLevel level,BlockPos pos){
-        var key=new Node(level,pos);return owners.containsKey(key)||liveLease(key,level.getGameTime())!=null;
+        var key=new Node(level,pos);return owners.containsKey(key)||breachOwners.containsKey(key)||liveLease(key,level.getGameTime())!=null;
     }
     static boolean reserveNpc(UUID worker,ServerLevel level,BlockPos pos,long now){
         var key=new Node(level,pos.immutable());var current=liveLease(key,now);
-        if(owners.containsKey(key)||current!=null&&!current.worker().equals(worker))return false;
+        if(owners.containsKey(key)||breachOwners.containsKey(key)||current!=null&&!current.worker().equals(worker))return false;
         npcLeases.put(key,new Lease(worker,now+40));return true;
     }
     static void releaseNpc(UUID worker,ServerLevel level,BlockPos pos){
@@ -47,11 +48,17 @@ public final class RecoveryWork {
     }
     static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
         var key=new Node(level,pos.immutable());
-        if(jobs.containsKey(player)||reserved(level,pos)||duration<20||duration>40)return false;
+        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>40)return false;
         jobs.put(player,new Job(key,block,start,duration,false,false));owners.put(key,player);return true;
     }
+    static boolean reserveBreach(UUID player,ServerLevel level,BlockPos pos){
+        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos))return false;
+        breachOwners.put(new Node(level,pos.immutable()),player);return true;
+    }
+    static boolean ownsBreach(UUID player,ServerLevel level,BlockPos pos){return player.equals(breachOwners.get(new Node(level,pos)));}
+    static void releaseBreach(UUID player,ServerLevel level,BlockPos pos){breachOwners.remove(new Node(level,pos),player);}
     static void release(UUID player){var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
-    private static boolean visible(ServerPlayer p,BlockPos pos,double distance){
+    static boolean visible(ServerPlayer p,BlockPos pos,double distance){
         var eye=p.getEyePosition();var target=Vec3.atCenterOf(pos);
         if(eye.distanceToSqr(target)>distance*distance||!p.serverLevel().hasChunkAt(pos))return false;
         var hit=p.serverLevel().clip(new ClipContext(eye,target,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
@@ -126,7 +133,7 @@ public final class RecoveryWork {
             }
         }
     }
-    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();npcLeases.clear();}
+    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();npcLeases.clear();breachOwners.clear();RpgBreach.clear();}
     /** Only shorten an existing reservation; never extract directly or extend ownership. */
     static int acceleratedDuration(int duration,long elapsed){
         return (int)Math.max(Math.max(20,elapsed+1),duration-10);

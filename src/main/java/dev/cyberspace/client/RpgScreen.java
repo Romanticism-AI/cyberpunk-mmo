@@ -17,13 +17,14 @@ final class RpgScreen extends Screen {
     private RpgView.Attribute attr(){return view.attributes().stream().filter(a->a.id().equals(attribute)).findFirst().orElse(null);}
     void update(RpgView next){view=next;refreshWidgets();}
     private void choose(String id){detailScroll=0;attribute=id;selected=view.nodes().stream().filter(n->n.attribute().equals(id)).findFirst().map(RpgView.Node::id).orElse("");refreshWidgets();}
-    private int x(int branch){return left+36+branch*(nodeW+20);}
+    private int x(int branch){return left+36+branch*(nodeW+12);}
     private int y(int tier){return firstY+(tier==4?0:tier==9?1:tier==15?2:3)*rowStep;}
     @Override protected void init(){refreshWidgets();}
     private void refreshWidgets(){
         clearWidgets();
         w=Math.min(490,width-10);h=Math.min(330,height-10);left=(width-w)/2;top=(height-h)/2;
-        nodeW=Math.max(42,(w-104)/3);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
+        int columns=attribute.equals("INTELLIGENCE")?4:attribute.equals("TECHNICAL")||attribute.equals("COOL")?3:2;
+        nodeW=Math.max(32,(w-48-(columns-1)*12)/columns);rowStep=Math.max(17,Math.min(37,(h-145)/4));firstY=top+62;detailY=firstY+rowStep*4;
         int tabW=(w-12)/5;
         String[] ids={"BODY","REFLEXES","TECHNICAL","INTELLIGENCE","COOL"};
         String[] labels={"Constitución","Reflejos","Técnica","Inteligencia","Temple"};
@@ -62,10 +63,10 @@ final class RpgScreen extends Screen {
         if(view.available()){
             String[] lanes=switch(attribute){
                 case "BODY"->new String[]{"Choque","Supervivencia"};case "REFLEXES"->new String[]{"Movilidad","Mensajería"};
-                case "TECHNICAL"->new String[]{"Fabricación","Cromo","Materiales"};case "INTELLIGENCE"->new String[]{"Sondeo","Firmware","Memoria"};
+                case "TECHNICAL"->new String[]{"Fabricación","Cromo","Materiales"};case "INTELLIGENCE"->new String[]{"Sondeo","Firmware","Memoria","Acceso"};
                 default->new String[]{"Precisión","Autocontrol","Práctica"};
             };
-            for(int i=0;i<lanes.length;i++)g.drawCenteredString(font,lanes[i],x(i)+nodeW/2,firstY-12,ACTIVE);
+            for(int i=0;i<lanes.length;i++)g.drawCenteredString(font,font.plainSubstrByWidth(lanes[i],nodeW),x(i)+nodeW/2,firstY-12,ACTIVE);
             for(int tier:new int[]{4,9,15,20})g.drawString(font,""+tier,left+9,y(tier)+6,LOCKED,false);
             for(var n:view.nodes())if(n.attribute().equals(attribute)){
                 if(!n.parent().isEmpty()){

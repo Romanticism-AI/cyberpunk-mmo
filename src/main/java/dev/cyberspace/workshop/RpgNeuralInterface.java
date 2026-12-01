@@ -20,6 +20,11 @@ final class RpgNeuralInterface {
         RecoveryWork.scan(p,DistrictTalentRuntime.scanRange(p,12),perks.contains(Talent.DEEP_SCAN)&&profile.has(Cyberware.Ability.SALVAGE_SCAN));
         p.sendSystemMessage(Component.literal("Cyberdeck · RAM "+t.ram(l,p.getUUID())+"/"+t.ramMax(l,p.getUUID())));return true;
     }
+    static boolean load(ServerPlayer p,WorkshopLedger l,DistrictTalents t){
+        var id=p.getUUID();if(!installed(CyberwareRuntime.profile(p))||InventoryOps.count(p.getInventory(),36,WorkshopContent.FIRMWARE.get())<1)return false;
+        if(!t.restoreRam(l,id,3))return false;
+        InventoryOps.take(p.getInventory(),36,WorkshopContent.FIRMWARE.get(),1);p.getInventory().setChanged();return true;
+    }
     static boolean reboot(ServerPlayer p,WorkshopLedger l,DistrictTalents t,EnumSet<Talent> perks){
         var profile=CyberwareRuntime.profile(p);long now=p.serverLevel().getGameTime();
         long remaining=profile.readyAt()-now;boolean overclock=perks.contains(Talent.OVERCLOCK);

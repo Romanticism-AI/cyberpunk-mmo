@@ -25,7 +25,7 @@ final class DistrictTalents extends SavedData {
         FIELD_MEDIC(Attribute.BODY,1,9,"Primeros auxilios","Ración de emergencia cura 4 salud",FIELD_RATION),
         ADRENALINE(Attribute.BODY,0,15,"Adrenalina","+2 armadura bajo 50% salud",PAIN_EDITOR),
         EMERGENCY_PROTOCOL(Attribute.BODY,1,15,"Protocolo de crisis","Ración cura 2 salud extra bajo 30% salud",FIELD_MEDIC),
-        BULWARK(Attribute.BODY,0,20,"Bastión","Activa resistencia I durante 5 s; exige alimento, recarga 40 s",ADRENALINE,FIELD_MEDIC),
+        BULWARK(Attribute.BODY,0,20,"Bastión","Amplía 25% el pulso de resistencia del implante; requiere BRACE instalado y disponible",ADRENALINE,FIELD_MEDIC),
         SURVIVOR(Attribute.BODY,1,20,"Superviviente","Ración concede absorción I durante 15 s; recarga 20 s",EMERGENCY_PROTOCOL,PAIN_EDITOR),
         QUICK_HANDS(Attribute.REFLEXES,0,4,"Respuesta rápida","+8% velocidad de ataque",null),
         CARGO_RUNNER(Attribute.REFLEXES,1,4,"Mensajero","+4% movimiento con carga recogida",null),
@@ -33,7 +33,7 @@ final class DistrictTalents extends SavedData {
         STREET_LEGS(Attribute.REFLEXES,1,9,"Corredor urbano","+8% movimiento al esprintar",CARGO_RUNNER),
         SOFT_LANDING(Attribute.REFLEXES,0,15,"Aterrizaje controlado","+3 bloques de caída segura",DASH),
         CARGO_BALANCE(Attribute.REFLEXES,1,15,"Carga estabilizada","+2 bloques de caída segura con carga recogida",STREET_LEGS),
-        AIR_DASH(Attribute.REFLEXES,0,20,"Impulso aéreo","Permite un impulso en el aire por salto, sin elevarte",SOFT_LANDING,STREET_LEGS),
+        AIR_DASH(Attribute.REFLEXES,0,20,"Impulso aéreo","Un impulso aéreo por salto con implante de impulso vertical instalado",SOFT_LANDING,STREET_LEGS),
         EXPRESS(Attribute.REFLEXES,1,20,"Entrega exprés","Impulso recarga 2 s con carga recogida",CARGO_BALANCE,DASH),
         SALVAGE_PRO(Attribute.TECHNICAL,0,4,"Desmontaje preciso","Extracción -3 ticks; mínimo 20",null),
         TOOL_PATCH(Attribute.TECHNICAL,1,4,"Reparación improvisada","Consume 2 chatarra para recuperar 10% de armadura equipada",null),
@@ -54,8 +54,11 @@ final class DistrictTalents extends SavedData {
         ICE_OPTIMIZATION(Attribute.INTELLIGENCE,0,15,"Optimización ICE","Recarga de escaneo y diagnóstico implantados -15%",NETWORK_MAPPING),
         MEMORY_RECOVERY(Attribute.INTELLIGENCE,1,15,"Recuperación de memoria","RAM regenera cada 6 s en vez de 10",REBOOT),
         FIRMWARE_CACHE(Attribute.INTELLIGENCE,2,15,"Caché de firmware","Reinicio cuesta 2 RAM",REBOOT),
+        DATA_BREACH(Attribute.INTELLIGENCE,3,9,"Extracción de firmware","Cyberdeck: resuelve un circuito de un nodo electrónico; extrae firmware en vez de electrónica, 2 RAM",SIGNAL_READER),
+        BUFFER_DUMP(Attribute.INTELLIGENCE,3,15,"Carga de memoria","Consume un chip de firmware para restaurar hasta 3 RAM",DATA_BREACH),
         DEEP_SCAN(Attribute.INTELLIGENCE,0,20,"Sondeo industrial","Con óptica Sabueso instalada: sondeo de nodos registrados sin visión directa",ICE_OPTIMIZATION,PACKET_FILTER),
         OVERCLOCK(Attribute.INTELLIGENCE,1,20,"Sobrecarga neural","Reinicio reduce 40% de recarga restante a cambio de 2 puntos de salud",MEMORY_RECOVERY,FIRMWARE_CACHE),
+        CIRCUIT_MASTERY(Attribute.INTELLIGENCE,3,20,"Ruteo adaptativo","Circuito: admite un error de símbolo por 1 RAM y concede 10 s adicionales",BUFFER_DUMP,MEMORY_RECOVERY),
         PRECISE_HANDS(Attribute.COOL,0,4,"Mano firme","Segunda interacción durante extracción: ventana de precisión",null),
         COMPOSURE(Attribute.COOL,1,4,"Autocontrol","Al permanecer quieto 2 s acumula concentración; protege un golpe físico",null),
         MEASURED_CUT(Attribute.COOL,0,9,"Corte medido","Ventana de precisión se amplía; éxito adelanta hasta 6 ticks",PRECISE_HANDS),
@@ -146,12 +149,16 @@ final class DistrictTalents extends SavedData {
         var b=build(id);int max=ramMax(l,id);long now=l.activeTicks();int interval=active(l,id).contains(Talent.MEMORY_RECOVERY)?120:200;
         int before=b.ram;long previous=b.ramAt;
         if(b.ram<0){b.ram=max;b.ramAt=now;}
-        else{long steps=Math.max(0,now-b.ramAt)/interval;b.ram=(int)Math.min(max,b.ram+steps);if(steps>0)b.ramAt+=steps*interval;if(b.ram==max)b.ramAt=now;}
+        else{long steps=Math.max(0,now-b.ramAt)/interval;b.ram=(int)Math.min(max,b.ram+steps);if(steps>0)b.ramAt+=steps*interval;if(b.ram==max&&before<max)b.ramAt=now;}
         if(before!=b.ram||previous!=b.ramAt)setDirty();return b.ram;
     }
     boolean spendRam(WorkshopLedger l,UUID id,int cost){
         if(cost<=0||ram(l,id)<cost)return false;
-        var b=build(id);b.ram-=cost;setDirty();return true;
+        var b=build(id);if(b.ram==ramMax(l,id))b.ramAt=l.activeTicks();b.ram-=cost;setDirty();return true;
+    }
+    boolean restoreRam(WorkshopLedger l,UUID id,int amount){
+        int current=ram(l,id),max=ramMax(l,id);if(amount<=0||current>=max)return false;
+        var b=build(id);b.ram=Math.min(max,current+amount);b.ramAt=l.activeTicks();setDirty();return true;
     }
     String binding(UUID id,int slot){
         if(slot<0||slot>=3)return "";var b=players.get(id);return b==null?"":b.bindings[slot];

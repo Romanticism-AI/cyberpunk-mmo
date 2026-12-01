@@ -27,11 +27,18 @@ final class RecoveryNodeBlock extends Block {
     enum Result { EXTRACTED, DEPLETED, FULL, INVALID, BUSY }
     int cooldown(){return electronic?3600:1800;}
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots){
+        return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2);
+    }
+    Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
+        if(!electronic)return Result.INVALID;
+        return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1);
+    }
+    private Result extractProduct(ServerLevel level,BlockPos pos,Container inv,int slots,net.minecraft.world.item.Item output,int quantity){
         BlockState state=level.getBlockState(pos);
         if(!state.is(this))return Result.INVALID;
         if(state.getValue(DEPLETED))return Result.DEPLETED;
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
-        var plan=InventoryOps.planAdd(inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2);
+        var plan=InventoryOps.planAdd(inv,slots,output,quantity);
         if(plan==null)return Result.FULL;
         if(!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
         InventoryOps.apply(inv,plan);

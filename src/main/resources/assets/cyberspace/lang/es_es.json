@@ -53,5 +53,6 @@
   "key.cyberspace.rpg": "Talentos del personaje",
   "key.cyberspace.rpg_cast": "Activar ventaja asignada",
   "key.cyberspace.rpg_cast_2": "Activar capacidad de ranura 2",
-  "key.cyberspace.rpg_cast_3": "Activar capacidad de ranura 3"
+  "key.cyberspace.rpg_cast_3": "Activar capacidad de ranura 3",
+  "item.cyberspace.firmware": "Firmware recuperado"
 }

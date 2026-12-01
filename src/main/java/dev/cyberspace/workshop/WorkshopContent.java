@@ -15,6 +15,7 @@ public final class WorkshopContent {
     private static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(Registries.BLOCK,Cyberspace.ID);
     public static final DeferredHolder<Item,Item> SCRAP=ITEMS.register("scrap",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> ELECTRONICS=ITEMS.register("electronics",()->new Item(new Item.Properties()));
+    public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> REPAIR_KIT=ITEMS.register("repair_kit",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> RATION=ITEMS.register("ration",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(2).saturationModifier(.2f).build())));
     // Administrative fixture blocks only, intentionally no BlockItem or loot.

@@ -23,25 +23,40 @@ public final class RpgClient {
         new KeyMapping("key.cyberspace.rpg_cast",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_V,"key.categories.cyberspace"),
         new KeyMapping("key.cyberspace.rpg_cast_2",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_B,"key.categories.cyberspace"),
         new KeyMapping("key.cyberspace.rpg_cast_3",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_N,"key.categories.cyberspace")};
-    private static RpgNet.Slot[] bar=new RpgNet.Slot[0];
+    private static RpgNet.Slot[] bar=new RpgNet.Slot[0];private static int ram,capacity;
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(OPEN);for(var key:CAST)e.register(key);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         var mc=Minecraft.getInstance();
         while(OPEN.consumeClick())if(mc.player!=null&&mc.screen==null)request("open","");
         for(int i=0;i<CAST.length;i++)while(CAST[i].consumeClick())if(mc.player!=null&&mc.screen==null)request("slot",""+i);
     }
-    @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut e){bar=new RpgNet.Slot[0];}
+    @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut e){bar=new RpgNet.Slot[0];ram=capacity=0;}
     public static void quickbar(RpgNet.Quickbar packet){
         if(packet.json().length()>1024)return;
         try{
-            var next=new com.google.gson.Gson().fromJson(packet.json(),RpgNet.Slot[].class);
-            if(next!=null&&next.length==3&&java.util.Arrays.stream(next).allMatch(s->s!=null&&s.name()!=null&&s.name().length()<=96&&s.remaining()>=0))bar=next;
+            var data=new com.google.gson.Gson().fromJson(packet.json(),RpgNet.Bar.class);var next=data.slots();
+            if(next!=null&&next.length==3&&java.util.Arrays.stream(next).allMatch(s->s!=null&&s.name()!=null&&s.name().length()<=96&&s.remaining()>=0)&&data.ram()>=0&&data.capacity()>=data.ram()&&data.capacity()<=10){bar=next;ram=data.ram();capacity=data.capacity();}
+        }catch(RuntimeException ignored){}
+    }
+    public static void circuit(RpgNet.CircuitPacket packet){
+        if(packet.json().length()>2048)return;
+        try{
+            var data=new com.google.gson.Gson().fromJson(packet.json(),RpgNet.CircuitView.class);var mc=Minecraft.getInstance();
+            if(mc.player==null||data==null||data.message()==null||data.message().length()>128)return;
+            if(!data.open()){
+                if(mc.screen instanceof RpgCircuitScreen)mc.setScreen(null);
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(data.message()),true);return;
+            }
+            if(data.cells().length!=16||data.target().length!=3||data.chosen().length!=3||data.progress()<0||data.progress()>3)return;
+            if(mc.screen instanceof RpgCircuitScreen screen)screen.update(data);
+            else if(mc.screen==null)mc.setScreen(new RpgCircuitScreen(data));
         }catch(RuntimeException ignored){}
     }
     static String key(int i){return CAST[i].getTranslatedKeyMessage().getString();}
     @SubscribeEvent public static void render(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.screen!=null||mc.options.hideGui||bar.length!=3)return;
         var g=e.getGuiGraphics();int y=g.guiHeight()-83,w=75;
+        if(capacity>0){int x=g.guiWidth()/2-115;g.drawString(mc.font,"RAM "+ram+"/"+capacity,x,y-12,0xff69d8c6,false);for(int i=0;i<capacity;i++)g.fill(x+68+i*12,y-12,x+78+i*12,y-5,i<ram?0xff69d8c6:0xff3f5d66);}
         for(int i=0;i<3;i++){
             var slot=bar[i];if(slot.name().isEmpty())continue;
             int x=g.guiWidth()/2-115+i*77;

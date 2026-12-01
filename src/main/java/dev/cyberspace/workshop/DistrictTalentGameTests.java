@@ -54,8 +54,8 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");npc.discard();
         var old=new CompoundTag();old.put("Players",new CompoundTag());
         h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
-        h.assertTrue(Talent.values().length==48,"Forty-seven graph nodes");
-        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==48&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
+        h.assertTrue(Talent.values().length==51,"Fifty-one graph nodes");
+        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==51&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
         h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
         h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
         h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");
@@ -88,6 +88,16 @@ public final class DistrictTalentGameTests {
         h.assertTrue(t.ram(l,a)==0,"RAM persists");
         for(int i=0;i<200;i++)l.advance(true,false);
         h.assertTrue(t.ram(l,a)==1&&RpgNeuralInterface.rebootRemaining(100,true)==60,"Regeneration and firmware effect");
+        h.assertTrue(t.restoreRam(l,a,3)&&t.ram(l,a)==4&&!t.restoreRam(l,a,3),"Bounded firmware recharge");
+        for(int seed=0;seed<64;seed++){
+            var q=new RpgCircuit(seed);boolean solved=false;
+            for(int first=0;first<4;first++)for(int second=4;second<16;second++)for(int third=4;third<16;third++){
+                var p=new RpgCircuit(seed);
+                if(p.pick(first)==RpgCircuit.Result.NEXT&&p.pick(second)==RpgCircuit.Result.NEXT&&p.pick(third)==RpgCircuit.Result.COMPLETE)solved=true;
+            }
+            h.assertTrue(solved,"Guaranteed valid circuit "+seed);
+            h.assertTrue(q.pick(16)==RpgCircuit.Result.INVALID&&q.progress==0,"Invalid selection cannot mutate puzzle");
+        }
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }
