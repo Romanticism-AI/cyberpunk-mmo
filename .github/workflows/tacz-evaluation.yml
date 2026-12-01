@@ -11,22 +11,34 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
       - name: Resolve official pinned dependency and inspect source API
         run: |
           python3 tools/inspect_tacz_api.py
           python3 tools/prepare_modpack.py tacz-evaluation
+      - name: Boot isolated NeoForge profile and run regressions
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tacz-api-evaluation
           path: |
             build/tacz-api-audit/api-report.json
+            build/tacz-api-audit/gametest.log
             build/modpack/tacz-evaluation/resolved.json
           if-no-files-found: warn
