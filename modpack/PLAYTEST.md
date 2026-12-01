@@ -12,6 +12,7 @@ Este paquete reúne el JAR propio, TaCZ oficial fijado en la versión compatible
 ## Recorrido de aceptación
 - Hablar con Mara y revisar encargos del distrito; completar trabajos legítimos y obtener componentes. No usar comandos de entrega de objetos como prueba de economía.
 - Solicitar un equipo T1 al taller: verificar presupuesto, materiales, espera, recibo negativo y objeto entregado vacío. Intentar cancelar otro servicio; no debe cobrar.
+- En Taro, abrir Suministros, fabricar un lote de cargas con los componentes propios y comprobar el saldo de inventario. La fabricación no concede XP, créditos ni consume stock público; rechaza banco ocupado o inventario insuficiente.
 - Equipar el objeto y ejecutar /districtcombat inspect: debe mostrar nombre RPG, tecnología, tier, requisito de nivel, estado de módulo y recursos del distrito, no estadísticas del modelo externo.
 - Intentar un servicio T2 sin nivel/trabajos suficientes: debe rechazarse. Comprobar bloqueo de ranura T1 y uso de modelo oficial en primera y tercera persona. La tecla H es entrada alternativa del juego, R recarga nativa.
 - No confundir poses estáticas con animaciones completas. Registrar vídeo/capturas de jugadores y NPC, y errores de UI, y adjuntar logs/latest.log sin información de cuenta. Prueba de dos jugadores aún pendiente.

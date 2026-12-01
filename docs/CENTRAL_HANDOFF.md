@@ -32,3 +32,5 @@ CI catálogo 46714296832 / 46714296876 aprobado. Taller refit T1–T3: calibraci
 Deployment phase: explicit installed arsenal JSON (default disabled, evaluation export config enables 5 validated stock assets); client smoke uses actual file rather than JVM enable flag. Private .mrpack export gate, strict external archive metadata audit with self-test, candidate review registry. No approved additional art; no modifications to agents. Current CI pending.
 
 Playtest bundle gate: export same-profile native map, launcher config, sha512 manifest and user instructions. /districtcombat readiness and inspect. Prior refit TaCZ CI 46716627035 passed; principal still running when checked. New CI required. No real client UI or full game session claimed.
+
+Dedicated playtest: isolated TaCZ CI 46726568621 passed including actual server staging; two-client playtest still pending. New Taro supply tab: material-only batches 1/3/5 of the existing two fictional resources, private quotes, atomic inventory, no credit or XP grant, same bank guard and command path. Mandatory GameTest district_equipment_supply. No changes to agent branches or models. CI pending.

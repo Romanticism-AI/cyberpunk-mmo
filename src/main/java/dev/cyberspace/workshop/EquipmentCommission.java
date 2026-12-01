@@ -65,7 +65,7 @@ final class EquipmentCommission {
         return new EquipmentNet.View(true,l.credits(id),DistrictTalents.level(l,id),l.completedDistrictJobs(id),
             InventoryOps.count(p.getInventory(),36,WorkshopContent.SCRAP.get()),InventoryOps.count(p.getInventory(),36,WorkshopContent.ELECTRONICS.get()),
             owned?job.weapon().id:"",owned?job.elapsed()*100/job.duration():0,busy(p.serverLevel())||MechanicService.busy(p.serverLevel()),java.util.List.copyOf(rows),
-            owned?job.label():"",EquipmentRefit.quotes(p,l).stream().map(q->new EquipmentNet.Refit(q.id(),q.label(),q.tier(),q.level(),q.jobs(),q.fee(),q.scrap(),q.electronics(),q.seconds(),q.blocked())).toList(),CombatArsenal.weapon(p.getMainHandItem())==null?"":CombatArsenal.weapon(p.getMainHandItem()).label+" · T"+WeaponQuality.tier(p.getMainHandItem(),CombatArsenal.weapon(p.getMainHandItem())));
+            owned?job.label():"",EquipmentRefit.quotes(p,l).stream().map(q->new EquipmentNet.Refit(q.id(),q.label(),q.tier(),q.level(),q.jobs(),q.fee(),q.scrap(),q.electronics(),q.seconds(),q.blocked())).toList(),CombatArsenal.weapon(p.getMainHandItem())==null?"":CombatArsenal.weapon(p.getMainHandItem()).label+" · T"+WeaponQuality.tier(p.getMainHandItem(),CombatArsenal.weapon(p.getMainHandItem())),EquipmentSupply.quotes(p,busy(p.serverLevel())||MechanicService.busy(p.serverLevel())));
     }
     static boolean available(Weapon w){
         return TaczCompatibility.lab()||TaczCompatibility.enabled()&&TaczCompatibility.selectedId(w)!=null&&TaczCompatibility.hasIndex(TaczCompatibility.selectedId(w))&&!w.melee();

@@ -192,8 +192,7 @@ public final class DistrictCombat {
             WeaponQuality.write(item,w,WeaponProgression.base(w).number);
             success=CombatArsenal.craft(p.getInventory(),36,item,1,WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w));
         }else if(key.equals("field_guard")){if(!TaczCompatibility.lab())return say(p,"Dispositivo en espera de recurso externo.",false);if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<2)return say(p,"Proyector: mecánica 2 requerida.",false);success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.FIELD_GUARD.get(),1,6,4);}
-        else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
-        else if(key.equals("cell"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.CELL.get(),4,1,2);
+        else if(EquipmentSupply.Batch.parse(key)!=null)return EquipmentSupply.produce(p,key);
         else return 0;
         return say(p,success?"Fabricación personal completada.":"Materiales o espacio insuficientes.",success);
     }
@@ -225,7 +224,7 @@ public final class DistrictCombat {
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: recurso externo pendiente",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((c,b)->{for(var w:Weapon.values())b.suggest(w.id);b.suggest("kinetic");b.suggest("cell");b.suggest("field_guard");return b.buildFuture();})
+                .suggests((c,b)->{for(var w:Weapon.values())b.suggest(w.id);for(var batch:EquipmentSupply.Batch.values())b.suggest(batch.id);b.suggest("field_guard");return b.buildFuture();})
                 .executes(c->fabricate(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"id"))))));
     }
 }

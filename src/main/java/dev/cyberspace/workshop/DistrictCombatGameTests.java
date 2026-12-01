@@ -150,6 +150,22 @@ public final class DistrictCombatGameTests{
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_protocol");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEquipmentSupply(GameTestHelper h){
+        var b=EquipmentSupply.Batch.KINETIC_3;
+        var inv=new SimpleContainer(4);var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
+        inv.setItem(0,new ItemStack(scrap,7));inv.setItem(1,new ItemStack(el,4));
+        h.assertTrue(b.count()==18&&b.scrap()==6&&b.electronics()==3&&EquipmentSupply.reason(inv,4,b).isEmpty(),"Exact batch costs");
+        h.assertTrue(EquipmentSupply.produce(inv,4,b)&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==18&&InventoryOps.count(inv,4,scrap)==1&&InventoryOps.count(inv,4,el)==1,"One atomic supply batch");
+        h.assertTrue(!EquipmentSupply.produce(inv,4,b)&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==18,"No repeat without materials");
+        var full=new SimpleContainer(3);full.setItem(0,new ItemStack(scrap,8));full.setItem(1,new ItemStack(el,4));full.setItem(2,new ItemStack(Items.STONE,64));
+        h.assertTrue(!EquipmentSupply.produce(full,3,b)&&InventoryOps.count(full,3,scrap)==8&&InventoryOps.count(full,3,el)==4,"Full inventory no consumption");
+        var cell=EquipmentSupply.Batch.CELL_5;var cells=new SimpleContainer(2);cells.setItem(0,new ItemStack(scrap,5));cells.setItem(1,new ItemStack(el,10));
+        h.assertTrue(EquipmentSupply.produce(cells,2,cell)&&InventoryOps.count(cells,2,CombatArsenal.CELL.get())==20,"Consumed slots can receive output");
+        h.assertTrue(new EquipmentNet.Request("supply","kinetic_5").valid()&&!new EquipmentNet.Request("supply","kinetic_999").valid(),"Server whitelist");
+        h.assertTrue(new EquipmentNet.Supply(b.id,b.label,b.count(),b.scrap(),b.electronics(),18,"").valid()&&!new EquipmentNet.Supply(b.id,b.label,999,b.scrap(),b.electronics(),18,"").valid(),"No fabricated quote");
+        LogUtils.getLogger().info("CV_GT_PASS district_equipment_supply");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtEquipmentRefit(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         var id=UUID.randomUUID();var other=UUID.randomUUID();var reg=h.getLevel().registryAccess();

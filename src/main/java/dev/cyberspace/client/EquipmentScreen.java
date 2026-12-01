@@ -17,7 +17,7 @@ public final class EquipmentScreen extends Screen {
     private int page,poll,x,y,w,h,listW,rows,body,footer;
     private Button previous,next,order,cancel;
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
-    private boolean all=false,refit=false;
+    private boolean all=false,refit=false,supply=false;
     private EquipmentScreen(EquipmentNet.View view){super(Component.literal("TARO // TALLER"));this.view=view;}
     public static void receive(EquipmentNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
@@ -32,6 +32,7 @@ public final class EquipmentScreen extends Screen {
         });
     }
     private List<EquipmentNet.Offer> offers(){
+        if(supply)return view.supplies().stream().map(q->new EquipmentNet.Offer(q.id(),q.label()+" x"+q.count(),"SUMINISTRO",1,1,1,0,0,q.scrap(),q.electronics(),0,true,q.blocked())).toList();
         if(refit)return view.refits().stream().map(q->new EquipmentNet.Offer(q.id(),q.label(),"SERVICIO",q.tier(),q.level(),1,q.jobs(),q.fee(),q.scrap(),q.electronics(),q.seconds(),true,q.blocked())).toList();
         return all?view.offers():view.offers().stream().filter(o->o.asset()).toList();
     }
@@ -40,8 +41,10 @@ public final class EquipmentScreen extends Screen {
     @Override protected void init(){
         w=Math.min(456,width-8);h=Math.min(252,height-8);x=(width-w)/2;y=(height-h)/2;
         listW=Math.max(92,(w-20)*43/100);body=y+72;footer=y+h-24;
-        addRenderableWidget(Button.builder(Component.literal("Fabricación"),b->{refit=false;page=0;selected="";buttons();}).bounds(x+8,y+46,listW,18).build());
-        addRenderableWidget(Button.builder(Component.literal("Mejoras del equipo"),b->{refit=true;page=0;selected="";buttons();}).bounds(x+listW+16,y+46,w-listW-24,18).build());
+        int tab=(w-24)/3;
+        addRenderableWidget(Button.builder(Component.literal("Fabricación"),b->{refit=false;supply=false;page=0;selected="";buttons();}).bounds(x+8,y+46,tab,18).build());
+        addRenderableWidget(Button.builder(Component.literal("Mejoras"),b->{refit=true;supply=false;page=0;selected="";buttons();}).bounds(x+12+tab,y+46,tab,18).build());
+        addRenderableWidget(Button.builder(Component.literal("Suministros"),b->{refit=false;supply=true;page=0;selected="";buttons();}).bounds(x+16+2*tab,y+46,tab,18).build());
         rows=Math.max(1,(footer-body-22)/20);entries.clear();
         for(int i=0;i<rows;i++){
             final int index=i;
@@ -53,7 +56,7 @@ public final class EquipmentScreen extends Screen {
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;selected="";buttons();}).bounds(x+33,footer,22,18).build());
         addRenderableWidget(Button.builder(Component.literal("Catálogo"),b->{all=!all;page=0;selected="";buttons();}).bounds(x+58,footer,listW-50,18).build());
         int dx=x+listW+16,dw=x+w-8-dx;
-        order=addRenderableWidget(Button.builder(Component.literal("Encargar"),b->{var offer=chosen();if(offer!=null&&offer.blocked().isEmpty()&&!view.busy())send(refit?"refit":"start",offer.id());}).bounds(dx,footer,dw,18).build());
+        order=addRenderableWidget(Button.builder(Component.literal("Encargar"),b->{var offer=chosen();if(offer!=null&&offer.blocked().isEmpty()&&!view.busy())send(supply?"supply":refit?"refit":"start",offer.id());}).bounds(dx,footer,dw,18).build());
         cancel=addRenderableWidget(Button.builder(Component.literal("Cancelar servicio"),b->send("cancel","")).bounds(dx,footer,dw,18).build());
         buttons();
     }
@@ -64,10 +67,10 @@ public final class EquipmentScreen extends Screen {
         if(chosen()==null&&!list.isEmpty())selected=list.get(page*rows).id();
         for(int i=0;i<entries.size();i++){
             int at=page*rows+i;var button=entries.get(i);button.visible=at<list.size();button.active=button.visible;
-            if(button.visible){var o=list.get(at);button.setMessage(Component.literal(font.plainSubstrByWidth((selected.equals(o.id())?"› ":"")+"T"+o.tier()+" "+o.label(),listW-8)));}
+            if(button.visible){var o=list.get(at);button.setMessage(Component.literal(font.plainSubstrByWidth((selected.equals(o.id())?"› ":"")+(supply?"":"T"+o.tier()+" ")+o.label(),listW-8)));}
         }
         previous.active=page>0;next.active=(page+1)*rows<list.size();
-        var o=chosen();boolean own=!view.active().isEmpty();order.setMessage(Component.literal(refit?"Solicitar mejora":"Encargar"));order.visible=!own;order.active=!own&&!view.busy()&&o!=null&&o.blocked().isEmpty();cancel.visible=own;cancel.active=own;
+        var o=chosen();boolean own=!view.active().isEmpty();order.setMessage(Component.literal(supply?"Fabricar lote":refit?"Solicitar mejora":"Encargar"));order.visible=!own;order.active=!own&&!view.busy()&&o!=null&&o.blocked().isEmpty();cancel.visible=own;cancel.active=own;
     }
     private void line(GuiGraphics g,String text,int xx,int yy,int max,int color){
         if(max>0&&yy+8<footer)g.drawString(font,font.plainSubstrByWidth(text,max),xx,yy,color,false);
@@ -80,7 +83,17 @@ public final class EquipmentScreen extends Screen {
         int dx=x+listW+16,dw=x+w-8-dx;
         g.fill(dx-4,body-4,x+w-6,footer-4,PANEL);
         var o=chosen();
-        if(o!=null){
+        if(o!=null&&supply){
+            var q=view.supplies().stream().filter(v->v.id().equals(o.id())).findFirst().orElse(null);
+            if(q!=null){
+                line(g,q.label(),dx,body,dw,ACCENT);
+                line(g,"Entrega: "+q.count()+" unidades",dx,body+14,dw,TEXT);
+                line(g,"En inventario: "+q.owned(),dx,body+28,dw,DIM);
+                line(g,"Coste: "+q.scrap()+" CH + "+q.electronics()+" EL",dx,body+44,dw,TEXT);
+                line(g,"Sin tarifa ni XP",dx,body+58,dw,DIM);
+                line(g,view.busy()?"Banco ocupado":q.blocked().isEmpty()?"Fabricación inmediata":q.blocked(),dx,body+75,dw,q.blocked().isEmpty()&&!view.busy()?ACCENT:WARN);
+            }
+        }else if(o!=null){
             line(g,o.label(),dx,body,dw,ACCENT);
             line(g,refit?view.heldLabel()+" → T"+o.tier():o.technology()+" · T"+o.tier(),dx,body+12,dw,TEXT);
             line(g,"Nivel "+o.level()+" · "+o.jobs()+" trabajos",dx,body+25,dw,DIM);
