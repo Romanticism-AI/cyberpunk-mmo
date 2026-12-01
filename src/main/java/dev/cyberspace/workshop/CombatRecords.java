@@ -50,7 +50,7 @@ final class CombatRecords {
     int wins(UUID id){var a=accounts.get(id);return a==null?0:a.wins;}
     int losses(UUID id){var a=accounts.get(id);return a==null?0:a.losses;}
     int reputation(UUID id,Rules.Role role){var a=accounts.get(id);return a==null?0:role==Rules.Role.A?a.a:role==Rules.Role.B?a.b:0;}
-    boolean blueprint(UUID id,CombatRules.Weapon w){return w.sponsor()==null||reputation(id,w.sponsor())>=2&&mastery(id,w.family)>=1;}
+    boolean blueprint(UUID id,CombatRules.Weapon w){if(w.sponsor()==null)return true;int tier=dev.cyberspace.core.WeaponProgression.base(w).number;return reputation(id,w.sponsor())>=(tier>=4?8:2)&&mastery(id,w.family)>=(tier>=4?3:1);}
     int mastery(UUID id,CombatRules.Family family){var a=accounts.get(id);return a==null?0:a.mastery.getOrDefault(family,0);}
     int stamina(UUID id,long now){
         var a=accounts.get(id);if(a==null)return 100;

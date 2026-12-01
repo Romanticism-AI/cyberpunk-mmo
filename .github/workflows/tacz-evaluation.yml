@@ -64,10 +64,11 @@ jobs:
           printf 'onboardAccessibility:false\n' > runs/pack-tacz-evaluation/client/options.txt
           cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
           rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
-          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt runs/pack-tacz-evaluation/client/screenshots/nd-tacz-vector.png
+          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PtaczClientSmoke=true runClient 2>&1 | tee build/tacz-api-audit/client.log
-          grep -F "PASS CV_CLIENT_PASS tacz_models_and_animations count=8" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
-          test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-vector.png
+          grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+          test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,6 +80,7 @@ jobs:
             build/tacz-api-audit/gametest.log
             build/tacz-api-audit/client.log
             runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
-            runs/pack-tacz-evaluation/client/screenshots/nd-tacz-vector.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
             build/modpack/tacz-evaluation/resolved.json
           if-no-files-found: warn

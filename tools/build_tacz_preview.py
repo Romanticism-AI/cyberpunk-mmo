@@ -173,7 +173,11 @@ def managed_catalog():
     return guns
 
 def stage():
-    for mode in ("gametest","client","server"):
+    # Existing regression fixtures only. Remove stale copies from playable evaluation worlds.
+    for mode in ("client","server"):
+        stale=ROOT/"runs"/"pack-tacz-evaluation"/mode/"tacz"/NS
+        if stale.exists():shutil.rmtree(stale)
+    for mode in ("gametest",):
         dest=ROOT/"runs"/"pack-tacz-evaluation"/mode/"tacz"/NS
         dest.parent.mkdir(parents=True,exist_ok=True)
         if dest.exists():shutil.rmtree(dest)
@@ -188,5 +192,5 @@ def main():
     if args.stage:stage()
     MANAGED=True;NS="nd_arsenal";OUT=ROOT/"build/tacz-api-audit"/NS;GUNS=managed_catalog();ALL={**GUNS,**AMMO}
     build()
-    if args.stage:stage();print("Staged both packs in tacz-evaluation only")
+    if args.stage:stage();print("Staged archived fixtures in GameTest only")
 if __name__=="__main__":main()

@@ -26,6 +26,8 @@ public final class WeaponProgression {
         var next=Tier.of(tier+1);
         return tier==base(w).number&&serviceable(w)&&next.number<=maximum(w).number&&level>=next.level&&rank>=next.rank&&blueprint&&familiarity>=next.number;
     }
+    public static int fabricationScrap(Weapon w){return w.scrap*base(w).number;}
+    public static int fabricationElectronics(Weapon w){return w.electronics*base(w).number;}
     public static int upgradeScrap(Weapon w){return 2*w.scrap+3*maximum(w).number;}
     public static int upgradeElectronics(Weapon w){return 2*w.electronics+2*maximum(w).number;}
     /** Not every model has a socket, and a serviceable street model needs an upgrade first. */

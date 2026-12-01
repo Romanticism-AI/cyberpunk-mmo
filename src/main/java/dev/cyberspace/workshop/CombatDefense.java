@@ -11,7 +11,7 @@ public final class CombatDefense {
     static int delay(java.util.EnumSet<DistrictTalents.Talent> perks){return perks.contains(DistrictTalents.Talent.BARRIER_CAPACITOR)?60:100;}
     static float factor(java.util.EnumSet<DistrictTalents.Talent> perks){return perks.contains(DistrictTalents.Talent.BARRIER_TUNING)?.40f:.55f;}
     public static void damage(LivingIncomingDamageEvent e){
-        if(e.isCanceled()||!(e.getEntity() instanceof ServerPlayer p)||!(e.getSource().getEntity() instanceof StreetNpc)||!DistrictCombat.inStreet(p)||e.getAmount()<=0)return;
+        if(!TaczCompatibility.lab()||e.isCanceled()||!(e.getEntity() instanceof ServerPlayer p)||!(e.getSource().getEntity() instanceof StreetNpc)||!DistrictCombat.inStreet(p)||e.getAmount()<=0)return;
         var item=p.getOffhandItem();if(!item.is(CombatArsenal.FIELD_GUARD.get()))return;
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var id=p.getUUID();var perks=DistrictTalentRuntime.active(p);if(!l.combat.defenseReady(id,now))return;
         if(InventoryOps.count(p.getInventory(),36,CombatArsenal.CELL.get())<1)return;

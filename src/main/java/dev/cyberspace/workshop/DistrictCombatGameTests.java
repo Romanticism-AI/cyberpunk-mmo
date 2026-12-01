@@ -75,6 +75,10 @@ public final class DistrictCombatGameTests{
         h.assertTrue(!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,5,2,true,2)&&!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,6,2,true,1),"No early upgrade");
         h.assertTrue(WeaponQuality.upgrade(upgradeBag,4,upgradeGun,6,2,true,2)&&WeaponQuality.tier(upgradeGun,Weapon.SIDEARM)==2&&!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,30,5,true,100),"One certified upgrade");
         h.assertTrue(InventoryOps.count(upgradeBag,4,scrap)==0&&InventoryOps.count(upgradeBag,4,el)==0,"Upgrade pays materials once");
+        h.assertTrue(!WeaponFirmware.install(upgradeBag,4,upgradeGun,WeaponFirmware.Module.REGULATOR,5),"Higher module tier cannot fit a T2 socket");
+        h.assertTrue(WeaponFirmware.interval(WeaponFirmware.Module.REGULATOR,20)==16&&WeaponFirmware.stamina(WeaponFirmware.Module.REGULATOR,10)==13,"Power alternative tradeoff");
+        h.assertTrue(WeaponFirmware.charge(WeaponFirmware.Module.BUFFER,24)==30&&WeaponFirmware.stamina(WeaponFirmware.Module.BUFFER,20)==17,"Tech alternative tradeoff");
+        h.assertTrue(WeaponFirmware.ram(WeaponFirmware.Module.INTERFACE)==1&&WeaponFirmware.interval(WeaponFirmware.Module.INTERFACE,22)==26,"Smart alternative tradeoff");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

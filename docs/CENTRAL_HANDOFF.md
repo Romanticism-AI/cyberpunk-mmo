@@ -18,3 +18,5 @@ TaCZ 04: feedback visual confirmado servidor→cliente, clips y rig originales e
 TaCZ 03 CI aislado confirmado 46694764724, 61/61 GT, 8 armas gestionadas. TaCZ 04 posterior exige nuevo CI y cliente en PR con captura real. Revisar logs y artefacto antes de considerar gráfico validado.
 
 Quality direction: docs/DISTRICT_WEAPON_PRESENTATION.md. Prior server 61/61, main CI success, client smoke timed out. Actual artifact 15513013870. Existing asset binding independent of RPG identity, explicit Power/Tech/Smart, 3 permanent game modules with material costs/tradeoffs, client diagnostic fix. New CI pending; external packs not installed, third person and physical attachments not yet validated. Original ranged art evaluation only. Agents intactos.
+
+Canon armamento 2026-12-01: no crear modelos ni animaciones originales; prototipos limitados a fixtures GameTest, 5 IDs stock TaCZ candidatos, demás bloqueados sin recurso externo. Tiers 1/6/12/20/27, calidad persistente, gates de uso/fabricación, calibración única en chasis seleccionados, 6 módulos alternativos y sockets limitados. Docs DISTRICT_WEAPON_PROGRESSION.md. Nuevo CI y cliente pendientes. Agentes intactos.

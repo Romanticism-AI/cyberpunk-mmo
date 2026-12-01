@@ -2,6 +2,8 @@ package dev.cyberspace.client;
 
 import dev.cyberspace.Cyberspace;
 import dev.cyberspace.core.CombatRules.Weapon;
+import dev.cyberspace.core.WeaponProgression;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -19,7 +21,7 @@ import java.util.Optional;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class TaczClientSmoke {
     private static int ticks,readyTicks;
-    private static boolean done,validated,equipping,capturing,openRequested;
+    private static boolean done,validated,equipping,capturing,openRequested,firstSaved;
     private static int heldTicks;
     private TaczClientSmoke(){}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
@@ -40,8 +42,8 @@ public final class TaczClientSmoke {
             var state=Class.forName("com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine");
             int count=0;
             for(var w:Weapon.values()){
-                if(w.melee())continue;
-                var id=ResourceLocation.fromNamespaceAndPath("nd_arsenal",w.id);
+                String asset=WeaponProgression.stockAsset(w);if(asset==null)continue;
+                var id=ResourceLocation.parse(asset);
                 var index=(Optional<?>)getIndex.invoke(null,id);
                 if(index.isEmpty()){if(readyTicks<400)return;throw new IllegalStateException("Missing synchronized client index "+id);}
                 Object display=index.get().getClass().getMethod("getDefaultDisplay").invoke(index.get());
@@ -54,10 +56,10 @@ public final class TaczClientSmoke {
                 for(String animation:new String[]{"shoot","reload_empty","reload_tactical","static_idle"})
                     if(!(Boolean)contains.invoke(controller,animation))throw new IllegalStateException("Missing animation "+id+" / "+animation);
                 var texture=(ResourceLocation)displayType.getMethod("getModelTexture").invoke(display);
-                if(!texture.getNamespace().equals("nd_arsenal"))throw new IllegalStateException("Unexpected model texture "+id+" "+texture);
+                if(!texture.getNamespace().equals("tacz"))throw new IllegalStateException("Unexpected model texture "+id+" "+texture);
                 count++;
             }
-            if(count!=8)throw new IllegalStateException("Incomplete client catalogue "+count);
+            if(count!=5)throw new IllegalStateException("Incomplete client catalogue "+count);
             validated=true;
             // Equip one real item on the integrated server, then wait for the rendered client.
             var server=mc.getSingleplayerServer();var id=mc.player.getUUID();equipping=true;
@@ -78,13 +80,16 @@ public final class TaczClientSmoke {
             var display=(Optional<?>)api.getMethod("getGunDisplay",net.minecraft.world.item.ItemStack.class).invoke(null,mc.player.getMainHandItem());
             if(display.isEmpty())return;
             var machine=display.get().getClass().getMethod("getAnimationStateMachine").invoke(display.get());
-            if(machine==null||!(Boolean)machine.getClass().getMethod("isInitialized").invoke(machine))return;
+            if(!firstSaved&&(machine==null||!(Boolean)machine.getClass().getMethod("isInitialized").invoke(machine)))return;
             capturing=true;
-            Screenshot.grab(mc.gameDirectory,"nd-tacz-vector.png",mc.getMainRenderTarget(),message->mc.execute(()->{
+            String filename=firstSaved?"nd-tacz-stock-third.png":"nd-tacz-stock-first.png";
+            Screenshot.grab(mc.gameDirectory,filename,mc.getMainRenderTarget(),message->mc.execute(()->{
                 try{
-                    var path=mc.gameDirectory.toPath().resolve("screenshots/nd-tacz-vector.png");
+                    var path=mc.gameDirectory.toPath().resolve("screenshots/"+filename);
                     boolean ok=Files.isRegularFile(path)&&Files.size(path)>1024;
-                    finish(mc,ok,ok?"CV_CLIENT_PASS tacz_models_and_animations count=8; held model screenshot saved":"Client screenshot was not written");
+                    if(!ok){finish(mc,false,"Client screenshot was not written");return;}
+                    if(!firstSaved){firstSaved=true;capturing=false;heldTicks=0;mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);return;}
+                    finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; first and third held model screenshots saved");
                 }catch(java.io.IOException ex){finish(mc,false,"Screenshot verification failed: "+ex);}
             }));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){finish(mc,false,"Held model probe failed: "+ex);}

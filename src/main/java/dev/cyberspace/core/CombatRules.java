@@ -36,7 +36,7 @@ public final class CombatRules {
     public static final int STAMINA_MAX=100,CONTRACT_TICKS=12000,REST_TICKS=2400;
     public static int ammoCost(Weapon w,boolean efficient){return w.melee()?0:w.family==Family.REPEATER?3:w.family==Family.TECH&&!efficient?2:1;}
     public static Weapon npcWeapon(String identity){
-        return switch(identity){case "A01"->Weapon.INDUSTRIAL_RAM;case "A02"->Weapon.SCATTER;case "A03"->Weapon.REPEATER;case "A04"->Weapon.SIDEARM;case "B01"->Weapon.MONO;case "B02"->Weapon.SHOCK;case "B03"->Weapon.COMPACT;case "B04"->Weapon.TECH;default->null;};
+        return switch(identity){case "A01"->Weapon.INDUSTRIAL_RAM;case "A02"->Weapon.SCATTER;case "A03"->Weapon.REPEATER;case "A04"->Weapon.SIDEARM;case "B01"->Weapon.MONO;case "B02"->Weapon.SHOCK;case "B03"->Weapon.SIDEARM;case "B04"->Weapon.TECH;default->null;};
     }
     public static int npcReserve(Weapon w){return w.melee()?0:w.capacity*2;}
     public static boolean canNpcAct(Weapon w,int magazine,long now,long last){return (w.melee()||magazine>=ammoCost(w,false))&&now-last>=w.interval;}
