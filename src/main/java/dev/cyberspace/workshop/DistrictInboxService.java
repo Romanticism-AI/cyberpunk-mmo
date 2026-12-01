@@ -84,17 +84,34 @@ public final class DistrictInboxService {
         if (level.getGameTime() % 100 != 0 || !available(level)) return;
         var ledger = WorkshopLedger.get(level);
         var inbox = LinkInboxData.get(level);
+        var personal = LinkPersonalData.get(level);
         for (var player : level.players()) {
             if (!eligible(player, level)) continue;
             int added = 0;
-            for (var notice : notices(ledger, player.getUUID())) if (inbox.observe(player.getUUID(), notice)) added++;
+            for (var notice : notices(ledger, player.getUUID())) {
+                if (!inbox.observe(player.getUUID(), notice)) continue;
+                personal.record(player.getUUID(), notice, ledger.activeTicks());
+                if (!personal.muted(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) added++;
+            }
             if (added > 0) player.sendSystemMessage(Component.literal("[District Link] " + added
                     + " mensaje(s) nuevo(s). /districtlink inbox"));
         }
     }
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("districtlink")
-                .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException()))));
+                 .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("contacts").executes(c -> contacts(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("history").executes(c -> history(c.getSource().getPlayerOrException(), ""))
+                        .then(Commands.argument("contact", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(c -> history(c.getSource().getPlayerOrException(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "contact")))))
+                .then(Commands.literal("mute").then(Commands.argument("contact", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(c -> mute(c.getSource().getPlayerOrException(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "contact"), true))))
+                .then(Commands.literal("unmute").then(Commands.argument("contact", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(c -> mute(c.getSource().getPlayerOrException(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "contact"), false))))
+                .then(Commands.literal("route").executes(c -> route(c.getSource().getPlayerOrException(), ""))
+                        .then(Commands.argument("job", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((c,b) -> b.suggest("supply").suggest("transport").suggest("mechanic").suggest("market").suggest("incident").buildFuture())
+                                .executes(c -> route(c.getSource().getPlayerOrException(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "job"))))));
     }
     private static int show(ServerPlayer p) {
         var level = p.serverLevel().getServer().overworld();
@@ -103,7 +120,10 @@ public final class DistrictInboxService {
             return 0;
         }
         var inbox = LinkInboxData.get(level);
-        var messages = notices(WorkshopLedger.get(level), p.getUUID());
+        var ledger = WorkshopLedger.get(level);
+        var personal = LinkPersonalData.get(level);
+        var messages = notices(ledger, p.getUUID());
+        for (var notice : messages) personal.record(p.getUUID(), notice, ledger.activeTicks());
         if (messages.isEmpty()) p.sendSystemMessage(Component.literal("[District Link] Sin mensajes vigentes."));
         else p.sendSystemMessage(Component.literal("[District Link] Bandeja personal · " + messages.size() + " mensajes vigentes"));
         for (var notice : messages) {
@@ -112,6 +132,76 @@ public final class DistrictInboxService {
             inbox.read(p.getUUID(), notice);
         }
         if (!messages.isEmpty()) p.sendSystemMessage(Component.literal("Los encargos requieren presencia física, horario y validación del NPC."));
+        return 1;
+    }
+
+    private static ServerLevel signal(ServerPlayer p) {
+        var level = p.serverLevel().getServer().overworld();
+        if (eligible(p, level) && available(level)) return level;
+        p.sendSystemMessage(Component.literal("District Link: señal local del distrito no disponible."));
+        return null;
+    }
+    static void meet(ServerPlayer p, WorkerNpc npc) {
+        var level = p.serverLevel();
+        if (!eligible(p, level) || level != level.getServer().overworld() || !available(level)
+                || !WorkerCycle.DISTRICT_AREA.contains(npc.position()) || !npc.isAlive()
+                || p.distanceToSqr(npc) > 16 || !p.hasLineOfSight(npc)) return;
+        // Do not register duplicate role identities or contacts outside the actual census.
+        if (WorkerCycle.inhabitants(level).stream().filter(w -> w.role() == npc.role()).count() != 1) return;
+        var contact = LinkPersonalData.Contact.parse(npc.role().name());
+        if (contact != null && LinkPersonalData.get(level).discover(p.getUUID(), contact, true))
+            p.sendSystemMessage(Component.literal("[District Link] Contacto conocido en persona: " + contact.label));
+    }
+    private static int contacts(ServerPlayer p) {
+        var level = signal(p); if (level == null) return 0;
+        var all = LinkPersonalData.get(level).contacts(p.getUUID());
+        p.sendSystemMessage(Component.literal("[District Link] Contactos · " + all.size()));
+        for (var c : LinkPersonalData.Contact.values()) {
+            var state = all.get(c); if (state == null) continue;
+            String trust = c == LinkPersonalData.Contact.MARA ? " · confianza " + WorkshopLedger.get(level).trust(p.getUUID()) : "";
+            p.sendSystemMessage(Component.literal(c.label + " · " + c.occupation + (state.met() ? " · conocido en persona" : " · contacto por mensaje") + (state.muted() ? " · silenciado" : "") + trust));
+        }
+        return 1;
+    }
+    private static int history(ServerPlayer p, String filter) {
+        var level = signal(p); if (level == null) return 0;
+        var contact = LinkPersonalData.Contact.parse(filter);
+        if (!filter.isEmpty() && contact == null) {
+            p.sendSystemMessage(Component.literal("Contacto desconocido.")); return 0;
+        }
+        var ledger = WorkshopLedger.get(level);
+        var live = notices(ledger, p.getUUID());
+        var entries = LinkPersonalData.get(level).history(p.getUUID());
+        var selected = entries.stream().filter(e -> contact == null || LinkPersonalData.Contact.parse(e.notice().sender()) == contact).toList();
+        p.sendSystemMessage(Component.literal("[District Link] Historial · " + selected.size() + " mensajes"));
+        // Limit chat output per invocation, with newest messages at the bottom.
+        for (var e : selected) {
+            var n = e.notice();
+            boolean current = live.stream().anyMatch(v -> LinkPersonalData.same(v, n));
+            p.sendSystemMessage(Component.literal("Día " + (e.tick() / WorkshopLedger.DAY + 1) + " · " + (current ? "[Vigente] " : "[Archivado] ") + n.sender() + " · " + n.body()));
+        }
+        return 1;
+    }
+    private static int mute(ServerPlayer p, String name, boolean value) {
+        var level = signal(p); if (level == null) return 0;
+        var contact = LinkPersonalData.Contact.parse(name);
+        boolean ok = LinkPersonalData.get(level).mute(p.getUUID(), contact, value);
+        p.sendSystemMessage(Component.literal(ok ? contact.label + (value ? " · avisos silenciados (mensajes conservados)." : " · avisos reactivados.") : "Contacto desconocido."));
+        return ok ? 1 : 0;
+    }
+    private static int route(ServerPlayer p, String filter) {
+        var level = signal(p); if (level == null) return 0;
+        var ledger = WorkshopLedger.get(level);
+        var objectives = LinkMissionGuide.objectives(ledger, p.getUUID()).stream()
+                .filter(o -> filter.isEmpty() || o.id().equalsIgnoreCase(filter)).toList();
+        p.sendSystemMessage(Component.literal("[District Link] Objetivos activos · " + objectives.size()));
+        for (var o : objectives) {
+            double dx = o.target().getX() + 0.5 - p.getX(), dz = o.target().getZ() + 0.5 - p.getZ();
+            p.sendSystemMessage(Component.literal(o.title() + " · " + o.action() + " · " + o.target().toShortString()
+                    + " · " + Math.round(Math.hypot(dx, dz)) + " bloques en línea recta · " + LinkMissionGuide.direction(dx, dz)
+                    + (o.seconds() < 0 ? "" : " · " + o.seconds() + " " + o.timing())));
+        }
+        if (!ledger.workHours()) p.sendSystemMessage(Component.literal("Fuera del horario de atención; algunos objetivos requieren esperar."));
         return 1;
     }
 }
