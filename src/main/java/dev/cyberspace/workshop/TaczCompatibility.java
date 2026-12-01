@@ -33,7 +33,7 @@ public final class TaczCompatibility {
     private static final String EVENTS=API+"event.common.";
     private static Bridge bridge;
     private static Builder builder;
-    private record Builder(Method create,Method id,Method mode,Method ammo,Method build,Object semi,Method mirror){}
+    private record Builder(Method create,Method id,Method mode,Method ammo,Method build,Object semi,Method mirror,Method lock){}
     private TaczCompatibility(){}
     public static void setup(FMLCommonSetupEvent event){
         if(ModList.get().isLoaded("tacz"))event.enqueueWork(TaczCompatibility::install);
@@ -51,7 +51,7 @@ public final class TaczCompatibility {
                 type(API+"TimelessAPI").getMethod("getCommonGunIndex",ResourceLocation.class));
             var b=type(API+"item.builder.GunItemBuilder");var mode=type(API+"item.gun.FireMode");
             Builder factory=new Builder(b.getMethod("create"),b.getMethod("setId",ResourceLocation.class),b.getMethod("setFireMode",mode),
-                b.getMethod("setAmmoCount",int.class),b.getMethod("build"),mode.getField("SEMI").get(null),gun.getMethod("setCurrentAmmoCount",ItemStack.class,int.class));
+                b.getMethod("setAmmoCount",int.class),b.getMethod("build"),mode.getField("SEMI").get(null),gun.getMethod("setCurrentAmmoCount",ItemStack.class,int.class),gun.getMethod("setAttachmentLock",ItemStack.class,boolean.class));
             var hooks=new java.util.ArrayList<Hook>();
             for(String name:java.util.List.of("GunShootEvent","GunFireEvent","GunMeleeEvent","GunReloadEvent")){
                 var c=type(EVENTS+name).asSubclass(Event.class);
@@ -132,6 +132,7 @@ public final class TaczCompatibility {
         var stack=(ItemStack)invoke(builder.build(),b);if(stack.isEmpty())return stack;
         var old=stack.get(DataComponents.CUSTOM_DATA);var tag=old==null?new CompoundTag():old.copyTag();
         tag.putBoolean("NdManaged",true);tag.putString("NdWeapon",w.id);tag.putString("NdPresentationId",asset.toString());tag.putInt("NdMagazine",0);stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+        invoke(builder.lock(),stack.getItem(),stack,true);
         return stack;
     }
     static void mirror(ItemStack stack,Weapon w,int count){
