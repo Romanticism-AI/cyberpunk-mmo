@@ -350,11 +350,11 @@ public final class WorkshopGameTests {
         h.assertTrue(third.treat(operator,patient,"arm_r1",602)==WorkshopLedger.Clinic.NO_CONSENT,"Restart invalidates consent");
         third.consent(patient,operator,"arm_r1",0,603);
         h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.OK,"Consented treatment");
-        h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.NO_CONSENT&&third.clinicStock("arm_r1")==0&&third.credits(patient)==90&&third.clinicFunds()==90&&third.implantProfile(patient,empty).installed().containsValue("arm_r1")&&third.implantProfile(operator,empty).installed().isEmpty(),"Single settlement for patient only");
+        h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.NO_CONSENT&&third.clinicStock("arm_r1")==0&&third.credits(patient)==90&&third.credits(operator)==18&&third.clinicFunds()==72&&third.implantProfile(patient,empty).installed().containsValue("arm_r1")&&third.implantProfile(operator,empty).installed().isEmpty(),"Single settlement for patient only");
         var clinical=WorkshopLedger.Profession.RIPPERDOC;
         h.assertTrue(third.profession(operator,clinical).xp()==12&&third.profession(patient,clinical).xp()==0&&third.profession(q,clinical).xp()==0,"Only successful third-party operator earns XP; no replay or rejected XP");
         third=WorkshopLedger.load(third.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
-        h.assertTrue(third.profession(operator,clinical).xp()==12&&third.treat(operator,patient,"arm_r1",604)==WorkshopLedger.Clinic.NO_CONSENT,"Clinical XP persists without replay");
+        h.assertTrue(third.profession(operator,clinical).xp()==12&&third.treat(operator,patient,"arm_r1",604)==WorkshopLedger.Clinic.NO_CONSENT&&third.credits(operator)==18&&third.clinicFunds()==72,"Clinical XP persists without replay");
         third.awardProfession(operator,clinical,100);
         third=WorkshopLedger.load(third.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
         third.awardProfession(operator,clinical,12);

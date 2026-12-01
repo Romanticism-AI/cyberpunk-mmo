@@ -120,12 +120,15 @@ final class WorkshopLedger extends SavedData {
         if(operator.equals(patient))return Clinic.SELF_SERVICE;
         var consent=clinicalConsents.get(patient);
         if(consent==null||!consent.operator().equals(operator)||!consent.part().equals(part)||now>=consent.expires())return Clinic.NO_CONSENT;
-        var result=operate(patient,part,null,consent.revision(),now);
+        var result=operate(patient,part,null,consent.revision(),now,operator);
         if(result==Clinic.OK)awardProfession(operator,Profession.RIPPERDOC,12);
         if(result==Clinic.OK||result==Clinic.STALE)clinicalConsents.remove(patient);
         return result;
     }
     Clinic operate(UUID id,String partId,dev.calleviva.cyberware.Cyberware.Slot remove,long revision,long now){
+        return operate(id,partId,remove,revision,now,null);
+    }
+    private Clinic operate(UUID id,String partId,dev.calleviva.cyberware.Cyberware.Slot remove,long revision,long now,UUID operator){
         if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
         var old=implants.getOrDefault(id,dev.calleviva.cyberware.Cyberware.Profile.empty());
         if(old.revision()!=revision)return Clinic.STALE;
@@ -145,8 +148,12 @@ final class WorkshopLedger extends SavedData {
             if(clinicStock(partId)<=0)return Clinic.NO_STOCK;
         }
         if(credits(id)<cost)return Clinic.NO_FUNDS;
-        int funds=Math.addExact(clinicFunds,cost);
-        balances.put(id,credits(id)-cost);clinicFunds=funds;implants.put(id,next);
+        int fee=operator==null?0:cost/5;
+        int funds=Math.addExact(clinicFunds,cost-fee);
+        int operatorBalance=operator==null?0:Math.addExact(credits(operator),fee);
+        balances.put(id,credits(id)-cost);
+        if(operator!=null)balances.put(operator,operatorBalance);
+        clinicFunds=funds;implants.put(id,next);
         if(remove==null)clinicStock.put(partId,clinicStock(partId)-1);
         setDirty();return Clinic.OK;
     }
