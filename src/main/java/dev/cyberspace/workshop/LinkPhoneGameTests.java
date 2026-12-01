@@ -11,6 +11,22 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class LinkPhoneGameTests {
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtFixerDesk(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var l=new WorkshopLedger();
+        h.assertTrue(FixerDesk.rows(l,a,true,true).isEmpty(),"Unbound desk unavailable");
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var rows=FixerDesk.rows(l,a,true,true);
+        h.assertTrue(l.owner()==null&&l.activeDelivery(a)==null&&l.combat.contract(a,l.activeTicks())==null,"Opening does not reserve anything");
+        h.assertTrue(rows.stream().anyMatch(r->r.id().equals("intervention_a")&&r.enabled()),"Voluntary option visible");
+        h.assertTrue(FixerDesk.resolve(rows,"intervention_a","wrong")==null&&!new FixerNet.Request("arbitrary","","").valid(),"Stale and arbitrary action rejected");
+        h.assertTrue(l.combat.accept(a,dev.cyberspace.core.Rules.Role.A,l.activeTicks()),"Accept real contract");
+        h.assertTrue(FixerDesk.resolve(FixerDesk.rows(l,a,true,true),"intervention_a","intervention_a")==null,"Old offer cannot repeat");
+        h.assertTrue(FixerDesk.rows(l,a,true,true).stream().anyMatch(r->r.id().equals("intervention_cancel"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(r->r.id().equals("intervention_cancel")),"Owner-only cancellation");
+        var view=new FixerNet.View(true,l.credits(a),FixerDesk.rows(l,a,true,true));
+        h.assertTrue(FixerNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Bounded snapshot round trip");
+        LogUtils.getLogger().info("CV_GT_PASS district_fixer_desk");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtLinkPhone(GameTestHelper h){
         var a=UUID.randomUUID();var b=UUID.randomUUID();var l=new WorkshopLedger();
         var personal=new LinkPersonalData();var inbox=new LinkInboxData();var replies=new LinkReplies();

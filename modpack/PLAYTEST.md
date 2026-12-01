@@ -10,7 +10,7 @@ Este paquete reúne el JAR propio, TaCZ oficial fijado en la versión compatible
 5. Regresa a supervivencia y explora con District Link (J), la interfaz RPG (P), los servicios civiles y Taro. El juego es voluntario, no obliga a unirse a una organización.
 
 ## Recorrido de aceptación
-- Hablar con Mara y revisar encargos del distrito; completar trabajos legítimos y obtener componentes. No usar comandos de entrega de objetos como prueba de economía.
+- Hablar con Mara y revisar su mesa de encargos (no acepta automáticamente al abrir); seleccionar explícitamente suministros, transporte, limpieza o intervención; comprobar disponibilidad y cancelaciones. Después, completar trabajos legítimos y obtener componentes. No usar comandos de entrega de objetos como prueba de economía.
 - Solicitar un equipo T1 al taller: verificar presupuesto, materiales, espera, recibo negativo y objeto entregado vacío. Intentar cancelar otro servicio; no debe cobrar.
 - En Taro, abrir Suministros, fabricar un lote de cargas con los componentes propios y comprobar el saldo de inventario. La fabricación no concede XP, créditos ni consume stock público; rechaza banco ocupado o inventario insuficiente.
 - Equipar el objeto y ejecutar /districtcombat inspect: debe mostrar nombre RPG, tecnología, tier, requisito de nivel, estado de módulo y recursos del distrito, no estadísticas del modelo externo.

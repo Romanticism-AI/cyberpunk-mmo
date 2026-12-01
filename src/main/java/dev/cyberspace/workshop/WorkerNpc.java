@@ -78,8 +78,9 @@ public final class WorkerNpc extends PathfinderMob {
             HousingService.status(p);
             p.sendSystemMessage(Component.literal("En recepción: /district rent 5 (unidad 05 a 08)."));
         }else if(role==Role.MARA){
-            WorkshopTerminalBlock.interactFixer(p);
-            DeliveryService.status(p);CleanupService.status(p);
+            if(WorkshopLedger.get(p.serverLevel()).mapBound()){
+                if(!FixerNet.open(p))p.sendSystemMessage(Component.literal("Mara no está atendiendo en su puesto."));
+            }else WorkshopTerminalBlock.interactFixer(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
             p.sendSystemMessage(Component.literal(serviceAdvice(role,WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level()))));

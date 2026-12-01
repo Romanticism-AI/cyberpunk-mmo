@@ -137,12 +137,12 @@ public final class DistrictCombat {
         var mara=WorkerCycle.unique(WorkerCycle.inhabitants(p.serverLevel(),l)).get(WorkerNpc.Role.MARA);
         return mara!=null&&p.distanceToSqr(mara)<=16&&p.hasLineOfSight(mara);
     }
-    private static int contract(ServerPlayer p,Rules.Role side){
+    static int contract(ServerPlayer p,Rules.Role side){
         if(!eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(!fixer(p,l)||!l.combat.accept(id,side,l.activeTicks()))return say(p,"Mara: encargo no disponible; consulta durante atención, sin otro encargo y tras descanso.",false);
         l.setDirty();return say(p,"Intervención aceptada: apoya a "+label(side)+". Reduce a una patrulla rival en calle pública. Sin afiliación permanente. /districtcombat",true);
     }
-    private static int cancel(ServerPlayer p){
+    static int cancel(ServerPlayer p){
         if(!eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
         if(!fixer(p,l)||!l.combat.cancel(p.getUUID(),l.activeTicks()))return 0;
         l.setDirty();return say(p,"Intervención cancelada; sin recompensa.",true);

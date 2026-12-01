@@ -33,6 +33,11 @@ final class CombatRecords {
     }
     private Account get(UUID id){return accounts.computeIfAbsent(id,k->new Account());}
     Contract contract(UUID id,long now){var a=accounts.get(id);return a!=null&&a.contract!=null&&now<a.contract.expires()?a.contract:null;}
+    long restRemaining(UUID id,long now){
+        var a=accounts.get(id);if(a==null)return 0;
+        long next=a.next;if(a.contract!=null&&now>=a.contract.expires())next=Math.max(next,a.contract.expires()+CombatRules.REST_TICKS);
+        return Math.max(0,next-now);
+    }
     boolean accept(UUID id,Rules.Role side,long now){
         if(side==null||side==Rules.Role.C||contract(id,now)!=null)return false;
         var a=get(id);expireOne(id,a,now);if(now<a.next)return false;

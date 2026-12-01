@@ -1,0 +1,83 @@
+package dev.cyberspace.workshop;
+
+import dev.cyberspace.core.Rules;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Read-only offers from the existing ledger; no second economy or remote reservations. */
+final class FixerDesk {
+    private FixerDesk(){}
+    static boolean action(String id){
+        if(id==null)return false;
+        return switch(id){
+            case "supply_accept","supply_deliver","supply_cancel","transport_cancel",
+                 "incident_accept","incident_finish","incident_cancel","intervention_a","intervention_b","intervention_cancel"->true;
+            default->id.matches("transport_[1-8]");
+        };
+    }
+    static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
+        return new FixerNet.Row(id,key,title,detail,button,enabled);
+    }
+    static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite){
+        if(!l.mapBound()||!l.workHours())return List.of();
+        var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
+        if(id.equals(l.owner())){
+            String key="supply_active";
+            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr.","Entregar",true));
+            rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera el encargo sin cobrar ni entregar materiales.","Cancelar",true));
+        }else rows.add(row("supply_accept","supply_offer","Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
+        var lot=l.activeDelivery(id);
+        if(lot!=null){
+            String key=lot.id()+":"+lot.state();
+            boolean reserved=lot.state()==DeliveryLot.State.RESERVED;
+            rows.add(row("transport_cancel",key,"Transporte · "+lot.quantity()+" CH",reserved?"Recoge la carga con Nela; puedes liberar la reserva aquí.":"Entrega la carga a Taro o devuélvela íntegra a Nela.","Cancelar reserva",reserved));
+        }else{
+            int max=Math.min(8,l.deliveryOffer(id));
+            if(max==0)rows.add(row("transport_1","transport_offer","Transporte","Sin demanda disponible para tu rango.","Aceptar",false));
+            for(int n=1;n<=max;n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela, entrega a Taro. Pago: "+(2*n)+" cr.","Reservar",true));
+        }
+        var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
+        boolean qualified=l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.INCIDENT.rank;
+        if(incident!=null&&id.equals(incident.owner())){
+            String key=incident.source()+":"+incident.deadline()+":"+incident.remaining();
+            rows.add(row("incident_finish",key,"Limpieza de incidente","Residuos pendientes: "+incident.remaining()+". Regresa tras completar la recogida.","Finalizar",cleanupSite&&incident.remaining()==0));
+            rows.add(row("incident_cancel",key,"Limpieza · cancelar","Liquida sólo el trabajo realmente realizado según el contrato existente.","Cancelar",cleanupSite));
+        }else rows.add(row("incident_accept",incident==null?"none":Long.toString(incident.source()),"Limpieza de incidente",
+            !qualified?"Requiere Recolector de rango "+CleanupJob.Kind.INCIDENT.rank+".":incident==null||incident.owner()!=null?"Sin encargo libre.":"Residuos: "+incident.remaining()+". Consulta el contenedor señalado en District Link.","Aceptar",qualified&&cleanupSite&&incident!=null&&incident.owner()==null&&incident.remaining()>0));
+        var contract=l.combat.contract(id,now);
+        if(contract!=null)rows.add(row("intervention_cancel",Long.toString(contract.expires()),"Intervención · "+DistrictCombat.label(contract.sponsor()),"Contrato voluntario activo. Consulta su estado en District Link.","Cancelar",combatEnabled));
+        else {
+            boolean ready=combatEnabled&&l.combat.restRemaining(id,now)==0;
+            String detail=!combatEnabled?"Intervenciones no disponibles en este distrito.":!ready?"Debes terminar el descanso entre intervenciones.":"Encargo voluntario; requiere equipo disponible. No implica afiliación permanente.";
+            rows.add(row("intervention_a","intervention_a","Apoyar a Chatarreros",detail,"Aceptar",ready));
+            rows.add(row("intervention_b","intervention_b","Apoyar a Quimiobarones",detail,"Aceptar",ready));
+        }
+        return List.copyOf(rows);
+    }
+    static FixerNet.Row resolve(List<FixerNet.Row> rows,String id,String key){
+        return rows.stream().filter(r->r.enabled()&&r.id().equals(id)&&r.key().equals(key)).findFirst().orElse(null);
+    }
+    static List<FixerNet.Row> rows(ServerPlayer p){
+        var l=WorkshopLedger.get(p.serverLevel());
+        return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
+    }
+    static void execute(ServerPlayer p,String id){
+        var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
+        switch(id){
+            case "supply_accept","supply_deliver","supply_cancel"->{
+                var result=switch(id){case "supply_accept"->l.accept(player);case "supply_deliver"->l.deliver(player,p.getInventory(),36);default->l.cancel(player);};
+                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.contract."+result.name().toLowerCase(java.util.Locale.ROOT)));
+            }
+            case "transport_cancel"->DeliveryService.execute(p,DeliveryService.Action.CANCEL,0);
+            case "incident_accept"->CleanupService.execute(p,"accept","incident");
+            case "incident_finish"->CleanupService.execute(p,"finish","incident");
+            case "incident_cancel"->CleanupService.execute(p,"cancel","incident");
+            case "intervention_a"->DistrictCombat.contract(p,Rules.Role.A);
+            case "intervention_b"->DistrictCombat.contract(p,Rules.Role.B);
+            case "intervention_cancel"->DistrictCombat.cancel(p);
+            default->{if(id.matches("transport_[1-8]"))DeliveryService.execute(p,DeliveryService.Action.ACCEPT,Integer.parseInt(id.substring(10)));}
+        }
+    }
+}
