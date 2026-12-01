@@ -49,6 +49,14 @@ public final class DistrictCombatGameTests{
         h.assertTrue(!CombatArsenal.craft(packed,3,CombatArsenal.item(Weapon.SIDEARM),1,5,2)&&InventoryOps.count(packed,3,scrap)==6,"Full inventory fails atomically");
         var view=new CombatNet.View(true,"Vector",2,5,75,"Remaches","B03",300,"",true);
         h.assertTrue(view.valid()&&CombatNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Private HUD codec");
+        h.assertTrue(l.combat.defend(a,now,100)&&!l.combat.defend(a,now,60),"Defensive cooldown is shared across devices");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(!l.combat.defenseReady(a,now+99)&&l.combat.defenseReady(a,now+100),"Defensive cooldown survives restart");
+        h.assertTrue(CombatDefense.factor(java.util.EnumSet.of(DistrictTalents.Talent.BARRIER_TUNING))==.40f&&CombatDefense.delay(java.util.EnumSet.of(DistrictTalents.Talent.BARRIER_CAPACITOR))==60,"Defensive talent changes actual effect");
+        var npc=Cyberspace.NPC.get().create(h.getLevel());h.assertTrue(npc!=null,"NPC equipment probe");
+        var model=CombatRules.npcWeapon("B04");npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.npcStack(model,model.capacity));
+        h.assertTrue(npc.getMainHandItem().is(CombatArsenal.item(Weapon.TECH))&&CombatArsenal.magazine(npc.getMainHandItem(),model)==model.capacity,"NPC carries same physical catalogue item");
+        npc.discard();
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

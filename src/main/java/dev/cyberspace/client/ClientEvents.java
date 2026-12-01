@@ -27,7 +27,7 @@ public final class ClientEvents {
         @Override public ResourceLocation getTextureLocation(WorkerNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}
     }
     static final class Renderer extends MobRenderer<StreetNpc,HumanoidModel<StreetNpc>> {
-        Renderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);addLayer(new StreetOutfitLayer(this));}
+        Renderer(EntityRendererProvider.Context c){super(c,new HumanoidModel<>(c.bakeLayer(ModelLayers.PLAYER)),.35f);addLayer(new StreetOutfitLayer(this));addLayer(new net.minecraft.client.renderer.entity.layers.ItemInHandLayer<>(this,c.getItemInHandRenderer()));}
         @Override public ResourceLocation getTextureLocation(StreetNpc npc){return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");}
     }
 }

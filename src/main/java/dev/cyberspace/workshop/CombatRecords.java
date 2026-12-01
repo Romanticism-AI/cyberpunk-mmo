@@ -9,7 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 final class CombatRecords {
     record Contract(Rules.Role sponsor,long expires,String target){}
     private static final class Account {
-        Contract contract;long next,ready,staminaAt;int stamina=100,xp,wins,losses,a,b;
+        Contract contract;long next,ready,staminaAt,defenseReady;int stamina=100,xp,wins,losses,a,b;
         final EnumMap<CombatRules.Family,Integer> mastery=new EnumMap<>(CombatRules.Family.class);
     }
     private final Map<UUID,Account> accounts=new HashMap<>();
@@ -56,6 +56,8 @@ final class CombatRecords {
         var a=accounts.get(id);if(a==null)return 100;
         long steps=Math.max(0,now-a.staminaAt)/5;return (int)Math.min(100,a.stamina+steps);
     }
+    boolean defenseReady(UUID id,long now){var a=accounts.get(id);return a==null||now>=a.defenseReady;}
+    boolean defend(UUID id,long now,int delay){if(delay<1||delay>200||!defenseReady(id,now))return false;get(id).defenseReady=now+delay;return true;}
     boolean ready(UUID id,long now){var a=accounts.get(id);return a==null||now>=a.ready;}
     boolean spend(UUID id,long now,int cost,int delay){
         if(cost<0||cost>100||delay<1||delay>200||!ready(id,now)||stamina(id,now)<cost)return false;
@@ -64,7 +66,7 @@ final class CombatRecords {
     CompoundTag save(){
         var all=new CompoundTag();accounts.forEach((id,a)->{
             var row=new CompoundTag();if(a.contract!=null){row.putString("Sponsor",a.contract.sponsor().name());row.putLong("Expires",a.contract.expires());row.putString("Target",a.contract.target());}
-            row.putLong("Next",a.next);row.putLong("Ready",a.ready);row.putLong("StaminaAt",a.staminaAt);row.putInt("Stamina",a.stamina);
+            row.putLong("DefenseReady",a.defenseReady);row.putLong("Next",a.next);row.putLong("Ready",a.ready);row.putLong("StaminaAt",a.staminaAt);row.putInt("Stamina",a.stamina);
             row.putInt("XP",a.xp);row.putInt("Wins",a.wins);row.putInt("Losses",a.losses);row.putInt("A",a.a);row.putInt("B",a.b);
             var m=new CompoundTag();a.mastery.forEach((f,n)->m.putInt(f.name(),n));row.put("Mastery",m);all.put(id.toString(),row);
         });return all;
@@ -73,7 +75,7 @@ final class CombatRecords {
         for(String key:all.getAllKeys())try{
             UUID id=UUID.fromString(key);var row=all.getCompound(key);var a=get(id);
             a.next=Math.clamp(row.getLong("Next"),0,now+CombatRules.REST_TICKS);
-            a.ready=Math.clamp(row.getLong("Ready"),0,now+200);a.staminaAt=Math.clamp(row.getLong("StaminaAt"),0,now);
+            a.defenseReady=Math.clamp(row.getLong("DefenseReady"),0,now+200);a.ready=Math.clamp(row.getLong("Ready"),0,now+200);a.staminaAt=Math.clamp(row.getLong("StaminaAt"),0,now);
             a.stamina=Math.clamp(row.getInt("Stamina"),0,100);a.xp=Math.clamp(row.getInt("XP"),0,10000);
             a.wins=Math.clamp(row.getInt("Wins"),0,10000);a.losses=Math.clamp(row.getInt("Losses"),0,10000);
             a.a=Math.clamp(row.getInt("A"),-100,100);a.b=Math.clamp(row.getInt("B"),-100,100);

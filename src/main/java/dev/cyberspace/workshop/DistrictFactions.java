@@ -121,7 +121,7 @@ public final class DistrictFactions {
         }
         boolean empty(){return !weapon.melee()&&brain.magazine+brain.reserve<CombatRules.ammoCost(weapon,false);}
         boolean needsReload(){return !weapon.melee()&&brain.magazine<CombatRules.ammoCost(weapon,false);}
-        void equip(){npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.npcStack(weapon,brain.magazine));npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);}
+        void equip(){var old=npc.getMainHandItem();if(!old.is(CombatArsenal.item(weapon))||CombatArsenal.magazine(old,weapon)!=brain.magazine)npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.npcStack(weapon,brain.magazine));npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);}
         void refill(){brain.refill();brain.magazine=weapon.capacity;brain.reserve=CombatRules.npcReserve(weapon);chargeReady=-1;}
         boolean commit(long tick){
             if(!CombatRules.canNpcAct(weapon,brain.magazine,tick,brain.lastShot))return false;
@@ -173,6 +173,7 @@ public final class DistrictFactions {
             case SCOUT->"Observo la calle y regreso a informar.";
         };
         if(state.retreating.contains(p))line="Ahora no. Necesito descansar.";
+        if(!state.retreating.contains(p))line+=" Equipo de servicio: "+CombatRules.npcWeapon(p.id).label+".";
         player.sendSystemMessage(Component.literal(p.name+" · "+faction+": "+line));
     }
     public static void stopped(ServerStoppedEvent e){LIVE.clear();}
@@ -281,7 +282,7 @@ public final class DistrictFactions {
         Vec3 start=a.npc.getEyePosition(),end=p.getBoundingBox().getCenter();
         if(a.npc.distanceTo(p)>a.weapon.range||!a.npc.hasLineOfSight(p)||!clear(start,end,a.npc)||first(start,end,a.npc)!=p)return true;
         if(!a.commit(now))return true;
-        saveAmmo(a);noise=start;lastNoise=now;
+        saveAmmo(a);noise=start;lastNoise=now;a.npc.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,a.npc.position(),a.weapon);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,end.x,end.y,end.z,5,.1,.1,.1,.02);
         if(p.getHealth()>1)p.hurt(p.damageSources().mobAttack(a.npc),Math.min(CombatRules.damage(a.weapon,a.npc.distanceTo(p),false,false,false)*.75f,p.getHealth()-1));
         if(p.getHealth()<=2&&l.combat.lose(p.getUUID(),l.activeTicks())){
@@ -436,7 +437,7 @@ public final class DistrictFactions {
         if(seen&&a.npc.distanceTo(foe.npc)<=a.weapon.range&&shotClear(a.npc,foe.npc)&&a.commit(now)){
             stop(a);a.npc.getLookControl().setLookAt(foe.npc,30,30);
             Vec3 from=a.npc.getEyePosition();bolts.add(new Bolt(a.person,foe.person,from,foe.npc.getBoundingBox().getCenter().subtract(from).normalize().scale(1.4),0,incident.id,CombatRules.damage(a.weapon,a.npc.distanceTo(foe.npc),false,false,false)));
-            shots++;state.openShots++;noise=from;lastNoise=now;saveAmmo(a);requestSupport(a.person);return;
+            shots++;state.openShots++;noise=from;lastNoise=now;saveAmmo(a);a.npc.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,a.npc.position(),a.weapon);requestSupport(a.person);return;
         }
         if(seen&&a.cover==null)chooseCover(a,foe);
         if(a.needsReload()){

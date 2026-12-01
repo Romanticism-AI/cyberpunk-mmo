@@ -59,12 +59,13 @@ public final class DistrictCombat {
         if(w.family==CombatRules.Family.SMART&&talents.ram(l,id)<1){message(p,"RAM insuficiente");return;}
         int interval=w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval;
         if(!l.combat.spend(id,now,stamina,interval))return;
-        l.setDirty();pending.remove(p);
+        l.setDirty();pending.remove(p);p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,p.position(),w);
         if(cost>0)CombatArsenal.magazine(stack,w,CombatArsenal.magazine(stack,w)-cost);
         if(w.family==CombatRules.Family.SMART)talents.spendRam(l,id,1);
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
+        if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.OPTIC))damage+=1;
         boolean hit=target!=null&&DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
