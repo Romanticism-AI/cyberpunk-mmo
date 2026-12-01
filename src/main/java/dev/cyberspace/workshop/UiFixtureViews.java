@@ -24,6 +24,12 @@ public final class UiFixtureViews {
         var l=ledger();var id=UUID.randomUUID();var inv=bag();
         l.sell(id,inv,12,WorkshopContent.ELECTRONICS.get());
         l.sell(id,inv,12,WorkshopContent.SCRAP.get());
+        if(role.equals("S02")){
+            for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+            l.salvageTrade(id,inv,12,false,3);l.salvageTrade(id,inv,12,false,3);l.processSalvage();l.processSalvage();
+            return new FixerNet.View(true,l.credits(id),SalvageService.rows(l,id,inv,12),role);
+        }
+        if(role.equals("IVO"))for(int i=0;i<4;i++)l.serveNeighborhood();
         var worker=WorkerNpc.Role.valueOf(role);
         if(worker==WorkerNpc.Role.MARA){
             l.publishOffer();

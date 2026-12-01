@@ -30,6 +30,7 @@ final class LinkPublicDirectory {
             var station=l.clinicStation();
             return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
         }
+        if(id.equals(PREFIX+"SALVAGE"))return new LinkMissionGuide.Objective(id,"Chatarreros · S02","Intercambio de material clasificado · consulta a Bronce",SalvageService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"RECOVERY")){
             var target=WorkerCycle.Layout.district().depot();
             return new LinkMissionGuide.Objective(id,"Depósito de recuperación","Zona pública de recuperación · sigue señalización de nodos",target,-1,"");
@@ -93,6 +94,11 @@ final class LinkPublicDirectory {
             }
             result.add(extra(recovery,"Nodos sin agotar: "+intact+" · agotados: "+depleted+(unknown>0?" · sin señal: "+unknown:""),
                 "Recupera materiales de nodos oficiales. La presencia de recursos no garantiza una reserva: los habitantes y otros jugadores comparten los nodos.",x,y,z,tracking));
+        }
+        var salvage=resolve(l,PREFIX+"SALVAGE");
+        if(salvage!=null){
+            boolean known=level.hasChunkAt(SalvageService.OPERATOR);String status=!known?"Sin información en vivo":!SalvageService.physical(level)?"Puesto no habilitado":!DistrictFactions.enabled(level)?"Organizaciones inactivas":!l.salvageHours()?"Atención por la tarde":DistrictFactions.salvageOperator(level)==null?"Bronce aún no está en el puesto":!l.salvageEligible(owner)?"Acceso comercial denegado":"Atención disponible al consultar";
+            result.add(extra(salvage,status,"Intercambio voluntario de chatarra y electrónica. Chatarra registrada: "+l.salvageRaw()+"/12; electrónica: "+l.salvageElectronics()+"/4. Tu historial comercial: "+l.salvageStanding(owner)+"/100. No concede afiliación ni permisos de combate.",x,y,z,tracking));
         }
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));

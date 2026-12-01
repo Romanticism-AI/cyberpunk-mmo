@@ -501,7 +501,7 @@ final class WorkshopLedger extends SavedData {
         salvageRaw-=3;salvageElectronics++;salvageProcessed++;setDirty();return true;
     }
     Trade salvageCheck(UUID id,Container inv,int slots,boolean purchase,int quantity){
-        if(!salvageHours()||!salvageEligible(id)||slots<1||slots>inv.getContainerSize()||quantity<1||quantity>3)return Trade.INVALID;
+        if(!salvageHours()||!salvageEligible(id)||slots<1||slots>inv.getContainerSize()||(purchase?(quantity!=1&&quantity!=2):(quantity!=1&&quantity!=3)))return Trade.INVALID;
         if(purchase){
             if(quantity>1&&salvageStanding(id)<6)return Trade.INVALID;
             if(salvageElectronics<quantity)return Trade.NO_STOCK;

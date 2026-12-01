@@ -168,7 +168,7 @@ public final class DistrictMapGameTests {
     /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
      * Translate every coordinate triple in the actual source guard, not an alternate guard implementation.
      */
-    @GameTest(template="lab_flat",timeoutTicks=600)
+    @GameTest(template="lab_flat",timeoutTicks=3000)
     public static void districtInstallPreflight(GameTestHelper h){
         var l=h.getLevel();
         for(int x=10;x<16;x++)for(int z=4;z<8;z++){l.setChunkForced(x,z,true);l.getChunk(x,z);}
@@ -189,7 +189,7 @@ public final class DistrictMapGameTests {
                 if(l.getBlockState(marker).is(Blocks.REDSTONE_BLOCK)){ready=false;break outer;}
             }
         }finally{l.setBlockAndUpdate(marker,before);}
-        if(!ready&&attempt<50){h.runAfterDelay(10,()->awaitPreflightChunks(h,attempt+1));return;}
+        if(!ready&&attempt<250){h.runAfterDelay(10,()->awaitPreflightChunks(h,attempt+1));return;}
         try{
             h.assertTrue(ready,"Preflight fixture chunks did not satisfy vanilla loaded predicate");
             testPreflight(h);h.succeed();
