@@ -153,4 +153,18 @@ public final class TaczOperatorGameTests {
         }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ managed API mismatch: "+ex);}
         finally{if(npc!=null)npc.discard();player.discard();}
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void taczInstallationConfig(GameTestHelper h){
+        var settings=ArsenalSettings.parse("{\"schema\":1,\"enabled\":true,\"assets\":{\"sidearm\":\"tacz:glock_17\"}}");
+        h.assertTrue(settings.enabled()&&settings.assets().size()==1&&settings.assets().containsKey(dev.cyberspace.core.CombatRules.Weapon.SIDEARM),"Explicit external asset");
+        for(String bad:java.util.List.of(
+            "{\"schema\":1,\"enabled\":true,\"assets\":{\"sidearm\":\"nd_preview:vector_c3\"}}",
+            "{\"schema\":1,\"enabled\":true,\"assets\":{\"sidearm\":\"nd_arsenal:sidearm\"}}",
+            "{\"schema\":1,\"enabled\":true,\"assets\":{\"sidearm\":\"tacz:glock_17\",\"compact\":\"tacz:glock_17\"}}",
+            "{\"schema\":1,\"enabled\":true,\"assets\":{\"baton\":\"tacz:glock_17\"}}")){
+            boolean rejected=false;try{ArsenalSettings.parse(bad);}catch(IllegalArgumentException ex){rejected=true;}
+            h.assertTrue(rejected,"Rejected nonapproved or duplicate binding");
+        }
+        LogUtils.getLogger().info("CV_GT_PASS tacz_installation_config");h.succeed();
+    }
 }

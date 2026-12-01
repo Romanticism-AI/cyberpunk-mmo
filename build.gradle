@@ -34,7 +34,7 @@ neoForge {
     runs {
         client {
             client(); gameDirectory = project.file("${runRoot}/client")
-            systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
+            if (!taczClientSmoke) systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
             assetBindings.each { id,asset -> systemProperty "cyberspace.tacz.asset.${id}", asset }
             if (taczClientSmoke) {
                 systemProperty 'cyberspace.tacz.clientSmoke', 'true'

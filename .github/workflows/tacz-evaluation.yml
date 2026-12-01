@@ -9,6 +9,10 @@ on:
   pull_request:
     paths:
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
+      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
+      - 'tools/check_tacz_export.py'
+      - 'build.gradle'
       - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
       - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
       - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
@@ -25,6 +29,10 @@ on:
       - 'tools/inspect_tacz_api.py'
       - 'tools/build_tacz_preview.py'
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
+      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
+      - 'tools/check_tacz_export.py'
+      - 'build.gradle'
       - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
       - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
       - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
@@ -56,6 +64,7 @@ jobs:
           set -o pipefail
           gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS tacz_installation_config" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_preview_equipment" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_managed_arsenal" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_external_asset_mapping" build/tacz-api-audit/gametest.log
@@ -73,7 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           test -f runs/pack-tacz-evaluation/gametest/world/level.dat
-          mkdir -p runs/pack-tacz-evaluation/client/saves
+          mkdir -p runs/pack-tacz-evaluation/client/saves runs/pack-tacz-evaluation/client/config
+          cp modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json runs/pack-tacz-evaluation/client/config/
           printf 'onboardAccessibility:false\n' > runs/pack-tacz-evaluation/client/options.txt
           cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
           rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
@@ -82,6 +92,12 @@ jobs:
           grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
+      - name: Export a playable private evaluation pack after validation
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
+        run: |
+          gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation build
+          python3 tools/prepare_modpack.py tacz-evaluation --export-jar build/libs/cyberspace-0.1.0-spike.jar
+          python3 tools/check_tacz_export.py build/modpack/tacz-evaluation/cyberspace-tacz-evaluation.mrpack
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -96,4 +112,5 @@ jobs:
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
             build/modpack/tacz-evaluation/resolved.json
+            build/modpack/tacz-evaluation/*.mrpack
           if-no-files-found: warn

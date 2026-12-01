@@ -36,7 +36,9 @@ public final class TaczCompatibility {
     private record Builder(Method create,Method id,Method mode,Method ammo,Method build,Object semi,Method mirror,Method lock){}
     private TaczCompatibility(){}
     public static void setup(FMLCommonSetupEvent event){
-        if(ModList.get().isLoaded("tacz"))event.enqueueWork(TaczCompatibility::install);
+        if(ModList.get().isLoaded("tacz"))event.enqueueWork(()->{
+            ArsenalSettings.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("neon-district-arsenal.json"));install();
+        });
     }
     static boolean installed(){return bridge!=null;}
     private static Class<?> type(String name)throws ClassNotFoundException{return Class.forName(name,false,TaczCompatibility.class.getClassLoader());}
@@ -98,18 +100,16 @@ public final class TaczCompatibility {
         return l==l.getServer().overworld()&&DistrictFactions.inside(e.position())&&WorkshopLedger.get(l).mapBound();
     }
     static boolean previewId(ResourceLocation id){return id!=null&&PREVIEW.equals(id.getNamespace());}
-    static boolean enabled(){return installed()&&Boolean.getBoolean("cyberspace.tacz.presentation");}
+    static boolean enabled(){return installed()&&ArsenalSettings.enabled();}
     static boolean districtId(ResourceLocation id){return previewId(id)||id!=null&&MANAGED.equals(id.getNamespace());}
     static boolean externalDistrictItem(ItemStack stack){return gunId(stack).map(id->districtId(id)||taggedAsset(stack,id)).orElse(false);}
     private static boolean taggedAsset(ItemStack stack,ResourceLocation id){var data=stack.get(DataComponents.CUSTOM_DATA);if(data==null)return false;var t=data.copyTag();return t.getBoolean("NdManaged")&&id.toString().equals(t.getString("NdPresentationId"));}
     static ResourceLocation managedId(Weapon w){return ResourceLocation.fromNamespaceAndPath(MANAGED,w.id);}
     static boolean lab(){return Boolean.getBoolean("cyberspace.arsenal.lab");}
-    static boolean playable(ItemStack stack,Weapon w){if(w==null||stack.isEmpty())return false;if(lab())return true;var id=selectedId(w);return id!=null&&!districtId(id)&&managedWeapon(stack)==w&&gunId(stack).filter(id::equals).isPresent();}
+    static boolean playable(ItemStack stack,Weapon w){if(w==null||stack.isEmpty())return false;if(lab())return true;var id=selectedId(w);return id!=null&&!districtId(id)&&managedWeapon(stack)==w&&hasIndex(id)&&gunId(stack).filter(id::equals).isPresent();}
     static ResourceLocation selectedId(Weapon w){
-        String selected=System.getProperty("cyberspace.tacz.asset."+w.id,"");
-        if(selected.isBlank())selected=lab()?managedId(w).toString():dev.cyberspace.core.WeaponProgression.stockAsset(w);
-        if(selected==null)return null;
-        var id=ResourceLocation.tryParse(selected);if(id==null||previewId(id)||!lab()&&districtId(id))return null;return id;
+        var id=ArsenalSettings.asset(w);
+        if(id==null||previewId(id)||!lab()&&districtId(id))return null;return id;
     }
     static Weapon managedWeapon(ItemStack stack){
         if(!enabled())return null;

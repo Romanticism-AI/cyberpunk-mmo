@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "enabled": true,
+  "assets": {
+    "sidearm": "tacz:glock_17",
+    "compact": "tacz:ump45",
+    "repeater": "tacz:m4a1",
+    "scatter": "tacz:m870",
+    "precision": "tacz:m700"
+  }
+}
