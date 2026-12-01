@@ -112,6 +112,30 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtChemistCareer(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.acceptChemical(a,1)==WorkshopLedger.ChemicalResult.LOCKED,"No automatic apprenticeship");
+        inv.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));inv.setItem(1,new ItemStack(WorkshopContent.SCRAP.get(),2));
+        h.assertTrue(l.chemicalSupply(a,inv,4,true)==WorkshopLedger.Trade.SOLD&&l.chemicalFavors(a)==1&&!l.chemicalTrained(a),"Distinct actual supply");
+        h.assertTrue(l.chemicalSupply(a,inv,4,true)!=WorkshopLedger.Trade.SOLD,"No replay without resources");
+        h.assertTrue(l.chemicalSupply(a,inv,4,false)==WorkshopLedger.Trade.SOLD&&l.chemicalTrained(a)&&l.credits(a)==32&&l.chemicalFunds()==8,"Both favors unlock");
+        h.assertTrue(l.acceptChemical(a,2)!=WorkshopLedger.ChemicalResult.OK&&l.acceptChemical(a,1)==WorkshopLedger.ChemicalResult.OK,"Batch gate and escrow");
+        var j=l.chemicalJob().id();h.assertTrue(!l.prepareChemical()&&l.completeChemical(j,b)==WorkshopLedger.ChemicalResult.NOT_OWNER,"Exclusive reservation");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.chemicalTrained(a)&&l.chemicalJob().id().equals(j),"Persist training and job");
+        h.assertTrue(l.completeChemical(j,a)==WorkshopLedger.ChemicalResult.OK&&l.credits(a)==35&&l.chemicalFunds()==5&&l.chemicalRaw()==2&&l.chemicalStock()==1&&l.chemicalCalibration()==1&&l.profession(a,WorkshopLedger.Profession.CHEMIST).xp()==10,"Actual conversion");
+        h.assertTrue(l.completeChemical(j,a)==WorkshopLedger.ChemicalResult.STALE&&l.chemicalOffer(a)==0,"No repeat pay");
+        h.assertTrue(l.prepareChemical()&&l.chemicalCalibration()==0&&l.chemicalRaw()==0,"NPC uses actual machine life");
+        h.assertTrue(l.buyChemical(a,inv,4,1)==WorkshopLedger.Trade.BOUGHT&&l.chemicalFunds()==17,"Sales fund input");
+        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        h.assertTrue(l.chemicalRaw()==5&&l.chemicalFunds()==2,"Paid resupply");
+        h.assertTrue(l.prepareChemical()&&l.chemicalBoards()==0&&l.chemicalCasings()==0&&l.chemicalCalibration()==11&&l.chemicalRaw()==3,"Both maintenance materials consumed");
+        h.assertTrue(l.acceptChemical(a,1)==WorkshopLedger.ChemicalResult.NO_DEMAND&&l.chemicalOffer(a)==0,"No fictitious wages");
+        LogUtils.getLogger().info("CV_GT_PASS district_chemist_career");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtChemicalExchange(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
         h.assertTrue(!l.prepareChemical(),"No output outside shift");

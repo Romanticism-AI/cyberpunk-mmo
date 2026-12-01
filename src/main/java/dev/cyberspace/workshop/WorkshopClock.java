@@ -21,7 +21,7 @@ public final class WorkshopClock {
         AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
         boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&area.contains(p.position()));
         if(!active){
-            MechanicService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);
+            MechanicService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);ChemicalService.pause(level);
             for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
             if(ledger.mapBound())DistrictFactions.pause(level);
             return;
