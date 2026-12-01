@@ -484,6 +484,39 @@ final class WorkshopLedger extends SavedData {
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
     private int merchantBudget=400,merchantScrap=6,merchantElectronics=3,merchantKits=2;
     private int foodBudget=100,rations=20;
+    // Mapped food service: finite imported ingredients; actual prep and bounded outside demand.
+    static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
+    private int ingredients=12,foodPreparedPhase,mealDemand,mealServed;
+    private long mealDay=-1;
+    int ingredients(){return ingredients;}
+    int mealDemand(){return mealDemand;}
+    int mealServed(){return mealServed;}
+    int foodPreparedPhase(){return foodPreparedPhase;}
+    boolean canPrepareFood(){return mapBound&&workHours()&&ingredients>=2&&rations+2<=FOOD_TARGET&&foodPreparedPhase+2<=FOOD_PHASE_CAP;}
+    boolean prepareFood(){
+        if(!canPrepareFood())return false;
+        ingredients-=2;rations+=2;foodPreparedPhase+=2;setDirty();return true;
+    }
+    /** Explicit aggregate outside purchase; not a fabricated visit by an individual NPC. */
+    boolean serveNeighborhood(){
+        if(!mapBound||!workHours()||mealDemand==0||rations==0||foodBudget>Integer.MAX_VALUE-3)return false;
+        rations--;mealDemand--;mealServed++;foodBudget+=3;setDirty();return true;
+    }
+    private void openMealDemand(){
+        long day=activeTicks/DAY;
+        if(mealDay==day)return;
+        mealDay=day;mealDemand=8;mealServed=0;
+    }
+    private void saveFood(CompoundTag tag){
+        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);
+        row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putLong("Day",mealDay);tag.put("FoodProduction",row);
+    }
+    private void loadFood(CompoundTag tag){
+        if(!tag.contains("FoodProduction"))return;
+        var row=tag.getCompound("FoodProduction");
+        ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");mealDay=row.getLong("Day");
+        if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
+    }
     enum Trade { SOLD, BOUGHT, NO_STOCK, NO_FUNDS, FULL, INVALID }
     int merchantBudget(){return merchantBudget;}
     int merchantScrap(){return merchantScrap;}
@@ -512,8 +545,9 @@ final class WorkshopLedger extends SavedData {
         if(owner!=null&&ownerOnline)contractTicks++;
         expireSupply();
         long phaseTick=activeTicks%DAY;
-        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;}
+        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;foodPreparedPhase=0;}
         if(phaseTick==0)dailyTrade();
+        if(mapBound&&phaseTick==PHASE)openMealDemand();
         setDirty();
     }
     boolean produceOne(){
@@ -535,8 +569,14 @@ final class WorkshopLedger extends SavedData {
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
         if(budget<600)budget+=Math.min(120,600-budget);
         if(foodBudget<100)foodBudget+=Math.min(30,100-foodBudget);
-        int n=Math.min(10,Math.min(30-rations,foodBudget/3));
-        rations+=n;foodBudget-=3*n;
+        if(mapBound){
+            // Import raw portions, not finished rations. No external debt or infinite refill.
+            int n=Math.min(12,Math.min(INGREDIENT_CAP-ingredients,foodBudget/2));
+            ingredients+=n;foodBudget-=2*n;
+        }else{
+            int n=Math.min(10,Math.min(30-rations,foodBudget/3));
+            rations+=n;foodBudget-=3*n;
+        }
     }
     enum CommissionResult { OK, CLOSED, LOCKED, NO_ASSET, NO_FUNDS, MATERIALS_OR_SPACE }
     /** One server-thread settlement. No escrow, no job XP, no public stock or procurement money spent. */
@@ -647,7 +687,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
         tag.putInt("MerchantBudget",merchantBudget);tag.putInt("MerchantScrap",merchantScrap);
         tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
-        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);
+        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
@@ -702,7 +742,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

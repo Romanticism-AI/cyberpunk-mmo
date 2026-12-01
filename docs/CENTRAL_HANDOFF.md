@@ -77,3 +77,6 @@ Adapted agent A commit 5d1323f to the renamed central namespace and existing led
 
 ### Clinical collaboration UI
 Native clinical team screen opens from the selected cyberware part; nearby authorized operators, exact quote and patient consent, private incoming authorizations, explicit revocation and operation. Live eligibility/part/revision and unique session consent token rechecked on the server; logout of either party revokes. No public patient profiles, no remote operation and no new role privilege. Eleventh screenshot fixture and codec/replay/logout assertions. Command fallback retained.
+
+### Food production
+Mapped district no longer imports finished rations at midnight. Ingredients cost 2 cr per portion (max 12 per day, cap 24); Ivo must be physically at the bound food stall and work at the bench to convert two portions into two rations, capped at 8 per phase and a target of 20 stock. Eight aggregate outside meal orders per active day, paid 3 cr each on actual service at Ivo's station; this is explicitly aggregate demand, not a claim of individual NPC visits. Public directory and desk expose stock/ingredients/demand. Legacy standalone lab preserves historical trade. Persistence, conservation, active-clock and physical-day assertions added.

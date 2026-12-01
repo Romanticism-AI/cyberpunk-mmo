@@ -112,6 +112,26 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtFoodProduction(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();
+        var reg=h.getLevel().registryAccess();
+        h.assertTrue(!l.prepareFood()&&!l.serveNeighborhood(),"No production outside shift");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.mealDemand()==8&&l.rations()==20&&l.ingredients()==12,"Clock opens finite demand, creates no finished goods");
+        for(int i=0;i<8;i++)h.assertTrue(l.serveNeighborhood(),"Finite paid household order");
+        h.assertTrue(!l.serveNeighborhood()&&l.foodBudget()==124&&l.rations()==12&&l.mealServed()==8,"Demand and income bounded");
+        for(int i=0;i<4;i++)h.assertTrue(l.prepareFood(),"Actual preparation consumes ingredients");
+        h.assertTrue(!l.prepareFood()&&l.rations()==20&&l.ingredients()==4&&l.foodPreparedPhase()==8,"Exact conversion and phase cap");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.mealServed()==8&&l.ingredients()==4&&!l.prepareFood(),"Persist production and demand");
+        l.advance(false,false);h.assertTrue(l.activeTicks()==WorkshopLedger.PHASE,"Offline clock paused");
+        for(int i=0;i<3*WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.rations()==20&&l.ingredients()==16&&l.foodBudget()==100,"Raw imports cost 24, no finished rations minted");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.mealDemand()==8&&l.mealServed()==0,"Next active day renews demand once");
+        LogUtils.getLogger().info("CV_GT_PASS district_food_production");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtRetailBatches(GameTestHelper h){
         var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(8);
         var ch=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();var kit=WorkshopContent.REPAIR_KIT.get();

@@ -97,8 +97,14 @@ final class WorkerCycle {
         }
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
-            go(nela,g.merchant(),"Comercio");go(ivo,g.food(),"Puesto de alimentos");
-        }else{home(nela,g);home(ivo,g);}
+            go(nela,g.merchant(),"Comercio");
+            boolean cook=l.mapBound()&&l.canPrepareFood();
+            boolean atFood=go(ivo,g.food(),cook?"Preparar raciones":"Puesto de alimentos");
+            if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
+                if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
+                if(ivo.readyAtBench(l.canPrepareFood())&&l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");
+            }else if(ivo!=null)ivo.readyAtBench(false);
+        }else{home(nela,g);home(ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
         WorkerNpc mara=byRole.get(Role.MARA);
         if(l.mapBound()){
             if(l.workHours()){

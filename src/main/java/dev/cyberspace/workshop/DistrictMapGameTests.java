@@ -308,7 +308,8 @@ public final class DistrictMapGameTests {
                 }
                 if(n==WorkshopLedger.DAY){
                     h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
-                    h.assertTrue(ledger.rations()==30,"Bounded external food replenishment");
+                    h.assertTrue(ledger.rations()>=12&&ledger.rations()<=20&&ledger.ingredients()<=WorkshopLedger.INGREDIENT_CAP,"Finite kitchen production and raw imports");
+                    h.assertTrue(ledger.mealServed()>0,"Ivo fulfilled actual finite aggregate demand");
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
                     for(var w:workers)w.discard();
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
