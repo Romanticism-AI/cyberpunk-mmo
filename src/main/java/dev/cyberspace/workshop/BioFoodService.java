@@ -21,8 +21,8 @@ public final class BioFoodService {
     static void npcStep(ServerLevel level,WorkshopLedger l,WorkerNpc ivo){
         if(!l.bioFood()||!tank(level,0)||!WorkerCycle.at(ivo,WorkerCycle.Layout.district().food())||ivo.panicked(l.activeTicks()))return;
         if(l.activeTicks()%100!=0)return;
-        if(l.cultureRemaining(0)==0&&l.protein()<=WorkshopLedger.PROTEIN_CAP-WorkshopLedger.CULTURE_YIELD)l.harvestCulture(0,null,0);
-        if(l.protein()<12&&l.cultureRemaining(0)<0)l.feedCulture(0);
+        if(l.cultureRemaining(0)==0&&l.protein()<=WorkshopLedger.PROTEIN_CAP-WorkshopLedger.CULTURE_YIELD)l.harvestCulture(0,null,null,0);
+        if(l.protein()<12&&l.cultureRemaining(0)<0)l.feedCulture(0,null);
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||event.getHand()!=InteractionHand.MAIN_HAND)return;
@@ -32,9 +32,11 @@ public final class BioFoodService {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
         if(n==0){p.sendSystemMessage(Component.literal("Cuba de servicio de Ivo. Usa la cuba pública B01."));return;}
         long left=l.cultureRemaining(n);String msg;
-        if(left<0)msg=l.feedCulture(n)?"Cultivo iniciado con 2 unidades de sustrato del comedor. Regresa en 60 s activos.":"Cultivo cerrado o sin excedente de sustrato (reserva de Ivo).";
-        else if(left>0)msg="Cultivo en crecimiento · "+((left+19)/20)+" s activos.";
-        else msg=l.harvestCulture(n,p.getInventory(),36)?"Cosecha: 4 bioproteínas. Entrégalas a Ivo.":"Sin espacio o fuera de horario.";
+        var owner=p.getUUID();
+        if(left<0)msg=l.feedCulture(n,owner)?"Cultivo iniciado con 2 unidades de sustrato del comedor. Regresa en 60 s activos; tienes prioridad durante 60 s de atención tras madurar.":"Cultivo cerrado o sin excedente de sustrato (reserva de Ivo).";
+        else if(left>0)msg="Cultivo en crecimiento · "+((left+19)/20)+" s activos."+(l.cultureReservedFor(owner)?" · Tu reserva.":"");
+        else if(l.cultureReservedForOther(owner))msg="Cosecha reservada temporalmente al cultivador. Volverá a ser pública si no la recoge.";
+        else msg=l.harvestCulture(n,owner,p.getInventory(),36)?"Cosecha: 4 bioproteínas. Entrégalas a Ivo.":"Sin espacio o fuera de horario.";
         p.sendSystemMessage(Component.literal(msg));
     }
 }

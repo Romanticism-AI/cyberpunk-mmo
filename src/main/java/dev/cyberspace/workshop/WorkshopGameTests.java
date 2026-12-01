@@ -264,10 +264,10 @@ public final class WorkshopGameTests {
     public static void districtBioculture(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();l.enableBioFood();
         var a=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();
-        h.assertTrue(!l.feedCulture(0),"Closed culture cannot start");
+        h.assertTrue(!l.feedCulture(0,null),"Closed culture cannot start");
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
-        h.assertTrue(l.feedCulture(0)&&l.feedCulture(1)&&!l.feedCulture(1)&&l.ingredients()==8,"Two physical lots consume substrate once");
-        h.assertTrue(!l.harvestCulture(0,null,0)&&!l.harvestCulture(1,inv,2),"No immature harvest");
+        h.assertTrue(l.feedCulture(0,null)&&l.feedCulture(1,a)&&!l.feedCulture(1,a)&&l.ingredients()==8,"Two physical lots consume substrate once");
+        h.assertTrue(!l.harvestCulture(0,null,null,0)&&!l.harvestCulture(1,a,inv,2),"No immature harvest");
         for(int i=0;i<600;i++)l.advance(true,false);
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.bioFood()&&l.cultureRemaining(0)==600&&l.cultureRemaining(1)==600,"Growth and source mode persist");
@@ -275,16 +275,30 @@ public final class WorkshopGameTests {
         h.assertTrue(l.cultureRemaining(1)==600,"Offline time does not grow culture");
         for(int i=0;i<600;i++)l.advance(true,false);
         inv.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));inv.setItem(1,new ItemStack(net.minecraft.world.item.Items.STONE,64));
-        h.assertTrue(!l.harvestCulture(1,inv,2)&&l.cultureRemaining(1)==0,"Full inventory preserves mature crop");
+        h.assertTrue(!l.harvestCulture(1,a,inv,2)&&l.cultureRemaining(1)==0,"Full inventory preserves mature crop");
         inv.clearContent();
-        h.assertTrue(l.harvestCulture(0,null,0)&&l.localCulturesHarvested()==1&&l.protein()==8,"Staff harvest goes to kitchen");
-        h.assertTrue(l.harvestCulture(1,inv,2)&&!l.harvestCulture(1,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4,"Exclusive public yield");
+        var b=UUID.randomUUID();
+        h.assertTrue(l.cultureReservedFor(a)&&l.cultureReservedForOther(b)&&!l.harvestCulture(1,b,inv,2)&&inv.isEmpty(),"A different player cannot steal the mature crop after save and reload");
+        h.assertTrue(!l.harvestCulture(1,a,null,0)&&!l.harvestCulture(0,b,inv,2),"Staff and public harvest channels cannot be exchanged");
+        h.assertTrue(l.harvestCulture(0,null,null,0)&&l.localCulturesHarvested()==1&&l.protein()==8,"Staff harvest goes to kitchen");
+        h.assertTrue(l.harvestCulture(1,a,inv,2)&&!l.harvestCulture(1,a,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4,"Exclusive public yield");
         int funds=l.foodBudget();
         h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.SOLD&&l.credits(a)==8&&l.foodBudget()==funds-8&&l.protein()==12&&inv.isEmpty(),"Physical supply and exact settlement");
         h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.NO_STOCK,"No duplicate delivery");
         for(int i=0;i<6;i++)l.serveNeighborhood();
         int before=l.protein(),substrate=l.ingredients();
         h.assertTrue(l.prepareFood()&&l.protein()==before-2&&l.ingredients()==substrate&&l.rations()==16,"Recipe consumes biological stock, not unprocessed substrate");
+        var abandoned=new WorkshopLedger();abandoned.bindMap();abandoned.enableBioFood();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)abandoned.advance(true,false);
+        h.assertTrue(abandoned.feedCulture(1,a),"Second public batch");
+        for(int i=0;i<WorkshopLedger.CULTURE_GROW+WorkshopLedger.CULTURE_CLAIM-1;i++)abandoned.advance(true,false);
+        h.assertTrue(abandoned.cultureReservedForOther(b)&&!abandoned.harvestCulture(1,b,inv,2),"Claim protected until exact deadline");
+        abandoned=WorkshopLedger.load(abandoned.save(new CompoundTag(),reg),reg);
+        abandoned.advance(true,false);
+        h.assertTrue(!abandoned.cultureReservedForOther(b)&&abandoned.harvestCulture(1,b,inv,2)&&!abandoned.harvestCulture(1,a,inv,2),"Abandoned batch becomes public exactly once");
+        long close=3L*WorkshopLedger.PHASE;
+        h.assertTrue(WorkshopLedger.cultureClaimDeadline(close-600)==close+WorkshopLedger.DAY-2L*WorkshopLedger.PHASE+600
+            &&WorkshopLedger.cultureClaimDeadline(close)==WorkshopLedger.DAY+WorkshopLedger.PHASE+WorkshopLedger.CULTURE_CLAIM,"Closed hours cannot consume the service-time claim");
         LogUtils.getLogger().info("CV_GT_PASS district_bioculture");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

@@ -708,6 +708,9 @@ final class WorkshopLedger extends SavedData {
     Trade menuCheck(UUID id,Container inv,int slots,MenuFood food){if(!bioFood||!workHours()||food==MenuFood.HOTDOG||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(menuStock(food)<1)return Trade.NO_STOCK;if(credits(id)<food.price||foodBudget>Integer.MAX_VALUE-food.price-kitchenEscrow())return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,food.item(),1)==null?Trade.FULL:Trade.BOUGHT;}
     Trade buyMenu(UUID id,Container inv,int slots,MenuFood food){var check=menuCheck(id,inv,slots,food);if(check!=Trade.BOUGHT)return check;var plan=InventoryOps.planAdd(inv,slots,food.item(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);addMenu(food,-1);foodBudget+=food.price;balances.put(id,credits(id)-food.price);receipt(id,LinkReceipts.Kind.FOOD_BUY,food.price,food.label);setDirty();return Trade.BOUGHT;}
     private final long[] cultureReady={-1,-1};
+    // The public batch is leased to its starter until one minute of service time after maturity.
+    private UUID cultureOwner;
+    static final int CULTURE_CLAIM=1200;
     static final int PROTEIN_CAP=24,CULTURE_GROW=1200,CULTURE_YIELD=4,PROTEIN_PRICE=2;
     boolean bioFood(){return bioFood;}
     void enableBioFood(){if(!bioFood){bioFood=true;setDirty();}}
@@ -715,11 +718,27 @@ final class WorkshopLedger extends SavedData {
     int localCulturesHarvested(){return localCulturesHarvested;}
     int cookingStock(){return bioFood?protein:ingredients;}
     long cultureRemaining(int tank){return tank<0||tank>=2||cultureReady[tank]<0?-1:Math.max(0,cultureReady[tank]-activeTicks);}
-    boolean feedCulture(int tank){
-        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<(tank==1?6:2)+(kitchenJob==null?0:kitchenJob.recipe().substrate*kitchenJob.quantity()))return false;
-        ingredients-=2;cultureReady[tank]=activeTicks+CULTURE_GROW;setDirty();return true;
+    static long cultureClaimDeadline(long ready){
+        long phase=ready%DAY, start=ready;
+        if(phase<PHASE)start+=PHASE-phase;
+        else if(phase>=3L*PHASE)start+=DAY-phase+PHASE;
+        long end=start+CULTURE_CLAIM;
+        long close=start-start%DAY+3L*PHASE;
+        return end>close?end+DAY-2L*PHASE:end;
     }
-    boolean harvestCulture(int tank,Container inv,int slots){
+    boolean cultureReservedForOther(UUID id){
+        return cultureOwner!=null&&!cultureOwner.equals(id)&&cultureReady[1]>=0&&activeTicks<cultureClaimDeadline(cultureReady[1]);
+    }
+    boolean cultureReservedFor(UUID id){
+        return id!=null&&id.equals(cultureOwner)&&cultureReady[1]>=0&&activeTicks<cultureClaimDeadline(cultureReady[1]);
+    }
+    boolean feedCulture(int tank,UUID owner){
+        if((tank==0&&owner!=null)||(tank==1&&owner==null))return false;
+        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<(tank==1?6:2)+(kitchenJob==null?0:kitchenJob.recipe().substrate*kitchenJob.quantity()))return false;
+        ingredients-=2;cultureReady[tank]=activeTicks+CULTURE_GROW;if(tank==1)cultureOwner=owner;setDirty();return true;
+    }
+    boolean harvestCulture(int tank,UUID owner,Container inv,int slots){
+        if(tank==0&&(owner!=null||inv!=null)||tank==1&&(owner==null||inv==null||cultureReservedForOther(owner)))return false;
         if(!bioFood||!workHours()||cultureRemaining(tank)!=0)return false;
         if(inv==null){
             if(protein+CULTURE_YIELD>PROTEIN_CAP)return false;
@@ -729,7 +748,7 @@ final class WorkshopLedger extends SavedData {
             var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BIOPROTEIN.get(),CULTURE_YIELD);
             if(plan==null)return false;InventoryOps.apply(inv,plan);
         }
-        cultureReady[tank]=-1;setDirty();return true;
+        cultureReady[tank]=-1;if(tank==1)cultureOwner=null;setDirty();return true;
     }
     Trade proteinCheck(UUID id,Container inv,int slots,int quantity){
         if(!bioFood||!workHours()||(quantity!=1&&quantity!=4)||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
@@ -812,7 +831,7 @@ final class WorkshopLedger extends SavedData {
         mealDay=day;mealDemand=8;mealServed=0;residentMeals=0;
     }
     private void saveFood(CompoundTag tag){
-        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);
+        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
     }
@@ -822,6 +841,8 @@ final class WorkshopLedger extends SavedData {
         bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");
         if(pizzaStock<0||pizzaStock>MenuFood.PIZZA.cap||freshStock<0||freshStock>MenuFood.FRESH.cap||freshIngredients<0||freshIngredients>2)throw new IllegalStateException("Invalid menu stock");
         if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
+        // Legacy batches had no owner and remain public; never invent a claim on migration.
+        if(cultureReady[1]>=0&&row.hasUUID("CultureOwner"))cultureOwner=row.getUUID("CultureOwner");
         if(protein<0||protein>PROTEIN_CAP)throw new IllegalStateException("Invalid protein");
         ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");residentMeals=row.getInt("ResidentMeals");mealDay=row.getLong("Day");
         kitchenCompletedPhase=row.contains("CompletedPhase")?row.getLong("CompletedPhase"):-1;
