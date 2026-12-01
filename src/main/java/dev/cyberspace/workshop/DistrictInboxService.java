@@ -387,7 +387,10 @@ public final class DistrictInboxService {
                     boolean available=false;
                     if(contact!=null){
                         var role=WorkerNpc.Role.valueOf(contact.name());
-                        available=WorkerCycle.serviceOpen(level,ledger,role);
+                        if(role==WorkerNpc.Role.TARO){
+                            var worker=WorkerCycle.unique(WorkerCycle.inhabitants(level,ledger)).get(role);
+                            available=ledger.workHours()&&worker!=null&&!worker.panicked(ledger.activeTicks())&&WorkerCycle.at(worker,WorkerCycle.Layout.district().mechanic());
+                        }else available=WorkerCycle.serviceOpen(level,ledger,role);
                     }
                     var exchange=LinkConversations.get(level).ask(ledger,personal,id,contact,topic,available);
                     if(exchange==null)p.displayClientMessage(Component.literal("Consulta no disponible. Intenta más tarde."),true);

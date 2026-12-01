@@ -29,6 +29,12 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
     public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of());}
     public String encode(){
         String text=GSON.toJson(this);
+        // Trim oldest optional records rather than dropping the whole phone packet.
+        int c=conversations.size(),h=history.size(),r=receipts.size();
+        while(text.length()>30000&&(c>0||h>0||r>0)){
+            if(c>0)c--;else if(h>0)h--;else r--;
+            text=GSON.toJson(new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history.subList(0,h),receipts.subList(0,r),district,conversations.subList(0,c)));
+        }
         if(text.length()>30000)throw new IllegalArgumentException("Phone snapshot too large");
         return text;
     }
