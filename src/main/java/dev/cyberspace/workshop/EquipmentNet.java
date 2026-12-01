@@ -25,11 +25,11 @@ public final class EquipmentNet {
     public record Refit(String id,String label,int tier,int level,int jobs,int fee,int scrap,int electronics,int seconds,String blocked){
         boolean valid(){return EquipmentRefit.validId(id)&&label!=null&&label.length()<=80&&tier>=1&&tier<=5&&level>=1&&level<=30&&jobs>=0&&jobs<=12&&fee>=0&&fee<=100&&scrap>=0&&scrap<=100&&electronics>=0&&electronics<=100&&seconds>=0&&seconds<=30&&blocked!=null&&blocked.length()<=120;}
     }
-    public record View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers,String activeLabel,List<Refit> refits){
-        View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers){this(accessible,credits,level,jobs,scrap,electronics,active,percent,busy,offers,"",List.of());}
+    public record View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers,String activeLabel,List<Refit> refits,String heldLabel){
+        View(boolean accessible,int credits,int level,int jobs,int scrap,int electronics,String active,int percent,boolean busy,List<Offer> offers){this(accessible,credits,level,jobs,scrap,electronics,active,percent,busy,offers,"",List.of(),"");}
         static View closed(){return new View(false,0,0,0,0,0,"",0,false,List.of());}
         boolean valid(){return credits>=0&&level>=0&&level<=30&&jobs>=0&&jobs<=10000&&scrap>=0&&electronics>=0&&active!=null&&(active.isEmpty()||Weapon.parse(active)!=null)&&percent>=0&&percent<=100
-            &&activeLabel!=null&&activeLabel.length()<=80&&refits!=null&&refits.size()<=7&&refits.stream().allMatch(q->q!=null&&q.valid())&&refits.stream().map(Refit::id).distinct().count()==refits.size()
+            &&heldLabel!=null&&heldLabel.length()<=100&&activeLabel!=null&&activeLabel.length()<=80&&refits!=null&&refits.size()<=7&&refits.stream().allMatch(q->q!=null&&q.valid())&&refits.stream().map(Refit::id).distinct().count()==refits.size()
             &&offers!=null&&offers.size()<=Weapon.values().length&&offers.stream().allMatch(o->o!=null&&o.valid())&&offers.stream().map(Offer::id).distinct().count()==offers.size();}
         public static View decode(String json){if(json==null||json.length()>12000)throw new IllegalArgumentException("Workshop view too large");var v=GSON.fromJson(json,View.class);if(v==null||!v.valid())throw new IllegalArgumentException("Invalid workshop view");return v;}
     }

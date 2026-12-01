@@ -17,7 +17,7 @@ public final class EquipmentScreen extends Screen {
     private int page,poll,x,y,w,h,listW,rows,body,footer;
     private Button previous,next,order,cancel;
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
-    private boolean all=false;
+    private boolean all=false,refit=false;
     private EquipmentScreen(EquipmentNet.View view){super(Component.literal("TARO // TALLER"));this.view=view;}
     public static void receive(EquipmentNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
@@ -31,12 +31,17 @@ public final class EquipmentScreen extends Screen {
             }catch(RuntimeException ex){if(mc.screen instanceof EquipmentScreen current)current.onClose();}
         });
     }
-    private List<EquipmentNet.Offer> offers(){return all?view.offers():view.offers().stream().filter(o->o.asset()).toList();}
+    private List<EquipmentNet.Offer> offers(){
+        if(refit)return view.refits().stream().map(q->new EquipmentNet.Offer(q.id(),q.label(),"SERVICIO",q.tier(),q.level(),1,q.jobs(),q.fee(),q.scrap(),q.electronics(),q.seconds(),true,q.blocked())).toList();
+        return all?view.offers():view.offers().stream().filter(o->o.asset()).toList();
+    }
     private EquipmentNet.Offer chosen(){return offers().stream().filter(o->o.id().equals(selected)).findFirst().orElse(null);}
     private void send(String action,String id){if(minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new EquipmentNet.Request(action,id));}
     @Override protected void init(){
         w=Math.min(456,width-8);h=Math.min(252,height-8);x=(width-w)/2;y=(height-h)/2;
-        listW=Math.max(92,(w-20)*43/100);body=y+52;footer=y+h-24;
+        listW=Math.max(92,(w-20)*43/100);body=y+72;footer=y+h-24;
+        addRenderableWidget(Button.builder(Component.literal("Fabricación"),b->{refit=false;page=0;selected="";buttons();}).bounds(x+8,y+46,listW,18).build());
+        addRenderableWidget(Button.builder(Component.literal("Mejoras del equipo"),b->{refit=true;page=0;selected="";buttons();}).bounds(x+listW+16,y+46,w-listW-24,18).build());
         rows=Math.max(1,(footer-body-22)/20);entries.clear();
         for(int i=0;i<rows;i++){
             final int index=i;
@@ -48,7 +53,7 @@ public final class EquipmentScreen extends Screen {
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;selected="";buttons();}).bounds(x+33,footer,22,18).build());
         addRenderableWidget(Button.builder(Component.literal("Catálogo"),b->{all=!all;page=0;selected="";buttons();}).bounds(x+58,footer,listW-50,18).build());
         int dx=x+listW+16,dw=x+w-8-dx;
-        order=addRenderableWidget(Button.builder(Component.literal("Encargar"),b->{var offer=chosen();if(offer!=null&&offer.blocked().isEmpty()&&!view.busy())send("start",offer.id());}).bounds(dx,footer,dw,18).build());
+        order=addRenderableWidget(Button.builder(Component.literal("Encargar"),b->{var offer=chosen();if(offer!=null&&offer.blocked().isEmpty()&&!view.busy())send(refit?"refit":"start",offer.id());}).bounds(dx,footer,dw,18).build());
         cancel=addRenderableWidget(Button.builder(Component.literal("Cancelar servicio"),b->send("cancel","")).bounds(dx,footer,dw,18).build());
         buttons();
     }
@@ -62,7 +67,7 @@ public final class EquipmentScreen extends Screen {
             if(button.visible){var o=list.get(at);button.setMessage(Component.literal(font.plainSubstrByWidth((selected.equals(o.id())?"› ":"")+"T"+o.tier()+" "+o.label(),listW-8)));}
         }
         previous.active=page>0;next.active=(page+1)*rows<list.size();
-        var o=chosen();boolean own=!view.active().isEmpty();order.visible=!own;order.active=!own&&!view.busy()&&o!=null&&o.blocked().isEmpty();cancel.visible=own;cancel.active=own;
+        var o=chosen();boolean own=!view.active().isEmpty();order.setMessage(Component.literal(refit?"Solicitar mejora":"Encargar"));order.visible=!own;order.active=!own&&!view.busy()&&o!=null&&o.blocked().isEmpty();cancel.visible=own;cancel.active=own;
     }
     private void line(GuiGraphics g,String text,int xx,int yy,int max,int color){
         if(max>0&&yy+8<footer)g.drawString(font,font.plainSubstrByWidth(text,max),xx,yy,color,false);
@@ -77,20 +82,20 @@ public final class EquipmentScreen extends Screen {
         var o=chosen();
         if(o!=null){
             line(g,o.label(),dx,body,dw,ACCENT);
-            line(g,o.technology()+" · T"+o.tier(),dx,body+12,dw,TEXT);
+            line(g,refit?view.heldLabel()+" → T"+o.tier():o.technology()+" · T"+o.tier(),dx,body+12,dw,TEXT);
             line(g,"Nivel "+o.level()+" · "+o.jobs()+" trabajos",dx,body+25,dw,DIM);
-            line(g,"Mecánica "+o.rank()+" (fabricación propia)",dx,body+37,dw,DIM);
+            line(g,refit?"Conserva el mismo equipo en mano":"Mecánica "+o.rank()+" (fabricación propia)",dx,body+37,dw,DIM);
             line(g,o.blocked().equals("Sólo fabricación especializada")?"No se ofrece este servicio":"Servicio: "+o.fee()+" cr · "+o.seconds()+" s",dx,body+51,dw,TEXT);
             line(g,o.scrap()+" CH + "+o.electronics()+" EL",dx,body+63,dw,TEXT);
             if(!view.active().isEmpty()){
-                var activeLabel=view.offers().stream().filter(row->row.id().equals(view.active())).map(EquipmentNet.Offer::label).findFirst().orElse(view.active());
+                var activeLabel=view.activeLabel();
                 line(g,activeLabel+" · "+view.percent()+"%",dx,body+77,dw,ACCENT);
                 if(body+95<footer){g.fill(dx,body+89,dx+dw,body+94,LINE);g.fill(dx,body+89,dx+dw*view.percent()/100,body+94,ACCENT);}
             }else{
                 int at=body+77;
                 for(var l:font.split(Component.literal(o.blocked().isEmpty()?"Disponible. Pago al entregar.":o.blocked()),dw)){if(at+8>=footer)break;g.drawString(font,l,dx,at,o.blocked().isEmpty()?ACCENT:WARN,false);at+=10;}
             }
-        }else line(g,"Sin equipo disponible.",dx,body,dw,WARN);
+        }else line(g,refit?"Equipa un objeto compatible.":"Sin equipo disponible.",dx,body,dw,WARN);
         super.render(g,mouseX,mouseY,partial);
     }
     @Override public void tick(){super.tick();if(++poll>=20){poll=0;send("refresh","");}}

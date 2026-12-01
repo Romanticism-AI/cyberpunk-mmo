@@ -26,3 +26,5 @@ Tecnología funcional: CI anterior 46703554768 OK, TaCZ servidor 61/61, cliente 
 CI tecnología 46710416386 y 46710416301 ambos aprobados (61 GT, cliente 5 stock, dos capturas estáticas). Servicio Taro: fabricación de T1–T3 mediante tarifa al fondo del taller y materiales personales, sin exigir profesión al cliente, gate nivel/trabajos/plano, banco compartido y cancelación sin cobro. Pruebas de transacción + CI nuevos pendientes. No nuevos modelos ni modificación de agentes.
 
 Servicio Taro CI 46712316242 / 46712316301 aprobado. Nueva UI local EquipmentScreen/EquipmentNet, cotización exacta, sesión privada, requisitos y progreso, recibo negativo persistente District Link. CI nuevo pendiente; falta prueba visual específica de UI. No modelos ni ramas de agentes alterados.
+
+CI catálogo 46714296832 / 46714296876 aprobado. Taller refit T1–T3: calibración y módulo como servicio pagado, objeto exacto, cancelación y revalidación, pestaña de mejoras, tests. CI nuevo pendiente. Sin modelos ni agentes modificados.

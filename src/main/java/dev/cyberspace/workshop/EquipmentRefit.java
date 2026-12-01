@@ -35,7 +35,7 @@ final class EquipmentRefit {
         else if(l.completedDistrictJobs(player)<jobs)blocked="Requiere "+jobs+" trabajos";
         else if(!l.combat.blueprint(player,w))blocked="Plano no disponible";
         else if(upgrade&&!WeaponProgression.mayUpgrade(w,quality,DistrictTalents.level(l,player),3,true,l.combat.mastery(player,w.family)))blocked="Chasis o familiaridad insuficiente";
-        else if(!upgrade&&(m.type!=w.technology()||quality<m.minTier||!WeaponProgression.socket(w,quality)||WeaponFirmware.installed(stack,w)!=null))blocked="Sin ranura compatible libre";
+        else if(!upgrade&&(m.rank>3||m.type!=w.technology()||quality<m.minTier||!WeaponProgression.socket(w,quality)||WeaponFirmware.installed(stack,w)!=null))blocked="Sin ranura compatible libre";
         else if(l.credits(player)<fee(tier))blocked="Créditos insuficientes";
         else if(InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<material||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<el)blocked="Materiales insuficientes";
         return new Quote(id,label(id),tier,required,jobs,fee(tier),material,el,seconds(tier),blocked);

@@ -62,6 +62,7 @@ jobs:
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_equipment_commission" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_equipment_protocol" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_equipment_refit" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
       - name: Validate real client assets in disposable world

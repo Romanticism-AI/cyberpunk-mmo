@@ -149,4 +149,29 @@ public final class DistrictCombatGameTests{
         h.assertTrue(!new EquipmentNet.Offer("sidearm","Vector","SMART",1,1,1,0,12,5,2,5,true,"").valid(),"No mismatched technology");
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_protocol");h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtEquipmentRefit(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var id=UUID.randomUUID();var other=UUID.randomUUID();var reg=h.getLevel().registryAccess();
+        // Explicit save fixture for a character who has already earned the level and trust.
+        var saved=l.save(new CompoundTag(),reg);var completed=saved.getCompound("CompletedDistrictJobs");completed.putInt(id.toString(),10);
+        var balances=saved.getCompound("Balances");balances.putInt(id.toString(),100);
+        var account=new CompoundTag();account.putInt("XP",300);account.putInt("Stamina",100);
+        var mastery=new CompoundTag();mastery.putInt("SIDEARM",2);account.put("Mastery",mastery);saved.getCompound("Combat").put(id.toString(),account);
+        l=WorkshopLedger.load(saved,reg);
+        var gun=new ItemStack(CombatArsenal.item(Weapon.SIDEARM));CombatArsenal.magazine(gun,Weapon.SIDEARM,3);
+        var inv=new SimpleContainer(4);inv.setItem(0,gun);var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
+        inv.setItem(1,new ItemStack(scrap,32));inv.setItem(2,new ItemStack(el,20));
+        int funds=l.workshopFunds(),balance=l.credits(id);
+        h.assertTrue(!l.refit(id,inv,4,gun,"recovery"),"No module before slot unlock");
+        h.assertTrue(!l.refit(other,inv,4,gun,"upgrade")&&!l.refit(id,inv,4,gun.copy(),"upgrade"),"No detached item or unqualified client");
+        h.assertTrue(l.refit(id,inv,4,gun,"upgrade")&&WeaponQuality.tier(gun,Weapon.SIDEARM)==2,"Paid calibration without mechanic profession");
+        h.assertTrue(l.refit(id,inv,4,gun,"recovery")&&WeaponFirmware.installed(gun,Weapon.SIDEARM)==WeaponFirmware.Module.RECOVERY,"Paid compatible module");
+        h.assertTrue(!l.refit(id,inv,4,gun,"recovery")&&!l.refit(id,inv,4,gun,"upgrade")&&!l.refit(id,inv,4,gun,"regulator"),"No repeated upgrade or module");
+        h.assertTrue(l.credits(id)==balance-48&&l.workshopFunds()==funds+48&&l.linkReceipts(id).size()==2,"Two actual settlements");
+        h.assertTrue(inv.getItem(0)==gun&&CombatArsenal.magazine(gun,Weapon.SIDEARM)==3&&InventoryOps.count(inv,4,scrap)==13&&InventoryOps.count(inv,4,el)==9,"Original item, exact material cost, retained magazine");
+        h.assertTrue(l.profession(id,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.completedDistrictJobs(id)==10,"No progression farm");
+        h.assertTrue(new EquipmentNet.Request("refit","recovery").valid()&&!new EquipmentNet.Request("refit","unknown").valid(),"Refit protocol whitelist");
+        LogUtils.getLogger().info("CV_GT_PASS district_equipment_refit");h.succeed();
+    }
 }
