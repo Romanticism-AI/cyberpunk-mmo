@@ -105,6 +105,8 @@ public final class DistrictMapGameTests {
         h.assertTrue(level.getBlockEntity(sortingPosition.east()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity,"Sorting storage");
         h.assertTrue(level.getBlockEntity(new BlockPos(84,65,108)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Chatarreros sign");
         checkRoute(h,yardEntry,sortingPosition,"Salvage yard to sorting counter");
+        checkRoute(h,DistrictFactions.Person.BRONCE.briefing(),sortingPosition,"Bronce to S02");
+        checkRoute(h,sortingPosition,DistrictFactions.Person.BRONCE.home,"Bronce returns to refuge");
         h.assertTrue(level.getBlockState(WorkerCycle.Layout.district().mechanic().south()).is(Blocks.SMITHING_TABLE),"Mechanic player station");
         LogUtils.getLogger().info("CV_GT_PASS district_sorting_counter");
         var chemicalEntry=new BlockPos(16,65,104);var chemicalOperator=new BlockPos(24,65,117);
@@ -419,12 +421,12 @@ public final class DistrictMapGameTests {
         final long start=WorkshopLedger.PHASE;
         var civil=Cyberspace.WORKER.get().create(level);h.assertTrue(civil!=null,"Civil created");
         civil.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(48,30);civil.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(civil);
-        boolean[] warning={false},panic={false};long[] firstWarn={-1};
+        boolean[] warning={false},panic={false},sorting={false};long[] firstWarn={-1};
         long[] last={level.getGameTime()};int[] elapsed={0};
         phase[0]=()->{
                 if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();
                 int n=++elapsed[0];long time=start+n;
-                r.step(time,java.util.List.of(civil));
+                r.step(time,java.util.List.of(civil));sorting[0]|=r.salvageOperator()!=null;
                 if(r.warning()){warning[0]=true;if(firstWarn[0]<0)firstWarn[0]=time;}
                 if(firstWarn[0]>=0&&time-firstWarn[0]<Rules.WARN)h.assertTrue(r.shots==0,"No shots during first warning");
                 panic[0]|=civil.panicked(time);
@@ -434,6 +436,8 @@ public final class DistrictMapGameTests {
                 }
                 if(n==11980){
                     h.assertTrue(warning[0]&&r.starts>0,"Natural rival encounter in afternoon");
+                    h.assertTrue(sorting[0],"Bronce physically staffs S02 in the afternoon");
+                    LogUtils.getLogger().info("CV_GT_PASS district_salvage_operator");
                     h.assertTrue(panic[0],"Civil perceives actual warning");
                     h.assertTrue(r.shots>0&&r.hits>0,"Physical encounter produces a valid simulated hit");
                     h.assertTrue(civil.getHealth()==civil.getMaxHealth(),"No civilian harm");

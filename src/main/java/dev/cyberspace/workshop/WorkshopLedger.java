@@ -483,6 +483,65 @@ final class WorkshopLedger extends SavedData {
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
     private int merchantBudget=400,merchantScrap=6,merchantElectronics=3,merchantKits=2;
+    // Independent Chatarreros commercial inventory. No funds or combat standing minted by trade.
+    private int salvageFunds=60,salvageRaw,salvageElectronics,salvageProcessed;
+    private final Map<UUID,Integer> salvageStanding=new HashMap<>();
+    static final int SALVAGE_RAW_CAP=12,SALVAGE_OUTPUT_CAP=4,SALVAGE_BUY_RAW=7,SALVAGE_SELL_EL=24;
+    int salvageFunds(){return salvageFunds;}
+    int salvageRaw(){return salvageRaw;}
+    int salvageElectronics(){return salvageElectronics;}
+    int salvageStanding(UUID id){return salvageStanding.getOrDefault(id,0);}
+    boolean salvageHours(){return mapBound&&phase()==2;}
+    boolean salvageEligible(UUID id){
+        var contract=combat.contract(id,activeTicks);
+        return combat.reputation(id,dev.cyberspace.core.Rules.Role.A)>=-5&&(contract==null||contract.sponsor()!=dev.cyberspace.core.Rules.Role.B);
+    }
+    boolean processSalvage(){
+        if(!salvageHours()||salvageRaw<3||salvageElectronics>=SALVAGE_OUTPUT_CAP||salvageProcessed>=2)return false;
+        salvageRaw-=3;salvageElectronics++;salvageProcessed++;setDirty();return true;
+    }
+    Trade salvageCheck(UUID id,Container inv,int slots,boolean purchase,int quantity){
+        if(!salvageHours()||!salvageEligible(id)||slots<1||slots>inv.getContainerSize()||quantity<1||quantity>3)return Trade.INVALID;
+        if(purchase){
+            if(quantity>1&&salvageStanding(id)<6)return Trade.INVALID;
+            if(salvageElectronics<quantity)return Trade.NO_STOCK;
+            int cost=quantity*SALVAGE_SELL_EL;
+            if(credits(id)<cost||salvageFunds>Integer.MAX_VALUE-cost)return Trade.NO_FUNDS;
+            return InventoryOps.planAdd(inv,slots,WorkshopContent.ELECTRONICS.get(),quantity)==null?Trade.FULL:Trade.BOUGHT;
+        }
+        if(salvageRaw+quantity>SALVAGE_RAW_CAP)return Trade.FULL;
+        int pay=quantity*SALVAGE_BUY_RAW;
+        if(salvageFunds<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        return InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<quantity?Trade.NO_STOCK:Trade.SOLD;
+    }
+    Trade salvageTrade(UUID id,Container inv,int slots,boolean purchase,int quantity){
+        var result=salvageCheck(id,inv,slots,purchase,quantity);
+        if(result!=Trade.BOUGHT&&result!=Trade.SOLD)return result;
+        if(purchase){
+            int cost=quantity*SALVAGE_SELL_EL;
+            var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.ELECTRONICS.get(),quantity);
+            if(plan==null)return Trade.FULL;
+            InventoryOps.apply(inv,plan);salvageElectronics-=quantity;salvageFunds+=cost;balances.put(id,credits(id)-cost);
+            receipt(id,LinkReceipts.Kind.SALVAGE_BUY,cost,"Electrónica ×"+quantity);
+        }else{
+            int pay=quantity*SALVAGE_BUY_RAW;
+            InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),quantity);inv.setChanged();
+            salvageRaw+=quantity;salvageFunds-=pay;balances.put(id,credits(id)+pay);
+            salvageStanding.put(id,Math.min(100,salvageStanding(id)+quantity));
+            receipt(id,LinkReceipts.Kind.SALVAGE_SELL,pay,"Chatarra ×"+quantity);
+        }
+        setDirty();return result;
+    }
+    private void saveSalvage(CompoundTag tag){
+        var row=new CompoundTag();row.putInt("Funds",salvageFunds);row.putInt("Raw",salvageRaw);row.putInt("Electronics",salvageElectronics);row.putInt("Processed",salvageProcessed);
+        var standing=new CompoundTag();salvageStanding.forEach((id,n)->standing.putInt(id.toString(),n));row.put("Standing",standing);tag.put("SalvageExchange",row);
+    }
+    private void loadSalvage(CompoundTag tag){
+        if(!tag.contains("SalvageExchange"))return;
+        var row=tag.getCompound("SalvageExchange");salvageFunds=row.getInt("Funds");salvageRaw=row.getInt("Raw");salvageElectronics=row.getInt("Electronics");salvageProcessed=row.getInt("Processed");
+        if(salvageFunds<0||salvageRaw<0||salvageRaw>SALVAGE_RAW_CAP||salvageElectronics<0||salvageElectronics>SALVAGE_OUTPUT_CAP||salvageProcessed<0||salvageProcessed>2)throw new IllegalStateException("Invalid salvage exchange");
+        var standing=row.getCompound("Standing");for(String key:standing.getAllKeys())try{salvageStanding.put(UUID.fromString(key),Math.clamp(standing.getInt(key),0,100));}catch(IllegalArgumentException ignored){}
+    }
     private int foodBudget=100,rations=20;
     // Mapped food service: finite imported ingredients; actual prep and bounded outside demand.
     static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
@@ -592,7 +651,7 @@ final class WorkshopLedger extends SavedData {
         if(owner!=null&&ownerOnline)contractTicks++;
         expireSupply();
         long phaseTick=activeTicks%DAY;
-        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;foodPreparedPhase=0;}
+        if(phaseTick%PHASE==0){collectedPhase=0;producedPhase=0;deliveredPhase=0;loadedPhase=0;scrapNodesPhase=0;scrapLoadedPhase=0;foodPreparedPhase=0;salvageProcessed=0;}
         if(phaseTick==0)dailyTrade();
         if(mapBound&&phaseTick==PHASE)openMealDemand();
         setDirty();
@@ -734,7 +793,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
         tag.putInt("MerchantBudget",merchantBudget);tag.putInt("MerchantScrap",merchantScrap);
         tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
-        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);
+        tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);saveSalvage(tag);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
@@ -789,7 +848,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

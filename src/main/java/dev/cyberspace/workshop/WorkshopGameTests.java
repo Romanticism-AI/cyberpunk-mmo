@@ -112,6 +112,26 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSalvageExchange(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();var inv=new SimpleContainer(4);
+        inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),6));
+        h.assertTrue(l.salvageTrade(a,inv,4,false,3)==WorkshopLedger.Trade.INVALID,"Outside shift denied");
+        for(int i=0;i<2*WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.salvageTrade(a,inv,4,false,3)==WorkshopLedger.Trade.SOLD&&l.salvageTrade(a,inv,4,false,3)==WorkshopLedger.Trade.SOLD,"Actual scrap enters faction stock");
+        h.assertTrue(l.salvageFunds()==18&&l.salvageRaw()==6&&l.credits(a)==42&&l.salvageStanding(a)==6,"Separate faction cash and trade standing");
+        h.assertTrue(l.processSalvage()&&l.processSalvage()&&!l.processSalvage()&&l.salvageElectronics()==2&&l.salvageRaw()==0,"Two finite recovery batches");
+        h.assertTrue(l.salvageTrade(b,inv,4,true,2)==WorkshopLedger.Trade.INVALID,"Bulk purchasing requires actual commercial standing");
+        h.assertTrue(l.salvageTrade(a,inv,4,true,2)==WorkshopLedger.Trade.NO_FUNDS,"No credit overdraft");
+        h.assertTrue(l.salvageTrade(a,inv,4,true,1)==WorkshopLedger.Trade.BOUGHT&&l.credits(a)==18&&l.salvageFunds()==42&&l.salvageElectronics()==1,"Exact finished goods sale");
+        h.assertTrue(l.combat.reputation(a,dev.cyberspace.core.Rules.Role.A)==0&&l.profession(a,WorkshopLedger.Profession.RECOVERY).xp()==0,"Trade cannot farm combat permissions or XP");
+        h.assertTrue(l.combat.accept(b,dev.cyberspace.core.Rules.Role.B,l.activeTicks())&&!l.salvageEligible(b),"Opposing active intervention closes faction trade");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.salvageStanding(a)==6&&l.salvageFunds()==42&&l.salvageElectronics()==1&&l.linkReceipts(a).size()==3&&l.linkReceipts(b).isEmpty(),"Persistent financial conservation and private receipts");
+        var rows=SalvageService.rows(l,a,inv,4);h.assertTrue(FixerNet.View.decode(new com.google.gson.Gson().toJson(new FixerNet.View(true,l.credits(a),rows,"S02"))).rows().equals(rows),"Actual desk codec");
+        h.assertTrue(rows.stream().noneMatch(r->r.id().startsWith("intervention")),"No cross-desk actions");
+        LogUtils.getLogger().info("CV_GT_PASS district_salvage_exchange");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtKitchenContracts(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);

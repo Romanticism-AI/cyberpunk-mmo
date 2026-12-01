@@ -184,10 +184,16 @@ public final class DistrictFactions {
         };
         if(state.retreating.contains(p))line="Ahora no. Necesito descansar.";
         if(!state.retreating.contains(p))line+=" Equipo de servicio: "+CombatRules.npcWeapon(p.id).label+".";
+        if(p==Person.BRONCE&&FixerNet.openSalvage(player))return;
         player.sendSystemMessage(Component.literal(p.name+" · "+faction+": "+line));
     }
     public static void stopped(ServerStoppedEvent e){LIVE.clear();}
     static void pause(ServerLevel level){var r=LIVE.get(level);if(r!=null){for(Actor a:r.actors.values())a.npc.getNavigation().stop();r.bolts.clear();r.threats.clear();}}
+    static StreetNpc salvageOperator(ServerLevel level){var runtime=LIVE.get(level);return runtime==null?null:runtime.salvageOperator();}
+    StreetNpc salvageOperator(){
+        var a=actors.get(Person.BRONCE);
+        return state.enabled&&a!=null&&a.npc.isAlive()&&a.npc.getUUID().equals(state.identities.get(Person.BRONCE))&&!state.retreating.contains(Person.BRONCE)&&!state.downUntil.containsKey(Person.BRONCE)&&!threats.containsKey(Person.BRONCE)&&now%WorkshopLedger.DAY/WorkshopLedger.PHASE==2&&at(a,SalvageService.OPERATOR)?a.npc:null;
+    }
     static void tick(ServerLevel level,long now,List<WorkerNpc> workers){
         State s=State.get(level);if(!s.enabled)return;
         LIVE.computeIfAbsent(level,l->new DistrictFactions(l,s)).step(now,workers);
@@ -403,7 +409,7 @@ public final class DistrictFactions {
     private BlockPos routine(Actor a){
         Person p=a.person;int phase=(int)(now%WorkshopLedger.DAY/WorkshopLedger.PHASE);
         return switch(p.duty){
-            case LEADER->phase==0||phase==3?p.home:p.briefing();
+            case LEADER->phase==0||phase==3?p.home:p==Person.BRONCE&&phase==2&&SalvageService.physical(level)?SalvageService.OPERATOR:p.briefing();
             case GUARD->phase==0?p.home:p.gate();
             case PATROL->{
                 if(phase==0)yield p.relief();

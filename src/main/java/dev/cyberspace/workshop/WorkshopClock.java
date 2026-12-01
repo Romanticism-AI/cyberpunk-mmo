@@ -30,7 +30,7 @@ public final class WorkshopClock {
         var holder=owner==null?null:event.getServer().getPlayerList().getPlayer(owner);
         boolean online=holder!=null&&holder.serverLevel()==level&&holder.isAlive()&&!holder.isCreative()&&!holder.isSpectator()&&area.contains(holder.position());
         ledger.advance(true,online);
-        if(ledger.mapBound())DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));
+        if(ledger.mapBound()){DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));SalvageService.tick(level,ledger); }
         if(ledger.mapBound()){CleanupService.tick(level,ledger);MechanicService.tick(level,ledger);EquipmentCommission.tick(level,ledger);KitchenService.tick(level,ledger);}
         if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
     }
