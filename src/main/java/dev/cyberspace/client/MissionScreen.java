@@ -16,7 +16,7 @@ final class MissionScreen extends Screen{
     private MissionJournal data;private Kind chosen=Kind.MARKET;
     private final EnumMap<Kind,Button> tabs=new EnumMap<>(Kind.class);
     private int left,top,w,h,qty=1,poll;
-    private Button primary,secondary,minus,plus;
+    private Button primary,secondary,minus,plus,track;
     private String armed="";
     MissionScreen(MissionJournal data){super(Component.literal("DISTRICT LINK / ENCARGOS"));this.data=data;for(var e:data.entries())if(e.owned()){chosen=e.kind();break;}}
     private Entry current(){return data.find(chosen).orElse(null);}
@@ -28,6 +28,7 @@ final class MissionScreen extends Screen{
         w=Math.min(440,width-12);h=Math.min(244,height-12);left=(width-w)/2;top=(height-h)/2;
         tabs.clear();int tw=(w-14)/4;
         for(var k:Kind.values()){var b=addRenderableWidget(Button.builder(Component.literal(shortName(k)),x->{chosen=k;qty=1;armed="";refresh();}).bounds(left+7+k.ordinal()*tw,top+29,tw-2,18).build());tabs.put(k,b);}
+        track=addRenderableWidget(Button.builder(Component.literal("Fijar"),b->{var e=current();if(e!=null){MissionClient.toggle(e);refresh();}}).bounds(left+w-82,top+5,75,18).build());
         int y=top+h-24;int aw=Math.min(110,Math.max(62,(w-92)/2));
         minus=addRenderableWidget(Button.builder(Component.literal("-"),b->{qty=Math.max(1,qty-1);refresh();}).bounds(left+7,y,18,18).build());
         plus=addRenderableWidget(Button.builder(Component.literal("+"),b->{var e=current();if(e!=null)qty=Math.min(e.acceptMax(),qty+1);refresh();}).bounds(left+48,y,18,18).build());
@@ -44,6 +45,8 @@ final class MissionScreen extends Screen{
         primary.active=a!=Action.NONE;primary.setMessage(Component.literal(actionLabel(a)));
         secondary.active=b!=Action.NONE;secondary.visible=secondary.active;
         secondary.setMessage(Component.literal(e!=null&&armed.equals(e.token())?"Confirmar":actionLabel(b)));
+        track.visible=e!=null&&e.owned();track.active=track.visible;
+        track.setMessage(Component.literal(e!=null&&MissionClient.pinned(e)?"Desfijar":"Fijar"));
         boolean picker=e!=null&&e.acceptMax()>1;minus.visible=plus.visible=picker;minus.active=qty>1;plus.active=picker&&qty<e.acceptMax();
     }
     private void act(boolean main){
@@ -56,9 +59,9 @@ final class MissionScreen extends Screen{
     @Override public boolean isPauseScreen(){return false;}
     private static String shortName(Kind k){return switch(k){case MARKET->"Comercio";case INCIDENT->"Incidente";case DELIVERY->"Reparto";case MECHANIC->"Taller";};}
     private static String profession(Kind k){return switch(k){case MARKET,INCIDENT->"Recolector";case DELIVERY->"Repartidor";case MECHANIC->"Mecánico";};}
-    private static String title(Kind k){return switch(k){case MARKET->"Limpieza comercial";case INCIDENT->"Residuos tras altercado";case DELIVERY->"Abastecimiento del taller";case MECHANIC->"Fabricación de kits";};}
+    static String title(Kind k){return switch(k){case MARKET->"Limpieza comercial";case INCIDENT->"Residuos tras altercado";case DELIVERY->"Abastecimiento del taller";case MECHANIC->"Fabricación de kits";};}
     private static String state(State s){return switch(s){case AVAILABLE->"Disponible";case LOCKED->"Rango insuficiente";case CLOSED->"Fuera de horario";case BUSY->"Asignado a otro profesional";case NO_DEMAND->"Sin necesidad actual";case COLLECTING->"Recogida pendiente";case RESERVED->"Reservado";case IN_TRANSIT->"En tránsito";case READY->"Listo para cobrar";case WORKING->"Fabricando";};}
-    private static String target(Target t){return switch(t){case NELA->"Nela / Comercio";case MARA->"Mara / Fixer";case TARO->"Taro / Taller";case MARKET_BIN->"Contenedor comercial";case INCIDENT_BIN->"Contenedor de incidentes";};}
+    static String target(Target t){return switch(t){case NELA->"Nela / Comercio";case MARA->"Mara / Fixer";case TARO->"Taro / Taller";case MARKET_BIN->"Contenedor comercial";case INCIDENT_BIN->"Contenedor de incidentes";};}
     private static String actionLabel(Action a){return switch(a){case NONE->"—";case ACCEPT->"Aceptar";case PICKUP->"Recoger carga";case DELIVER->"Entregar";case WORK->"Fabricar";case FINISH->"Cobrar";case CANCEL->"Cancelar";case RETURN->"Devolver";};}
     private static String instructions(Entry e){
         if(e.state()==State.COLLECTING)return "Retira los residuos en el contenedor con mano vacía. Cancelación: emisor.";
@@ -85,7 +88,7 @@ final class MissionScreen extends Screen{
             y=line(g,profession(e.kind())+" · nivel "+e.rank()+" · requiere "+e.minRank(),x,y,DIM);
             int scale=e.state()==State.AVAILABLE&&e.acceptMax()>1?qty:Math.max(1,e.total());
             int pay=e.state()==State.AVAILABLE&&e.acceptMax()>1?e.pay()*scale/Math.max(1,e.total()):e.pay();
-            y=line(g,"Remuneración "+pay+" cr · XP disponible hasta "+e.xp(),x,y,ACCENT);
+            y=line(g,"Remuneración "+pay+" cr · XP disponible hasta "+(e.state()==State.AVAILABLE&&e.acceptMax()>1?Math.min(e.xp(),qty*(e.kind()==Kind.DELIVERY?4:15)):e.xp()),x,y,ACCENT);
             if(e.total()>0)y=line(g,"Unidades "+e.remaining()+"/"+e.total()+(e.ticks()>=0?" · plazo "+(e.ticks()+19)/20+" s activos":""),x,y,TEXT);
             if(e.owned()&&e.total()>0&&(e.state()==State.COLLECTING||e.state()==State.READY)){
                 int bw=w-24;g.fill(x,y,x+bw,y+5,LINE);g.fill(x,y,x+bw*(e.total()-e.remaining())/e.total(),y+5,ACCENT);y+=9;

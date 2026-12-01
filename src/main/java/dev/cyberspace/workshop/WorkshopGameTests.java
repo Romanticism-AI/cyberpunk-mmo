@@ -662,6 +662,16 @@ public final class WorkshopGameTests {
         h.assertTrue(own.primary()==MissionJournal.Action.WORK&&own.pay()==14&&own.allows(MissionJournal.Action.WORK,0,own.token())&&!own.allows(MissionJournal.Action.WORK,0,"old"),"Work quote");
         l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
         h.assertTrue(MissionBoard.build(l,b).find(MissionJournal.Kind.MECHANIC).orElseThrow().token().equals(own.token()),"Stable identity through reload");
+        var cleanupPin=MissionTracking.pin(active).orElseThrow();
+        var cargoPin=MissionTracking.pin(inTransit).orElseThrow();
+        h.assertTrue(cleanupPin.resolve(MissionBoard.build(l,a)).isPresent()&&cargoPin.resolve(MissionBoard.build(l,a)).isPresent(),"Resolve after reload");
+        var trackedBag=new SimpleContainer(3);
+        for(int i=0;i<3;i++)h.assertTrue(l.collectWaste(CleanupJob.Kind.MARKET,a,trackedBag,3)==WorkshopLedger.CleanupResult.OK,"Collection progresses");
+        var ready=cleanupPin.resolve(MissionBoard.build(l,a)).orElseThrow();
+        h.assertTrue(ready.state()==MissionJournal.State.READY&&ready.target()==MissionJournal.Target.NELA,"Marker returns to issuer");
+        h.assertTrue(l.settleCleanup(CleanupJob.Kind.MARKET,a,false)==WorkshopLedger.CleanupResult.OK&&cleanupPin.resolve(MissionBoard.build(l,a)).isEmpty(),"Marker clears after settlement");
+        h.assertTrue(cargoPin.resolve(MissionJournal.absent()).isEmpty()&&cargoPin.resolve(MissionBoard.build(l,b)).isEmpty(),"No marker across owners or unbound worlds");
+        LogUtils.getLogger().info("CV_GT_PASS district_mission_tracking");
         LogUtils.getLogger().info("CV_GT_PASS district_mission_journal");h.succeed();
     }
 }
