@@ -20,7 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /** Opt-in experimental factions. The workshop clock is the sole time authority.
- * No player aggression, loot or random population. Lab entities remain independent.
+ * Player engagements are opt-in, bounded and resolved by this same controller. Lab entities remain independent.
  */
 public final class DistrictFactions {
     private static final Map<ServerLevel,DistrictFactions> LIVE=new IdentityHashMap<>();
@@ -115,6 +115,8 @@ public final class DistrictFactions {
         Actor(Person p,StreetNpc n,State state){person=p;npc=n;brain=new Rules.Brain(p.faction);brain.magazine=state.magazine.getOrDefault(p,Rules.MAG);brain.reserve=state.reserve.getOrDefault(p,Rules.RESERVE);}
     }
     private record Bolt(Person from,Person to,Vec3 position,Vec3 velocity,int age,int incident){}
+    private record Threat(UUID player,long until,long warnUntil){}
+    private final EnumMap<Person,Threat> threats=new EnumMap<>(Person.class);
     private final ServerLevel level;private final State state;
     private final EnumMap<Person,Actor> actors=new EnumMap<>(Person.class);
     private final List<Bolt> bolts=new ArrayList<>();
@@ -137,6 +139,7 @@ public final class DistrictFactions {
     public static void protect(LivingIncomingDamageEvent event){
         if(!(event.getEntity().level() instanceof ServerLevel l)||!inside(event.getEntity().position())||!enabled(l))return;
         var attacker=event.getSource().getEntity();
+        if(attacker instanceof net.minecraft.server.level.ServerPlayer&&event.getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}
         if(attacker instanceof LivingEntity&& (protectedZone(event.getEntity().position())||protectedZone(attacker.position())||event.getEntity() instanceof WorkerNpc))event.setCanceled(true);
     }
     public static void interact(StreetNpc n,net.minecraft.server.level.ServerPlayer player){
@@ -154,7 +157,7 @@ public final class DistrictFactions {
         player.sendSystemMessage(Component.literal(p.name+" · "+faction+": "+line));
     }
     public static void stopped(ServerStoppedEvent e){LIVE.clear();}
-    static void pause(ServerLevel level){var r=LIVE.get(level);if(r!=null){for(Actor a:r.actors.values())a.npc.getNavigation().stop();r.bolts.clear();}}
+    static void pause(ServerLevel level){var r=LIVE.get(level);if(r!=null){for(Actor a:r.actors.values())a.npc.getNavigation().stop();r.bolts.clear();r.threats.clear();}}
     static void tick(ServerLevel level,long now,List<WorkerNpc> workers){
         State s=State.get(level);if(!s.enabled)return;
         LIVE.computeIfAbsent(level,l->new DistrictFactions(l,s)).step(now,workers);
@@ -204,6 +207,69 @@ public final class DistrictFactions {
         }
     }
     boolean tracked(Person p){return actors.containsKey(p);}
+    /** Roster, role, permit, zone, identity and competing encounter must all agree. */
+    public static boolean canIntervene(net.minecraft.server.level.ServerPlayer p,StreetNpc target){
+        if(p==null||target==null||!DistrictCombat.inStreet(p)||p.level()!=target.level()||!target.isAlive()||!publicSpace(target.position()))return false;
+        var runtime=LIVE.get(p.serverLevel());if(runtime==null)return false;
+        return runtime.interventionActor(p,target)!=null;
+    }
+    private Actor interventionActor(net.minecraft.server.level.ServerPlayer p,StreetNpc target){
+        var person=Person.of(target.districtIdentity());if(person==null||!eligible(person)||!available(person)||state.downUntil.containsKey(person))return null;
+        var a=actors.get(person);if(a==null||a.npc!=target||!target.getUUID().equals(state.identities.get(person))||target.getHealth()<=target.getMaxHealth()*.30f)return null;
+        if(active()&&(person==east||person==west||supportOrders.containsKey(person)))return null;
+        var l=WorkshopLedger.get(level);var c=l.combat.contract(p.getUUID(),l.activeTicks());
+        if(c==null||!dev.cyberspace.core.CombatRules.rival(c.sponsor(),person.faction))return null;
+        var threat=threats.get(person);if(threat!=null&&threat.until()>now&&!threat.player().equals(p.getUUID()))return null;
+        // One current opponent per contractor: no multi-pull or stealing another encounter.
+        if(threats.entrySet().stream().anyMatch(e->e.getKey()!=person&&e.getValue().player().equals(p.getUUID())&&e.getValue().until()>now))return null;
+        return a;
+    }
+    static boolean playerHit(net.minecraft.server.level.ServerPlayer p,StreetNpc n,float damage,dev.cyberspace.core.CombatRules.Family family,boolean impact){
+        if(!Float.isFinite(damage)||damage<=0||damage>20||!canIntervene(p,n))return false;
+        var r=LIVE.get(p.serverLevel());var a=r.interventionActor(p,n);var l=WorkshopLedger.get(r.level);var id=p.getUUID();
+        if(a==null||!n.hasLineOfSight(p))return false;
+        boolean hit=n.contractHit(p,Math.min(damage,Math.max(0,n.getHealth()-1)));
+        if(!hit)return false;
+        if(n.getHealth()<=n.getMaxHealth()*.30f){
+            // Withdrawal, not death or item drops. Existing roster healing/restock owns recovery.
+            r.threats.remove(a.person);r.state.retreating.add(a.person);a.homeSince=-1;r.state.setDirty();r.stop(a);
+            if(l.combat.win(id,a.person.faction,family,l.activeTicks())){
+                l.setDirty();p.sendSystemMessage(Component.literal("Intervención resuelta: rival en retirada · +30 XP · reputación registrada"));
+            }
+        }else{
+            var old=r.threats.get(a.person);
+            long warn=old==null||old.until()<=r.now?r.now+40:old.warnUntil();
+            if(impact)warn=Math.max(warn,r.now+12);
+            r.threats.put(a.person,new Threat(id,r.now+160,warn));
+            if(old==null)p.sendSystemMessage(Component.literal(a.person.name+" responde a la intervención. Puedes retirarte a una zona protegida."));
+        }
+        return true;
+    }
+    private boolean respondToPlayer(Actor a){
+        var threat=threats.get(a.person);if(threat==null)return false;
+        var p=level.getServer().getPlayerList().getPlayer(threat.player());var l=WorkshopLedger.get(level);
+        if(p==null||p.level()!=level||!DistrictCombat.inStreet(p)||!publicSpace(a.npc.position())||l.combat.contract(p.getUUID(),l.activeTicks())==null||now>=threat.until()||a.npc.distanceToSqr(p)>18*18){
+            threats.remove(a.person);stop(a);return false;
+        }
+        stop(a);a.npc.getLookControl().setLookAt(p,30,30);
+        if(now<threat.warnUntil())return true;
+        if(a.brain.magazine==0){
+            if(a.brain.reserve==0){threats.remove(a.person);state.retreating.add(a.person);state.setDirty();return true;}
+            if(a.brain.reloadUntil<0)a.brain.reloadUntil=now+Rules.RELOAD;
+            if(now>=a.brain.reloadUntil){int count=Math.min(Rules.MAG,a.brain.reserve);a.brain.magazine=count;a.brain.reserve-=count;a.brain.reloadUntil=-1;saveAmmo(a);}
+            return true;
+        }
+        Vec3 start=a.npc.getEyePosition(),end=p.getBoundingBox().getCenter();
+        if(a.npc.distanceTo(p)>Rules.MAX_RANGE||!a.npc.hasLineOfSight(p)||!clear(start,end,a.npc)||first(start,end,a.npc)!=p)return true;
+        if(!a.brain.commitShot(now))return true;
+        saveAmmo(a);noise=start;lastNoise=now;
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,end.x,end.y,end.z,5,.1,.1,.1,.02);
+        if(p.getHealth()>1)p.hurt(p.damageSources().mobAttack(a.npc),Math.min(3f,p.getHealth()-1));
+        if(p.getHealth()<=2&&l.combat.lose(p.getUUID(),l.activeTicks())){
+            l.setDirty();threats.remove(a.person);p.sendSystemMessage(Component.literal("Intervención fallida: retirada obligatoria. Sin recompensa."));
+        }
+        return true;
+    }
     private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&!state.retreating.contains(p)&&now>=state.regroupUntil.getOrDefault(p,-1L);}
     private boolean at(Actor a,BlockPos p){return a.npc.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0;}
     private boolean visible(Actor a,Actor b){return a.npc.distanceToSqr(b.npc)<=Rules.SIGHT*Rules.SIGHT&&a.npc.hasLineOfSight(b.npc);}
@@ -244,7 +310,7 @@ public final class DistrictFactions {
             }
             if(!rest&&!active()&&now-state.lastEnd>=Rules.GLOBAL_COOLDOWN){
                 outer:for(Person p:Person.values())for(Person q:Person.values()){
-                    if(!p.east()||q.east()||!eligible(p)||!eligible(q)||!available(p)||!available(q))continue;
+                    if(!p.east()||q.east()||!eligible(p)||!eligible(q)||!available(p)||!available(q)||threats.containsKey(p)||threats.containsKey(q))continue;
                     Actor a=actors.get(p),b=actors.get(q);
                     if(publicSpace(a.npc.position())&&publicSpace(b.npc.position())&&visible(a,b)&&incident.start(now,true)){
                         east=p;west=q;origin=a.npc.position().add(b.npc.position()).scale(.5);
@@ -271,7 +337,7 @@ public final class DistrictFactions {
         if(!active()||(caller!=east&&caller!=west)||!available(caller)||supportRequested.contains(caller.faction)||now-state.lastSupport.getOrDefault(caller.faction,-(long)Rules.ALERT_COOLDOWN)<Rules.ALERT_COOLDOWN)return null;
         Actor source=actors.get(caller),best=null;double distance=24*24;
         for(Actor a:actors.values()){
-            if(a.person==east||a.person==west||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0)continue;
+            if(a.person==east||a.person==west||threats.containsKey(a.person)||a.person.faction!=caller.faction||!eligible(a.person)||!available(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0)continue;
             double d=a.npc.distanceToSqr(source.npc);BlockPos post=a.person.patrolOuter();
             if(d>distance||!DistrictMap.walkable(level,post)||DistrictRoutes.streetRoute(level,BlockPos.containing(a.npc.getX(),65,a.npc.getZ()),post).isEmpty())continue;
             best=a;distance=d;
@@ -334,6 +400,7 @@ public final class DistrictFactions {
         if(!a.npc.isAlive())return;
         if(state.retreating.contains(a.person)||a.npc.getHealth()/a.npc.getMaxHealth()<=.30f||a.brain.magazine+a.brain.reserve==0){
             if(state.retreating.add(a.person)){state.setDirty();a.homeSince=-1;}
+            threats.remove(a.person);
             if(at(a,a.person.home)){
                 stop(a);if(a.homeSince<0)a.homeSince=now;
                 if(now-a.homeSince>=Rules.RESTOCK){a.npc.setHealth(a.npc.getMaxHealth());a.brain.refill();state.retreating.remove(a.person);a.homeSince=-1;saveAmmo(a);}
@@ -341,6 +408,7 @@ public final class DistrictFactions {
             return;
         }
         if(now<state.regroupUntil.getOrDefault(a.person,-1L)&&now%WorkshopLedger.DAY>=WorkshopLedger.PHASE){move(a,a.person.scoutGate(),1.15);return;}
+        if(respondToPlayer(a))return;
         if(active()&&supportOrders.containsKey(a.person)){move(a,supportOrders.get(a.person),1.15);return;}
         if(!active()||a.person!=east&&a.person!=west){a.cover=null;a.exposure=null;move(a,routine(a),1);return;}
         Actor foe=actors.get(a.person==east?west:east);if(foe==null){end();return;}

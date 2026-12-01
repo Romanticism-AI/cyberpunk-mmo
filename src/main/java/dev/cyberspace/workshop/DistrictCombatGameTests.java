@@ -1,0 +1,46 @@
+package dev.cyberspace.workshop;
+import com.mojang.logging.LogUtils;
+import dev.cyberspace.Cyberspace;
+import dev.cyberspace.core.CombatRules;
+import dev.cyberspace.core.CombatRules.Weapon;
+import dev.cyberspace.core.Rules;
+import java.util.UUID;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+@GameTestHolder(Cyberspace.ID)
+@PrefixGameTestTemplate(false)
+public final class DistrictCombatGameTests{
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtCombatLedger(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var a=UUID.randomUUID();var b=UUID.randomUUID();long now=l.activeTicks();
+        h.assertTrue(!l.combat.accept(a,Rules.Role.C,now)&&l.combat.accept(a,Rules.Role.A,now)&&!l.combat.accept(a,Rules.Role.B,now),"Voluntary single contract");
+        h.assertTrue(!l.combat.win(a,Rules.Role.A,CombatRules.Family.BLUNT,now)&&!l.combat.win(b,Rules.Role.B,CombatRules.Family.BLUNT,now),"No allied or foreign settlement");
+        h.assertTrue(l.combat.spend(a,now,25,20)&&!l.combat.spend(a,now,25,20)&&l.combat.stamina(a,now)==75,"Shared action delay");
+        h.assertTrue(l.combat.win(a,Rules.Role.B,CombatRules.Family.BLUNT,now)&&!l.combat.win(a,Rules.Role.B,CombatRules.Family.BLUNT,now),"One real settlement");
+        h.assertTrue(l.combat.xp(a)==30&&l.combat.reputation(a,Rules.Role.A)==2&&l.combat.reputation(a,Rules.Role.B)==-3&&l.combat.mastery(a,CombatRules.Family.BLUNT)==1,"Standing, XP and familiarity");
+        h.assertTrue(!l.combat.accept(a,Rules.Role.A,now)&&l.credits(a)==0&&l.completedDistrictJobs(a)==0,"No instant farm or invented money");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.combat.xp(a)==30&&l.combat.stamina(a,now)==75&&!l.combat.ready(a,now)&&l.combat.xp(b)==0,"Persistence and isolation");
+        h.assertTrue(DistrictTalents.xp(l,a)==30,"Combat feeds RPG");
+        var inv=new SimpleContainer(4);var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
+        inv.setItem(0,new ItemStack(scrap,5));inv.setItem(1,new ItemStack(el,2));
+        h.assertTrue(CombatArsenal.craft(inv,4,CombatArsenal.item(Weapon.SIDEARM),1,5,2),"Physical weapon construction");
+        h.assertTrue(InventoryOps.count(inv,4,scrap)==0&&InventoryOps.count(inv,4,el)==0,"Material conservation");
+        var gun=inv.getItem(0);h.assertTrue(gun.is(CombatArsenal.item(Weapon.SIDEARM))&&CombatArsenal.magazine(gun,Weapon.SIDEARM)==0,"New weapon empty");
+        inv.setItem(1,new ItemStack(CombatArsenal.KINETIC.get(),7));
+        h.assertTrue(CombatArsenal.reload(inv,4,gun,Weapon.SIDEARM)==5&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==2,"Real reload");
+        h.assertTrue(CombatArsenal.reload(inv,4,gun,Weapon.SIDEARM)==0&&CombatArsenal.magazine(gun.copy(),Weapon.SIDEARM)==5,"No duplicated ammo; magazine travels with item");
+        CombatArsenal.magazine(gun,Weapon.SIDEARM,4);
+        h.assertTrue(CombatArsenal.reload(inv,4,gun,Weapon.SIDEARM)==1&&InventoryOps.count(inv,4,CombatArsenal.KINETIC.get())==1,"Partial refill exact");
+        var packed=new SimpleContainer(3);packed.setItem(0,new ItemStack(scrap,6));packed.setItem(1,new ItemStack(el,3));packed.setItem(2,new ItemStack(Items.STONE,64));
+        h.assertTrue(!CombatArsenal.craft(packed,3,CombatArsenal.item(Weapon.SIDEARM),1,5,2)&&InventoryOps.count(packed,3,scrap)==6,"Full inventory fails atomically");
+        LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
+    }
+}

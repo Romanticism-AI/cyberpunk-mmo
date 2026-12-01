@@ -39,6 +39,7 @@ public final class DistrictCombat {
         var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();
         if(w.family==CombatRules.Family.SMART&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
         var action=pending.get(p);
+        if(action!=null&&(action.stack()!=stack||action.level()!=level)){pending.remove(p);action=null;}
         if(action!=null&&action.reload()){message(p,"Recargando");return;}
         int cost=CombatRules.ammoCost(w,perks.contains(Talent.CELL_EFFICIENCY));
         if(CombatArsenal.magazine(stack,w)<cost){message(p,"Sin carga · recarga");return;}
@@ -52,7 +53,8 @@ public final class DistrictCombat {
             if(now<action.ready()){message(p,"Pulso aún en carga");return;}
         }
         var target=target(p,w);
-        if(target==null||!DistrictFactions.canIntervene(p,target)){message(p,"No hay objetivo autorizado y visible");return;}
+        if(target!=null&&!DistrictFactions.canIntervene(p,target)){message(p,"Objetivo no autorizado");return;}
+        if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
         if(w.family==CombatRules.Family.SMART&&talents.ram(l,id)<1){message(p,"RAM insuficiente");return;}
         int interval=w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval;
@@ -61,14 +63,14 @@ public final class DistrictCombat {
         if(cost>0)CombatArsenal.magazine(stack,w,CombatArsenal.magazine(stack,w)-cost);
         if(w.family==CombatRules.Family.SMART)talents.spendRam(l,id,1);
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
-        float damage=CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
+        float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
-        boolean hit=DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
-        if(!w.melee()){
+        boolean hit=target!=null&&DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
+        if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,6,.1,.1,.1,.02);
         }
-        message(p,(hit?"Impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
+        message(p,(hit?"Impacto":target==null?"Sin impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
     }
     static boolean smartHardware(ServerPlayer p){
         var profile=CyberwareRuntime.profile(p);return RpgNeuralInterface.installed(profile)&&profile.installed().containsKey(Cyberware.Slot.HANDS);
