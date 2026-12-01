@@ -160,7 +160,7 @@ public final class DistrictCombat {
         if(!DistrictTalentRuntime.eligible(p)||!TaczCompatibility.enabled())return 0;
         if(!external&&!TaczCompatibility.lab())return say(p,"La presentación de laboratorio está retirada del juego.",false);
         var l=WorkshopLedger.get(p.serverLevel());
-        if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
+        if(!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
         var item=CombatArsenal.convert(p.getMainHandItem(),external);
         if(item.isEmpty())return say(p,"No hay conversión disponible para este objeto.",false);
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);p.getInventory().setChanged();
@@ -168,13 +168,13 @@ public final class DistrictCombat {
     }
     private static int upgrade(ServerPlayer p){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var w=held(p);
-        if(w==null||!permitted(p,w)||!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(id,l.activeTicks()))return say(p,"Requiere equipo disponible y banco de Taro sin acción pendiente.",false);
+        if(w==null||!permitted(p,w)||!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(id,l.activeTicks()))return say(p,"Requiere equipo disponible y banco de Taro sin acción pendiente.",false);
         boolean ok=WeaponQuality.upgrade(p.getInventory(),36,p.getMainHandItem(),DistrictTalents.level(l,id),l.profession(id,WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(id,w),l.combat.mastery(id,w.family));
         return say(p,ok?"Calibración completada.":"Comprueba chasis, nivel, rango, familiaridad, plano y materiales.",ok);
     }
     private static int installModule(ServerPlayer p,String key){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
-        if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
+        if(!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
         var m=WeaponFirmware.Module.parse(key);if(m==null)return 0;
         if(held(p)==null||!permitted(p,held(p)))return say(p,"Equipo no disponible o nivel insuficiente.",false);
         boolean ok=WeaponFirmware.install(p.getInventory(),36,p.getMainHandItem(),m,l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level());
@@ -182,7 +182,7 @@ public final class DistrictCombat {
     }
     private static int fabricate(ServerPlayer p,String key){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
-        if(!MechanicService.accessible(p,l))return say(p,"Requiere banco de Taro y atención presencial.",false);
+        if(!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()))return say(p,"Requiere banco libre de Taro y atención presencial.",false);
         var w=Weapon.parse(key);boolean success;
         if(w!=null){
             if(!WeaponProgression.mayFabricate(w,DistrictTalents.level(l,p.getUUID()),l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(p.getUUID(),w)))return say(p,"Requiere nivel RPG "+WeaponProgression.base(w).level+", mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+" y plano.",false);
@@ -203,6 +203,11 @@ public final class DistrictCombat {
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
+            .then(Commands.literal("commission").executes(c->EquipmentCommission.status(c.getSource().getPlayerOrException()))
+                .then(Commands.literal("cancel").executes(c->EquipmentCommission.cancel(c.getSource().getPlayerOrException())))
+                .then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .suggests((c,b)->{for(var w:Weapon.values())if(w.sponsor()==null&&WeaponProgression.base(w).number<=3&&EquipmentCommission.available(w))b.suggest(w.id);return b.buildFuture();})
+                    .executes(c->EquipmentCommission.start(c.getSource().getPlayerOrException(),Weapon.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"id"))))))
             .then(Commands.literal("upgrade").executes(c->upgrade(c.getSource().getPlayerOrException())))
             .then(Commands.literal("module").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
                 .suggests((ctx,b)->{for(var m:WeaponFirmware.Module.values())b.suggest(m.id);return b.buildFuture();})
@@ -210,6 +215,7 @@ public final class DistrictCombat {
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · T"+WeaponProgression.base(w).number+" · nivel "+WeaponProgression.base(w).level+" · "+(TaczCompatibility.selectedId(w)==null?"SIN RECURSO":"recurso candidato")+" · "+WeaponProgression.fabricationScrap(w)+" CH / "+WeaponProgression.fabricationElectronics(w)+" EL · mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
+                for(var w:Weapon.values())if(w.sponsor()==null&&WeaponProgression.base(w).number<=3&&EquipmentCommission.available(w))say(p,"Servicio Taro: "+w.id+" · "+WeaponProgression.commissionFee(w)+" cr + materiales · "+(WeaponProgression.base(w).number-1)*3+" trabajos completados · /districtcombat commission "+w.id,true);
                 for(var m:WeaponFirmware.Module.values())say(p,"Módulo "+m.id+" · "+m.label+" · "+m.type+" · T"+m.minTier+" · "+m.scrap+" CH / "+m.electronics+" EL · mecánica "+m.rank,true);
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: recurso externo pendiente",true);return 1;
             }))

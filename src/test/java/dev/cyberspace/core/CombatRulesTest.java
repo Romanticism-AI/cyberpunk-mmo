@@ -34,6 +34,11 @@ public final class CombatRulesTest{
         check(TechnologyRules.locked(8,0,8,true)&&!TechnologyRules.locked(19,0,8,true),"Trained lock and expiration");
         check(!TechnologyRules.synchronizedPulse(99,100,true)&&TechnologyRules.synchronizedPulse(100,100,true)&&TechnologyRules.synchronizedPulse(106,100,true)&&!TechnologyRules.synchronizedPulse(107,100,true),"Precise pulse window");
         check(TechnologyRules.factor(TechnologyRules.Route.REFLECTOR,false)<1&&TechnologyRules.factor(TechnologyRules.Route.PHASE_SCREEN,false)<1,"Special surfaces attenuate game pulse");
+        check(WeaponProgression.mayCommission(Weapon.SIDEARM,1,true,0),"Civilian starter service");
+        check(!WeaponProgression.mayCommission(Weapon.COMPACT,6,true,2)&&WeaponProgression.mayCommission(Weapon.COMPACT,6,true,3),"Service trust gate");
+        check(!WeaponProgression.mayCommission(Weapon.REPEATER,11,true,6)&&WeaponProgression.mayCommission(Weapon.REPEATER,12,true,6),"Service level gate");
+        check(!WeaponProgression.mayCommission(Weapon.PRECISION,30,true,100)&&!WeaponProgression.mayCommission(Weapon.ION_DRIVER,30,true,100),"Elite and restricted gear remain specialist only");
+        check(WeaponProgression.commissionFee(Weapon.SIDEARM)==12&&WeaponProgression.commissionTicks(Weapon.REPEATER)>WeaponProgression.commissionTicks(Weapon.SIDEARM),"Scaled service costs");
         System.out.println("CombatRulesTest OK");
     }
 }

@@ -15,6 +15,7 @@ public final class MechanicService {
     private MechanicService(){}
     private record Work(UUID order,UUID player,long lastTick,int elapsed){}
     private static final Map<ServerLevel,Work> working=new IdentityHashMap<>();
+    static boolean busy(ServerLevel level){return working.containsKey(level);}
     static boolean accessible(ServerPlayer p,WorkshopLedger l){
         var level=p.serverLevel();var station=WorkerCycle.Layout.district().mechanic();
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!l.mapBound()||!l.workHours())return false;
@@ -35,12 +36,12 @@ public final class MechanicService {
         var j=l.mechanicJob();
         if(action.equals("work")){
             if(j==null||!j.owner().equals(p.getUUID()))return msg(p,"No tienes pedido de fabricación.",false);
-            if(working.containsKey(p.serverLevel()))return msg(p,"Fabricación en curso.",false);
+            if(working.containsKey(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()))return msg(p,"Fabricación en curso.",false);
             working.put(p.serverLevel(),new Work(j.id(),p.getUUID(),p.serverLevel().getGameTime(),0));
             return msg(p,"Fabricando · permanece junto al banco.",true);
         }
         var result=action.equals("accept")?l.acceptMechanic(p.getUUID(),quantity):l.cancelMechanic(p.getUUID());
-        if(result==WorkshopLedger.MechanicResult.OK&&action.equals("cancel"))working.remove(p.serverLevel());
+        if(result==WorkshopLedger.MechanicResult.OK&&action.equals("cancel")){var active=working.get(p.serverLevel());if(active!=null&&active.player().equals(p.getUUID()))working.remove(p.serverLevel());}
         return msg(p,"Mecánico: "+result,result==WorkshopLedger.MechanicResult.OK);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
@@ -60,6 +61,6 @@ public final class MechanicService {
         }
     }
     static void pause(ServerLevel level){working.remove(level);}
-    public static void stopped(ServerStoppedEvent e){working.clear();}
+    public static void stopped(ServerStoppedEvent e){working.clear();EquipmentCommission.clear();}
     private static int msg(ServerPlayer p,String text,boolean success){p.sendSystemMessage(Component.literal(text));return success?1:0;}
 }

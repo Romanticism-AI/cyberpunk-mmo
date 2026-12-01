@@ -26,6 +26,13 @@ public final class WeaponProgression {
         var next=Tier.of(tier+1);
         return tier==base(w).number&&serviceable(w)&&next.number<=maximum(w).number&&level>=next.level&&rank>=next.rank&&blueprint&&familiarity>=next.number;
     }
+    /** A civilian workshop supplies common equipment only. Specialist players retain the high-tier market. */
+    public static boolean mayCommission(Weapon w,int level,boolean blueprint,int completedJobs){
+        var tier=base(w);
+        return w.sponsor()==null&&tier.number<=3&&level>=tier.level&&blueprint&&completedJobs>=(tier.number-1)*3;
+    }
+    public static int commissionFee(Weapon w){return 8*base(w).number+4;}
+    public static int commissionTicks(Weapon w){return 60+40*base(w).number;}
     public static int fabricationScrap(Weapon w){return w.scrap*base(w).number;}
     public static int fabricationElectronics(Weapon w){return w.electronics*base(w).number;}
     public static int upgradeScrap(Weapon w){return 2*w.scrap+3*maximum(w).number;}

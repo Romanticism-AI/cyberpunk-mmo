@@ -441,6 +441,17 @@ final class WorkshopLedger extends SavedData {
         int n=Math.min(10,Math.min(30-rations,foodBudget/3));
         rations+=n;foodBudget-=3*n;
     }
+    enum CommissionResult { OK, CLOSED, LOCKED, NO_ASSET, NO_FUNDS, MATERIALS_OR_SPACE }
+    /** One server-thread settlement. No escrow, no job XP, no public stock or procurement money spent. */
+    CommissionResult commission(UUID id,Container inv,int slots,dev.cyberspace.core.CombatRules.Weapon w,net.minecraft.world.item.ItemStack output){
+        if(!mapBound||!workHours())return CommissionResult.CLOSED;
+        if(w==null||!dev.cyberspace.core.WeaponProgression.mayCommission(w,DistrictTalents.level(this,id),combat.blueprint(id,w),completedDistrictJobs(id)))return CommissionResult.LOCKED;
+        if(output.isEmpty()||CombatArsenal.weapon(output)!=w||!TaczCompatibility.playable(output,w)||WeaponQuality.tier(output,w)!=dev.cyberspace.core.WeaponProgression.base(w).number||CombatArsenal.magazine(output,w)!=0||WeaponFirmware.installed(output,w)!=null)return CommissionResult.NO_ASSET;
+        int fee=dev.cyberspace.core.WeaponProgression.commissionFee(w);
+        if(credits(id)<fee||workshopFunds>Integer.MAX_VALUE-fee)return CommissionResult.NO_FUNDS;
+        if(!CombatArsenal.craft(inv,slots,output,1,dev.cyberspace.core.WeaponProgression.fabricationScrap(w),dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)))return CommissionResult.MATERIALS_OR_SPACE;
+        balances.put(id,credits(id)-fee);workshopFunds+=fee;setDirty();return CommissionResult.OK;
+    }
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
     UUID owner(){return owner;}
