@@ -29,6 +29,11 @@ public final class CombatArsenal {
     public static ItemStack npcStack(Weapon w,int count){var s=new ItemStack(item(w));magazine(s,w,count);return s;}
     static Weapon weapon(ItemStack stack){return stack.getItem() instanceof CombatWeaponItem nativeItem?nativeItem.weapon:TaczCompatibility.managedWeapon(stack);}
     static ItemStack preferred(Weapon w){var external=TaczCompatibility.createManaged(w);return external.isEmpty()?new ItemStack(item(w)):external;}
+    static ItemStack convert(ItemStack original,boolean external){
+        var w=weapon(original);if(w==null||w.melee()||original.getCount()!=1||external==(TaczCompatibility.managedWeapon(original)!=null))return ItemStack.EMPTY;
+        var result=external?TaczCompatibility.createManaged(w):new ItemStack(item(w));if(result.isEmpty())return result;
+        magazine(result,w,magazine(original,w));return result;
+    }
     static ItemStack equippedStack(Weapon w,int count){var stack=preferred(w);magazine(stack,w,count);return stack;}
     static Item item(Weapon w){return GEAR.get(w).get();}
     static Item ammo(Weapon w){return w.energy==CombatRules.Energy.KINETIC?KINETIC.get():CELL.get();}
@@ -49,6 +54,11 @@ public final class CombatArsenal {
         InventoryOps.take(copy,slots,WorkshopContent.SCRAP.get(),scrap);InventoryOps.take(copy,slots,WorkshopContent.ELECTRONICS.get(),el);
         var plan=InventoryOps.planAdd(copy,slots,output,count);if(plan==null)return false;
         InventoryOps.apply(inventory,plan);return true;
+    }
+    static boolean consume(ItemStack stack,Weapon w,int count){
+        if(weapon(stack)!=w||count<0)return false;
+        int loaded=magazine(stack,w);if(loaded<count)return false;
+        if(count>0)magazine(stack,w,loaded-count);return true;
     }
     static int reload(Container inv,int slots,ItemStack stack,Weapon w){
         if(w.melee())return 0;

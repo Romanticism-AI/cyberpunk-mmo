@@ -122,7 +122,12 @@ public final class DistrictFactions {
         }
         boolean empty(){return !weapon.melee()&&brain.magazine+brain.reserve<CombatRules.ammoCost(weapon,false);}
         boolean needsReload(){return !weapon.melee()&&brain.magazine<CombatRules.ammoCost(weapon,false);}
-        void equip(){var old=npc.getMainHandItem();if(CombatArsenal.weapon(old)!=weapon||TaczCompatibility.enabled()&&!weapon.melee()&&TaczCompatibility.hasIndex(TaczCompatibility.managedId(weapon))&&TaczCompatibility.managedWeapon(old)!=weapon||CombatArsenal.magazine(old,weapon)!=brain.magazine)npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.equippedStack(weapon,brain.magazine));npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);}
+        void equip(){
+            var old=npc.getMainHandItem();boolean external=TaczCompatibility.enabled()&&!weapon.melee()&&TaczCompatibility.hasIndex(TaczCompatibility.managedId(weapon));
+            if(CombatArsenal.weapon(old)!=weapon||external!=(TaczCompatibility.managedWeapon(old)!=null))npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.equippedStack(weapon,brain.magazine));
+            else if(CombatArsenal.magazine(old,weapon)!=brain.magazine)CombatArsenal.magazine(old,weapon,brain.magazine);
+            npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);
+        }
         void refill(){brain.refill();brain.magazine=weapon.capacity;brain.reserve=CombatRules.npcReserve(weapon);chargeReady=-1;}
         boolean commit(long tick){
             if(!CombatRules.canNpcAct(weapon,brain.magazine,tick,brain.lastShot))return false;

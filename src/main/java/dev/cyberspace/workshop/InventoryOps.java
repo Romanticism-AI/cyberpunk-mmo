@@ -16,7 +16,7 @@ final class InventoryOps {
         return planAdd(inv,slots,new ItemStack(item),quantity);
     }
     static ItemStack[] planAdd(Container inv,int slots,ItemStack sample,int quantity){
-        if(sample.isEmpty()||quantity<1)return null;
+        if(sample.isEmpty()||quantity<0)return null;
         ItemStack[] plan=new ItemStack[slots];
         for(int i=0;i<slots;i++)plan[i]=inv.getItem(i).copy();
         int left=quantity;

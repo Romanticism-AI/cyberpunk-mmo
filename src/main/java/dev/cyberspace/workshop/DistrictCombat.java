@@ -60,7 +60,7 @@ public final class DistrictCombat {
         int interval=w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval;
         if(!l.combat.spend(id,now,stamina,interval))return;
         l.setDirty();pending.remove(p);p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,p.position(),w);
-        if(cost>0)CombatArsenal.magazine(stack,w,CombatArsenal.magazine(stack,w)-cost);
+        if(!CombatArsenal.consume(stack,w,cost))throw new IllegalStateException("Weapon changed within server action");
         if(w.family==CombatRules.Family.SMART)talents.spendRam(l,id,1);
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
@@ -158,6 +158,15 @@ public final class DistrictCombat {
         for(var f:CombatRules.Family.values())say(p,f.name()+" · intervenciones resueltas "+l.combat.mastery(id,f),true);
         return 1;
     }
+    private static int convert(ServerPlayer p,boolean external){
+        if(!DistrictTalentRuntime.eligible(p)||!TaczCompatibility.enabled())return 0;
+        var l=WorkshopLedger.get(p.serverLevel());
+        if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
+        var item=CombatArsenal.convert(p.getMainHandItem(),external);
+        if(item.isEmpty())return say(p,"No hay conversión disponible para este objeto.",false);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);p.getInventory().setChanged();
+        return say(p,"Presentación convertida; se conserva el cargador.",true);
+    }
     private static int fabricate(ServerPlayer p,String key){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
         if(!MechanicService.accessible(p,l))return say(p,"Requiere banco de Taro y atención presencial.",false);
@@ -178,6 +187,7 @@ public final class DistrictCombat {
                 .then(Commands.literal("chatarreros").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.A)))
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
+            .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
                 for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);

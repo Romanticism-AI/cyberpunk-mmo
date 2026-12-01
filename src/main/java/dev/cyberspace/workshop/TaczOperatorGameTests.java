@@ -84,4 +84,55 @@ public final class TaczOperatorGameTests {
         }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ custom preview API mismatch: "+ex);}
         finally{if(npc!=null)npc.discard();player.discard();}
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void taczManagedArsenal(GameTestHelper h){
+        if(!ModList.get().isLoaded("tacz")){h.succeed();return;}
+        h.assertTrue(TaczCompatibility.enabled(),"Managed presentation enabled in isolated profile");
+        var npc=Cyberspace.NPC.get().create(h.getLevel());
+        var player=h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        try{
+            int count=0;
+            for(var w:dev.cyberspace.core.CombatRules.Weapon.values()){
+                var item=CombatArsenal.preferred(w);
+                if(w.melee()){h.assertTrue(item.is(CombatArsenal.item(w)),"Melee remains native");continue;}
+                count++;
+                h.assertTrue(TaczCompatibility.hasIndex(TaczCompatibility.managedId(w))&&TaczCompatibility.managedWeapon(item)==w,"All ranged catalog indices and real items: "+w.id);
+                h.assertTrue(CombatArsenal.weapon(item)==w&&CombatArsenal.magazine(item,w)==0,"New managed item empty");
+                var bag=new net.minecraft.world.SimpleContainer(4);
+                bag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),w.scrap));
+                bag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.ELECTRONICS.get(),w.electronics));
+                h.assertTrue(CombatArsenal.craft(bag,4,item,1,w.scrap,w.electronics),"Material transaction with component-bearing item");
+                var gun=bag.getItem(0);
+                h.assertTrue(TaczCompatibility.managedWeapon(gun)==w&&InventoryOps.count(bag,4,WorkshopContent.SCRAP.get())==0&&InventoryOps.count(bag,4,WorkshopContent.ELECTRONICS.get())==0,"Managed identity retained after craft");
+                bag.setItem(1,new net.minecraft.world.item.ItemStack(CombatArsenal.ammo(w),w.capacity+2));
+                h.assertTrue(CombatArsenal.reload(bag,4,gun,w)==w.capacity&&InventoryOps.count(bag,4,CombatArsenal.ammo(w))==2,"One native reload");
+                npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,gun.copy());
+                player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,gun);
+                h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().magazine()==w.capacity&&TaczCompatibility.snapshot(player).orElseThrow().magazine()==w.capacity,"Mirrored count for player and NPC");
+                int cost=dev.cyberspace.core.CombatRules.ammoCost(w,false);
+                h.assertTrue(CombatArsenal.consume(gun,w,cost)&&CombatArsenal.magazine(gun,w)==w.capacity-cost&&TaczCompatibility.snapshot(player).orElseThrow().magazine()==w.capacity-cost,"Same authoritative resource action");
+                h.assertTrue(CombatArsenal.magazine(npc.getMainHandItem(),w)==w.capacity,"Independent actor equipment");
+                h.assertTrue(!CombatArsenal.consume(gun,w,w.capacity+1)&&CombatArsenal.magazine(gun,w)==w.capacity-cost,"No over-consumption");
+                var nativeItem=CombatArsenal.convert(gun,false);var restored=CombatArsenal.convert(nativeItem,true);
+                h.assertTrue(nativeItem.is(CombatArsenal.item(w))&&TaczCompatibility.managedWeapon(restored)==w&&CombatArsenal.magazine(restored,w)==w.capacity-cost,"Reversible presentation without ammo gain");
+                var packed=new net.minecraft.world.SimpleContainer(3);
+                packed.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),w.scrap+1));
+                packed.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.ELECTRONICS.get(),w.electronics+1));
+                packed.setItem(2,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
+                h.assertTrue(!CombatArsenal.craft(packed,3,item,1,w.scrap,w.electronics)&&InventoryOps.count(packed,3,WorkshopContent.SCRAP.get())==w.scrap+1,"Full inventory preserves materials");
+                // External gun state cannot award native resources.
+                var iGun=Class.forName("com.tacz.guns.api.item.IGun");
+                iGun.getMethod("setCurrentAmmoCount",net.minecraft.world.item.ItemStack.class,int.class).invoke(gun.getItem(),gun,w.capacity);
+                h.assertTrue(CombatArsenal.magazine(gun,w)==w.capacity-cost,"External mirror never becomes authoritative");
+                var eventClass=Class.forName("com.tacz.guns.api.event.common.GunFireEvent");
+                var event=(net.neoforged.bus.api.Event)eventClass.getConstructor(LivingEntity.class,net.minecraft.world.item.ItemStack.class,net.neoforged.fml.LogicalSide.class)
+                    .newInstance(npc,npc.getMainHandItem(),net.neoforged.fml.LogicalSide.SERVER);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+                h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)event).isCanceled(),"No duplicate external execution on NPC");
+            }
+            h.assertTrue(count==8,"All eight ranged weapons represented");
+            LogUtils.getLogger().info("CV_GT_PASS tacz_managed_arsenal count={}",count);h.succeed();
+        }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ managed API mismatch: "+ex);}
+        finally{if(npc!=null)npc.discard();player.discard();}
+    }
 }

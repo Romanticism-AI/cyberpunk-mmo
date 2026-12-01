@@ -23,9 +23,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import dev.cyberspace.game.StreetNpc;
 
 /**
- * Optional TaCZ 1.21.1 bridge. Read-only operator and protected boundary.
+ * Optional TaCZ 1.21.1 presentation bridge. Cyberspace remains the action authority.
  * No TaCZ class in the public signatures, no dependency when absent.
- * Preview equipment cannot execute attacks, even outside the district.
+ * Preview equipment is inert. Managed equipment uses only native district action resolution.
  */
 public final class TaczCompatibility {
     static final String PREVIEW="nd_preview", MANAGED="nd_arsenal";
@@ -63,9 +63,9 @@ public final class TaczCompatibility {
                     var entity=(Entity)invoke(actor,e);var item=(ItemStack)invoke(stack,e);
                     if(protectedEntity(entity)||externalDistrictItem(item)){
                         ((ICancellableEvent)e).setCanceled(true);
-                        if(entity instanceof ServerPlayer p&&item==p.getMainHandItem()&&managedWeapon(item)!=null&&enabled()){
-                            if(name.equals("GunShootEvent"))DistrictCombat.fire(p);
-                            else if(name.equals("GunReloadEvent"))DistrictCombat.reload(p);
+                        if(entity instanceof ServerPlayer p&&p.serverLevel().getServer().isSameThread()&&item==p.getMainHandItem()&&managedWeapon(item)!=null&&enabled()){
+                            if(name.equals("GunShootEvent")&&DistrictCombat.inStreet(p))DistrictCombat.fire(p);
+                            else if(name.equals("GunReloadEvent")&&DistrictCombat.eligible(p))DistrictCombat.reload(p);
                         }
                     }
                 }));

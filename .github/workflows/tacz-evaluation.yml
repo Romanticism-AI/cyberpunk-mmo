@@ -41,6 +41,7 @@ jobs:
           gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_preview_equipment" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS tacz_managed_arsenal" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
@@ -51,6 +52,7 @@ jobs:
           path: |
             build/tacz-api-audit/api-report.json
             build/tacz-api-audit/nd_preview/
+            build/tacz-api-audit/nd_arsenal/
             build/tacz-api-audit/gametest.log
             build/modpack/tacz-evaluation/resolved.json
           if-no-files-found: warn
