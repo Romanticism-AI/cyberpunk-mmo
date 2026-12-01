@@ -49,5 +49,6 @@
   "item.cyberspace.trauma_response": "Trauma response vest T-8",
   "item.cyberspace.chem_lab_coat": "Synthesis coat Q-6",
   "key.cyberspace.cyberware_quick": "Activate default implant",
-  "key.cyberspace.missions": "Mission journal"
+  "key.cyberspace.missions": "Mission journal",
+  "key.cyberspace.professions": "Career profile"
 }
