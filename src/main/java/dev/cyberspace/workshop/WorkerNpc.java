@@ -70,6 +70,7 @@ public final class WorkerNpc extends PathfinderMob {
         if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(level().isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
+        if(p.isShiftKeyDown()&&p.getMainHandItem().isEmpty()&&(role==Role.MARA||role==Role.NELA||role==Role.TARO||role==Role.ADA)){MissionNet.open(p);return InteractionResult.CONSUME;}
         if(role==Role.NELA||role==Role.IVO){
             MarketTerminalBlock.interactWorker(p,role);
             if(role==Role.NELA){DeliveryService.status(p);CleanupService.status(p);}

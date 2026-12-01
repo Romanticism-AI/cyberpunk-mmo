@@ -36,7 +36,7 @@
   "workshop.cyberspace.fixer.visit": "Visita a Mara en la oficina del mercado para aceptar un nuevo encargo.",
   "workshop.cyberspace.node.busy": "Nodo reservado por otro recuperador.",
   "key.cyberspace.cyberware": "Cyberware",
-  "key.categories.cyberspace": "Calle Viva",
+  "key.categories.cyberspace": "NEON DISTRICT",
   "item.cyberspace.scrapper_vest": "Chaleco remachado",
   "item.cyberspace.militech_vest": "Chaleco Militech M-12",
   "item.cyberspace.courier_coat": "Chaqueta de reparto Nexo",
@@ -48,5 +48,6 @@
   "item.cyberspace.caretaker_jacket": "Chaqueta de mantenimiento residencial",
   "item.cyberspace.trauma_response": "Peto de respuesta clínica T-8",
   "item.cyberspace.chem_lab_coat": "Guardapolvo de síntesis Q-6",
-  "key.cyberspace.cyberware_quick": "Activar implante predeterminado"
+  "key.cyberspace.cyberware_quick": "Activar implante predeterminado",
+  "key.cyberspace.missions": "Diario de encargos"
 }
