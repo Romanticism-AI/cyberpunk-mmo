@@ -34,3 +34,5 @@ Deployment phase: explicit installed arsenal JSON (default disabled, evaluation 
 Playtest bundle gate: export same-profile native map, launcher config, sha512 manifest and user instructions. /districtcombat readiness and inspect. Prior refit TaCZ CI 46716627035 passed; principal still running when checked. New CI required. No real client UI or full game session claimed.
 
 Dedicated playtest: isolated TaCZ CI 46726568621 passed including actual server staging; two-client playtest still pending. New Taro supply tab: material-only batches 1/3/5 of the existing two fictional resources, private quotes, atomic inventory, no credit or XP grant, same bank guard and command path. Mandatory GameTest district_equipment_supply. No changes to agent branches or models. CI pending.
+
+Workshop protocol: server-issued opaque quote token per visit; polling keeps token only for unchanged held item, explicit requests rotate token, stale or duplicate action cannot settle against a later quote. Item identity plus stack copy distinguishes identical swapped items and mutated equipment. Added GameTest checks to protocol marker. No real two-client claim. CI pending.

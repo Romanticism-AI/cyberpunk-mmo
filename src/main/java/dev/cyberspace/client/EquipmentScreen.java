@@ -13,12 +13,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class EquipmentScreen extends Screen {
     private static final int BACK=0xff10191e,PANEL=0xff1c2c32,LINE=0xff38535a,ACCENT=0xff68d8c7,TEXT=0xffe2eeee,DIM=0xffa1b9bf,WARN=0xffe4b66a;
     private EquipmentNet.View view;
+    private String token;
     private String selected="";
     private int page,poll,x,y,w,h,listW,rows,body,footer;
     private Button previous,next,order,cancel;
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
     private boolean all=false,refit=false,supply=false;
-    private EquipmentScreen(EquipmentNet.View view){super(Component.literal("TARO // TALLER"));this.view=view;}
+    private EquipmentScreen(EquipmentNet.View view,String token){super(Component.literal("TARO // TALLER"));this.view=view;this.token=token;}
     public static void receive(EquipmentNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
             if(mc.player==null)return;
@@ -26,8 +27,8 @@ public final class EquipmentScreen extends Screen {
                 var next=EquipmentNet.View.decode(packet.json());
                 if(mc.screen instanceof EquipmentScreen current){
                     if(!next.accessible()){current.onClose();return;}
-                    current.update(next);
-                }else if(packet.open()&&next.accessible()&&mc.screen==null)mc.setScreen(new EquipmentScreen(next));
+                    current.update(next,packet.token());
+                }else if(packet.open()&&next.accessible()&&mc.screen==null)mc.setScreen(new EquipmentScreen(next,packet.token()));
             }catch(RuntimeException ex){if(mc.screen instanceof EquipmentScreen current)current.onClose();}
         });
     }
@@ -37,7 +38,7 @@ public final class EquipmentScreen extends Screen {
         return all?view.offers():view.offers().stream().filter(o->o.asset()).toList();
     }
     private EquipmentNet.Offer chosen(){return offers().stream().filter(o->o.id().equals(selected)).findFirst().orElse(null);}
-    private void send(String action,String id){if(minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new EquipmentNet.Request(action,id));}
+    private void send(String action,String id){if(minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new EquipmentNet.Request(action,id,token));}
     @Override protected void init(){
         w=Math.min(456,width-8);h=Math.min(252,height-8);x=(width-w)/2;y=(height-h)/2;
         listW=Math.max(92,(w-20)*43/100);body=y+72;footer=y+h-24;
@@ -60,7 +61,7 @@ public final class EquipmentScreen extends Screen {
         cancel=addRenderableWidget(Button.builder(Component.literal("Cancelar servicio"),b->send("cancel","")).bounds(dx,footer,dw,18).build());
         buttons();
     }
-    private void update(EquipmentNet.View next){view=next;buttons();}
+    private void update(EquipmentNet.View next,String nextToken){view=next;token=nextToken;buttons();}
     private void buttons(){
         if(order==null)return;var list=offers();
         page=Math.clamp(page,0,Math.max(0,(list.size()-1)/rows));

@@ -147,6 +147,16 @@ public final class DistrictCombatGameTests{
         h.assertTrue(EquipmentNet.View.decode(gson.toJson(v)).equals(v),"Catalogue snapshot round trip");
         h.assertTrue(!new EquipmentNet.View(true,20,1,0,5,2,"",0,false,java.util.List.of(o,o)).valid(),"No duplicate catalogue IDs");
         h.assertTrue(!new EquipmentNet.Offer("sidearm","Vector","SMART",1,1,1,0,12,5,2,5,true,"").valid(),"No mismatched technology");
+        var item=new ItemStack(CombatArsenal.item(Weapon.SIDEARM));var session=EquipmentNet.Session.open(100,item);
+        h.assertTrue(session.live(220)&&!session.live(221)&&!session.live(99),"Bounded session time");
+        h.assertTrue(session.matches(session.token())&&!session.matches("")&&!session.sameItem(item.copy()),"Opaque token and exact held item identity");
+        var refresh=session.touch(105,item,false);
+        h.assertTrue(refresh.matches(session.token()),"Polling unchanged equipment keeps quote valid");
+        var replay=session.touch(106,item,true);
+        h.assertTrue(!replay.matches(session.token()),"Explicit action invalidates duplicate packet");
+        CombatArsenal.magazine(item,Weapon.SIDEARM,1);
+        h.assertTrue(!refresh.sameItem(item)&&!refresh.touch(107,item,false).matches(refresh.token()),"Changed equipment requires new quote");
+        h.assertTrue(!EquipmentNet.Session.open(108,item).matches(replay.token()),"New visit cannot be changed by stale screen");
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_protocol");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
