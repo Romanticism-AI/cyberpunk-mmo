@@ -2,6 +2,8 @@ package dev.cyberspace.workshop;
 
 import com.mojang.logging.LogUtils;
 import dev.cyberspace.Cyberspace;
+import dev.cyberspace.cyberware.Cyberware;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTest;
@@ -12,6 +14,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import static dev.cyberspace.workshop.DistrictTalents.Talent;
 import static dev.cyberspace.workshop.DistrictTalents.Result;
+import static dev.cyberspace.workshop.DistrictTalents.Attribute;
 
 @GameTestHolder(Cyberspace.ID)
 @PrefixGameTestTemplate(false)
@@ -19,31 +22,38 @@ public final class DistrictTalentGameTests {
     @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtTalents(GameTestHelper h){
         var a=UUID.randomUUID();var b=UUID.randomUUID();var l=new WorkshopLedger();var t=new DistrictTalents();
-        h.assertTrue(t.unlock(l,a,Talent.STREET_LEGS)==Result.OFFLINE,"Requires district");
+        h.assertTrue(t.raise(l,a,Attribute.BODY)==Result.OFFLINE,"District gate");
         l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
-        h.assertTrue(t.unlock(l,a,Talent.STREET_LEGS)==Result.NO_POINTS,"No free points");
+        h.assertTrue(DistrictTalents.level(l,a)==1&&t.attributePoints(l,a)==7&&t.perkPoints(l,a)==1,"Independent starter pools");
+        h.assertTrue(t.unlock(l,a,Talent.BRUTE_FORCE)==Result.ATTRIBUTE,"Attribute threshold");
+        h.assertTrue(t.raise(l,a,Attribute.BODY)==Result.OK&&t.unlock(l,a,Talent.BRUTE_FORCE)==Result.OK,"Root purchase");
+        h.assertTrue(t.unlock(l,a,Talent.BRUTE_FORCE)==Result.OWNED,"No duplicate");
+        h.assertTrue(t.raise(l,a,Attribute.TECHNICAL)==Result.OK&&t.unlock(l,a,Talent.SALVAGE_PRO)==Result.NO_POINTS,"Attribute is not perk currency");
         var cancelled=UUID.randomUUID();h.assertTrue(l.reserveDelivery(cancelled,a,1)&&l.cancelDeliveryReservation(cancelled,a),"Cancelled delivery");
-        h.assertTrue(t.available(l,a)==0,"Cancellation cannot earn point");
-        for(int i=0;i<3;i++){
-            var id=UUID.randomUUID();h.assertTrue(l.reserveDelivery(id,a,1)&&l.pickUpDelivery(id,a,"merchant")&&l.completeDelivery(id,a,"workshop"),"Actual settled job");
-        }
-        h.assertTrue(t.available(l,a)==2&&t.available(l,b)==0,"Milestones and isolation");
-        h.assertTrue(t.unlock(l,a,Talent.SOFT_LANDING)==Result.PREREQUISITE,"Requires parent");
-        h.assertTrue(t.unlock(l,a,Talent.STREET_LEGS)==Result.OK&&t.unlock(l,a,Talent.STREET_LEGS)==Result.OWNED,"Idempotent purchase");
-        h.assertTrue(t.unlock(l,a,Talent.SOFT_LANDING)==Result.NO_POINTS,"No overspend");
-        h.assertTrue(t.unlock(l,a,Talent.TOUGH_SKIN)==Result.OK&&t.available(l,a)==0,"Independent path");
+        h.assertTrue(DistrictTalents.xp(l,a)==0,"No XP for cancellation");
+        var lot=UUID.randomUUID();h.assertTrue(l.reserveDelivery(lot,a,1)&&l.pickUpDelivery(lot,a,"merchant")&&l.completeDelivery(lot,a,"workshop"),"Real settlement");
+        h.assertTrue(DistrictTalents.xp(l,a)==29,"Real job plus practice");
+        l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,30);
+        h.assertTrue(DistrictTalents.level(l,a)==2&&t.perkPoints(l,a)==1&&DistrictTalents.xp(l,b)==0,"Level and isolated points");
+        h.assertTrue(t.unlock(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==0,"Second earned perk");
+        h.assertTrue(t.unlock(l,a,Talent.FIELD_TECH)==Result.ATTRIBUTE,"Rank 9 gate");
         var reg=h.getLevel().registryAccess();t=DistrictTalents.load(t.save(new CompoundTag(),reg),reg);
-        h.assertTrue(t.active(l,a).equals(EnumSet.of(Talent.STREET_LEGS,Talent.TOUGH_SKIN))&&t.active(l,b).isEmpty(),"Persistent private talents");
-        h.assertTrue(t.active(new WorkshopLedger(),a).isEmpty(),"Fail closed without ledger");
-        h.assertTrue(DistrictTalents.earned(21)==6&&DistrictTalents.next(21)==-1,"Stage cap");
+        h.assertTrue(t.active(l,a).equals(EnumSet.of(Talent.BRUTE_FORCE,Talent.SALVAGE_PRO))&&t.active(l,b).isEmpty(),"Persistence and privacy");
+        h.assertTrue(t.active(new WorkshopLedger(),a).isEmpty(),"Fail closed");
+        h.assertTrue(DistrictTalentRuntime.recoveryTicks(22,EnumSet.of(Talent.SALVAGE_PRO))==20,"Recovery floor");
+        h.assertTrue(DistrictTalentRuntime.repairAmount(100,EnumSet.of(Talent.FIELD_TECH))==30,"Repair efficiency");
+        h.assertTrue(DistrictTalentRuntime.scanRange(16,9,EnumSet.of(Talent.NETWORK_MAPPING))==21.5,"Data range");
+        h.assertTrue(DistrictTalentRuntime.cooldown(100,Cyberware.Ability.DIAGNOSTIC,EnumSet.of(Talent.ICE_OPTIMIZATION))==85,"Data cooldown");
+        h.assertTrue(DistrictTalentRuntime.cooldown(100,Cyberware.Ability.RUSH,EnumSet.of(Talent.CHROME_TUNING))==90,"Chrome cooldown");
         var npc=Cyberspace.WORKER.get().create(h.getLevel());h.assertTrue(npc!=null,"Attribute probe");
         double speed=npc.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        DistrictTalentRuntime.apply(npc,EnumSet.of(Talent.STREET_LEGS));
-        DistrictTalentRuntime.apply(npc,EnumSet.of(Talent.STREET_LEGS));
-        h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed*1.04)<.0001,"Modifier applied exactly once");
-        DistrictTalentRuntime.apply(npc,EnumSet.noneOf(Talent.class));
-        h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");
-        npc.discard();
+        var attrs=new EnumMap<Attribute,Integer>(Attribute.class);attrs.put(Attribute.REFLEXES,7);
+        DistrictTalentRuntime.apply(npc,EnumSet.noneOf(Talent.class),attrs);DistrictTalentRuntime.apply(npc,EnumSet.noneOf(Talent.class),attrs);
+        h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed*1.02)<.0001,"Attribute applied exactly once");
+        DistrictTalentRuntime.apply(npc,EnumSet.noneOf(Talent.class),new EnumMap<>(Attribute.class));
+        h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");npc.discard();
+        var old=new CompoundTag();old.put("Players",new CompoundTag());
+        h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }

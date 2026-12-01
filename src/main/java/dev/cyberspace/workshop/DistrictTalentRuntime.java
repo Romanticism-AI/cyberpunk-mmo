@@ -1,6 +1,8 @@
 package dev.cyberspace.workshop;
 
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.Locale;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -12,69 +14,122 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import dev.cyberspace.cyberware.Cyberware;
 import static dev.cyberspace.workshop.DistrictTalents.Talent;
 
-/** Server-owned passive modifiers with distinct identifiers from implants, equipment and professions. */
+/** RPG mechanics; district-only authority and stable transient attribute modifiers. */
 public final class DistrictTalentRuntime {
     private DistrictTalentRuntime(){}
-    private static boolean eligible(ServerPlayer p){
+    static boolean eligible(ServerPlayer p){
         var level=p.serverLevel();
         return p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&level==level.getServer().overworld()
             &&WorkerCycle.DISTRICT_AREA.contains(p.position())&&level.hasChunkAt(DistrictMap.TERMINAL)
-            &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());
+            &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).mapBound();
+    }
+    private static EnumSet<Talent> active(ServerPlayer p){
+        if(!eligible(p))return EnumSet.noneOf(Talent.class);
+        var level=p.serverLevel();return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
+    }
+    private static int rank(ServerPlayer p,DistrictTalents.Attribute attribute){
+        if(!eligible(p))return DistrictTalents.BASE;
+        var level=p.serverLevel();var t=DistrictTalents.get(level);
+        return t.valid(WorkshopLedger.get(level),p.getUUID())?t.attribute(p.getUUID(),attribute):DistrictTalents.BASE;
     }
     public static void tick(ServerTickEvent.Post e){
-        if(e.getServer().getTickCount()%20!=0)return;
+        if(e.getServer().getTickCount()%5!=0)return;
         for(var p:e.getServer().getPlayerList().getPlayers())refresh(p);
     }
     private static void refresh(ServerPlayer p){
-        var level=p.serverLevel().getServer().overworld();
-        var active=eligible(p)?DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID()):EnumSet.noneOf(Talent.class);
-        apply(p,active);
+        var attrs=new EnumMap<DistrictTalents.Attribute,Integer>(DistrictTalents.Attribute.class);
+        for(var a:DistrictTalents.Attribute.values())attrs.put(a,rank(p,a));
+        apply(p,active(p),attrs);
     }
-    static void apply(LivingEntity entity,EnumSet<Talent> active){
-        modifier(entity,Attributes.MOVEMENT_SPEED,Talent.STREET_LEGS,.04,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,active);
-        modifier(entity,Attributes.SAFE_FALL_DISTANCE,Talent.SOFT_LANDING,2,AttributeModifier.Operation.ADD_VALUE,active);
-        modifier(entity,Attributes.ARMOR,Talent.TOUGH_SKIN,1,AttributeModifier.Operation.ADD_VALUE,active);
-        modifier(entity,Attributes.KNOCKBACK_RESISTANCE,Talent.STEADY_STANCE,.1,AttributeModifier.Operation.ADD_VALUE,active);
-        modifier(entity,Attributes.ATTACK_SPEED,Talent.QUICK_HANDS,.08,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,active);
-        modifier(entity,Attributes.MAX_HEALTH,Talent.SURVIVOR,2,AttributeModifier.Operation.ADD_VALUE,active);
+    static void apply(LivingEntity entity,EnumSet<Talent> perks,EnumMap<DistrictTalents.Attribute,Integer> ranks){
+        double body=ranks.getOrDefault(DistrictTalents.Attribute.BODY,3)-3;
+        double reflex=ranks.getOrDefault(DistrictTalents.Attribute.REFLEXES,3)-3;
+        double tech=ranks.getOrDefault(DistrictTalents.Attribute.TECHNICAL,3)-3;
+        double cool=ranks.getOrDefault(DistrictTalents.Attribute.COOL,3)-3;
+        value(entity,Attributes.MAX_HEALTH,"body",body*.5);
+        mult(entity,Attributes.MOVEMENT_SPEED,"reflexes",reflex*.005);
+        value(entity,Attributes.ARMOR,"technical",tech*.15);
+        value(entity,Attributes.SNEAKING_SPEED,"cool",cool*.01);
+        value(entity,Attributes.ATTACK_DAMAGE,"brute_force",perks.contains(Talent.BRUTE_FORCE)?1:0);
+        value(entity,Attributes.KNOCKBACK_RESISTANCE,"pain_editor",perks.contains(Talent.PAIN_EDITOR)?.15:0);
+        value(entity,Attributes.ARMOR,"adrenaline",perks.contains(Talent.ADRENALINE)&&entity.getHealth()<entity.getMaxHealth()*.5?2:0);
+        mult(entity,Attributes.ATTACK_SPEED,"quick_hands",perks.contains(Talent.QUICK_HANDS)?.08:0);
+        mult(entity,Attributes.MOVEMENT_SPEED,"street_legs",perks.contains(Talent.STREET_LEGS)&&entity.isSprinting()?.08:0);
+        value(entity,Attributes.SAFE_FALL_DISTANCE,"soft_landing",perks.contains(Talent.SOFT_LANDING)?3:0);
+        value(entity,Attributes.SNEAKING_SPEED,"low_profile",perks.contains(Talent.LOW_PROFILE)?.15:0);
+        mult(entity,Attributes.ATTACK_SPEED,"steady_hand",perks.contains(Talent.STEADY_HAND)&&entity.isShiftKeyDown()?.12:0);
+        value(entity,Attributes.ATTACK_DAMAGE,"ghost",perks.contains(Talent.GHOST)&&entity.isShiftKeyDown()?1.5:0);
         if(entity.getHealth()>entity.getMaxHealth())entity.setHealth(entity.getMaxHealth());
     }
-    static ResourceLocation modifierId(Talent t){return ResourceLocation.fromNamespaceAndPath("cyberspace","talent_"+t.name().toLowerCase(java.util.Locale.ROOT));}
-    private static void modifier(LivingEntity entity,Holder<Attribute> attribute,Talent talent,double amount,AttributeModifier.Operation op,EnumSet<Talent> active){
-        var instance=entity.getAttribute(attribute);if(instance==null)return;
-        var id=modifierId(talent);var old=instance.getModifier(id);
-        if(!active.contains(talent)){if(old!=null)instance.removeModifier(id);return;}
-        if(old==null||old.amount()!=amount||old.operation()!=op)instance.addOrUpdateTransientModifier(new AttributeModifier(id,amount,op));
+    private static void value(LivingEntity e,Holder<Attribute> a,String name,double n){modifier(e,a,name,n,AttributeModifier.Operation.ADD_VALUE);}
+    private static void mult(LivingEntity e,Holder<Attribute> a,String name,double n){modifier(e,a,name,n,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);}
+    private static void modifier(LivingEntity e,Holder<Attribute> a,String name,double n,AttributeModifier.Operation op){
+        var instance=e.getAttribute(a);if(instance==null)return;
+        var id=ResourceLocation.fromNamespaceAndPath("cyberspace","rpg/"+name);var old=instance.getModifier(id);
+        if(n==0){if(old!=null)instance.removeModifier(id);return;}
+        if(old==null||old.amount()!=n||old.operation()!=op)instance.addOrUpdateTransientModifier(new AttributeModifier(id,n,op));
+    }
+    static int recoveryTicks(int base,EnumSet<Talent> perks){return Math.max(20,base-(perks.contains(Talent.SALVAGE_PRO)?3:0));}
+    static int recoveryTicks(ServerPlayer p,int base){return recoveryTicks(base,active(p));}
+    static int repairAmount(int durability,EnumSet<Talent> perks){return Math.max(1,durability*(perks.contains(Talent.FIELD_TECH)?30:20)/100);}
+    public static int repairAmount(ServerPlayer p,int durability){return repairAmount(durability,active(p));}
+    static double scanRange(double base,int intelligence,EnumSet<Talent> perks){
+        return Math.min(32,base+Math.max(0,intelligence-3)*.25+(perks.contains(Talent.NETWORK_MAPPING)?4:0));
+    }
+    public static double scanRange(ServerPlayer p,double base){return scanRange(base,rank(p,DistrictTalents.Attribute.INTELLIGENCE),active(p));}
+    static int cooldown(int base,Cyberware.Ability ability,EnumSet<Talent> perks){
+        boolean data=ability==Cyberware.Ability.SALVAGE_SCAN||ability==Cyberware.Ability.DIAGNOSTIC;
+        double reduction=data?(perks.contains(Talent.ICE_OPTIMIZATION)?.15:0):(perks.contains(Talent.CHROME_TUNING)?.10:0);
+        return Math.max(1,(int)Math.ceil(base*(1-reduction)));
+    }
+    public static int cooldown(ServerPlayer p,int base,Cyberware.Ability ability){return cooldown(base,ability,active(p));}
+    private static int scan(ServerPlayer p){
+        if(!eligible(p))return 0;
+        var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());
+        if(!t.beginScan(l,p.getUUID())){p.sendSystemMessage(Component.literal("Lector de señales no aprendido o en recarga."));return 0;}
+        RecoveryWork.scan(p,scanRange(p,12));return 1;
     }
     public static void register(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("district_rpg")
             .executes(c->status(c.getSource().getPlayerOrException()))
+            .then(Commands.literal("scan").executes(c->scan(c.getSource().getPlayerOrException())))
+            .then(Commands.literal("attribute").then(Commands.argument("attribute",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .suggests((c,b)->{for(var a:DistrictTalents.Attribute.values())b.suggest(a.name().toLowerCase(Locale.ROOT));return b.buildFuture();})
+                .executes(c->raise(c.getSource().getPlayerOrException(),DistrictTalents.Attribute.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"attribute"))))))
             .then(Commands.literal("unlock").then(Commands.argument("talent",com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((c,b)->{for(var t:Talent.values())b.suggest(t.name().toLowerCase(java.util.Locale.ROOT));return b.buildFuture();})
+                .suggests((c,b)->{for(var t:Talent.values())b.suggest(t.name().toLowerCase(Locale.ROOT));return b.buildFuture();})
                 .executes(c->unlock(c.getSource().getPlayerOrException(),Talent.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"talent")))))));
     }
+    private static Component clickable(String text,String cmd){return Component.literal(text).withStyle(style->style.withColor(net.minecraft.ChatFormatting.AQUA)
+        .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,cmd)));}
     private static int status(ServerPlayer p){
-        if(!eligible(p)){p.sendSystemMessage(Component.literal("RPG: señal del distrito no disponible."));return 0;}
-        var level=p.serverLevel();var ledger=WorkshopLedger.get(level);var talents=DistrictTalents.get(level);var id=p.getUUID();
-        int jobs=ledger.completedDistrictJobs(id),next=DistrictTalents.next(jobs);
-        p.sendSystemMessage(Component.literal("[RPG] Trabajos liquidados: "+jobs+" · Puntos disponibles: "+talents.available(ledger,id)+(next<0?" · Máximo de esta etapa":" · Próximo punto: "+next+" trabajos")));
-        for(var t:Talent.values()){
-            var state=talents.check(ledger,id,t);
-            String text=t.path+" / "+t.label+" · "+t.description+" · "+t.cost+" pt · "+switch(state){
-                case OWNED->"Aprendido";case PREREQUISITE->"Requiere "+t.prerequisite.label;case NO_POINTS->"Puntos insuficientes";case OK->"Desbloquear";default->"No disponible";
-            };
-            var row=Component.literal(text);
-            if(state==DistrictTalents.Result.OK)row.withStyle(style->style.withColor(net.minecraft.ChatFormatting.AQUA)
-                .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,"/district_rpg unlock "+t.name().toLowerCase(java.util.Locale.ROOT))));
-            p.sendSystemMessage(row);
+        if(!eligible(p)){p.sendSystemMessage(Component.literal("RPG: distrito no disponible."));return 0;}
+        var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var id=p.getUUID();
+        p.sendSystemMessage(Component.literal("[RPG] Nivel "+DistrictTalents.level(l,id)+"/30 · XP "+DistrictTalents.xp(l,id)+" · atributos "+t.attributePoints(l,id)+" pt · ventajas "+t.perkPoints(l,id)+" pt"));
+        for(var a:DistrictTalents.Attribute.values()){
+            p.sendSystemMessage(clickable(a.label+" "+t.attribute(id,a)+"/20","/district_rpg attribute "+a.name().toLowerCase(Locale.ROOT)));
+            for(var perk:Talent.values())if(perk.attribute==a){
+                var state=t.check(l,id,perk);
+                String text="  "+perk.label+" ["+perk.rank+"] · "+perk.description+" · "+switch(state){
+                    case OWNED->"Aprendida";case PREREQUISITE->"Requiere "+perk.prerequisite.label;case ATTRIBUTE->"Atributo insuficiente";case NO_POINTS->"Sin puntos";case OK->"1 pt";default->"No disponible";
+                };
+                p.sendSystemMessage(state==DistrictTalents.Result.OK?clickable(text,"/district_rpg unlock "+perk.name().toLowerCase(Locale.ROOT)):Component.literal(text));
+            }
         }return 1;
+    }
+    private static int raise(ServerPlayer p,DistrictTalents.Attribute a){
+        if(!eligible(p))return 0;
+        var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var result=t.raise(l,p.getUUID(),a);
+        if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal(a.label+" "+t.attribute(p.getUUID(),a)));return 1;}
+        p.sendSystemMessage(Component.literal("Atributo: "+result));return 0;
     }
     private static int unlock(ServerPlayer p,Talent talent){
         if(!eligible(p))return 0;
         var result=DistrictTalents.get(p.serverLevel()).unlock(WorkshopLedger.get(p.serverLevel()),p.getUUID(),talent);
-        if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal("Talento aprendido: "+talent.label));return 1;}
-        p.sendSystemMessage(Component.literal("No se pudo aprender el talento: "+result));return 0;
+        if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal("Ventaja aprendida: "+talent.label));return 1;}
+        p.sendSystemMessage(Component.literal("Ventaja: "+result));return 0;
     }
 }

@@ -84,18 +84,20 @@ public final class CyberwareRuntime {
             case RUSH -> p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,duration,1,false,true));
             case BRACE -> p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,duration,0,false,true));
             case STABILIZE -> p.getHealth()<p.getMaxHealth()/2&&p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.REGENERATION,duration,0,false,true));
-            case SALVAGE_SCAN -> {dev.cyberspace.workshop.RecoveryWork.scan(p,profile.scanRange());yield true;}
+            case SALVAGE_SCAN -> {dev.cyberspace.workshop.RecoveryWork.scan(p,dev.cyberspace.workshop.DistrictTalentRuntime.scanRange(p,profile.scanRange()));yield true;}
             case WORK_BURST -> dev.cyberspace.workshop.RecoveryWork.accelerate(p);
             case FIELD_PATCH -> patch(p);
-            case DIAGNOSTIC -> diagnose(p,profile.scanRange());
+            case DIAGNOSTIC -> diagnose(p,dev.cyberspace.workshop.DistrictTalentRuntime.scanRange(p,profile.scanRange()));
             case KICKSTART -> kickstart(p);
             case NONE -> false;
         };
         if(!success){p.displayClientMessage(Component.literal("Condiciones de activación no satisfechas."),true);return false;}
         if(part.pulse().exhaustion()>0)p.causeFoodExhaustion(part.pulse().exhaustion());
-        dev.cyberspace.workshop.ClinicService.put(p.serverLevel(),p.getUUID(),change.profile());
+        int cooldown=dev.cyberspace.workshop.DistrictTalentRuntime.cooldown(p,profile.cooldown(part),part.ability());
+        var activated=new Cyberware.Profile(change.profile().installed(),Math.addExact(now,cooldown),change.profile().revision());
+        dev.cyberspace.workshop.ClinicService.put(p.serverLevel(),p.getUUID(),activated);
         p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,p.getX(),p.getY()+1,p.getZ(),8,.25,.35,.25,.03);
-        p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+profile.cooldown(part)/20.0+" s"),true);
+        p.displayClientMessage(Component.literal(part.label()+" · "+part.ability()+" · recarga "+cooldown/20.0+" s"),true);
         return true;
     }
     /** Repair consumes one real kit; first damaged equipped armor only, no creation. */
@@ -106,7 +108,7 @@ public final class CyberwareRuntime {
         for(var slot:java.util.List.of(net.minecraft.world.entity.EquipmentSlot.CHEST,net.minecraft.world.entity.EquipmentSlot.LEGS,net.minecraft.world.entity.EquipmentSlot.HEAD,net.minecraft.world.entity.EquipmentSlot.FEET)){
             var item=p.getItemBySlot(slot);
             if(item.isDamageableItem()&&item.getDamageValue()>0){
-                inventory.getItem(kit).shrink(1);item.setDamageValue(Math.max(0,item.getDamageValue()-Math.max(1,item.getMaxDamage()/5)));return true;
+                inventory.getItem(kit).shrink(1);item.setDamageValue(Math.max(0,item.getDamageValue()-(p instanceof ServerPlayer server?dev.cyberspace.workshop.DistrictTalentRuntime.repairAmount(server,item.getMaxDamage()):Math.max(1,item.getMaxDamage()/5))));return true;
             }
         }
         return false;

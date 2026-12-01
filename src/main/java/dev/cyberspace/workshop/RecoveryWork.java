@@ -62,7 +62,10 @@ public final class RecoveryWork {
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
         if(state.getValue(RecoveryNodeBlock.DEPLETED)){message(p,"depleted");return;}
         int ticks=CyberwareRuntime.profile(p).recoveryTicks();
-        if(professionalNode(level,pos))ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
+        if(professionalNode(level,pos)){
+            ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
+            ticks=DistrictTalentRuntime.recoveryTicks(p,ticks);
+        }
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"),true);
     }
