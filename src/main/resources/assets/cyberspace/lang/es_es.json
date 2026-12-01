@@ -49,5 +49,7 @@
   "item.cyberspace.trauma_response": "Peto de respuesta clínica T-8",
   "item.cyberspace.chem_lab_coat": "Guardapolvo de síntesis Q-6",
   "key.cyberspace.cyberware_quick": "Activar implante predeterminado",
-  "key.cyberspace.district_link": "Teléfono District Link"
+  "key.cyberspace.district_link": "Teléfono District Link",
+  "key.cyberspace.rpg": "Talentos del personaje",
+  "key.cyberspace.rpg_cast": "Activar ventaja asignada"
 }

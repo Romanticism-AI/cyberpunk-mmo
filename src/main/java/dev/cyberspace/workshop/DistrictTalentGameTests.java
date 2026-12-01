@@ -55,6 +55,8 @@ public final class DistrictTalentGameTests {
         var old=new CompoundTag();old.put("Players",new CompoundTag());
         h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
         h.assertTrue(Talent.values().length==40,"Forty functional nodes");
+        var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==40&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
+        h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
         for(var attr:Attribute.values())for(int branch=0;branch<2;branch++){final int lane=branch;h.assertTrue(java.util.Arrays.stream(Talent.values()).filter(n->n.attribute==attr&&n.branch==lane).count()==4,"Four connected nodes in each lane");}
         h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
         h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");
@@ -63,6 +65,11 @@ public final class DistrictTalentGameTests {
         h.assertTrue(DistrictTalentRuntime.fabricationTicks(80,EnumSet.of(Talent.INDUSTRIAL_FOCUS))==52,"Industrial fabrication");
         h.assertTrue(DistrictRpgEconomy.buy(55,true,EnumSet.of(Talent.MARKET_MASTER))==47&&DistrictRpgEconomy.sale(32,true,EnumSet.of(Talent.BROKER))==34,"Bounded prices");
         h.assertTrue(DistrictRpgEconomy.ration(EnumSet.of(Talent.LOCAL_MEAL))==4&&DistrictRpgEconomy.deliveryDeadline(EnumSet.of(Talent.DEADLINE))==30000,"Civil benefits");
+        h.assertTrue(t.raise(l,a,Attribute.INTELLIGENCE)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK,"Unlock active skill");
+        h.assertTrue(t.begin(l,a,Talent.SIGNAL_READER,600)&&!t.begin(l,a,Talent.SIGNAL_READER,600),"Single activation per cooldown");
+        t=DistrictTalents.load(t.save(new CompoundTag(),reg),reg);
+        h.assertTrue(t.remaining(l,a,Talent.SIGNAL_READER)==600&&!t.ready(l,a,Talent.SIGNAL_READER),"Cooldown survives reload");
+        h.assertTrue(t.refund(l,a,Talent.SIGNAL_READER)==Result.OK&&t.unlock(l,a,Talent.SIGNAL_READER)==Result.OK&&!t.ready(l,a,Talent.SIGNAL_READER),"Refund cannot reset cooldown");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }
