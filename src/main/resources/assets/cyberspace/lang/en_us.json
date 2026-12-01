@@ -36,7 +36,7 @@
   "workshop.cyberspace.fixer.visit": "Visit Mara at the market office to accept a new contract.",
   "workshop.cyberspace.node.busy": "Node reserved by another worker.",
   "key.cyberspace.cyberware": "Cyberware",
-  "key.categories.cyberspace": "Calle Viva",
+  "key.categories.cyberspace": "NEON DISTRICT",
   "item.cyberspace.scrapper_vest": "Riveted salvage vest",
   "item.cyberspace.militech_vest": "Militech M-12 vest",
   "item.cyberspace.courier_coat": "Nexo courier jacket",
@@ -48,5 +48,6 @@
   "item.cyberspace.caretaker_jacket": "Caretaker jacket",
   "item.cyberspace.trauma_response": "Trauma response vest T-8",
   "item.cyberspace.chem_lab_coat": "Synthesis coat Q-6",
-  "key.cyberspace.cyberware_quick": "Activate default implant"
+  "key.cyberspace.cyberware_quick": "Activate default implant",
+  "key.cyberspace.missions": "Mission journal"
 }

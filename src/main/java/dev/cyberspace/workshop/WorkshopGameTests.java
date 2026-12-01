@@ -634,4 +634,44 @@ public final class WorkshopGameTests {
         h.assertTrue(other.mechanicJob()==null&&other.credits(a)==0&&other.profession(a,skill).xp()==0,"Expired job has no wage or XP");
         LogUtils.getLogger().info("CV_GT_PASS district_mechanic_orders");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtMissionJournal(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        h.assertTrue(!MissionBoard.build(l,a).bound(),"No journal for unbound map");
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        l.publishCleanup(CleanupJob.Kind.MARKET,0);l.publishCleanup(CleanupJob.Kind.INCIDENT,1);
+        var first=MissionBoard.build(l,a);
+        h.assertTrue(MissionJournal.decode(first.encode()).equals(first)&&first.entries().size()==4,"Four professional views encode losslessly");
+        var market=first.find(MissionJournal.Kind.MARKET).orElseThrow();
+        h.assertTrue(market.primary()==MissionJournal.Action.ACCEPT&&market.acceptMax()==1&&market.pay()==12,"Market offer");
+        var incident=first.find(MissionJournal.Kind.INCIDENT).orElseThrow();
+        h.assertTrue(incident.state()==MissionJournal.State.LOCKED&&!incident.allows(MissionJournal.Action.ACCEPT,1,incident.token()),"Professional gate visible");
+        h.assertTrue(l.acceptCleanup(CleanupJob.Kind.MARKET,a)==WorkshopLedger.CleanupResult.OK,"Reserve real offer");
+        var active=MissionBoard.build(l,a).find(MissionJournal.Kind.MARKET).orElseThrow();
+        var busy=MissionBoard.build(l,b).find(MissionJournal.Kind.MARKET).orElseThrow();
+        h.assertTrue(active.owned()&&active.state()==MissionJournal.State.COLLECTING&&active.target()==MissionJournal.Target.MARKET_BIN&&!active.allows(MissionJournal.Action.ACCEPT,1,market.token()),"Changed quote cannot replay");
+        h.assertTrue(busy.state()==MissionJournal.State.BUSY&&busy.pay()==0&&!MissionBoard.build(l,b).encode().contains(a.toString()),"No private owner leakage");
+        var delivery=first.find(MissionJournal.Kind.DELIVERY).orElseThrow();
+        h.assertTrue(delivery.allows(MissionJournal.Action.ACCEPT,1,delivery.token())&&!delivery.allows(MissionJournal.Action.ACCEPT,7,delivery.token()),"Bounded quantity");
+        var id=UUID.randomUUID();h.assertTrue(l.reserveDelivery(id,a,1)&&l.pickUpDelivery(id,a,"merchant"),"Real cargo");
+        var inTransit=MissionBoard.build(l,a).find(MissionJournal.Kind.DELIVERY).orElseThrow();
+        h.assertTrue(inTransit.primary()==MissionJournal.Action.DELIVER&&inTransit.secondary()==MissionJournal.Action.RETURN&&inTransit.target()==MissionJournal.Target.TARO,"Custody target");
+        h.assertTrue(l.acceptMechanic(b,1)==WorkshopLedger.MechanicResult.OK,"Real mechanic order");
+        var own=MissionBoard.build(l,b).find(MissionJournal.Kind.MECHANIC).orElseThrow();
+        h.assertTrue(own.primary()==MissionJournal.Action.WORK&&own.pay()==14&&own.allows(MissionJournal.Action.WORK,0,own.token())&&!own.allows(MissionJournal.Action.WORK,0,"old"),"Work quote");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(MissionBoard.build(l,b).find(MissionJournal.Kind.MECHANIC).orElseThrow().token().equals(own.token()),"Stable identity through reload");
+        var cleanupPin=MissionTracking.pin(active).orElseThrow();
+        var cargoPin=MissionTracking.pin(inTransit).orElseThrow();
+        h.assertTrue(cleanupPin.resolve(MissionBoard.build(l,a)).isPresent()&&cargoPin.resolve(MissionBoard.build(l,a)).isPresent(),"Resolve after reload");
+        var trackedBag=new SimpleContainer(3);
+        for(int i=0;i<3;i++)h.assertTrue(l.collectWaste(CleanupJob.Kind.MARKET,a,trackedBag,3)==WorkshopLedger.CleanupResult.OK,"Collection progresses");
+        var ready=cleanupPin.resolve(MissionBoard.build(l,a)).orElseThrow();
+        h.assertTrue(ready.state()==MissionJournal.State.READY&&ready.target()==MissionJournal.Target.NELA,"Marker returns to issuer");
+        h.assertTrue(l.settleCleanup(CleanupJob.Kind.MARKET,a,false)==WorkshopLedger.CleanupResult.OK&&cleanupPin.resolve(MissionBoard.build(l,a)).isEmpty(),"Marker clears after settlement");
+        h.assertTrue(cargoPin.resolve(MissionJournal.absent()).isEmpty()&&cargoPin.resolve(MissionBoard.build(l,b)).isEmpty(),"No marker across owners or unbound worlds");
+        LogUtils.getLogger().info("CV_GT_PASS district_mission_tracking");
+        LogUtils.getLogger().info("CV_GT_PASS district_mission_journal");h.succeed();
+    }
 }
