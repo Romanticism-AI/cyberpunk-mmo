@@ -50,6 +50,7 @@ public final class UiFixtureViews {
         }
         return new EquipmentNet.View(true,l.credits(id),1,0,12,8,"",0,false,List.copyOf(offers),"",List.of(),"",List.copyOf(supplies));
     }
+    public static RpgView rpg(){var l=ledger();var id=UUID.randomUUID();var t=new DistrictTalents();l.awardProfession(id,WorkshopLedger.Profession.RECOVERY,45);t.raise(l,id,DistrictTalents.Attribute.BODY);t.unlock(l,id,DistrictTalents.Talent.BRUTE_FORCE);return RpgView.decode(RpgView.of(l,t,id).encode());}
     public static LinkPhoneView careers(){var l=ledger();var id=UUID.randomUUID();l.awardProfession(id,WorkshopLedger.Profession.RECOVERY,45);return DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),id,48,96);}
     public static LinkPhoneView phone(){
         var l=ledger();var id=UUID.randomUUID();

@@ -104,8 +104,8 @@ jobs:
           grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
-          grep -F "CV_UI_PASS local_screens count=9" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
-          for screen in mara nela taro ivo vera supplies directory careers clinic; do
+          grep -F "CV_UI_PASS local_screens count=10" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          for screen in mara nela taro ivo vera supplies directory careers clinic rpg; do
             test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
           done
       - name: Export a playable private evaluation pack after validation
@@ -153,6 +153,7 @@ jobs:
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-directory.png
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-careers.png
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-clinic.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-rpg.png
             build/modpack/tacz-evaluation/resolved.json
             build/modpack/tacz-evaluation/*.mrpack
             build/modpack/tacz-evaluation/neon-district-private-playtest.zip

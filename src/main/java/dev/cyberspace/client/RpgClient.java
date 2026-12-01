@@ -66,7 +66,7 @@ public final class RpgClient {
             g.drawString(mc.font,mc.font.plainSubstrByWidth(status,w-6),x+3,y+13,slot.remaining()==0&&slot.requirement().isEmpty()?0xff69d8c6:0xffe5c06c,false);
         }
     }
-    static void request(String action,String value){PacketDistributor.sendToServer(new RpgNet.Request(action,value));}
+    static void request(String action,String value){if(!LocalUiSmoke.active())PacketDistributor.sendToServer(new RpgNet.Request(action,value));}
     public static void receive(RpgNet.Snapshot packet){
         var mc=Minecraft.getInstance();if(mc.player==null)return;
         try{

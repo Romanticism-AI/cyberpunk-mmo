@@ -65,3 +65,6 @@ Civil lifecycle: mapped supply retains 12000 eligible owner ticks but adds maxim
 
 ### Clinical quote and presentation
 Real stock is separate from rank authorization. Clinic reasons distinguish closure, missing catalogue, professional lock, stock, funds, capacity. Replacement compares the actual installed part; quotes and removal remain server authoritative. Added visibility gate, bounded request cadence and ninth native screen fixture. No new clinical stock or profession content.
+
+### RPG screen and logistics regression
+The prior DistrictLinkPersonal regression expected unlimited picked-up custody (-1 seconds); updated it to assert the actual finite ledger deadline and destination, without weakening the independent custody lifecycle test. RPG view rejects malformed catalogue/position/ability/binding data; skill tree gains compact paged list and state filters, actual XP progress and key assignment context. Added tenth native screenshot, no new skill or XP source.

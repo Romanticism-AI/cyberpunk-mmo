@@ -42,7 +42,7 @@ public final class LinkPersonalGameTests {
         h.assertTrue(LinkMissionGuide.objectives(ledger, b).isEmpty(), "Other player cannot inspect private objective");
         h.assertTrue(ledger.pickUpDelivery(id, a, "merchant"), "Pick up reserved lot");
         var next = LinkMissionGuide.objectives(ledger, a).stream().filter(o -> o.id().equals("transport")).findFirst().orElseThrow();
-        h.assertTrue(next.target().equals(WorkerCycle.Layout.district().mechanic()) && next.seconds() == -1, "Destination follows cargo state");
+        h.assertTrue(next.target().equals(WorkerCycle.Layout.district().mechanic()) && next.seconds() == ledger.deliveryRemaining(id)/20 && next.seconds() > 0, "Destination and custody deadline follow cargo state");
         h.assertTrue(ledger.completeDelivery(id, a, "workshop"), "Settle cargo");
         h.assertTrue(LinkMissionGuide.objectives(ledger, a).stream().noneMatch(o -> o.id().equals("transport")), "Settled objective disappears");
         h.assertTrue(ledger.publishCleanup(CleanupJob.Kind.MARKET, 0), "Create cleanup");

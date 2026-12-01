@@ -10,7 +10,20 @@ public record RpgView(boolean available,int level,int xp,int attributePoints,int
     public record Node(String id,String attribute,int branch,int tier,int cost,String title,String description,String parent,String secondary,String state,String ability,long remaining){}
     public RpgView{
         attributes=List.copyOf(attributes);nodes=List.copyOf(nodes);bindings=List.copyOf(bindings);
-        if(attributes.size()>5||nodes.size()>80||bindings.size()!=3)throw new IllegalArgumentException("Invalid RPG view");
+        if(attributes.size()>5||nodes.size()>80||bindings.size()!=3||level<0||level>DistrictTalents.MAX_LEVEL||xp<0||attributePoints<0||perkPoints<0)throw new IllegalArgumentException("Invalid RPG view");
+        var ids=new java.util.HashSet<String>();var positions=new java.util.HashSet<String>();var attrIds=new java.util.HashSet<String>();
+        for(var a:attributes){
+            if(a==null||a.id()==null||a.title()==null||DistrictTalents.Attribute.parse(a.id())==null||a.rank()<DistrictTalents.BASE||a.rank()>DistrictTalents.MAX||!attrIds.add(a.id()))throw new IllegalArgumentException("Invalid attribute");
+        }
+        for(var n:nodes){
+            if(n==null||n.id()==null||n.attribute()==null||n.title()==null||n.description()==null||n.parent()==null||n.secondary()==null||n.state()==null||n.ability()==null||n.remaining()<0||!ids.add(n.id())||!attrIds.contains(n.attribute())||!positions.add(n.attribute()+":"+n.branch()+":"+n.tier()))throw new IllegalArgumentException("Invalid node");
+            var talent=DistrictTalents.Talent.parse(n.id());
+            if(talent==null||!talent.attribute.name().equals(n.attribute())||talent.branch!=n.branch()||talent.rank!=n.tier()||talent.cost()!=n.cost()||!java.util.Set.of("OK","OWNED","ATTRIBUTE","NO_POINTS","PREREQUISITE","EXCLUSIVE","OFFLINE").contains(n.state()))throw new IllegalArgumentException("Invalid node catalogue");
+            if(!n.ability().isEmpty()&&java.util.Arrays.stream(DistrictRpgActions.Ability.values()).noneMatch(a->a.name().equals(n.ability())&&a.required==talent))throw new IllegalArgumentException("Invalid ability");
+        }
+        for(var n:nodes)if((!n.parent().isEmpty()&&!ids.contains(n.parent()))||(!n.secondary().isEmpty()&&!ids.contains(n.secondary())))throw new IllegalArgumentException("Invalid prerequisite");
+        if(available&&(level<1||attributes.size()!=DistrictTalents.Attribute.values().length||nodes.size()!=DistrictTalents.Talent.values().length))throw new IllegalArgumentException("Incomplete RPG catalogue");
+        for(var b:bindings)if(!b.isEmpty()&&nodes.stream().noneMatch(n->n.ability().equals(b)&&n.state().equals("OWNED")))throw new IllegalArgumentException("Invalid binding");
     }
     static RpgView offline(){return new RpgView(false,0,0,0,0,List.of(),List.of(),List.of("","",""));}
     static RpgView of(WorkshopLedger l,DistrictTalents t,java.util.UUID id){
@@ -24,6 +37,8 @@ public record RpgView(boolean available,int level,int xp,int attributePoints,int
         }
         return new RpgView(true,DistrictTalents.level(l,id),DistrictTalents.xp(l,id),t.attributePoints(l,id),t.perkPoints(l,id),attrs,nodes,java.util.List.of(t.binding(id,0),t.binding(id,1),t.binding(id,2)));
     }
+    public int nextLevelXp(){return level>=DistrictTalents.MAX_LEVEL?0:Math.max(0,level*DistrictTalents.XP_PER_LEVEL-xp);}
+    public int levelProgress(){return level>=DistrictTalents.MAX_LEVEL?100:Math.floorMod(xp,DistrictTalents.XP_PER_LEVEL)*100/DistrictTalents.XP_PER_LEVEL;}
     String encode(){String json=GSON.toJson(this);if(json.length()>24000)throw new IllegalArgumentException("RPG packet too large");return json;}
     public static RpgView decode(String json){
         if(json==null||json.length()>24000)throw new IllegalArgumentException("RPG packet too large");
