@@ -51,7 +51,7 @@ def load_profile(name):
     for m in p["mods"]:
         require(re.fullmatch(r"[A-Za-z0-9]{8}", m["versionId"]) and
                 re.fullmatch(r"[A-Za-z0-9]{8}", m["projectId"]), "Invalid Modrinth ID")
-        require(re.fullmatch(r"[a-z][a-z0-9_]*", m["modId"]) and m["modId"] != "calleviva", "Invalid mod ID")
+        require(re.fullmatch(r"[a-z][a-z0-9_]*", m["modId"]) and m["modId"] != "cyberspace", "Invalid mod ID")
         require(m["side"] == "both", "Initial profiles require server/client compatible mods")
         require(m["license"] and m["source"] and m["purpose"], "Missing review information")
     return p
@@ -138,7 +138,7 @@ def export(name, jar):
              "summary": "Private development prototype; use a fresh test world.",
              "dependencies": {"minecraft": p["minecraft"], "neoforge": p["neoforge"]},
              "files": [{k: v for k, v in f.items() if k != "mod"} for f in resolved["files"]]}
-    path = output / ("calleviva-" + name + ".mrpack")
+    path = output / ("cyberspace-" + name + ".mrpack")
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("modrinth.index.json", json.dumps(index, indent=2))
         z.write(jar, "overrides/mods/" + jar.name)

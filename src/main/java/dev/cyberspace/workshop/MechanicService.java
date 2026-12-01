@@ -1,0 +1,64 @@
+package dev.cyberspace.workshop;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+
+/** Timed, physical fabrication. A disconnect, obstruction or leaving the station cancels only work progress. */
+public final class MechanicService {
+    private MechanicService(){}
+    private record Work(UUID order,UUID player,long lastTick,int elapsed){}
+    private static final Map<ServerLevel,Work> working=new IdentityHashMap<>();
+    static boolean accessible(ServerPlayer p,WorkshopLedger l){
+        var level=p.serverLevel();var station=WorkerCycle.Layout.district().mechanic();
+        if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!l.mapBound()||!l.workHours())return false;
+        if(!level.hasChunkAt(station)||!level.getBlockState(station.south()).is(Blocks.SMITHING_TABLE))return false;
+        var taro=WorkerCycle.unique(WorkerCycle.inhabitants(level,l)).get(WorkerNpc.Role.TARO);
+        return WorkerCycle.at(taro,station)&&!taro.panicked(l.activeTicks())&&p.distanceToSqr(taro)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(station))<=16&&p.hasLineOfSight(taro);
+    }
+    static int status(ServerPlayer p){
+        var l=WorkshopLedger.get(p.serverLevel());if(!l.mapBound())return 0;
+        var j=l.mechanicJob();
+        if(j==null)return msg(p,"Taro · fabricación por encargo · "+l.mechanicOffer(p.getUUID())+" kits disponibles · 14 cr y 15 XP por kit. /district mechanic accept <1-2>",true);
+        if(!j.owner().equals(p.getUUID()))return msg(p,"Taro · pedido reservado por otro mecánico.",true);
+        return msg(p,"Taro · "+j.quantity()+" kits · "+j.pay()+" cr · plazo "+Math.max(0,(j.deadline()-l.activeTicks())/20)+" s activos · /district mechanic work|cancel",true);
+    }
+    static int execute(ServerPlayer p,String action,int quantity){
+        var l=WorkshopLedger.get(p.serverLevel());
+        if(!accessible(p,l))return msg(p,"Acércate a Taro y al banco en horario de trabajo.",false);
+        var j=l.mechanicJob();
+        if(action.equals("work")){
+            if(j==null||!j.owner().equals(p.getUUID()))return msg(p,"No tienes pedido de fabricación.",false);
+            if(working.containsKey(p.serverLevel()))return msg(p,"Fabricación en curso.",false);
+            working.put(p.serverLevel(),new Work(j.id(),p.getUUID(),p.serverLevel().getGameTime(),0));
+            return msg(p,"Fabricando · permanece junto al banco.",true);
+        }
+        var result=action.equals("accept")?l.acceptMechanic(p.getUUID(),quantity):l.cancelMechanic(p.getUUID());
+        if(result==WorkshopLedger.MechanicResult.OK&&action.equals("cancel"))working.remove(p.serverLevel());
+        return msg(p,"Mecánico: "+result,result==WorkshopLedger.MechanicResult.OK);
+    }
+    static void tick(ServerLevel level,WorkshopLedger l){
+        var work=working.get(level);if(work==null)return;
+        var p=level.getServer().getPlayerList().getPlayer(work.player());var j=l.mechanicJob();long now=level.getGameTime();
+        if(p==null||p.serverLevel()!=level||j==null||!j.id().equals(work.order())||now-work.lastTick()>1||!accessible(p,l)){
+            working.remove(level);if(p!=null)msg(p,"Fabricación interrumpida; el encargo sigue reservado hasta su vencimiento.",false);return;
+        }
+        if(now<=work.lastTick())return;
+        int elapsed=work.elapsed()+1;
+        if(elapsed>=j.workTicks()){
+            working.remove(level);var result=l.completeMechanic(j.id(),p.getUUID());msg(p,"Fabricación: "+result+(result==WorkshopLedger.MechanicResult.OK?" · "+j.pay()+" cr · "+j.quantity()*MechanicJob.XP+" XP potencial":"") ,result==WorkshopLedger.MechanicResult.OK);
+        }else{
+            working.put(level,new Work(work.order(),work.player(),now,elapsed));
+            if(elapsed%10==0)p.displayClientMessage(Component.literal("Fabricación · "+elapsed*100/j.workTicks()+"%"),true);
+        }
+    }
+    static void pause(ServerLevel level){working.remove(level);}
+    public static void stopped(ServerStoppedEvent e){working.clear();}
+    private static int msg(ServerPlayer p,String text,boolean success){p.sendSystemMessage(Component.literal(text));return success?1:0;}
+}
