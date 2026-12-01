@@ -30,7 +30,7 @@ final class CareerGuide {
             }
             if(skill==WorkshopLedger.Profession.RIPPERDOC){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · "+p.xp()+" XP",
-                    "Piloto de atención a terceros. Solo operadores autorizados; consentimiento expreso del paciente, pago de cirugía real y 12 XP por tratamiento completado. XP diaria restante: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Sin uniforme ni implante profesional habilitados.",false,false,""));
+                    "C01: practica fabricación de brazo básico (arm_r1) y óptica recuperada (eye_scrap), 2 CH + 1 EL propios por módulo. Acreditaciones "+l.clinicalPractice(id)+"/2. N2 habilita implantes básicos a terceros con consentimiento; N4 + Especialización clínica amplía catálogo. XP diaria restante: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Sin uniforme ni implante profesional habilitados.",false,false,""));
                 continue;
             }
             String unlocks=switch(skill){

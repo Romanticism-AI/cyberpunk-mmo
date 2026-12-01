@@ -591,6 +591,21 @@ public final class WorkshopGameTests {
     }
 
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtClinicalApprenticeship(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.setClinicStation(new BlockPos(40,65,84));for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var bag=new SimpleContainer(4);
+        h.assertTrue(!l.clinicalQualified(a,"arm_r1")&&l.completeClinicalPractice(a,"arm_r1",bag,4)==WorkshopLedger.Clinic.NO_MATERIALS,"Practice requires actual personal material");
+        bag.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),4));bag.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),2));
+        h.assertTrue(l.completeClinicalPractice(a,"arm_r1",bag,4)==WorkshopLedger.Clinic.OK&&l.clinicStock("arm_r1")==1&&l.clinicalPractice(a)==1&&!l.clinicalQualified(a,"arm_r1"),"One real donated implant");
+        h.assertTrue(l.completeClinicalPractice(a,"arm_r1",bag,4)==WorkshopLedger.Clinic.OCCUPIED&&l.completeClinicalPractice(a,"os_deck",bag,4)==WorkshopLedger.Clinic.UNKNOWN,"No repeat or advanced fabrication");
+        h.assertTrue(l.completeClinicalPractice(a,"eye_scrap",bag,4)==WorkshopLedger.Clinic.OK&&l.clinicStock("eye_scrap")==1&&l.clinicalQualified(a,"leg_r1")&&!l.clinicalQualified(a,"os_deck")&&!l.clinicalQualified(b,"arm_r1"),"Distinct training, rank and privacy");
+        h.assertTrue(InventoryOps.count(bag,4,WorkshopContent.SCRAP.get())==0&&InventoryOps.count(bag,4,WorkshopContent.ELECTRONICS.get())==0&&l.profession(a,WorkshopLedger.Profession.RIPPERDOC).xp()==30&&l.credits(a)==0,"Stock and XP not free credits");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.clinicalPractice(a)==2&&l.clinicalQualified(a,"arm_r1")&&!l.clinicalQualified(b,"arm_r1"),"Persistent accreditation");
+        LogUtils.getLogger().info("CV_GT_PASS district_clinical_apprenticeship");h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtClinicalTreatment(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();l.setClinicStation(new BlockPos(40,65,84));
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);

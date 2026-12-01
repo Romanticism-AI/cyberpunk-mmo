@@ -62,7 +62,7 @@ public final class ClinicCollaborationScreen extends Screen {
         g.drawString(font,font.plainSubstrByWidth(view.consent().isEmpty()?"Sin autorización propia":view.consent(),w-16),left+8,top+30,DIM,false);
         int y=top+65+count*21+20;var r=selected();
         g.enableScissor(left+7,y,left+w-7,top+h-27);
-        String detail=r==null?(incoming?"No hay tratamientos consentidos para ti.":"No hay operadores autorizados presentes."):(incoming?"Paciente paga "+r.price()+" cr; comisión "+r.price()/5+" cr. Vigencia "+r.seconds()+" s. ":"Autoriza "+r.name()+" a instalar "+r.label()+" por "+r.price()+" cr. Si sustituye una pieza, se descarta. ")+r.status();
+        String detail=r==null?(incoming?"No hay tratamientos consentidos para ti.":"No hay operadores autorizados presentes."):(incoming?"Paciente paga "+r.price()+" cr; comisión según talentos del operador. Vigencia "+r.seconds()+" s. ":"Autoriza "+r.name()+" a instalar "+r.label()+" por "+r.price()+" cr. Si sustituye una pieza, se descarta. ")+r.status();
         for(var line:font.split(Component.literal(detail),w-20)){g.drawString(font,line,left+10,y,0xffd8e7e7,false);y+=11;}
         g.disableScissor();super.render(g,mx,my,delta);
     }

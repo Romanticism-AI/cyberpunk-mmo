@@ -20,7 +20,7 @@ final class CyberwareScreen extends Screen {
     private Cyberware.Slot selected=Cyberware.Slot.EYES;
     private int variant,scroll,maxScroll;
     private int left,top,panelW,panelH,bankW,bodyTop,detailTop,detailBottom;
-    private Button activate,previous,next,surgery,collaborate;
+    private Button activate,previous,next,surgery,collaborate,practice;
     private ClinicView clinic=ClinicView.absent();
     private String armed="";
     private long armedUntil;
@@ -45,7 +45,7 @@ final class CyberwareScreen extends Screen {
     @Override protected void init(){
         panelW=Math.min(560,width-10);panelH=Math.min(330,height-10);left=(width-panelW)/2;top=(height-panelH)/2;
         bankW=Math.min(118,Math.max(62,(panelW-82)/3));
-        bodyTop=top+35;detailTop=top+Math.max(118,panelH*57/100);
+        bodyTop=top+49;detailTop=top+Math.max(118,panelH*57/100);
         detailBottom=top+panelH-29;
         int step=Math.max(11,(detailTop-bodyTop-5)/6);
         slotButtons.clear();
@@ -60,6 +60,7 @@ final class CyberwareScreen extends Screen {
         activate=addRenderableWidget(Button.builder(Component.literal("Activar"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("activate:"+p.id()));}).bounds(left+panelW-actionW-7,footer,actionW,17).build());
         surgery=addRenderableWidget(Button.builder(Component.literal("Instalar"),b->surgery()).bounds(left+panelW-2*actionW-10,footer,actionW,17).build());
         collaborate=addRenderableWidget(Button.builder(Component.literal("Atención a terceros"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new dev.cyberspace.workshop.ClinicalCollaborationNet.Request("open","",p.id(),""));}).bounds(left+panelW-119,top+2,112,15).build());
+        practice=addRenderableWidget(Button.builder(Component.literal("Práctica C01 · 2 CH + 1 EL"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("practice:"+p.id()));}).bounds(left+7,top+28,panelW-14,16).build());
         refreshButtons();
     }
     private String request(Cyberware.Part p){
@@ -134,6 +135,7 @@ final class CyberwareScreen extends Screen {
         activate.setMessage(Component.literal(System.currentTimeMillis()<ready?"Recargando":"Activar"));
         previous.active=next.active=variants().size()>1;
         collaborate.visible=clinic.present();collaborate.active=clinic.open()&&p!=null;
+        practice.visible=clinic.present();practice.active=clinic.open()&&p!=null&&Set.of("arm_r1","eye_scrap").contains(p.id())&&clinic.stock().getOrDefault(p.id(),2)<2;
         surgery.visible=clinic.present();
         surgery.active=p!=null&&clinic.allowed(profile,p)&&System.currentTimeMillis()>=ready;
         if(p!=null&&clinic.present()){

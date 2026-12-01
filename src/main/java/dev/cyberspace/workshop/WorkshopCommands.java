@@ -41,6 +41,7 @@ public final class WorkshopCommands {
                     .then(Commands.literal("deliver").executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.DELIVER,0)))
                     .then(Commands.literal("return").executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.RETURN,0)))
                     .then(Commands.literal("cancel").executes(c->DeliveryService.execute(c.getSource().getPlayerOrException(),DeliveryService.Action.CANCEL,0))))
+                .then(Commands.literal("clinic_practice").then(Commands.argument("part",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->ClinicService.practice(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"part")))))
                 .then(Commands.literal("clinic_service")
                     .then(Commands.literal("consent").then(Commands.argument("operator",net.minecraft.commands.arguments.EntityArgument.player()).then(Commands.argument("part",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->ClinicService.consent(c.getSource().getPlayerOrException(),net.minecraft.commands.arguments.EntityArgument.getPlayer(c,"operator"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"part"))))))
                     .then(Commands.literal("revoke").executes(c->ClinicService.revoke(c.getSource().getPlayerOrException())))
@@ -69,7 +70,7 @@ public final class WorkshopCommands {
             if(job==ProfessionCatalog.Job.COOK){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.COOK);p.sendSystemMessage(Component.literal("Cocinero · "+ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP · consulta a Ivo"));continue;}
             if(job==ProfessionCatalog.Job.RIPPERDOC){
                 var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.RIPPERDOC);
-                p.sendSystemMessage(Component.literal("Matasanos · piloto de operador autorizado · "+ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP · sin uniforme ni implante profesional todavía"));continue;
+                p.sendSystemMessage(Component.literal("Matasanos · acreditaciones "+ledger.clinicalPractice(p.getUUID())+"/2 · "+ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP · sin uniforme ni implante profesional todavía"));continue;
             }
             if(!job.live){p.sendSystemMessage(Component.literal(job.label+" · en desarrollo · "+job.activity));continue;}
             var skill=WorkshopLedger.Profession.valueOf(job.name());var progress=ledger.profession(p.getUUID(),skill);

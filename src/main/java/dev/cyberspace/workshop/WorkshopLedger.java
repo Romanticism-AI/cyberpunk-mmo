@@ -209,6 +209,28 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,dev.cyberspace.cyberware.Cyberware.Profile> implants=new HashMap<>();
     private final Map<String,Integer> clinicStock=new HashMap<>();
     private int clinicFunds;
+    private final Map<UUID,Integer> clinicalPractice=new HashMap<>();
+    int clinicalPractice(UUID id){return Integer.bitCount(clinicalPractice.getOrDefault(id,0));}
+    private static int clinicalPracticeBit(String part){return switch(part){case "arm_r1"->1;case "eye_scrap"->2;default->0;};}
+    boolean clinicalQualified(UUID id,String part){
+        if(clinicalPractice(id)!=2||profession(id,Profession.RIPPERDOC).level()<2)return false;
+        return java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil").contains(part)||
+            CLINIC_PARTS.contains(part)&&profession(id,Profession.RIPPERDOC).level()>=4&&professionalTalents.has(id,ProfessionalTalents.Node.CLINIC_PRECISION);
+    }
+    Clinic clinicalPracticeCheck(UUID id,String part,Container inv,int slots){
+        if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
+        int bit=clinicalPracticeBit(part);if(bit==0||slots<1||slots>inv.getContainerSize())return Clinic.UNKNOWN;
+        if((clinicalPractice.getOrDefault(id,0)&bit)!=0)return Clinic.OCCUPIED;
+        if(clinicStock(part)>=2)return Clinic.FULL;
+        if(InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<2||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<1)return Clinic.NO_MATERIALS;
+        return Clinic.OK;
+    }
+    Clinic completeClinicalPractice(UUID id,String part,Container inv,int slots){
+        var result=clinicalPracticeCheck(id,part,inv,slots);if(result!=Clinic.OK)return result;
+        InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),2);InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),1);inv.setChanged();
+        clinicStock.put(part,clinicStock(part)+1);clinicalPractice.merge(id,clinicalPracticeBit(part),(a,b)->a|b);
+        awardProfession(id,Profession.RIPPERDOC,15);recordDistrictJob(id);setDirty();return Clinic.OK;
+    }
     private net.minecraft.core.BlockPos clinicStation;
     static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck","skeleton_mil");
     enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED, SELF_SERVICE, NO_CONSENT }
@@ -1003,7 +1025,7 @@ final class WorkshopLedger extends SavedData {
             row.put("Slots",pieces);row.putLong("ReadyAt",p.readyAt());row.putLong("Revision",p.revision());cyber.put(id.toString(),row);
         });
         tag.put("ClinicProfiles",cyber);var stock=new CompoundTag();clinicStock.forEach(stock::putInt);tag.put("ClinicStock",stock);
-        tag.putInt("ClinicFunds",clinicFunds);
+        tag.putInt("ClinicFunds",clinicFunds);var practice=new CompoundTag();clinicalPractice.forEach((id,bits)->practice.putInt(id.toString(),bits));tag.put("ClinicalPractice",practice);
         if(clinicStation!=null)tag.putLong("ClinicStation",clinicStation.asLong());
         return tag;
     }
@@ -1099,7 +1121,7 @@ final class WorkshopLedger extends SavedData {
             int n=stock.getInt(id);if(!CLINIC_PARTS.contains(id)||n<0||n>2)throw new IllegalStateException("Invalid clinic stock "+id);
             ledger.clinicStock.put(id,n);
         }
-        ledger.clinicFunds=tag.getInt("ClinicFunds");
+        ledger.clinicFunds=tag.getInt("ClinicFunds");var practice=tag.getCompound("ClinicalPractice");for(String key:practice.getAllKeys())try{int bits=practice.getInt(key);if(bits>0&&bits<=3)ledger.clinicalPractice.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
         if(ledger.clinicFunds<0)throw new IllegalStateException("Negative clinic funds");
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);

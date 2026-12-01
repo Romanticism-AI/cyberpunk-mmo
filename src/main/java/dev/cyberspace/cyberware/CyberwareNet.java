@@ -48,6 +48,7 @@ public final class CyberwareNet {
                     }catch(IllegalArgumentException invalid){p.displayClientMessage(net.minecraft.network.chat.Component.literal("Solicitud clínica inválida."),true);}
                     send(p,false);
                 }
+                else if(packet.action().startsWith("practice:")){dev.cyberspace.workshop.ClinicService.practice(p,packet.action().substring(9));send(p,false);}
                 else if(packet.action().equals("activate_default")){CyberwareRuntime.activatePart(p,null);send(p,false);}
                 else if(packet.action().startsWith("activate:")){
                     CyberwareRuntime.activatePart(p,packet.action().substring(9));send(p,false);

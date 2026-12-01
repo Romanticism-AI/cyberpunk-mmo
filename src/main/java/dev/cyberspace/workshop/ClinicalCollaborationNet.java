@@ -59,12 +59,12 @@ public final class ClinicalCollaborationNet {
         }
         // Clinic volume is bounded, and only participants currently within it are considered.
         var local=p.serverLevel().players().stream().filter(q->q!=p&&q.distanceToSqr(p)<=64&&ClinicService.eligible(q,l)).sorted(Comparator.comparing(q->q.getGameProfile().getName())).limit(24).toList();
-        if(part!=null)for(var q:local)if(q.hasPermissions(2)){
+        if(part!=null)for(var q:local)if(ClinicService.operatorAuthorized(q,l,part.id())){
             boolean allowed=quote.allowed(profile,part)&&!part.id().equals(profile.installed().get(part.slot()))&&now>=profile.readyAt();
             rows.add(new Row("grant",q.getUUID().toString(),q.getGameProfile().getName(),part.id(),part.label(),quote.price(profile,part),Long.toString(profile.revision()),30,allowed,allowed?"Autorizar durante 30 s":"Instalación no disponible"));
         }
-        if(p.hasPermissions(2))for(var q:local){
-            var c=l.clinicalConsent(q.getUUID(),now);if(c==null||!c.operator().equals(p.getUUID()))continue;
+        for(var q:local){
+            var c=l.clinicalConsent(q.getUUID(),now);if(c==null||!c.operator().equals(p.getUUID())||!ClinicService.operatorAuthorized(p,l,c.part()))continue;
             var implant=Cyberware.find(c.part()).orElseThrow();var patient=CyberwareRuntime.profile(q);var patientQuote=ClinicService.view(q);
             boolean allowed=patient.revision()==c.revision()&&patientQuote.allowed(patient,implant)&&!implant.id().equals(patient.installed().get(implant.slot()))&&now>=patient.readyAt();
             rows.add(new Row("treat",q.getUUID().toString(),q.getGameProfile().getName(),c.part(),implant.label(),patientQuote.price(patient,implant),c.token(),(c.expires()-now+19)/20,allowed,allowed?"Consentimiento vigente":"Cotización o estado no válido"));
