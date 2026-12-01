@@ -583,6 +583,47 @@ final class WorkshopLedger extends SavedData {
     // Mapped food service: finite imported ingredients; actual prep and bounded outside demand.
     static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
     private int ingredients=12,foodPreparedPhase,mealDemand,mealServed,residentMeals;
+    private boolean bioFood;
+    private int protein=4;
+    private final long[] cultureReady={-1,-1};
+    static final int PROTEIN_CAP=24,CULTURE_GROW=1200,CULTURE_YIELD=4,PROTEIN_PRICE=2;
+    boolean bioFood(){return bioFood;}
+    void enableBioFood(){if(!bioFood){bioFood=true;setDirty();}}
+    int protein(){return protein;}
+    int cookingStock(){return bioFood?protein:ingredients;}
+    long cultureRemaining(int tank){return tank<0||tank>=2||cultureReady[tank]<0?-1:Math.max(0,cultureReady[tank]-activeTicks);}
+    boolean feedCulture(int tank){
+        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<2)return false;
+        ingredients-=2;cultureReady[tank]=activeTicks+CULTURE_GROW;setDirty();return true;
+    }
+    boolean harvestCulture(int tank,Container inv,int slots){
+        if(!bioFood||!workHours()||cultureRemaining(tank)!=0)return false;
+        if(inv==null){
+            if(protein+CULTURE_YIELD>PROTEIN_CAP)return false;
+            protein+=CULTURE_YIELD;
+        }else{
+            if(slots<1||slots>inv.getContainerSize())return false;
+            var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BIOPROTEIN.get(),CULTURE_YIELD);
+            if(plan==null)return false;InventoryOps.apply(inv,plan);
+        }
+        cultureReady[tank]=-1;setDirty();return true;
+    }
+    Trade proteinCheck(UUID id,Container inv,int slots,int quantity){
+        if(!bioFood||!workHours()||(quantity!=1&&quantity!=4)||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(protein+quantity>PROTEIN_CAP)return Trade.FULL;
+        int pay=quantity*PROTEIN_PRICE;
+        if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        return InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
+    }
+    Trade sellProtein(UUID id,Container inv,int slots,int quantity){
+        var result=proteinCheck(id,inv,slots,quantity);if(result!=Trade.SOLD)return result;
+        int pay=quantity*PROTEIN_PRICE;
+        InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),quantity);inv.setChanged();
+        protein+=quantity;foodBudget-=pay;balances.put(id,credits(id)+pay);
+        receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
+    }
+    private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
+
     private long mealDay=-1,kitchenCompletedPhase=-1;
     private KitchenJob kitchenJob;
     KitchenJob kitchenJob(){return kitchenJob;}
@@ -590,7 +631,7 @@ final class WorkshopLedger extends SavedData {
     int kitchenOffer(UUID id){
         if(!mapBound||!workHours()||kitchenJob!=null||kitchenCompletedPhase==activeTicks/PHASE)return 0;
         int max=profession(id,Profession.COOK).level()>=3?4:2;
-        int n=Math.min(max,Math.min(ingredients,Math.min(FOOD_TARGET-rations,Math.min(FOOD_PHASE_CAP-foodPreparedPhase,foodBudget/KitchenJob.PAY))));
+        int n=Math.min(max,Math.min(cookingStock(),Math.min(FOOD_TARGET-rations,Math.min(FOOD_PHASE_CAP-foodPreparedPhase,foodBudget/KitchenJob.PAY))));
         return Math.max(0,n/2*2);
     }
     KitchenResult acceptKitchen(UUID owner,int quantity){
@@ -603,8 +644,8 @@ final class WorkshopLedger extends SavedData {
     KitchenResult completeKitchen(UUID id,UUID owner){
         var j=kitchenJob;if(j==null||!j.id().equals(id))return KitchenResult.STALE;
         if(!j.owner().equals(owner))return KitchenResult.NOT_OWNER;
-        if(!workHours()||activeTicks>=j.deadline()||ingredients<j.quantity()||rations+j.quantity()>FOOD_CAP||foodPreparedPhase+j.quantity()>FOOD_PHASE_CAP||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
-        ingredients-=j.quantity();rations+=j.quantity();foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
+        if(!workHours()||activeTicks>=j.deadline()||cookingStock()<j.quantity()||rations+j.quantity()>FOOD_CAP||foodPreparedPhase+j.quantity()>FOOD_PHASE_CAP||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
+        consumeCookingStock(j.quantity());rations+=j.quantity();foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
         kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*KitchenJob.XP);recordDistrictJob(owner);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.quantity()+" raciones preparadas");setDirty();return KitchenResult.OK;
     }
     KitchenResult cancelKitchen(UUID owner){return releaseKitchen(owner,CivilOutcomes.Reason.CANCELLED);}
@@ -618,10 +659,10 @@ final class WorkshopLedger extends SavedData {
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}
     int foodPreparedPhase(){return foodPreparedPhase;}
-    boolean canPrepareFood(){return mapBound&&workHours()&&kitchenJob==null&&ingredients>=2&&rations+2<=16&&foodPreparedPhase+2<=FOOD_PHASE_CAP;}
+    boolean canPrepareFood(){return mapBound&&workHours()&&kitchenJob==null&&cookingStock()>=2&&rations+2<=16&&foodPreparedPhase+2<=FOOD_PHASE_CAP;}
     boolean prepareFood(){
         if(!canPrepareFood())return false;
-        ingredients-=2;rations+=2;foodPreparedPhase+=2;setDirty();return true;
+        consumeCookingStock(2);rations+=2;foodPreparedPhase+=2;setDirty();return true;
     }
     /** Explicit aggregate outside purchase; not a fabricated visit by an individual NPC. */
     boolean serveNeighborhood(){
@@ -647,17 +688,20 @@ final class WorkshopLedger extends SavedData {
         mealDay=day;mealDemand=8;mealServed=0;residentMeals=0;
     }
     private void saveFood(CompoundTag tag){
-        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);
+        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putLongArray("CultureReady",cultureReady);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
     }
     private void loadFood(CompoundTag tag){
         if(!tag.contains("FoodProduction"))return;
         var row=tag.getCompound("FoodProduction");
+        bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");
+        if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
+        if(protein<0||protein>PROTEIN_CAP)throw new IllegalStateException("Invalid protein");
         ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");residentMeals=row.getInt("ResidentMeals");mealDay=row.getLong("Day");
         kitchenCompletedPhase=row.contains("CompletedPhase")?row.getLong("CompletedPhase"):-1;
         if(row.contains("Job")){var j=row.getCompound("Job");kitchenJob=new KitchenJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"));}
-        if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&(ingredients<kitchenJob.quantity()||rations+kitchenJob.quantity()>FOOD_CAP||foodPreparedPhase+kitchenJob.quantity()>FOOD_PHASE_CAP||foodBudget>Integer.MAX_VALUE-kitchenEscrow()))throw new IllegalStateException("Invalid kitchen reservation");
+        if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&(cookingStock()<kitchenJob.quantity()||rations+kitchenJob.quantity()>FOOD_CAP||foodPreparedPhase+kitchenJob.quantity()>FOOD_PHASE_CAP||foodBudget>Integer.MAX_VALUE-kitchenEscrow()))throw new IllegalStateException("Invalid kitchen reservation");
         if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||residentMeals<0||residentMeals>3||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
     }
     enum Trade { SOLD, BOUGHT, NO_STOCK, NO_FUNDS, FULL, INVALID }

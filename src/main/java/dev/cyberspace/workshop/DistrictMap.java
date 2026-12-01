@@ -68,7 +68,7 @@ final class DistrictMap {
             }
             changed.add(m);
         }
-        ledger.bindMap();
+        ledger.bindMap();if(BioFoodService.present(level))ledger.enableBioFood();
         // New maps contain C01; older maps can still use the administrative bind command.
         if(level.getBlockState(CLINIC).is(Blocks.SMITHING_TABLE)&&walkable(level,CLINIC_OPERATOR))ledger.setClinicStation(CLINIC);
         s.sendSuccess(()->Component.literal("Distrito 01 vinculado: nueve habitantes. El mapa se conserva; solo se sustituyeron seis marcadores."),false);

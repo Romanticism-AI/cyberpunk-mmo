@@ -18,7 +18,7 @@
   "workshop.cyberspace.contract.no_contract": "No tienes un encargo reservado.",
   "workshop.cyberspace.status": "Saldo: %s créditos | Taller: %s chatarra, %s electrónica | Presupuesto: %s",
   "item.cyberspace.repair_kit": "Kit de reparación",
-  "item.cyberspace.ration": "Ración básica",
+  "item.cyberspace.ration": "Perrito de proteína sintética",
   "block.cyberspace.market_terminal": "Puesto de compra de materiales",
   "block.cyberspace.food_stall": "Puesto de raciones",
   "workshop.cyberspace.market.offer": "Compra: chatarra 6, electrónica 18, kit 32 créditos. Sostén el artículo y haz clic. Presupuesto: %s | Stock CH/EL/KI: %s/%s/%s | Compra seleccionando una opción del menú.",
@@ -73,5 +73,6 @@
   "item.cyberspace.industrial_ram": "Prensa H-3",
   "item.cyberspace.ion_driver": "Inductor Q-9",
   "key.cyberspace.combat_use": "Acción de armamento integrado",
-  "item.cyberspace.effort_cell": "Celda de esfuerzo"
+  "item.cyberspace.effort_cell": "Celda de esfuerzo",
+  "item.cyberspace.bioprotein": "Bioproteína de cultivo"
 }

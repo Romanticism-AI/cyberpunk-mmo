@@ -135,6 +135,11 @@ setblock 20 65 73 minecraft:dark_oak_planks keep
 setblock 24 65 73 minecraft:dark_oak_planks keep
 setblock 42 65 75 minecraft:waxed_cut_copper keep
 setblock 54 65 75 minecraft:hay_block keep
+# B01: two sealed culture vessels, separate NPC and public harvest points.
+setblock 55 65 75 minecraft:slime_block keep
+setblock 58 65 75 minecraft:slime_block keep
+setblock 55 66 75 minecraft:lime_stained_glass keep
+setblock 58 66 75 minecraft:lime_stained_glass keep
 setblock 5 65 76 minecraft:deepslate_bricks keep
 setblock 8 65 76 minecraft:deepslate_bricks keep
 setblock 12 65 76 minecraft:deepslate_bricks keep

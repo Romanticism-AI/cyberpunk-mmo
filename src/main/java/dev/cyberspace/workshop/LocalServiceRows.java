@@ -50,8 +50,12 @@ final class LocalServiceRows {
             }
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
         }else if(role==WorkerNpc.Role.IVO){
-            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Ingredientes: "+l.ingredients()+"/24. Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/2. Producción depende del horario y presencia de Ivo.","Consultar",false));
+            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Sustrato/ingredientes: "+l.ingredients()+"/24. "+(l.bioFood()?"Bioproteína: "+l.protein()+"/24. ":"")+" Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/2. Producción depende del horario y presencia de Ivo.","Consultar",false));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
+            if(l.bioFood())for(int n:new int[]{1,4}){
+                var result=l.proteinCheck(id,inv,slots,n);
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+            }
             var j=l.kitchenJob();
             if(j!=null&&j.owner().equals(id)){
                 rows.add(FixerDesk.row("cook_work",j.id().toString(),"Preparar "+j.quantity()+" raciones","Ingredientes del comedor. Pago "+j.pay()+" cr · plazo "+(j.deadline()-l.activeTicks())/20+" s activos. Permanece junto a Ivo.","Preparar",!busy));

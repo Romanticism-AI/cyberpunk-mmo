@@ -111,6 +111,7 @@ final class WorkerCycle {
             boolean cook=l.mapBound()&&l.canPrepareFood();
             boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
+                BioFoodService.npcStep(level,l,ivo);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
                 if(ivo.readyAtBench(l.canPrepareFood())&&l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");
             }else if(ivo!=null)ivo.readyAtBench(false);

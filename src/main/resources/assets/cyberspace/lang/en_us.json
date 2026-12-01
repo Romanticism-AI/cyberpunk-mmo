@@ -18,7 +18,7 @@
   "workshop.cyberspace.contract.no_contract": "You have no reserved contract.",
   "workshop.cyberspace.status": "Balance: %s credits | Workshop: %s scrap, %s electronics | Budget: %s",
   "item.cyberspace.repair_kit": "Repair kit",
-  "item.cyberspace.ration": "Basic ration",
+  "item.cyberspace.ration": "Synthetic protein hot dog",
   "block.cyberspace.market_terminal": "Material merchant",
   "block.cyberspace.food_stall": "Ration stall",
   "workshop.cyberspace.market.offer": "Buying: scrap 6, electronics 18, kit 32 credits. Hold the item and interact. Budget: %s | Stock CH/EL/KI: %s/%s/%s | Buy by selecting a menu option.",
@@ -73,5 +73,6 @@
   "item.cyberspace.industrial_ram": "Prensa H-3",
   "item.cyberspace.ion_driver": "Inductor Q-9",
   "key.cyberspace.combat_use": "Integrated equipment action",
-  "item.cyberspace.effort_cell": "Effort cell"
+  "item.cyberspace.effort_cell": "Effort cell",
+  "item.cyberspace.bioprotein": "Cultured bioprotein"
 }
