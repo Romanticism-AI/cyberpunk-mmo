@@ -283,8 +283,8 @@ public final class WorkshopGameTests {
         h.assertTrue(l.harvestCulture(0,null,null,0)&&l.localCulturesHarvested()==1&&l.protein()==8,"Staff harvest goes to kitchen");
         h.assertTrue(l.harvestCulture(1,a,inv,2)&&!l.harvestCulture(1,a,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4,"Exclusive public yield");
         int funds=l.foodBudget();
-        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.SOLD&&l.credits(a)==8&&l.foodBudget()==funds-8&&l.protein()==12&&inv.isEmpty(),"Physical supply and exact settlement");
-        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.NO_STOCK,"No duplicate delivery");
+        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.SOLD&&l.credits(a)==8&&l.foodBudget()==funds-8&&l.protein()==12&&inv.isEmpty()&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==4,"Physical supply, exact settlement and entry-level XP");
+        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.NO_STOCK&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==4,"No duplicate delivery or XP");
         for(int i=0;i<6;i++)l.serveNeighborhood();
         int before=l.protein(),substrate=l.ingredients();
         h.assertTrue(l.prepareFood()&&l.protein()==before-2&&l.ingredients()==substrate&&l.rations()==16,"Recipe consumes biological stock, not unprocessed substrate");
@@ -293,9 +293,17 @@ public final class WorkshopGameTests {
         h.assertTrue(abandoned.feedCulture(1,a),"Second public batch");
         for(int i=0;i<WorkshopLedger.CULTURE_GROW+WorkshopLedger.CULTURE_CLAIM-1;i++)abandoned.advance(true,false);
         h.assertTrue(abandoned.cultureReservedForOther(b)&&!abandoned.harvestCulture(1,b,inv,2),"Claim protected until exact deadline");
+        var legacyTag=abandoned.save(new CompoundTag(),reg);
+        var legacyFood=legacyTag.getCompound("FoodProduction");legacyFood.remove("CultureOwner");legacyTag.put("FoodProduction",legacyFood);
+        var legacy=WorkshopLedger.load(legacyTag,reg);var legacyInv=new SimpleContainer(2);
+        h.assertTrue(!legacy.cultureReservedForOther(b)&&legacy.harvestCulture(1,b,legacyInv,2)&&!legacy.harvestCulture(1,a,legacyInv,2),"Old saves keep unclaimed crops public without duplication");
         abandoned=WorkshopLedger.load(abandoned.save(new CompoundTag(),reg),reg);
         abandoned.advance(true,false);
         h.assertTrue(!abandoned.cultureReservedForOther(b)&&abandoned.harvestCulture(1,b,inv,2)&&!abandoned.harvestCulture(1,a,inv,2),"Abandoned batch becomes public exactly once");
+        abandoned.awardProfession(b,WorkshopLedger.Profession.COOK,30);
+        h.assertTrue(abandoned.professionalTalents.unlock(abandoned,b,ProfessionalTalents.Node.COOK_SUPPLY)&&abandoned.proteinXp(b,4)==8,"Supply talent doubles entry-level XP, not credits");
+        h.assertTrue(abandoned.sellProtein(b,inv,2,4)==WorkshopLedger.Trade.SOLD&&abandoned.credits(b)==8&&abandoned.profession(b,WorkshopLedger.Profession.COOK).xp()==38,"Advanced supplier settles once");
+        h.assertTrue(abandoned.sellProtein(b,inv,2,4)==WorkshopLedger.Trade.NO_STOCK&&abandoned.profession(b,WorkshopLedger.Profession.COOK).xp()==38,"Failed repeat grants no XP");
         long close=3L*WorkshopLedger.PHASE;
         h.assertTrue(WorkshopLedger.cultureClaimDeadline(close-600)==close+WorkshopLedger.DAY-2L*WorkshopLedger.PHASE+600
             &&WorkshopLedger.cultureClaimDeadline(close)==WorkshopLedger.DAY+WorkshopLedger.PHASE+WorkshopLedger.CULTURE_CLAIM,"Closed hours cannot consume the service-time claim");

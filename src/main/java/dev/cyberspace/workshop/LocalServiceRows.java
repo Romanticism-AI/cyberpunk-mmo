@@ -54,7 +54,7 @@ final class LocalServiceRows {
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             if(l.bioFood())for(int n:new int[]{1,4}){
                 var result=l.proteinCheck(id,inv,slots,n);
-                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr; hasta "+l.proteinXp(id,n)+" XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);

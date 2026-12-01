@@ -26,7 +26,7 @@ final class CareerGuide {
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,l.chemicalTrained(id)?ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP":"Aprendizaje bloqueado · favores "+l.chemicalFavors(id)+"/2","Visita a Sable en Q01 por la mañana. Entrega un controlador electrónico y material de carcasa en dos suministros pagados distintos. Después prepara celdas ficticias por encargo. No equivale a pertenecer a la organización.",false,false,""));continue;
             }
             if(skill==WorkshopLedger.Profession.COOK){
-                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Prepara lotes de 2 raciones con ingredientes de Ivo y pago por pedido terminado. N3: lotes de 4. Talentos: pizza de proteína y plato fresco. XP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Consulta el comedor; sin uniforme ni implante específico habilitados.",false,false,""));continue;
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Cultiva bioproteína en B01 y véndela a Ivo: 1 XP por unidad (2 con Selección de proteína). Prepara lotes de 2 raciones con ingredientes del comedor. N3: lotes de 4. Talentos: pizza de proteína y plato fresco. XP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Consulta el comedor; sin uniforme ni implante específico habilitados.",false,false,""));continue;
             }
             if(skill==WorkshopLedger.Profession.RIPPERDOC){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · "+p.xp()+" XP",

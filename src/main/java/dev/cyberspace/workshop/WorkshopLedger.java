@@ -757,12 +757,14 @@ final class WorkshopLedger extends SavedData {
         if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
+    int proteinXp(UUID id,int quantity){return quantity*(professionalTalents.has(id,ProfessionalTalents.Node.COOK_SUPPLY)?2:1);}
     Trade sellProtein(UUID id,Container inv,int slots,int quantity){
         var result=proteinCheck(id,inv,slots,quantity);if(result!=Trade.SOLD)return result;
         int pay=quantity*PROTEIN_PRICE;
         InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),quantity);inv.setChanged();
         protein+=quantity;foodBudget-=pay;balances.put(id,credits(id)+pay);
-        if(professionalTalents.has(id,ProfessionalTalents.Node.COOK_SUPPLY))awardProfession(id,Profession.COOK,quantity);
+        // Paid raw food deliveries are entry-level professional work; no XP on rejected sales.
+        awardProfession(id,Profession.COOK,proteinXp(id,quantity));
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}

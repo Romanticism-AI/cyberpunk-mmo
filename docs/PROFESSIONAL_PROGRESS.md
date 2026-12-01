@@ -7,7 +7,7 @@ Six independent, neutral careers use server-owned XP and separate talent points.
 | Recolector | Official recovery nodes, cleanup, finite industrial waste in U01 | Extraction speed and XP |
 | Repartidor | Settled cargo and fixer material contracts | Cargo capacity and delivery XP |
 | Mecánico | Material-backed kit fabrication | Work duration and XP |
-| Cocinero | Paid meal orders and physical protein deliveries | Work duration, pizza/fresh recipes and XP |
+| Cocinero | Paid meal orders and physical protein deliveries (1 XP/unit, 2 with Selection talent) | Work duration, pizza/fresh recipes and XP |
 | Matasanos | Two material-backed clinical practices, consent-based treatment | Authorized treatment, operator fee and XP |
 | Químico | Distinct Q01 maintenance supplies and paid cell orders | Work duration, maintenance XP and double batch |
 
