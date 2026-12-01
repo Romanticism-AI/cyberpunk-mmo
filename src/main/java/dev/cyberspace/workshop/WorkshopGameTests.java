@@ -726,4 +726,29 @@ public final class WorkshopGameTests {
         h.assertTrue(!ProfessionProfileService.build(l,b,false).preferredSupplier(),"No shared unlock");
         LogUtils.getLogger().info("CV_GT_PASS district_contact_reputation");h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtNpcDialogue(GameTestHelper h){
+        var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var token=UUID.randomUUID();
+        l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        var shop=DialogueService.build(l,a,DialogueView.Speaker.NELA,true,token,id->true);
+        h.assertTrue(DialogueView.decode(shop.encode()).equals(shop)&&!shop.allows(DialogueView.Action.BUY_SCRAP,token),"No funds quote");
+        h.assertTrue(l.credits(a)==0&&l.merchantScrap()==6,"Opening is read-only");
+        h.assertTrue(l.publishOffer(),"Supply offer");
+        var mara=DialogueService.build(l,a,DialogueView.Speaker.MARA,true,token,id->true);
+        h.assertTrue(mara.allows(DialogueView.Action.SUPPLY_ACCEPT,token)&&!mara.allows(DialogueView.Action.BUY_RATION,token),"Role-specific options");
+        h.assertTrue(l.accept(a)==WorkshopLedger.Result.ACCEPTED,"Explicit acceptance");
+        var active=DialogueService.build(l,a,DialogueView.Speaker.MARA,true,UUID.randomUUID(),id->true);
+        h.assertTrue(active.allows(DialogueView.Action.SUPPLY_DELIVER,active.token())&&!active.allows(DialogueView.Action.SUPPLY_DELIVER,token),"Rotated quote");
+        h.assertTrue(!DialogueService.build(l,b,DialogueView.Speaker.MARA,true,token,id->true).allows(DialogueView.Action.SUPPLY_ACCEPT,token),"Exclusive owner");
+        h.assertTrue(!DialogueService.build(l,a,DialogueView.Speaker.MARA,false,token,id->true).allows(DialogueView.Action.SUPPLY_DELIVER,token),"Closed station");
+        var bag=new SimpleContainer(4);bag.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));bag.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.deliver(a,bag,4)==WorkshopLedger.Result.DELIVERED,"Real payment");
+        var food=DialogueService.build(l,a,DialogueView.Speaker.IVO,true,token,id->true);
+        h.assertTrue(food.allows(DialogueView.Action.BUY_RATION,token)&&l.credits(a)==70,"No automatic purchase");
+        h.assertTrue(l.buyRation(a,bag,4)==WorkshopLedger.Trade.BOUGHT&&l.credits(a)==65,"Purchase only on action");
+        var housing=DialogueService.build(l,a,DialogueView.Speaker.VERA,true,token,id->id==5);
+        h.assertTrue(housing.allows(DialogueView.Action.RENT_05,token)&&!housing.allows(DialogueView.Action.RENT_06,token),"Only prepared unit");
+        LogUtils.getLogger().info("CV_GT_PASS district_npc_dialogue");h.succeed();
+    }
 }

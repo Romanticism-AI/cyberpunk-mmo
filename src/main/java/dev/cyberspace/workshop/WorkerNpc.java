@@ -71,6 +71,11 @@ public final class WorkerNpc extends PathfinderMob {
         if(level().isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         if(p.isShiftKeyDown()&&p.getMainHandItem().isEmpty()&&(role==Role.MARA||role==Role.NELA||role==Role.TARO||role==Role.ADA)){MissionNet.open(p);return InteractionResult.CONSUME;}
+        // Empty-hand conversation must not automatically settle a supply contract or buy food.
+        if(p.getMainHandItem().isEmpty()&&DialogueService.speaker(role)!=null&&WorkshopLedger.get(p.serverLevel()).mapBound()){
+            if(!DialogueNet.open(p,this))p.sendSystemMessage(Component.literal("No puedo atenderte desde aquí."));
+            return InteractionResult.CONSUME;
+        }
         var contact=switch(role){case MARA->ContactStanding.Contact.MARA;case NELA->ContactStanding.Contact.NELA;case TARO->ContactStanding.Contact.TARO;default->null;};
         if(contact!=null&&p.serverLevel()==p.serverLevel().getServer().overworld()&&isAlive()&&p.distanceToSqr(this)<=16&&p.hasLineOfSight(this)){
             var ledger=WorkshopLedger.get(p.serverLevel());
@@ -88,7 +93,7 @@ public final class WorkerNpc extends PathfinderMob {
             HousingService.status(p);
             p.sendSystemMessage(Component.literal("En recepción: /district rent 5 (unidad 05 a 08)."));
         }else if(role==Role.MARA){
-            WorkshopTerminalBlock.interactFixer(p);
+            if(!WorkshopLedger.get(p.serverLevel()).mapBound())WorkshopTerminalBlock.interactFixer(p);else if(DialogueNet.open(p,this))return InteractionResult.CONSUME;
             DeliveryService.status(p);CleanupService.status(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
