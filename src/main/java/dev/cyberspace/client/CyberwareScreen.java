@@ -20,7 +20,7 @@ final class CyberwareScreen extends Screen {
     private Cyberware.Slot selected=Cyberware.Slot.EYES;
     private int variant,scroll,maxScroll;
     private int left,top,panelW,panelH,bankW,bodyTop,detailTop,detailBottom;
-    private Button activate,previous,next,surgery;
+    private Button activate,previous,next,surgery,collaborate;
     private ClinicView clinic=ClinicView.absent();
     private String armed="";
     private long armedUntil;
@@ -59,6 +59,7 @@ final class CyberwareScreen extends Screen {
         int actionW=Math.min(98,Math.max(58,(panelW-92)/2));
         activate=addRenderableWidget(Button.builder(Component.literal("Activar"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("activate:"+p.id()));}).bounds(left+panelW-actionW-7,footer,actionW,17).build());
         surgery=addRenderableWidget(Button.builder(Component.literal("Instalar"),b->surgery()).bounds(left+panelW-2*actionW-10,footer,actionW,17).build());
+        collaborate=addRenderableWidget(Button.builder(Component.literal("Atención a terceros"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new dev.cyberspace.workshop.ClinicalCollaborationNet.Request("open","",p.id(),""));}).bounds(left+panelW-119,top+2,112,15).build());
         refreshButtons();
     }
     private String request(Cyberware.Part p){
@@ -132,6 +133,7 @@ final class CyberwareScreen extends Screen {
         activate.active=p!=null&&p.id().equals(profile.installed().get(p.slot()))&&p.ability()!=Cyberware.Ability.NONE&&System.currentTimeMillis()>=ready;
         activate.setMessage(Component.literal(System.currentTimeMillis()<ready?"Recargando":"Activar"));
         previous.active=next.active=variants().size()>1;
+        collaborate.visible=clinic.present();collaborate.active=clinic.open()&&p!=null;
         surgery.visible=clinic.present();
         surgery.active=p!=null&&clinic.allowed(profile,p)&&System.currentTimeMillis()>=ready;
         if(p!=null&&clinic.present()){

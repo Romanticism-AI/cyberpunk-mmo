@@ -231,7 +231,7 @@ final class WorkshopLedger extends SavedData {
         scrap-=2;electronics--;clinicStock.put(id,clinicStock(id)+1);setDirty();return Clinic.OK;
     }
     // Adapted from clinical workstream 5d1323f; consent is session-only and exact to the operator, part and revision.
-    private record ClinicalConsent(UUID operator,String part,long revision,long expires) {}
+    record ClinicalConsent(UUID operator,String part,long revision,long expires,String token) {}
     private final Map<UUID,ClinicalConsent> clinicalConsents=new HashMap<>();
     Clinic consent(UUID patient,UUID operator,String part,long revision,long now){
         if(patient.equals(operator))return Clinic.SELF_SERVICE;
@@ -240,9 +240,20 @@ final class WorkshopLedger extends SavedData {
         if(implants.getOrDefault(patient,dev.cyberspace.cyberware.Cyberware.Profile.empty()).revision()!=revision)return Clinic.STALE;
         if(now<0||now>Long.MAX_VALUE-600)return Clinic.STALE;
         clinicalConsents.entrySet().removeIf(e->now>=e.getValue().expires());
-        clinicalConsents.put(patient,new ClinicalConsent(operator,part,revision,now+600));return Clinic.OK;
+        clinicalConsents.put(patient,new ClinicalConsent(operator,part,revision,now+600,UUID.randomUUID().toString()));return Clinic.OK;
     }
     void revokeConsent(UUID patient){clinicalConsents.remove(patient);}
+    void revokeParticipant(UUID player){clinicalConsents.remove(player);clinicalConsents.entrySet().removeIf(e->e.getValue().operator().equals(player));}
+    ClinicalConsent clinicalConsent(UUID patient,long now){
+        var c=clinicalConsents.get(patient);
+        if(c!=null&&(now>=c.expires()||now<c.expires()-600)){clinicalConsents.remove(patient);return null;}
+        return c;
+    }
+    Clinic treat(UUID operator,UUID patient,String part,long now,String token){
+        var c=clinicalConsent(patient,now);
+        if(c==null||!c.token().equals(token))return Clinic.NO_CONSENT;
+        return treat(operator,patient,part,now);
+    }
     Clinic treat(UUID operator,UUID patient,String part,long now){
         if(operator.equals(patient))return Clinic.SELF_SERVICE;
         var consent=clinicalConsents.get(patient);

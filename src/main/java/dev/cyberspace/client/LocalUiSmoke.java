@@ -18,7 +18,7 @@ import java.nio.file.Files;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class LocalUiSmoke {
     private LocalUiSmoke(){}
-    private static final String[] FILES={"nd-ui-mara.png","nd-ui-nela.png","nd-ui-taro.png","nd-ui-ivo.png","nd-ui-vera.png","nd-ui-supplies.png","nd-ui-directory.png","nd-ui-careers.png","nd-ui-clinic.png","nd-ui-rpg.png"};
+    private static final String[] FILES={"nd-ui-mara.png","nd-ui-nela.png","nd-ui-taro.png","nd-ui-ivo.png","nd-ui-vera.png","nd-ui-supplies.png","nd-ui-directory.png","nd-ui-careers.png","nd-ui-clinic.png","nd-ui-rpg.png","nd-ui-clinical-team.png"};
     private static boolean active,capturing;
     private static int index,frames;
     private static Screen expected;
@@ -38,6 +38,7 @@ public final class LocalUiSmoke {
                 case 7->LinkPhoneScreen.careerFixture(LinkPhoneView.decode(UiFixtureViews.careers().encode()));
                 case 8->CyberwareScreen.clinicFixture();
                 case 9->new RpgScreen(UiFixtureViews.rpg());
+                case 10->ClinicCollaborationScreen.fixture();
                 default->throw new IllegalStateException("Unexpected UI stage");
             };
             mc.setScreen(expected);
@@ -54,7 +55,7 @@ public final class LocalUiSmoke {
                     if(!Files.isRegularFile(path)||Files.size(path)<=1024)throw new java.io.IOException("Missing "+file);
                     if(++index==FILES.length){
                         active=false;mc.setScreen(null);
-                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=10; fixture screenshots saved");
+                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=11; fixture screenshots saved");
                     }else open(mc);
                 }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed: "+ex);}
             }));

@@ -59,20 +59,29 @@ public final class ClinicService {
         if(result==WorkshopLedger.Clinic.OK)CyberwareRuntime.refresh(p);
         return msg(p,"Operación clínica: "+result,result==WorkshopLedger.Clinic.OK);
     }
-    private static boolean eligible(ServerPlayer p,WorkshopLedger l){return !p.isCreative()&&near(p,l.clinicStation());}
+    static boolean eligible(ServerPlayer p,WorkshopLedger l){return !p.isCreative()&&near(p,l.clinicStation());}
     public static int consent(ServerPlayer patient,ServerPlayer operator,String part){
+        return consent(patient,operator,part,CyberwareRuntime.profile(patient).revision());
+    }
+    static int consent(ServerPlayer patient,ServerPlayer operator,String part,long revision){
         var l=accounts(patient.serverLevel());
         if(!eligible(patient,l)||!eligible(operator,l)||!operator.hasPermissions(2))return msg(patient,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
-        var result=l.consent(patient.getUUID(),operator.getUUID(),part,CyberwareRuntime.profile(patient).revision(),patient.serverLevel().getGameTime());
+        var profile=CyberwareRuntime.profile(patient);
+        var implant=Cyberware.find(part).orElse(null);
+        if(implant==null||implant.id().equals(profile.installed().get(implant.slot()))||!view(patient).allowed(profile,implant)||patient.serverLevel().getGameTime()<profile.readyAt())return msg(patient,"La instalación no está disponible.",false);
+        var result=l.consent(patient.getUUID(),operator.getUUID(),part,revision,patient.serverLevel().getGameTime());
         if(result==WorkshopLedger.Clinic.OK)msg(operator,patient.getGameProfile().getName()+" autorizó "+part+" durante 30 s. Consulta el consentimiento antes de operar.",true);
         return msg(patient,"Consentimiento clínico: "+result,result==WorkshopLedger.Clinic.OK);
     }
     public static int revoke(ServerPlayer patient){accounts(patient.serverLevel()).revokeConsent(patient.getUUID());return msg(patient,"Consentimiento revocado.",true);}
     public static int treat(ServerPlayer operator,ServerPlayer patient,String part){
+        return treat(operator,patient,part,null);
+    }
+    static int treat(ServerPlayer operator,ServerPlayer patient,String part,String token){
         var l=accounts(operator.serverLevel());
         if(!operator.hasPermissions(2)||!eligible(operator,l)||!eligible(patient,l))return msg(operator,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
         CyberwareRuntime.profile(patient);
-        var result=l.treat(operator.getUUID(),patient.getUUID(),part,operator.serverLevel().getGameTime());
+        var result=token==null?l.treat(operator.getUUID(),patient.getUUID(),part,operator.serverLevel().getGameTime()):l.treat(operator.getUUID(),patient.getUUID(),part,operator.serverLevel().getGameTime(),token);
         if(result==WorkshopLedger.Clinic.OK){CyberwareRuntime.refresh(patient);msg(patient,"Tratamiento clínico completado: "+part,true);}
         return msg(operator,"Tratamiento clínico: "+result,result==WorkshopLedger.Clinic.OK);
     }

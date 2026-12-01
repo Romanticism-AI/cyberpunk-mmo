@@ -421,7 +421,10 @@ public final class WorkshopGameTests {
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.treat(b,a,"arm_r1",602)==WorkshopLedger.Clinic.NO_CONSENT,"Restart revokes consent");
         l.consent(a,b,"arm_r1",0,603);
-        h.assertTrue(l.treat(b,a,"arm_r1",603)==WorkshopLedger.Clinic.OK,"Consented treatment succeeds");
+        var first=l.clinicalConsent(a,603);
+        l.consent(a,b,"arm_r1",0,604);var current=l.clinicalConsent(a,604);
+        h.assertTrue(!first.token().equals(current.token())&&l.treat(b,a,"arm_r1",604,first.token())==WorkshopLedger.Clinic.NO_CONSENT,"Stale UI action cannot spend renewed consent");
+        h.assertTrue(l.treat(b,a,"arm_r1",604,current.token())==WorkshopLedger.Clinic.OK,"Consented treatment succeeds");
         h.assertTrue(l.treat(b,a,"arm_r1",604)==WorkshopLedger.Clinic.NO_CONSENT&&l.clinicStock("arm_r1")==0&&l.credits(a)==90&&l.credits(b)==18&&l.clinicFunds()==72,"Exact single settlement, fee conserved");
         var skill=WorkshopLedger.Profession.RIPPERDOC;
         h.assertTrue(l.implantProfile(a,empty).installed().containsValue("arm_r1")&&l.implantProfile(b,empty).installed().isEmpty(),"Only patient receives implant");
@@ -431,6 +434,10 @@ public final class WorkshopGameTests {
         h.assertTrue(l.profession(b,skill).xp()==12&&l.credits(b)==18&&l.linkReceipts(b).size()==1,"Ledger persists");
         l.awardProfession(b,skill,100);
         h.assertTrue(l.profession(b,skill).xp()==60&&l.profession(b,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.claimUniform(b,skill,new SimpleContainer(1),1)==WorkshopLedger.UniformResult.LOCKED,"Daily cap and no premature rewards");
+        l.consent(other,b,"arm_r1",0,605);l.revokeParticipant(b);
+        h.assertTrue(l.clinicalConsent(other,605)==null,"Operator logout invalidates patient authorization");
+        var sample=new ClinicalCollaborationNet.View(true,true,"arm_r1","Brazo",90,"","",java.util.List.of(new ClinicalCollaborationNet.Row("grant",b.toString(),"Operador","arm_r1","Brazo",90,"0",30,true,"Disponible")));
+        h.assertTrue(ClinicalCollaborationNet.View.decode(sample.encode()).equals(sample),"Private collaboration codec");
         LogUtils.getLogger().info("CV_GT_PASS district_clinical_treatment");h.succeed();
     }
 

@@ -74,3 +74,6 @@ Ported Q01 native fixtures and layout metadata from organizations commit 3dd9fef
 
 ### Clinical workstream integration
 Adapted agent A commit 5d1323f to the renamed central namespace and existing ledger. Patient grants operator+part+revision consent for 600 server ticks; session-only, revocable, invalid after successful mutation or restart. Actual third-party procedure pays 20% to operator, retains the remainder in clinic funds; consumes one implant and writes both private receipts. Independent RIPPERDOC practice (12 XP, existing daily cap); authorized operator only (permission 2), no uniform or professional implant promises. Commands /district clinic_service consent|revoke|treat for this pilot. No agent branches rewritten. New mandatory clinical treatment regression.
+
+### Clinical collaboration UI
+Native clinical team screen opens from the selected cyberware part; nearby authorized operators, exact quote and patient consent, private incoming authorizations, explicit revocation and operation. Live eligibility/part/revision and unique session consent token rechecked on the server; logout of either party revokes. No public patient profiles, no remote operation and no new role privilege. Eleventh screenshot fixture and codec/replay/logout assertions. Command fallback retained.
