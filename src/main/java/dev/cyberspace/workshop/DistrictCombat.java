@@ -62,6 +62,7 @@ public final class DistrictCombat {
         l.setDirty();pending.remove(p);p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,p.position(),w);
         if(!CombatArsenal.consume(stack,w,cost))throw new IllegalStateException("Weapon changed within server action");
         if(w.family==CombatRules.Family.SMART)talents.spendRam(l,id,1);
+        CombatNet.visual(p,"shoot");
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
@@ -106,7 +107,7 @@ public final class DistrictCombat {
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var id=p.getUUID();var stack=p.getMainHandItem();
         if(pending.containsKey(p)||!l.combat.ready(id,now)||CombatArsenal.magazine(stack,w)>=w.capacity||InventoryOps.count(p.getInventory(),36,CombatArsenal.ammo(w))==0){message(p,"Recarga no disponible");return;}
         int duration=DistrictTalentRuntime.active(p).contains(Talent.QUICK_RELOAD)?Math.max(12,w.reload-8):w.reload;
-        if(!l.combat.spend(id,now,0,duration))return;l.setDirty();pending.put(p,new Pending(stack,p.serverLevel(),now+duration,now+duration+1,true));message(p,"Recargando · conserva el arma en mano");
+        if(!l.combat.spend(id,now,0,duration))return;l.setDirty();pending.put(p,new Pending(stack,p.serverLevel(),now+duration,now+duration+1,true));CombatNet.visual(p,"reload");message(p,"Recargando · conserva el arma en mano");
     }
     public static void attack(AttackEntityEvent e){
         if(!(e.getEntity() instanceof ServerPlayer p))return;
@@ -117,10 +118,10 @@ public final class DistrictCombat {
         for(var p:e.getServer().getPlayerList().getPlayers()){
             if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
-            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null){pending.remove(p);continue;}
+            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
             long now=WorkshopLedger.get(p.serverLevel()).activeTicks();
             if(action.reload()&&now>=action.ready()){
-                pending.remove(p);int n=CombatArsenal.reload(p.getInventory(),36,action.stack(),held(p));message(p,"Recarga: "+n+" unidades");
+                pending.remove(p);int n=CombatArsenal.reload(p.getInventory(),36,action.stack(),held(p));if(n==0)CombatNet.visual(p,"cancel_reload");message(p,"Recarga: "+n+" unidades");
             }else if(!action.reload()&&now==action.ready())message(p,"Pulso listo");
             else if(now>action.expires())pending.remove(p);
         }

@@ -59,8 +59,11 @@ public final class TaczCompatibility {
                 var actor=c.getMethod(name.equals("GunReloadEvent")?"getEntity":"getShooter");
                 var stack=c.getMethod("getGunItemStack");var side=c.getMethod("getLogicalSide");
                 hooks.add(new Hook(c,e->{
-                    if(invoke(side,e)!=LogicalSide.SERVER)return;
                     var entity=(Entity)invoke(actor,e);var item=(ItemStack)invoke(stack,e);
+                    if(invoke(side,e)!=LogicalSide.SERVER){
+                        if(externalDistrictItem(item)&&dev.cyberspace.client.TaczPresentationClient.relay(entity,item,name))((ICancellableEvent)e).setCanceled(true);
+                        return;
+                    }
                     if(protectedEntity(entity)||externalDistrictItem(item)){
                         ((ICancellableEvent)e).setCanceled(true);
                         if(entity instanceof ServerPlayer p&&p.serverLevel().getServer().isSameThread()&&item==p.getMainHandItem()&&managedWeapon(item)!=null&&enabled()){
@@ -106,6 +109,8 @@ public final class TaczCompatibility {
         if(data==null||!data.copyTag().getBoolean("NdManaged"))return null;
         var w=Weapon.parse(id.getPath());return w!=null&&!w.melee()?w:null;
     }
+    public static boolean matchesManaged(ItemStack stack,String weaponId){var w=managedWeapon(stack);return w!=null&&(weaponId==null||w.id.equals(weaponId));}
+    public static boolean isPresentationItem(ItemStack stack){return externalDistrictItem(stack);}
     static ItemStack createManaged(Weapon w){
         if(!enabled()||w.melee()||!hasIndex(managedId(w)))return ItemStack.EMPTY;
         Object b=invoke(builder.create(),null);invoke(builder.id(),b,managedId(w));invoke(builder.mode(),b,builder.semi());invoke(builder.ammo(),b,0);

@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Private HUD snapshot and reload input only; never accepts hit position or weapon stats. */
+/** Private HUD, input and confirmed visual feedback. Never accepts hit position or weapon stats. */
 public final class CombatNet {
     private CombatNet(){}
     private static final Gson GSON=new Gson();
@@ -37,10 +37,22 @@ public final class CombatNet {
         public static final StreamCodec<ByteBuf,Use> CODEC=StreamCodec.composite(ByteBufCodecs.BOOL,Use::request,Use::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
+    public record Visual(String weapon,String action) implements CustomPacketPayload{
+        public static final Type<Visual> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("cyberspace","combat_visual"));
+        public static final StreamCodec<ByteBuf,Visual> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Visual::weapon,ByteBufCodecs.STRING_UTF8,Visual::action,Visual::new);
+        public Type<? extends CustomPacketPayload> type(){return TYPE;}
+        public boolean valid(){return weapon!=null&&weapon.length()<=32&&dev.cyberspace.core.CombatRules.Weapon.parse(weapon)!=null
+            &&java.util.Set.of("shoot","reload","cancel_reload").contains(action==null?"":action);}
+    }
+    static void visual(ServerPlayer p,String action){
+        var w=TaczCompatibility.managedWeapon(p.getMainHandItem());if(w==null)return;
+        var event=new Visual(w.id,action);if(event.valid())PacketDistributor.sendToPlayer(p,event);
+    }
     private static final WeakHashMap<ServerPlayer,Long> lastUse=new WeakHashMap<>();
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("2");
+        var registrar=e.registrar("3");
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.CombatClient.receive(packet));
+        registrar.playToClient(Visual.TYPE,Visual.CODEC,(packet,ctx)->dev.cyberspace.client.TaczPresentationClient.receive(packet));
         registrar.playToServer(Use.TYPE,Use.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.request()||TaczCompatibility.managedWeapon(p.getMainHandItem())==null)return;
             long now=p.serverLevel().getGameTime();Long old=lastUse.get(p);if(old!=null&&now>=old&&now-old<5)return;

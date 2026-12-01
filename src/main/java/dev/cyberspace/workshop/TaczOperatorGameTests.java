@@ -131,6 +131,7 @@ public final class TaczOperatorGameTests {
                 h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)event).isCanceled(),"No duplicate external execution on NPC");
             }
             h.assertTrue(count==8,"All eight ranged weapons represented");
+            h.assertTrue(new CombatNet.Visual("sidearm","shoot").valid()&&new CombatNet.Visual("tech_lance","reload").valid()&&!new CombatNet.Visual("sidearm","external_attack").valid()&&!new CombatNet.Visual("unknown","shoot").valid(),"Visual protocol accepts only catalog actions");
             LogUtils.getLogger().info("CV_GT_PASS tacz_managed_arsenal count={}",count);h.succeed();
         }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ managed API mismatch: "+ex);}
         finally{if(npc!=null)npc.discard();player.discard();}
