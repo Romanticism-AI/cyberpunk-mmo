@@ -22,6 +22,9 @@ final class CareerGuide {
         for(var skill:WorkshopLedger.Profession.values()){
             var job=ProfessionCatalog.Job.valueOf(skill.name());
             var p=l.profession(id,skill);int level=p.level();
+            if(skill==WorkshopLedger.Profession.CHEMIST){
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,l.chemicalTrained(id)?ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP":"Aprendizaje bloqueado · favores "+l.chemicalFavors(id)+"/2","Visita a Sable en Q01 por la mañana. Entrega un controlador electrónico y material de carcasa en dos suministros pagados distintos. Después prepara celdas ficticias por encargo. No equivale a pertenecer a la organización.",false,false,""));continue;
+            }
             if(skill==WorkshopLedger.Profession.COOK){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Prepara lotes de 2 raciones con ingredientes de Ivo y pago por pedido terminado. N3: lotes de 4. Talentos: pizza de proteína y plato fresco. XP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Consulta el comedor; sin uniforme ni implante específico habilitados.",false,false,""));continue;
             }
@@ -34,7 +37,7 @@ final class CareerGuide {
                 case RECOVERY->"Extrae recursos de nodos y recoge residuos. N3: habilita limpieza tras incidentes.";
                 case LOGISTICS->"Entrega lotes y abastece a Mara. Capacidad máxima actual: "+l.deliveryLimit(id)+" CH; N3: 5, N5: 6.";
                 case MECHANIC->"Completa pedidos del taller. N3: pedidos de hasta dos kits según demanda.";
-                case RIPPERDOC,COOK->throw new IllegalStateException("Pilot handled separately");
+                case RIPPERDOC,COOK,CHEMIST->throw new IllegalStateException("Pilot handled separately");
             };
             String uniform=l.uniformClaimed(id,skill)?"Reclamado":level>=2?"Disponible con Mara":"Bloqueado hasta N2";
             String implant=dev.cyberspace.cyberware.Cyberware.find(job.implant).map(part->part.label()).orElse(job.implant);

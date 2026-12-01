@@ -25,7 +25,11 @@ final class ProfessionalTalents {
         CLINIC_STUDY("RIPPERDOC",2,"Registro clínico","+2 XP por tratamiento autorizado completado."),
         CLINIC_FEE("RIPPERDOC",2,"Confianza profesional","Comisión del operador: 25% del coste en vez de 20%."),
         CLINIC_PRECISION("RIPPERDOC",4,"Especialización clínica","Comisión del operador: 30% del coste en total.",CLINIC_STUDY,CLINIC_FEE),
-        CLINIC_MASTER("RIPPERDOC",5,"Maestro clínico","+6 XP por tratamiento en total.",CLINIC_PRECISION);
+        CLINIC_MASTER("RIPPERDOC",5,"Maestro clínico","+6 XP por tratamiento en total.",CLINIC_PRECISION),
+        CHEMIST_SPEED("CHEMIST",2,"Preparación segura","Encargo Q01: 20% menos tiempo."),
+        CHEMIST_SUPPLY("CHEMIST",2,"Mantenimiento de laboratorio","+2 XP por suministro pagado de mantenimiento."),
+        CHEMIST_BATCH("CHEMIST",4,"Lote industrial","Permite reservar dos celdas y reduce 35% el tiempo.",CHEMIST_SPEED,CHEMIST_SUPPLY),
+        CHEMIST_MASTER("CHEMIST",5,"Control de calidad Q01","+5 XP por celda completada.",CHEMIST_BATCH);
         final WorkshopLedger.Profession profession;final int rank;final String label,description;final List<Node> needs;
         Node(String profession,int rank,String label,String description,Node... needs){this.profession=WorkshopLedger.Profession.valueOf(profession);this.rank=rank;this.label=label;this.description=description;this.needs=List.of(needs);}
         static Node parse(String id){try{return valueOf(id);}catch(RuntimeException e){return null;}}
@@ -38,7 +42,7 @@ final class ProfessionalTalents {
     }
     String status(WorkshopLedger l,UUID id,Node n){
         if(has(id,n))return "OWNED";
-        if(l.profession(id,n.profession).level()<n.rank||n.needs.stream().anyMatch(p->!has(id,p))||points(l,id,n.profession)==0)return "LOCKED";
+        if(n.profession==WorkshopLedger.Profession.CHEMIST&&!l.chemicalTrained(id)||l.profession(id,n.profession).level()<n.rank||n.needs.stream().anyMatch(p->!has(id,p))||points(l,id,n.profession)==0)return "LOCKED";
         return "UNLOCK";
     }
     boolean unlock(WorkshopLedger l,UUID id,Node n){
@@ -55,6 +59,8 @@ final class ProfessionalTalents {
     int cookXp(UUID id){return has(id,Node.COOK_MASTER)?3:0;}
     int clinicFee(UUID id,int cost){return (int)((long)cost*(has(id,Node.CLINIC_PRECISION)?30:has(id,Node.CLINIC_FEE)?25:20)/100);}
     int clinicXp(UUID id){return has(id,Node.CLINIC_MASTER)?6:has(id,Node.CLINIC_STUDY)?2:0;}
+    int chemistTicks(UUID id,int base){return Math.max(20,(int)Math.ceil(base*(has(id,Node.CHEMIST_BATCH)?.65:has(id,Node.CHEMIST_SPEED)?.8:1)));}
+    int chemistXp(UUID id){return has(id,Node.CHEMIST_MASTER)?5:0;}
     CompoundTag save(){var root=new CompoundTag();accounts.forEach((id,set)->{var row=new CompoundTag();for(var n:set)row.putBoolean(n.name(),true);root.put(id.toString(),row);});return root;}
     void load(WorkshopLedger l,CompoundTag root){
         accounts.clear();

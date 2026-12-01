@@ -191,7 +191,7 @@ public final class WorkshopGameTests {
         h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.LOGISTICS_LOAD)&&l.deliveryLimit(a)==5,"Separate professional currency and effect");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.professionalTalents.has(a,n)&&l.professionalTalents.cookTicks(a,100)==65&&l.professionalTalents.cookTicks(b,100)==100,"Persistent private tree");
-        h.assertTrue(CareerGuide.treeRows(l,a).size()==25&&CareerGuide.treeRows(l,b).stream().noneMatch(r->r.choice().equals("OWNED")),"Server career snapshots contain all five trees without leaking");
+        h.assertTrue(CareerGuide.treeRows(l,a).size()==30&&CareerGuide.treeRows(l,b).stream().noneMatch(r->r.choice().equals("OWNED")),"Server career snapshots contain all five trees without leaking");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_talents");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

@@ -17,7 +17,7 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
+                 "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
             default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null;
         };
     }
@@ -60,7 +60,7 @@ final class FixerDesk {
         }
         for(var skill:WorkshopLedger.Profession.values()){
             var p=l.profession(id,skill);
-            if(skill!=WorkshopLedger.Profession.RIPPERDOC&&skill!=WorkshopLedger.Profession.COOK&&p.level()>=2&&!l.uniformClaimed(id,skill)){
+            if(skill!=WorkshopLedger.Profession.RIPPERDOC&&skill!=WorkshopLedger.Profession.COOK&&skill!=WorkshopLedger.Profession.CHEMIST&&p.level()>=2&&!l.uniformClaimed(id,skill)){
                 var job=ProfessionCatalog.Job.valueOf(skill.name());
                 rows.add(row("uniform_"+skill.name(),"uniform:"+skill.name(),"Uniforme · "+job.label,"Reconocimiento profesional N2. Una sola entrega, sin coste. Requiere espacio en inventario.","Reclamar",true));
             }
