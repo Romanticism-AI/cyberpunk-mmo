@@ -77,9 +77,9 @@ final class LinkConversations extends SavedData {
             };
         }
         return switch(contact){
-            case MARA->status+"Gestiono suministros y transporte. Confianza actual: "+l.trust(player)+". Mi puesto: "+g.fixer().toShortString()+".";
+            case MARA->status+"Gestiono suministros, transporte e intervenciones voluntarias. Confianza actual: "+l.trust(player)+". Mi puesto: "+g.fixer().toShortString()+".";
             case NELA->status+"Inventario registrado: "+l.merchantScrap()+" CH, "+l.merchantElectronics()+" EL y "+l.merchantKits()+" kits. Puesto: "+g.merchant().toShortString()+". Confirma existencias al llegar.";
-            case TARO->status+"El taller registra "+l.scrap()+" CH, "+l.electronics()+" EL y "+l.workshopKits()+" kits. También fabrico equipo común por encargo con materiales propios y tarifa. Consulta presencial en "+g.mechanic().toShortString()+".";
+            case TARO->status+"El taller registra "+l.scrap()+" CH, "+l.electronics()+" EL y "+l.workshopKits()+" kits. También fabrico equipo común por encargo, mejoras y suministros con materiales propios. Consulta presencial en "+g.mechanic().toShortString()+".";
             case IVO->status+"Quedan "+l.rations()+" raciones registradas. Comedor: "+g.food().toShortString()+".";
             case VERA->status+(l.home(player)>0?"Tu unidad asignada es la "+l.home(player)+".":"No tienes vivienda asignada. Consulta recepción en "+g.reception().toShortString()+".");
             default->"Puedes encontrar servicios de comercio, vivienda y reparación en los puestos del distrito.";

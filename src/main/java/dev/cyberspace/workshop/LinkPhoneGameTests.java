@@ -30,6 +30,18 @@ public final class LinkPhoneGameTests {
         var other=DistrictInboxService.phoneView(l,personal,inbox,replies,b,0,0);
         h.assertTrue(other.contacts().isEmpty()&&other.messages().isEmpty()&&other.history().isEmpty(),"No cross player data");
         h.assertTrue(!new LinkPhoneNet.Request("reply","X","x".repeat(97),"later").valid(),"Oversized request rejected");
+        long now=l.activeTicks();
+        h.assertTrue(l.combat.accept(a,dev.cyberspace.core.Rules.Role.A,now),"Real intervention");
+        view=DistrictInboxService.phoneView(l,personal,inbox,replies,a,0,0);
+        h.assertTrue(view.jobs().stream().anyMatch(row->row.id().equals("intervention")&&row.key().equals("status"))&&view.messages().stream().anyMatch(row->row.id().equals("INTERVENTION_ACTIVE")),"Private intervention shown");
+        h.assertTrue(LinkTracking.resolve(l,a,"intervention")==null,"No tracking people");
+        other=DistrictInboxService.phoneView(l,personal,inbox,replies,b,0,0);
+        h.assertTrue(other.jobs().stream().noneMatch(row->row.id().equals("intervention"))&&other.messages().stream().noneMatch(row->row.id().startsWith("INTERVENTION_")),"No foreign intervention");
+        h.assertTrue(l.combat.claim(a,"B03",now)&&l.combat.win(a,dev.cyberspace.core.Rules.Role.B,"B03",dev.cyberspace.core.CombatRules.Family.BLUNT,now),"Settle genuine intervention");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        view=DistrictInboxService.phoneView(l,personal,inbox,replies,a,0,0);
+        h.assertTrue(view.jobs().stream().noneMatch(row->row.id().equals("intervention"))&&view.messages().stream().anyMatch(row->row.id().equals("INTERVENTION_RESULT")&&row.body().contains("concluida")),"Result persists without active contract");
+        h.assertTrue(l.combat.xp(a)==30&&l.combat.xp(b)==0,"Phone does not grant XP");
         LogUtils.getLogger().info("CV_GT_PASS district_link_phone");h.succeed();
     }
 }

@@ -74,7 +74,7 @@ final class LinkPhoneScreen extends Screen {
         visit.visible=mute.visible&&!row.key().isEmpty();visit.active=visit.visible;
         if(visit.visible)visit.setMessage(Component.literal(row.key().equals("tracked")?"Dejar de seguir":"Visitar puesto"));
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
-        track.visible=active&&tab==Tab.JOBS;track.active=track.visible;
+        track.visible=active&&tab==Tab.JOBS&&!row.key().equals("status");track.active=track.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
     @Override public void tick(){if(++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}

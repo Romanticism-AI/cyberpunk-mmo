@@ -76,6 +76,16 @@ public final class DistrictInboxService {
                         + " residuos pendientes. Consulta conmigo disponibilidad y presupuesto."));
             }
         }
+        var intervention=ledger.combat.contract(player,ledger.activeTicks());
+        if(intervention!=null)result.add(new Notice(Channel.INTERVENTION_ACTIVE,Long.toString(intervention.expires()),"Mara",
+            "Intervención voluntaria en apoyo de "+DistrictCombat.label(intervention.sponsor())+". Consulta Encargos para ver el estado. No implica afiliación permanente."));
+        var outcome=ledger.combat.outcome(player);
+        if(outcome!=null)result.add(new Notice(Channel.INTERVENTION_RESULT,outcome.tick()+":"+outcome.result(),"Mara",
+            switch(outcome.result()){
+                case COMPLETED->"Intervención concluida a favor de "+DistrictCombat.label(outcome.sponsor())+". Se registró la experiencia y la reputación correspondientes.";
+                case WITHDRAWN->"Intervención interrumpida. Se registró la retirada, sin recompensa.";
+                case CANCELLED->"Intervención cancelada. No se entregaron recompensas.";
+            }));
         var receipts=ledger.linkReceipts(player);
         if(!receipts.isEmpty())result.add(receipts.getLast().notice());
         return List.copyOf(result);
@@ -86,7 +96,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -341,7 +351,7 @@ public final class DistrictInboxService {
             inbox.observe(id,n);
             personal.record(id,n,ledger.activeTicks());
             var reply=replies.reply(id,n);
-            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":"Encargo activo",
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":n.channel()==Channel.INTERVENTION_RESULT?"Resultado confirmado":"Encargo activo",
                     n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
         }
         var contacts=new ArrayList<LinkPhoneView.Row>();
@@ -363,6 +373,13 @@ public final class DistrictInboxService {
             double dx=o.target().getX()+.5-x,dz=o.target().getZ()+.5-z;
             jobs.add(new LinkPhoneView.Row(o.id(),"",o.title(),Math.round(Math.hypot(dx,dz))+" bloques · "+LinkMissionGuide.direction(dx,dz),
                     o.action()+" · "+o.target().toShortString()+(o.seconds()<0?"":" · "+o.seconds()+" "+o.timing()),false,false,o.id().equals(tracking)?"TRACKED":""));
+        }
+        var intervention=ledger.combat.contract(id,ledger.activeTicks());
+        if(intervention!=null){
+            long seconds=Math.max(0,(intervention.expires()-ledger.activeTicks())/20);
+            jobs.add(new LinkPhoneView.Row("intervention","status","Intervención · "+DistrictCombat.label(intervention.sponsor()),
+                seconds+" s activos · "+(intervention.target().isEmpty()?"Sin rival reservado":"Rival reservado"),
+                "Intervención voluntaria. No hay rastreo de habitantes. Visita a Mara para cancelar en persona. No implica afiliación permanente.",false,false,""));
         }
         var history=new ArrayList<LinkPhoneView.Row>();
         for(var e:personal.history(id)){
