@@ -32,6 +32,13 @@ public final class LinkContactGuideGameTests {
         h.assertTrue(view.contacts().stream().anyMatch(row->row.id().equals("NELA")&&row.key().equals("tracked")),"Selected station displayed");
         h.assertTrue(view.contacts().stream().anyMatch(row->row.id().equals("SIMA")&&row.key().isEmpty()),"No tracking for itinerant role");
         h.assertTrue(!p.mute(b,Contact.NELA,true),"Unknown contact mute denied");
+        h.assertTrue(LinkPublicDirectory.resolve(l,"directory:MARA").target().equals(WorkerCycle.Layout.district().fixer()),"Public starter address without contact");
+        h.assertTrue(LinkPublicDirectory.resolve(l,"directory:SIMA")==null&&LinkPublicDirectory.resolve(l,"directory:unknown")==null,"No worker/home location leak");
+        var directory=LinkPublicDirectory.rows(l,0,0,"directory:MARA",java.util.Map.of());
+        h.assertTrue(directory.size()==5&&directory.stream().anyMatch(row->row.id().equals("directory:MARA")&&row.choice().equals("TRACKED")),"Public directory bounded and trackable");
+        h.assertTrue(!p.known(b,Contact.MARA)&&!p.known(b,Contact.NELA),"Directory never discovers contacts");
+        var publicView=view.withDirectory(directory);
+        h.assertTrue(LinkPhoneView.decode(publicView.encode()).equals(publicView),"Public directory codec");
         LogUtils.getLogger().info("CV_GT_PASS district_link_contact_guide");h.succeed();
     }
 }

@@ -34,3 +34,5 @@ El modo de verificación también comprueba el datapack del servidor y los cuatr
 El preflight es offline y no sustituye comprobaciones de versiones del loader, recursos de paquetes adicionales, autenticidad del bundle (obtenerlo del CI privado), o prueba gráfica. No cambia main ni las ramas de agentes.
 
 Local service loop: Mara reserves transport, Nela collects it, Taro completes it. Nela's menu also exposes market cleanup and explicit material purchases/sales; Taro exposes existing professional fabrication and opens the equipment workshop. Opening a bound district NPC menu alone makes no transaction. The legacy physical terminals and commands remain alternatives. Verify the native screen in the client; headless tests cover ledger transitions, not clicks.
+
+For a new player, open District Link (J). The Distrito tab includes five public addresses and local service status; select Mara and follow the public station. Visiting does not reserve a job or reveal private contacts. Meet NPCs in person to unlock conversations.

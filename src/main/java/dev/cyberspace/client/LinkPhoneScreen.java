@@ -20,7 +20,7 @@ final class LinkPhoneScreen extends Screen {
     private int index,poll,left,top,pw,ph,detailTop,detailBottom,scroll,maxScroll;
     private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral,visit;
     private String contactFilter="";
-    LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;}
+    LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;if(view.signal()&&view.contacts().isEmpty()&&view.messages().isEmpty()&&!view.district().isEmpty()){tab=Tab.DISTRICT;index=view.district().size()>1?1:0;}}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
         case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
     };}
@@ -54,7 +54,7 @@ final class LinkPhoneScreen extends Screen {
         mute=addRenderableWidget(Button.builder(Component.literal("Silenciar"),b->{var row=selected();if(row!=null)action(row.choice().equals("MUTED")?"unmute":"mute","");}).bounds(left+7,detailBottom+4,aw,18).build());
         askWork=addRenderableWidget(Button.builder(Component.literal("Trabajo"),b->action("ask","WORK")).bounds(left+9+aw,detailBottom+4,aw,18).build());
         askServices=addRenderableWidget(Button.builder(Component.literal("Servicios"),b->action("ask","SERVICES")).bounds(left+11+aw*2,detailBottom+4,aw,18).build());
-        track=addRenderableWidget(Button.builder(Component.literal("Seguir objetivo"),b->{var row=selected();if(row!=null)action(row.choice().equals("TRACKED")?"untrack":"track","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
+        track=addRenderableWidget(Button.builder(Component.literal("Seguir objetivo"),b->{var row=selected();if(row!=null)action(row.choice().equals("TRACKED")?"untrack":tab==Tab.DISTRICT?"directory":"track","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
         thread=addRenderableWidget(Button.builder(Component.literal("Conversación"),b->openThread()).bounds(left+7,detailBottom+24,aw,18).build());
         referral=addRenderableWidget(Button.builder(Component.literal("Referencias"),b->action("ask","REFERRAL")).bounds(left+9+aw,detailBottom+24,aw,18).build());
         visit=addRenderableWidget(Button.builder(Component.literal("Visitar puesto"),b->{var row=selected();if(row!=null)action(row.key().equals("tracked")?"untrack":"visit","");}).bounds(left+11+aw*2,detailBottom+24,aw,18).build());
@@ -74,7 +74,7 @@ final class LinkPhoneScreen extends Screen {
         visit.visible=mute.visible&&!row.key().isEmpty();visit.active=visit.visible;
         if(visit.visible)visit.setMessage(Component.literal(row.key().equals("tracked")?"Dejar de seguir":"Visitar puesto"));
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
-        track.visible=active&&tab==Tab.JOBS&&!row.key().equals("status");track.active=track.visible;
+        track.visible=active&&((tab==Tab.JOBS&&!row.key().equals("status"))||(tab==Tab.DISTRICT&&row.id().startsWith("directory:")));track.active=track.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
     @Override public void tick(){if(++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
@@ -94,11 +94,11 @@ final class LinkPhoneScreen extends Screen {
             yy=wrapped(g,row.subtitle(),left+12,yy,pw-25,DIM);
             yy=wrapped(g,row.body(),left+12,yy,pw-25,TEXT);
             if(tab==Tab.MESSAGES&&!row.choice().isEmpty())yy=wrapped(g,"Tu respuesta: "+(row.choice().equals("INTERESTED")?"Me interesa":"Ahora no"),left+12,yy,pw-25,ACCENT);
-            if(tab==Tab.JOBS&&row.choice().equals("TRACKED"))yy=wrapped(g,"Seguimiento activo en HUD",left+12,yy,pw-25,ACCENT);
+            if((tab==Tab.JOBS||tab==Tab.DISTRICT)&&row.choice().equals("TRACKED"))yy=wrapped(g,"Seguimiento activo en HUD",left+12,yy,pw-25,ACCENT);
             if(tab==Tab.MESSAGES&&row.reply())yy=wrapped(g,"El interés no reserva el encargo. Confirma con el NPC.",left+12,yy,pw-25,DIM);
             g.disableScissor();maxScroll=Math.max(0,yy+scroll-detailBottom);scroll=Math.min(scroll,maxScroll);
         }else{
-            wrapped(g,view.signal()?"No hay registros en esta sección.":"Acércate al distrito para recuperar la conexión.",left+12,detailTop+5,pw-25,DIM);
+            wrapped(g,view.signal()?(tab==Tab.MESSAGES||tab==Tab.CONTACTS?"Todavía no hay contactos o mensajes. Consulta Distrito para encontrar los puestos públicos.":"No hay registros en esta sección."):"Acércate al distrito para recuperar la conexión.",left+12,detailTop+5,pw-25,DIM);
             maxScroll=scroll=0;
         }
         g.drawString(font,rows().isEmpty()?"0 / 0":(index+1)+" / "+rows().size(),left+57,top+ph-19,DIM,false);

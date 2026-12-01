@@ -15,7 +15,7 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
     }
     public LinkPhoneView{
         messages=bounded(messages,13);contacts=bounded(contacts,9);jobs=bounded(jobs,6);
-        history=bounded(history,32);receipts=bounded(receipts,16);district=bounded(district,1);conversations=bounded(conversations,24);
+        history=bounded(history,32);receipts=bounded(receipts,16);district=bounded(district,6);conversations=bounded(conversations,24);
     }
     private static List<Row> bounded(List<Row> rows,int max){
         if(rows==null||rows.size()>max)throw new IllegalArgumentException("Invalid phone list");
@@ -25,6 +25,10 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
         this(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(),List.of());
     }
     public LinkPhoneView withDistrict(Row row){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(row),conversations);}
+    public LinkPhoneView withDirectory(List<Row> rows){
+        var all=new java.util.ArrayList<>(district);all.addAll(rows);
+        return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,all,conversations);
+    }
     public LinkPhoneView withConversations(List<Row> rows){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,district,rows);}
     public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of());}
     public String encode(){

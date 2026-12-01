@@ -338,6 +338,7 @@ public final class DistrictInboxService {
         var ledger=WorkshopLedger.get(level);
         return phoneView(ledger,LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p))
             .withDistrict(LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks()).row())
+            .withDirectory(LinkPublicDirectory.rows(ledger,p.getX(),p.getZ(),LinkTracking.current(p),LinkPublicDirectory.status(level,ledger)))
             .withConversations(conversationRows(LinkConversations.get(level),LinkPersonalData.get(level),p.getUUID()));
     }
     static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z){
@@ -405,6 +406,7 @@ public final class DistrictInboxService {
             case "track"->{if(LinkTracking.choose(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
             case "untrack"->LinkTracking.clear(p);
             case "visit"->{if(LinkTracking.chooseContact(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
+            case "directory"->{if(LinkTracking.choosePublic(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
             case "ask"->{
                 var contact=LinkPersonalData.Contact.parse(request.channel());
                 try{
