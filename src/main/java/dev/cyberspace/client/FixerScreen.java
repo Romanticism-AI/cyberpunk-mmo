@@ -19,7 +19,7 @@ public final class FixerScreen extends Screen {
         case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("uniform","Uniformes"));
         case "NELA"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("jobs","Encargos"));
         case "TARO"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Entrega"),new Filter("mechanic","Profesión"),new Filter("equipment","Equipo"));
-        case "S02"->java.util.List.of(new Filter("all","Intercambio"));
+        case "S02","Q01"->java.util.List.of(new Filter("all","Intercambio"));
         case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("cook","Cocina"));
         default->java.util.List.of(new Filter("all","Viviendas"));
     };}
@@ -83,7 +83,7 @@ public final class FixerScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         g.fill(0,0,width,height,0xaa071014);g.fill(x,y,x+w,y+h,0xff10191e);g.renderOutline(x,y,x+w,y+h,0xff38535a);
-        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";case "IVO"->"IVO // COMEDOR";case "VERA"->"VERA // RECEPCIÓN";case "S02"->"CHATARREROS // CLASIFICACIÓN S02";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
+        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";case "IVO"->"IVO // COMEDOR";case "VERA"->"VERA // RECEPCIÓN";case "S02"->"CHATARREROS // CLASIFICACIÓN S02";case "Q01"->"QUIMIOBARONES // PREPARACIÓN Q01";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
         g.drawString(font,"Saldo "+view.credits()+" cr · Selección voluntaria",x+8,y+22,0xffd3e7e6,false);
         int dx=x+listW+16,dw=x+w-8-dx;
         g.fill(dx-4,body-4,x+w-6,footer-4,0xff1c2c32);

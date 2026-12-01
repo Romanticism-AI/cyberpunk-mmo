@@ -94,6 +94,7 @@ jobs:
           grep -F "CV_GT_PASS district_salvage_exchange" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_chemical_exchange" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_salvage_operator" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS district_chemical_operator" build/tacz-api-audit/gametest.log
       - name: Validate real client assets in disposable world
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         env:
@@ -112,8 +113,8 @@ jobs:
           grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
-          grep -F "CV_UI_PASS local_screens count=12" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
-          for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage; do
+          grep -F "CV_UI_PASS local_screens count=13" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage chemical; do
             test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
           done
       - name: Export a playable private evaluation pack after validation
@@ -164,6 +165,7 @@ jobs:
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-rpg.png
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-clinical-team.png
             runs/pack-tacz-evaluation/client/screenshots/nd-ui-salvage.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-chemical.png
             build/modpack/tacz-evaluation/resolved.json
             build/modpack/tacz-evaluation/*.mrpack
             build/modpack/tacz-evaluation/neon-district-private-playtest.zip

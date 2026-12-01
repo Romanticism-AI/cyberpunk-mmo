@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class FixerNet {
     private FixerNet(){}
     private static final Gson GSON=new Gson();
-    private record Session(String token,long seen,WorkerNpc.Role role){}
+    private record Session(String token,long seen,WorkerNpc.Role role,String desk){}
     private static final WeakHashMap<ServerPlayer,Session> sessions=new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer,Long> last=new WeakHashMap<>(),lastPoll=new WeakHashMap<>();
     public record Row(String id,String key,String title,String detail,String button,boolean enabled){
@@ -29,7 +29,7 @@ public final class FixerNet {
         public static View decode(String json){
             if(json==null||json.length()>15000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>24||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>24||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
             return v;
         }
     }
@@ -45,8 +45,8 @@ public final class FixerNet {
         public static final StreamCodec<ByteBuf,Snapshot> CODEC=StreamCodec.composite(ByteBufCodecs.STRING_UTF8,Snapshot::json,ByteBufCodecs.STRING_UTF8,Snapshot::token,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
-    private static boolean accessible(ServerPlayer p,WorkerNpc.Role role){
-        if(role==null)return SalvageService.accessible(p);
+    private static boolean accessible(ServerPlayer p,WorkerNpc.Role role,String desk){
+        if(role==null)return switch(desk){case "S02"->SalvageService.accessible(p);case "Q01"->ChemicalService.accessible(p);default->false;};
         if(role==WorkerNpc.Role.TARO)return MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()));
         if(role!=WorkerNpc.Role.MARA&&role!=WorkerNpc.Role.NELA&&role!=WorkerNpc.Role.IVO&&role!=WorkerNpc.Role.VERA)return false;
         var level=p.serverLevel();var l=WorkshopLedger.get(level);
@@ -56,18 +56,24 @@ public final class FixerNet {
         return worker!=null&&p.distanceToSqr(worker)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(station))<=16&&p.hasLineOfSight(worker);
     }
     private static long now(ServerPlayer p){return p.serverLevel().getServer().overworld().getGameTime();}
-    static boolean openSalvage(ServerPlayer p){return open(p,null);}
+    static boolean openSalvage(ServerPlayer p){return open(p,null,"S02");}
+    static boolean openChemical(ServerPlayer p){return open(p,null,"Q01");}
     static boolean open(ServerPlayer p){return open(p,WorkerNpc.Role.MARA);}
-    static boolean open(ServerPlayer p,WorkerNpc.Role role){
-        if(!accessible(p,role))return false;
-        sessions.put(p,new Session(UUID.randomUUID().toString(),now(p),role));last.remove(p);lastPoll.remove(p);send(p,true);return true;
+    static boolean open(ServerPlayer p,WorkerNpc.Role role){return role!=null&&open(p,role,role.name());}
+    private static boolean open(ServerPlayer p,WorkerNpc.Role role,String desk){
+        if(!accessible(p,role,desk))return false;
+        sessions.put(p,new Session(UUID.randomUUID().toString(),now(p),role,desk));last.remove(p);lastPoll.remove(p);send(p,true);return true;
     }
     private static void send(ServerPlayer p,boolean open){
-        var s=sessions.get(p);boolean live=s!=null&&accessible(p,s.role());
-        var view=live?new View(true,WorkshopLedger.get(p.serverLevel()).credits(p.getUUID()),deskRows(p,s.role()),s.role()==null?"S02":s.role().name()):new View(false,0,List.of());
+        var s=sessions.get(p);boolean live=s!=null&&accessible(p,s.role(),s.desk());
+        var view=live?new View(true,WorkshopLedger.get(p.serverLevel()).credits(p.getUUID()),deskRows(p,s),s.desk()):new View(false,0,List.of());
         PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(view),live?s.token():"",open));
     }
-    private static List<Row> deskRows(ServerPlayer p,WorkerNpc.Role role){return role==null?SalvageService.rows(WorkshopLedger.get(p.serverLevel()),p.getUUID(),p.getInventory(),36):FixerDesk.rows(p,role);}
+    private static List<Row> deskRows(ServerPlayer p,Session s){
+        if(s.role()!=null)return FixerDesk.rows(p,s.role());
+        var l=WorkshopLedger.get(p.serverLevel());
+        return switch(s.desk()){case "S02"->SalvageService.rows(l,p.getUUID(),p.getInventory(),36);case "Q01"->ChemicalService.rows(l,p.getUUID(),p.getInventory(),36);default->List.of();};
+    }
     public static void register(RegisterPayloadHandlersEvent event){
         var reg=event.registrar("1");
         reg.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.FixerScreen.receive(packet));
@@ -77,18 +83,18 @@ public final class FixerNet {
             if(packet.id().equals("close")){if(s!=null&&s.token().equals(packet.token())){sessions.remove(p);last.remove(p);lastPoll.remove(p);}return;}
             var limit=packet.id().equals("refresh")?lastPoll:last;
             Long prior=limit.get(p);if(prior!=null&&now>=prior&&now-prior<5)return;limit.put(p,now);
-            if(s==null||now<s.seen()||now-s.seen()>120||!accessible(p,s.role())){sessions.remove(p);send(p,false);return;}
+            if(s==null||now<s.seen()||now-s.seen()>120||!accessible(p,s.role(),s.desk())){sessions.remove(p);send(p,false);return;}
             if(!s.token().equals(packet.token())){send(p,false);return;}
-            if(packet.id().equals("refresh"))sessions.put(p,new Session(s.token(),now,s.role()));
+            if(packet.id().equals("refresh"))sessions.put(p,new Session(s.token(),now,s.role(),s.desk()));
             else{
                 // Quote identity must still describe an enabled server-owned row.
-                var row=FixerDesk.resolve(deskRows(p,s.role()),packet.id(),packet.key());
-                sessions.put(p,new Session(UUID.randomUUID().toString(),now,s.role()));
+                var row=FixerDesk.resolve(deskRows(p,s),packet.id(),packet.key());
+                sessions.put(p,new Session(UUID.randomUUID().toString(),now,s.role(),s.desk()));
                 if(row!=null&&row.id().equals("open_equipment")){
                     // Close the local desk before the equipment screen is opened.
                     sessions.remove(p);send(p,false);EquipmentNet.open(p);return;
                 }
-                if(row!=null){if(s.role()==null)SalvageService.execute(p,row.id());else FixerDesk.execute(p,row.id());}
+                if(row!=null){if(s.role()!=null)FixerDesk.execute(p,row.id());else if(s.desk().equals("S02"))SalvageService.execute(p,row.id());else if(s.desk().equals("Q01"))ChemicalService.execute(p,row.id());}
             }
             send(p,false);
         });

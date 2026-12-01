@@ -30,6 +30,7 @@ final class LinkPublicDirectory {
             var station=l.clinicStation();
             return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
         }
+        if(id.equals(PREFIX+"CHEMICAL"))return new LinkMissionGuide.Objective(id,"Quimiobarones · Q01","Consumibles de esfuerzo · consulta a Sable",ChemicalService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"SALVAGE"))return new LinkMissionGuide.Objective(id,"Chatarreros · S02","Intercambio de material clasificado · consulta a Bronce",SalvageService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"RECOVERY")){
             var target=WorkerCycle.Layout.district().depot();
@@ -99,6 +100,11 @@ final class LinkPublicDirectory {
         if(salvage!=null){
             boolean known=level.hasChunkAt(SalvageService.OPERATOR);String status=!known?"Sin información en vivo":!SalvageService.physical(level)?"Puesto no habilitado":!DistrictFactions.enabled(level)?"Organizaciones inactivas":!l.salvageHours()?"Atención por la tarde":DistrictFactions.salvageOperator(level)==null?"Bronce aún no está en el puesto":!l.salvageEligible(owner)?"Acceso comercial denegado":"Atención disponible al consultar";
             result.add(extra(salvage,status,"Intercambio voluntario de chatarra y electrónica. Chatarra registrada: "+l.salvageRaw()+"/12; electrónica: "+l.salvageElectronics()+"/4. Tu historial comercial: "+l.salvageStanding(owner)+"/100. No concede afiliación ni permisos de combate.",x,y,z,tracking));
+        }
+        var chemical=resolve(l,PREFIX+"CHEMICAL");
+        if(chemical!=null){
+            String status=!level.hasChunkAt(ChemicalService.OPERATOR)?"Sin información en vivo":!ChemicalService.physical(level)?"Puesto no habilitado":!DistrictFactions.enabled(level)?"Organizaciones inactivas":!l.chemicalHours()?"Atención por la mañana":DistrictFactions.chemicalOperator(level)==null?"Sable aún no está en el puesto":!l.chemicalEligible(owner)?"Acceso comercial denegado":"Atención disponible al consultar";
+            result.add(extra(chemical,status,"Consumible ficticio de esfuerzo. Existencias: "+l.chemicalStock()+"/6; insumos: "+l.chemicalRaw()+"/12. No concede afiliación ni permisos de combate.",x,y,z,tracking));
         }
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
