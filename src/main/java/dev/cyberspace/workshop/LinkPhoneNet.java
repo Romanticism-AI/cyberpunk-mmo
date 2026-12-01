@@ -39,7 +39,7 @@ public final class LinkPhoneNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("3");
+        var registrar=e.registrar("4");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
@@ -50,7 +50,7 @@ public final class LinkPhoneNet {
             switch(packet.action()){
                 case "open"->send(p,true);
                 case "refresh"->send(p,false);
-                case "read","reply","mute","unmute","track","untrack"->{
+                case "read","reply","mute","unmute","track","untrack","ask"->{
                     DistrictInboxService.phoneAction(p,packet);
                     send(p,false);
                 }

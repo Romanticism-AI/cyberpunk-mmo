@@ -292,6 +292,7 @@ public final class DistrictInboxService {
         }
         if(result==LinkReplies.Result.UNCHANGED){p.sendSystemMessage(Component.literal("Ya enviaste esa respuesta."));return 1;}
         var notice=reachableNotices(ledger,personal,p.getUUID()).stream().filter(n->n.channel()==channel&&n.key().equals(key)).findFirst().orElseThrow();
+        LinkConversations.get(level).reply(p.getUUID(),notice,choice,ledger.activeTicks());
         if(choice==LinkReplies.Choice.INTERESTED){
             p.sendSystemMessage(Component.literal("Tú: Me interesa."));
             p.sendSystemMessage(Component.literal(notice.sender()+": Perfecto. Pásate por mi puesto "+LinkReplies.issuer(channel).toShortString()+". Si sigue disponible, hablamos."));
@@ -325,7 +326,8 @@ public final class DistrictInboxService {
         if(!eligible(p,level)||!available(level))return LinkPhoneView.offline();
         var ledger=WorkshopLedger.get(level);
         return phoneView(ledger,LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p))
-            .withDistrict(LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks()).row());
+            .withDistrict(LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks()).row())
+            .withConversations(conversationRows(LinkConversations.get(level),LinkPersonalData.get(level),p.getUUID()));
     }
     static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z){
         return phoneView(ledger,personal,inbox,replies,id,x,z,"");
@@ -378,6 +380,19 @@ public final class DistrictInboxService {
             case "read"->markPhoneRead(ledger,personal,LinkInboxData.get(level),id,request.channel(),request.key());
             case "track"->{if(LinkTracking.choose(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
             case "untrack"->LinkTracking.clear(p);
+            case "ask"->{
+                var contact=LinkPersonalData.Contact.parse(request.channel());
+                try{
+                    var topic=LinkConversations.Topic.valueOf(request.choice().toUpperCase(java.util.Locale.ROOT));
+                    boolean available=false;
+                    if(contact!=null){
+                        var role=WorkerNpc.Role.valueOf(contact.name());
+                        available=WorkerCycle.serviceOpen(level,ledger,role);
+                    }
+                    var exchange=LinkConversations.get(level).ask(ledger,personal,id,contact,topic,available);
+                    if(exchange==null)p.displayClientMessage(Component.literal("Consulta no disponible. Intenta más tarde."),true);
+                }catch(IllegalArgumentException invalid){/* invalid contact or topic */}
+            }
             case "reply"->reply(p,request.channel(),request.key(),request.choice());
             case "mute","unmute"->{
                 var contact=LinkPersonalData.Contact.parse(request.channel());
@@ -390,5 +405,19 @@ public final class DistrictInboxService {
         var notice=reachableNotices(ledger,personal,id).stream().filter(n->n.channel().name().equals(channel)&&n.key().equals(key)).findFirst().orElse(null);
         if(notice==null)return false;
         personal.record(id,notice,ledger.activeTicks());inbox.read(id,notice);return true;
+    }
+
+    static List<LinkPhoneView.Row> conversationRows(LinkConversations conversations,LinkPersonalData personal,UUID id){
+        record Item(LinkPersonalData.Contact contact,LinkConversations.Exchange exchange){}
+        var all=new ArrayList<Item>();
+        for(var contact:LinkPersonalData.Contact.values()){
+            if(!personal.known(id,contact))continue;
+            for(var e:conversations.thread(id,contact))all.add(new Item(contact,e));
+        }
+        all.sort(java.util.Comparator.comparingLong((Item i)->i.exchange().tick()).reversed());
+        return all.stream().limit(16).map(item->{
+            var e=item.exchange();return new LinkPhoneView.Row(item.contact().name(),e.id().toString(),item.contact().label,
+                "Día "+(e.tick()/WorkshopLedger.DAY+1),"Tú: "+e.question()+"\n"+item.contact().label+": "+e.answer(),false,false,"");
+        }).toList();
     }
 }
