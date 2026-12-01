@@ -48,6 +48,7 @@ jobs:
           grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_preview_equipment" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS tacz_managed_arsenal" build/tacz-api-audit/gametest.log
+          grep -F "CV_GT_PASS tacz_external_asset_mapping" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log

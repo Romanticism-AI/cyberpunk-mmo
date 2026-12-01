@@ -77,7 +77,7 @@ public final class TaczCompatibility {
             var victim=hit.getMethod("getHurtEntity");var attacker=hit.getMethod("getAttacker");var side=hit.getMethod("getLogicalSide");var id=hit.getMethod("getGunId");
             hooks.add(new Hook(hit,e->{
                 if(invoke(side,e)!=LogicalSide.SERVER)return;
-                if(protectedEntity((Entity)invoke(victim,e))||protectedEntity((Entity)invoke(attacker,e))||districtId((ResourceLocation)invoke(id,e)))((ICancellableEvent)e).setCanceled(true);
+                if(protectedEntity((Entity)invoke(victim,e))||protectedEntity((Entity)invoke(attacker,e))||districtId((ResourceLocation)invoke(id,e))||(invoke(attacker,e) instanceof LivingEntity living&&externalDistrictItem(living.getMainHandItem())))((ICancellableEvent)e).setCanceled(true);
             }));
             // Resolve every required interface before registering any listener.
             bridge=checked;builder=factory;
@@ -100,23 +100,38 @@ public final class TaczCompatibility {
     static boolean previewId(ResourceLocation id){return id!=null&&PREVIEW.equals(id.getNamespace());}
     static boolean enabled(){return installed()&&Boolean.getBoolean("cyberspace.tacz.presentation");}
     static boolean districtId(ResourceLocation id){return previewId(id)||id!=null&&MANAGED.equals(id.getNamespace());}
-    static boolean externalDistrictItem(ItemStack stack){return gunId(stack).map(TaczCompatibility::districtId).orElse(false);}
+    static boolean externalDistrictItem(ItemStack stack){return gunId(stack).map(id->districtId(id)||taggedAsset(stack,id)).orElse(false);}
+    private static boolean taggedAsset(ItemStack stack,ResourceLocation id){var data=stack.get(DataComponents.CUSTOM_DATA);if(data==null)return false;var t=data.copyTag();return t.getBoolean("NdManaged")&&id.toString().equals(t.getString("NdPresentationId"));}
     static ResourceLocation managedId(Weapon w){return ResourceLocation.fromNamespaceAndPath(MANAGED,w.id);}
+    static ResourceLocation selectedId(Weapon w){
+        String selected=System.getProperty("cyberspace.tacz.asset."+w.id,"");
+        if(selected.isBlank())return managedId(w);
+        var id=ResourceLocation.tryParse(selected);if(id==null||previewId(id))return null;return id;
+    }
     static Weapon managedWeapon(ItemStack stack){
         if(!enabled())return null;
-        var id=gunId(stack).orElse(null);if(id==null||!MANAGED.equals(id.getNamespace()))return null;
+        var id=gunId(stack).orElse(null);if(id==null||previewId(id))return null;
         var data=stack.get(DataComponents.CUSTOM_DATA);
         if(data==null||!data.copyTag().getBoolean("NdManaged"))return null;
-        var w=Weapon.parse(id.getPath());return w!=null&&!w.melee()?w:null;
+        var tag=data.copyTag();
+        if(tag.contains("NdWeapon")){
+            var w=Weapon.parse(tag.getString("NdWeapon"));
+            return w!=null&&!w.melee()&&taggedAsset(stack,id)?w:null;
+        }
+        var w=MANAGED.equals(id.getNamespace())?Weapon.parse(id.getPath()):null;return w!=null&&!w.melee()?w:null;
     }
     public static boolean matchesManaged(ItemStack stack,String weaponId){var w=managedWeapon(stack);return w!=null&&(weaponId==null||w.id.equals(weaponId));}
     public static boolean isPresentationItem(ItemStack stack){return externalDistrictItem(stack);}
     public static ItemStack createManaged(Weapon w){
-        if(!enabled()||w.melee()||!hasIndex(managedId(w)))return ItemStack.EMPTY;
-        Object b=invoke(builder.create(),null);invoke(builder.id(),b,managedId(w));invoke(builder.mode(),b,builder.semi());invoke(builder.ammo(),b,0);
+        return createManaged(w,selectedId(w));
+    }
+    /** Server-controlled asset selection. Never exposed as an arbitrary client input. */
+    static ItemStack createManaged(Weapon w,ResourceLocation asset){
+        if(!enabled()||w.melee()||asset==null||previewId(asset)||!hasIndex(asset))return ItemStack.EMPTY;
+        Object b=invoke(builder.create(),null);invoke(builder.id(),b,asset);invoke(builder.mode(),b,builder.semi());invoke(builder.ammo(),b,0);
         var stack=(ItemStack)invoke(builder.build(),b);if(stack.isEmpty())return stack;
         var old=stack.get(DataComponents.CUSTOM_DATA);var tag=old==null?new CompoundTag():old.copyTag();
-        tag.putBoolean("NdManaged",true);tag.putInt("NdMagazine",0);stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+        tag.putBoolean("NdManaged",true);tag.putString("NdWeapon",w.id);tag.putString("NdPresentationId",asset.toString());tag.putInt("NdMagazine",0);stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
         return stack;
     }
     static void mirror(ItemStack stack,Weapon w,int count){

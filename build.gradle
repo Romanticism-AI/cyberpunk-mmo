@@ -23,6 +23,9 @@ if (packManifest.mods) {
 }
 def runRoot = packProfile == 'baseline' ? 'runs' : "runs/pack-${packProfile}"
 def taczPresentation = packProfile == 'tacz-evaluation'
+// Explicit opt-in selection of existing presentation assets. Supply the same bindings to client/server.
+def assetBindings = ['sidearm','precision','repeater','compact','scatter','tech_lance','ion_driver','smart_link'].collectEntries { id -> [(id):providers.gradleProperty("taczAsset.${id}").orElse('').get()] }.findAll { k,v -> !v.isBlank() }
+if (assetBindings && !taczPresentation) throw new GradleException('External asset bindings are evaluation-only')
 def taczClientSmoke = providers.gradleProperty('taczClientSmoke').orElse('false').get() == 'true'
 if (taczClientSmoke && !taczPresentation) throw new GradleException('Client smoke requires the isolated TaCZ profile')
 
@@ -32,13 +35,14 @@ neoForge {
         client {
             client(); gameDirectory = project.file("${runRoot}/client")
             systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
+            assetBindings.each { id,asset -> systemProperty "cyberspace.tacz.asset.${id}", asset }
             if (taczClientSmoke) {
                 systemProperty 'cyberspace.tacz.clientSmoke', 'true'
                 programArgument '--quickPlaySingleplayer'; programArgument 'nd-tacz-smoke'
                 programArgument '--width'; programArgument '1000'; programArgument '--height'; programArgument '700'
             }
         }
-        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
+        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString(); assetBindings.each { id,asset -> systemProperty "cyberspace.tacz.asset.${id}", asset } }
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file("${runRoot}/gametest")

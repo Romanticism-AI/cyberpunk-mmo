@@ -131,6 +131,21 @@ public final class TaczOperatorGameTests {
                 h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)event).isCanceled(),"No duplicate external execution on NPC");
             }
             h.assertTrue(count==8,"All eight ranged weapons represented");
+            // Built-in third-party model: verify presentation can be reused without copying or editing assets.
+            var w=dev.cyberspace.core.CombatRules.Weapon.SIDEARM;
+            var existing=net.minecraft.resources.ResourceLocation.parse("tacz:glock_17");
+            h.assertTrue(TaczCompatibility.hasIndex(existing),"Bundled TaCZ test asset present");
+            var external=TaczCompatibility.createManaged(w,existing);
+            h.assertTrue(TaczCompatibility.managedWeapon(external)==w&&TaczCompatibility.gunId(external).orElseThrow().equals(existing),"Existing asset mapped to separate district identity");
+            CombatArsenal.magazine(external,w,3);npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,external.copy());
+            h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().magazine()==3,"Original bundled asset equipment");
+            var nativeForm=CombatArsenal.convert(external,false);
+            h.assertTrue(nativeForm.is(CombatArsenal.item(w))&&CombatArsenal.magazine(nativeForm,w)==3,"Unchanged native RPG identity");
+            var raw=Class.forName("com.tacz.guns.api.item.builder.GunItemBuilder");
+            var rb=raw.getMethod("create").invoke(null);raw.getMethod("setId",net.minecraft.resources.ResourceLocation.class).invoke(rb,existing);
+            var unmanaged=(net.minecraft.world.item.ItemStack)raw.getMethod("build").invoke(rb);
+            h.assertTrue(TaczCompatibility.managedWeapon(unmanaged)==null&&!TaczCompatibility.externalDistrictItem(unmanaged),"Unmanaged upstream asset is not silently a district item");
+            LogUtils.getLogger().info("CV_GT_PASS tacz_external_asset_mapping");
             h.assertTrue(new CombatNet.Visual("sidearm","shoot").valid()&&new CombatNet.Visual("tech_lance","reload").valid()&&!new CombatNet.Visual("sidearm","external_attack").valid()&&!new CombatNet.Visual("unknown","shoot").valid(),"Visual protocol accepts only catalog actions");
             LogUtils.getLogger().info("CV_GT_PASS tacz_managed_arsenal count={}",count);h.succeed();
         }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ managed API mismatch: "+ex);}

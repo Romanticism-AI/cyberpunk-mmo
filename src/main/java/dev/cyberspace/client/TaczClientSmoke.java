@@ -19,13 +19,17 @@ import java.util.Optional;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class TaczClientSmoke {
     private static int ticks,readyTicks;
-    private static boolean done,validated,equipping,capturing;
+    private static boolean done,validated,equipping,capturing,openRequested;
     private static int heldTicks;
     private TaczClientSmoke(){}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(done||!Boolean.getBoolean("cyberspace.tacz.clientSmoke"))return;
         var mc=Minecraft.getInstance();
-        if(++ticks>2400){finish(mc,false,"Client resource probe timed out");return;}
+        if(++ticks%200==0)com.mojang.logging.LogUtils.getLogger().info("TaCZ client stage tick={} world={} screen={} indexReady={} equippedTicks={}",ticks,mc.getSingleplayerServer()!=null,mc.screen==null?"none":mc.screen.getClass().getName(),validated,heldTicks);
+        if(ticks>2400){finish(mc,false,"Client probe timed out: world="+(mc.getSingleplayerServer()!=null)+" screen="+(mc.screen==null?"none":mc.screen.getClass().getName())+" validated="+validated+" heldTicks="+heldTicks);return;}
+        if(!openRequested&&mc.getSingleplayerServer()==null&&mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen&&ticks>100){
+            openRequested=true;mc.createWorldOpenFlows().openWorld("nd-tacz-smoke",()->{});return;
+        }
         if(mc.getSingleplayerServer()==null||mc.player==null||mc.level==null||mc.screen!=null)return;
         if(++readyTicks<100)return;
         if(validated){if(TaczCompatibility.matchesManaged(mc.player.getMainHandItem(),"sidearm"))heldTicks++;return;}

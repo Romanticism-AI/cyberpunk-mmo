@@ -37,7 +37,7 @@ public final class DistrictCombat {
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
         if(!authorized(p,l)){message(p,"Necesitas un encargo de intervención de Mara");return;}
         var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();
-        if(w.family==CombatRules.Family.SMART&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
+        if(w.neuralLink()&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
         var action=pending.get(p);
         if(action!=null&&(action.stack()!=stack||action.level()!=level)){pending.remove(p);action=null;}
         if(action!=null&&action.reload()){message(p,"Recargando");return;}
@@ -45,7 +45,7 @@ public final class DistrictCombat {
         if(CombatArsenal.magazine(stack,w)<cost){message(p,"Sin carga · recarga");return;}
         int stamina=CombatRules.staminaCost(w,perks.contains(Talent.HEAVY_FRAME),perks.contains(Talent.BURST_CONTROL));
         if(!l.combat.ready(id,now)||l.combat.stamina(id,now)<stamina){message(p,"Recuperando ritmo o energía");return;}
-        if(w.charge>0){
+        if(w.pulseCharge()){
             if(action==null||action.stack()!=stack||action.level()!=level||now>action.expires()){
                 int charge=perks.contains(Talent.PULSE_ENGINEER)?Math.max(8,w.charge-8):w.charge;
                 pending.put(p,new Pending(stack,level,now+charge,now+charge+80,false));message(p,"Cargando pulso · vuelve a pulsar al terminar");return;
@@ -56,12 +56,12 @@ public final class DistrictCombat {
         if(target!=null&&!DistrictFactions.canIntervene(p,target)){message(p,"Objetivo no autorizado");return;}
         if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
-        if(w.family==CombatRules.Family.SMART&&talents.ram(l,id)<1){message(p,"RAM insuficiente");return;}
+        if(w.neuralLink()&&talents.ram(l,id)<1){message(p,"RAM insuficiente");return;}
         int interval=w.family==CombatRules.Family.BLADE&&perks.contains(Talent.BLADE_FLOW)?Math.max(10,w.interval-4):w.interval;
         if(!l.combat.spend(id,now,stamina,interval))return;
         l.setDirty();pending.remove(p);p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);CombatEffects.play(level,p.position(),w);
         if(!CombatArsenal.consume(stack,w,cost))throw new IllegalStateException("Weapon changed within server action");
-        if(w.family==CombatRules.Family.SMART)talents.spendRam(l,id,1);
+        if(w.neuralLink())talents.spendRam(l,id,1);
         CombatNet.visual(p,"shoot");
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
@@ -84,7 +84,7 @@ public final class DistrictCombat {
         LivingEntity first=first(level,p,eye,end);
         if(first instanceof StreetNpc npc)return npc;
         // Smart assistance is fictional target selection, never bypasses a block or intervening entity.
-        if(first==null&&w.family==CombatRules.Family.SMART){
+        if(first==null&&w.neuralLink()){
             StreetNpc best=null;double dot=.985;
             for(var n:level.getEntitiesOfClass(StreetNpc.class,p.getBoundingBox().inflate(w.range),n->n.isAlive())){
                 var delta=n.getBoundingBox().getCenter().subtract(eye);if(delta.lengthSqr()>w.range*w.range||!DistrictFactions.canIntervene(p,n))continue;
@@ -130,7 +130,7 @@ public final class DistrictCombat {
         if(!eligible(p))return CombatNet.View.offline();
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();long now=l.activeTicks();var c=l.combat.contract(id,now);var w=held(p);var a=pending.get(p);
         String state=a==null?"":a.reload()?"RECARGA":now<a.ready()?"CARGANDO":"PULSO LISTO";
-        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label,w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
+        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology(),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
     }
     public static void stopped(ServerStoppedEvent e){pending.clear();CombatNet.clear();}
     static void message(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}
@@ -191,7 +191,7 @@ public final class DistrictCombat {
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
-                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
+                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: 6 CH + 4 EL, mecánica 2",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())

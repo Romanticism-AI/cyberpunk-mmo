@@ -5,6 +5,8 @@ public final class CombatRules {
     private CombatRules(){}
     public enum Family { BLUNT, BLADE, SIDEARM, REPEATER, SCATTER, TECH, SMART }
     public enum Energy { NONE, KINETIC, CELL }
+    /** Cyberpunk technology, independent of the physical form/family. */
+    public enum Technology { POWER, SMART, TECH, MELEE }
     public enum Weapon {
         BATON("baton","Porra de servicio",Family.BLUNT,Energy.NONE,3.5f,3,18,0,0,12,0,3,0,1),
         CUTTER("cutter","Cuchilla de rescate",Family.BLADE,Energy.NONE,4f,3,14,0,0,15,0,4,1,1),
@@ -25,6 +27,9 @@ public final class CombatRules {
             this.id=id;this.label=label;this.family=family;this.energy=energy;this.damage=damage;this.range=range;this.interval=interval;this.capacity=capacity;this.reload=reload;this.stamina=stamina;this.charge=charge;this.scrap=scrap;this.electronics=electronics;this.mechanicRank=mechanicRank;
         }
         public boolean melee(){return energy==Energy.NONE;}
+        public Technology technology(){return switch(family){case BLUNT,BLADE->Technology.MELEE;case TECH->Technology.TECH;case SMART->Technology.SMART;default->Technology.POWER;};}
+        public boolean neuralLink(){return technology()==Technology.SMART;}
+        public boolean pulseCharge(){return technology()==Technology.TECH;}
         public Rules.Role sponsor(){return this==INDUSTRIAL_RAM?Rules.Role.A:this==ION_DRIVER?Rules.Role.B:null;}
         public static Weapon parse(String id){for(var w:values())if(w.id.equals(id))return w;return null;}
     }

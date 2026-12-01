@@ -16,6 +16,9 @@ public final class CombatRulesTest{
         check(!canNpcAct(Weapon.REPEATER,2,100,0)&&canNpcAct(Weapon.REPEATER,3,100,0),"NPC consumes same burst cost");
         check(npcReserve(Weapon.MONO)==0&&canNpcAct(Weapon.MONO,0,100,0),"Melee needs no ammunition");
         check(DistrictOrganization.combatSide(Rules.Role.A)==DistrictOrganization.CHATARREROS&&DistrictOrganization.combatSide(Rules.Role.B)==DistrictOrganization.QUIMIOBARONES,"Canonical organization mapping");
+        check(Weapon.SIDEARM.technology()==Technology.POWER&&Weapon.PRECISION.technology()==Technology.POWER&&Weapon.REPEATER.technology()==Technology.POWER,"Power independent from form");
+        check(Weapon.TECH.pulseCharge()&&Weapon.ION_DRIVER.pulseCharge()&&!Weapon.TECH.neuralLink(),"Tech charged");
+        check(Weapon.SMART.neuralLink()&&!Weapon.SMART.pulseCharge()&&Weapon.MONO.technology()==Technology.MELEE,"Smart and melee distinct");
         System.out.println("CombatRulesTest OK");
     }
 }
