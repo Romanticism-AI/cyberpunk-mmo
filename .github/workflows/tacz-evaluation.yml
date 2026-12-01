@@ -1,9 +1,15 @@
 name: TaCZ isolated API evaluation
 on:
   workflow_dispatch:
+    inputs:
+      client_smoke:
+        description: "Boot disposable integrated client and verify models and animations"
+        type: boolean
+        default: true
   pull_request:
     paths:
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/client/Tacz*.java'
       - 'tools/build_tacz_preview.py'
       - 'tools/inspect_tacz_api.py'
       - 'modpack/profiles/tacz-evaluation.json'
@@ -45,6 +51,17 @@ jobs:
           grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
           grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
+      - name: Validate real client assets in disposable world
+        if: github.event_name == 'workflow_dispatch' && inputs.client_smoke
+        run: |
+          set -euo pipefail
+          test -f runs/pack-tacz-evaluation/gametest/world/level.dat
+          mkdir -p runs/pack-tacz-evaluation/client/saves
+          cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
+          rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
+          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PtaczClientSmoke=true runClient 2>&1 | tee build/tacz-api-audit/client.log
+          grep -F "PASS CV_CLIENT_PASS tacz_models_and_animations count=8" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,5 +71,7 @@ jobs:
             build/tacz-api-audit/nd_preview/
             build/tacz-api-audit/nd_arsenal/
             build/tacz-api-audit/gametest.log
+            build/tacz-api-audit/client.log
+            runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
             build/modpack/tacz-evaluation/resolved.json
           if-no-files-found: warn

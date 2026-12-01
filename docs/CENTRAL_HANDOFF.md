@@ -12,3 +12,5 @@ Canonical organization cleanup and isolated TaCZ official 1.2.0-hotfix evaluatio
 TaCZ 02: previous canon CI 46685375138 success. Official branch 1.21.1 source 0c18675405838eae703d71a87d553a0f111220a4 reviewed. Optional TaczCompatibility guard and read-only snapshots, original Vector/Inductor inert preview pack, shared mock player and NPC item/equipment probe, pre-impact denial, normal static asset build + isolated PR CI. No TaCZ attack/loot or economy enabled. Obtain isolated CI evidence and inspect client before authorization and integration. See docs/TACZ_INTEGRATION.md.
 
 TaCZ 03: CI previo ambos aprobados 46690596822 (60 GT), 46690596880. Perfil aislado amplía catálogo a 8 armas a distancia como objetos TaCZ con autoridad nativa, fabricación, conversión, NPC, H/R, contador espejo. No habilita daño externo ni animaciones confirmadas. Nuevo CI pendiente. Ver TACZ_INTEGRATION.md. Agentes intactos.
+
+TaCZ 04: feedback visual confirmado servidor→cliente, clips y rig originales en los 8 modelos a distancia, smoke de recursos cliente opcional workflow_dispatch. El cliente visual aún no probado. No activar en producción. Docs TACZ_INTEGRATION.md.

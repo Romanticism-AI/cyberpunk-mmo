@@ -51,20 +51,52 @@ def atlas_pixels(path):
 
 def geometry(item,model,gun):
     cubes=[]
-    for element in model["elements"]:
+    moving=[]
+    for i,element in enumerate(model["elements"]):
         x,y,z=element["from"];X,Y,Z=element["to"]
         uv={}
         for face,target in FACES.items():
             u,v,U,V=element["faces"][face]["uv"]
             uv[target]={"uv":[u,v],"uv_size":[U-u,V-v]}
-        cubes.append({"origin":[z-8,y-8,8-X],"size":[Z-z,Y-y,X-x],"uv":uv})
+        cube={"origin":[z-8,y-8,8-X],"size":[Z-z,Y-y,X-x],"uv":uv}
+        (moving if gun and i in MOVING.get(item,()) else cubes).append(cube)
     bones=[{"name":"root","pivot":[0,0,0],"cubes":cubes}]
     if gun:
-        # Minimal mounting anchors; full animated rig is a separate client milestone.
-        for name,pivot in [("lefthand",[0,-2,-2]),("righthand",[0,-3,2]),("muzzle",[0,2,-8]),("magazine",[0,-3,0])]:
+        assert moving, item
+        # Named attachment points are the TaCZ model protocol; transforms are ours.
+        for name,pivot in [("camera",[0,0,0]),("constraint",[0,0,0]),("idle_view",[0,3,8]),("iron_view",[0,4,6]),
+                           ("thirdperson_hand",[0,-2,2]),("ground",[0,-4,0]),("fixed",[0,0,0]),
+                           ("lefthand_pos",[0,-2,-3]),("righthand_pos",[0,-3,2]),("muzzle_flash",[0,2,-8])]:
             bones.append({"name":name,"parent":"root","pivot":pivot})
+        bones.append({"name":"magazine","parent":"root","pivot":[0,-3,0],"cubes":moving})
     return {"format_version":"1.12.0","minecraft:geometry":[{"description":{"identifier":"geometry."+item,
         "texture_width":16,"texture_height":16,"visible_bounds_width":3,"visible_bounds_height":3,"visible_bounds_offset":[0,0,0]},"bones":bones}]}
+
+# Index selections refer only to original model cuboids, not real equipment design.
+MOVING={"vector_c3":(4,),"inductor_t4":(6,7),"sidearm":(4,),"repeater":(6,),"scatter":(5,),
+        "tech_lance":(6,7),"smart_link":(4,),"ion_driver":(6,7),"compact":(4,),"precision":(4,)}
+RELOAD_TICKS={}
+def animations(item,kind):
+    length=RELOAD_TICKS.get(item,30)/20
+    # Distinct authored game motion. No upstream keyframes are copied.
+    t=lambda fraction:f"{length*fraction:.3f}"
+    reload_bones={
+        "root":{"rotation":{"0.0":[0,0,0],t(.22):[12,0,-8],t(.72):[10,0,-6],t(1):[0,0,0]}},
+        "magazine":{"position":{"0.0":[0,0,0],t(.25):[0,-4,0],t(.5):[0,-7,0],t(.78):[0,0,0],t(1):[0,0,0]}},
+        "lefthand_pos":{"position":{"0.0":[0,0,0],t(.25):[0,-3,0],t(.62):[0,-4,0],t(1):[0,0,0]}}
+    }
+    if kind=="pistol":angle=4;offset=.5
+    else:angle=2;offset=.35
+    clips={
+        "static_idle":{"loop":True,"animation_length":1,"bones":{"root":{"rotation":[0,0,0]}}},
+        "shoot":{"animation_length":.22,"bones":{"root":{"rotation":{"0.0":[0,0,0],"0.045":[-angle,0,0],"0.12":[1,0,0],"0.22":[0,0,0]},
+                                                       "position":{"0.0":[0,0,0],"0.045":[0,0,offset],"0.22":[0,0,0]}}}},
+        "reload_empty":{"animation_length":length,"bones":reload_bones},
+        "reload_tactical":{"animation_length":length,"bones":reload_bones},
+        "inspect":{"animation_length":.85,"bones":{"root":{"rotation":{"0.0":[0,0,0],"0.35":[0,20,18],"0.85":[0,0,0]}}}},
+        "inspect_empty":{"animation_length":.85,"bones":{"root":{"rotation":{"0.0":[0,0,0],"0.35":[0,-15,-10],"0.85":[0,0,0]}}}},
+    }
+    return {"format_version":"1.8.0","animations":clips}
 
 def icon(item,model,texture):
     # Side orthographic icon generated from the same original geometry/materials.
@@ -97,7 +129,8 @@ def build():
         labels[f"{NS}.{item}.name"]=label+("" if MANAGED else " [exposición]")
         display={"model":f"{NS}:{folder}/{item}","texture":f"{NS}:{folder}/uv/{item}","slot":f"{NS}:{folder}/slot/{item}"}
         if gun:
-            display.update({"use_default_animation":kind,"show_crosshair":False,"transform":{"scale":{"thirdperson":[.7,.7,.7],"ground":[.6,.6,.6],"fixed":[.8,.8,.8]}}})
+            write(assets/f"animations/{item}.animation.json",animations(item,kind))
+            display.update({"animation":f"{NS}:{item}","use_default_animation":kind,"show_crosshair":False,"transform":{"scale":{"thirdperson":[.7,.7,.7],"ground":[.6,.6,.6],"fixed":[.8,.8,.8]}}})
             write(data/f"index/guns/{item}.json",{"name":f"{NS}.{item}.name","tooltip":f"{NS}.preview.desc","display":f"{NS}:{item}_display","data":f"{NS}:{item}_data","type":kind,"sort":900})
             # TaCZ never delivers gameplay damage. Managed actions are resolved by native Cyberspace.
             write(data/f"data/guns/{item}_data.json",{"ammo":f"{NS}:display_cell","ammo_amount":CAPACITIES.get(item,1) if MANAGED else 1,"bolt":"open_bolt","rpm":1,"fire_mode":["semi"],"can_crawl":False,"can_slide":False,
@@ -111,6 +144,14 @@ def build():
     for item in GUNS:
         gun=json.loads((OUT/data/f"data/guns/{item}_data.json").read_text())
         assert gun["bullet"]["damage"]==0 and not gun["reload"]["infinite"]
+    for item in GUNS:
+        clips=json.loads((OUT/assets/f"animations/{item}.animation.json").read_text())["animations"]
+        bones=json.loads((OUT/assets/f"geo_models/gun/{item}.json").read_text())["minecraft:geometry"][0]["bones"]
+        names={b["name"] for b in bones}
+        assert {"root","magazine","lefthand_pos","righthand_pos","idle_view","iron_view"}<=names
+        assert all(set(clip["bones"])<=names for clip in clips.values())
+        assert next(b for b in bones if b["name"]=="magazine")["cubes"]
+        assert all(name in clips for name in ("shoot","reload_empty","reload_tactical","static_idle"))
     assert not any(p.name in {"recipe","recipes","loot_table","loot_tables","scripts"} for p in OUT.rglob("*"))
     print(f"TaCZ pack {NS}: {len(GUNS)} original devices, no external damage or recipe")
 
@@ -119,14 +160,15 @@ CAPACITIES = {}
 def managed_catalog():
     import re
     source=(ROOT/"src/main/java/dev/cyberspace/core/CombatRules.java").read_text(encoding="utf-8")
-    pattern=r'^\s+[A-Z_]+\("([a-z_]+)","([^"]+)",Family\.([A-Z]+),Energy\.([A-Z]+),[^,]+,\d+,\d+,(\d+),'
+    pattern=r'^\s+[A-Z_]+\("([a-z_]+)","([^"]+)",Family\.([A-Z]+),Energy\.([A-Z]+),[^,]+,\d+,\d+,(\d+),(\d+),'
     rows=re.findall(pattern,source,re.M)
     assert len(rows)==13,rows
     guns={}
-    for item,label,family,energy,capacity in rows:
+    for item,label,family,energy,capacity,reload_ticks in rows:
         if energy=="NONE":continue
         guns[item]=(item,label,"pistol" if family=="SIDEARM" else "rifle")
         CAPACITIES[item]=int(capacity)
+        RELOAD_TICKS[item]=int(reload_ticks)
     assert len(guns)==8,guns
     return guns
 

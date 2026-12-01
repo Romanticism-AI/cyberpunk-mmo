@@ -23,11 +23,20 @@ if (packManifest.mods) {
 }
 def runRoot = packProfile == 'baseline' ? 'runs' : "runs/pack-${packProfile}"
 def taczPresentation = packProfile == 'tacz-evaluation'
+def taczClientSmoke = providers.gradleProperty('taczClientSmoke').orElse('false').get() == 'true'
+if (taczClientSmoke && !taczPresentation) throw new GradleException('Client smoke requires the isolated TaCZ profile')
 
 neoForge {
     version = '21.1.267'
     runs {
-        client { client(); gameDirectory = project.file("${runRoot}/client"); systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
+        client {
+            client(); gameDirectory = project.file("${runRoot}/client")
+            systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
+            if (taczClientSmoke) {
+                systemProperty 'cyberspace.tacz.clientSmoke', 'true'
+                programArguments.addAll('--quickPlaySingleplayer', 'nd-tacz-smoke', '--width', '1000', '--height', '700')
+            }
+        }
         server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString() }
         gameTestServer {
             type = 'gameTestServer'
