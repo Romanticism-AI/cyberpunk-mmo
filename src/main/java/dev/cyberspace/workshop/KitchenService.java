@@ -28,6 +28,7 @@ final class KitchenService {
         }
         if(action.equals("cancel")){var result=l.cancelKitchen(id);if(result==WorkshopLedger.KitchenResult.OK)pause(level);tell(p,"Cocina: "+result);}
         else if(action.equals("accept"))tell(p,"Cocina: "+l.acceptKitchen(id,quantity));
+        else if(action.equals("pizza")||action.equals("fresh"))tell(p,"Cocina: "+l.acceptSpecial(id,action.equals("pizza")?MenuFood.PIZZA:MenuFood.FRESH));
     }
     static void tick(ServerLevel level,WorkshopLedger l){
         var w=work.get(level);if(w==null)return;

@@ -10,7 +10,7 @@ import net.minecraft.world.item.Item;
 record TradeBatch(Product product,boolean buy,int quantity){
     enum Product {
         SCRAP("scrap","Chatarra"), ELECTRONICS("electronics","Electrónica"),
-        REPAIR_KIT("repair_kit","Kit de reparación"), RATION("ration","Ración");
+        REPAIR_KIT("repair_kit","Kit de reparación"), RATION("ration","Perrito sintético");
         final String id,label;
         Product(String id,String label){this.id=id;this.label=label;}
         Item item(){return this==RATION?WorkshopContent.RATION.get():LocalServiceRows.item(id);}

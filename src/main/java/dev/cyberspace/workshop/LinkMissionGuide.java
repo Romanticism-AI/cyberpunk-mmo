@@ -28,7 +28,7 @@ final class LinkMissionGuide {
                     g.mechanic(), Math.max(0, (mechanic.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
         var kitchen=ledger.kitchenJob();
-        if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.quantity()+" raciones junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
+        if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.label()+" junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
         for (var kind : CleanupJob.Kind.values()) {
             var job = ledger.cleanup(kind);
             if (job == null || !player.equals(job.owner())) continue;

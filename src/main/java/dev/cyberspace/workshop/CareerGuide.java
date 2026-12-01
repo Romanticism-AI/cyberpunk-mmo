@@ -23,7 +23,7 @@ final class CareerGuide {
             var job=ProfessionCatalog.Job.valueOf(skill.name());
             var p=l.profession(id,skill);int level=p.level();
             if(skill==WorkshopLedger.Profession.COOK){
-                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Prepara lotes de 2 raciones con ingredientes de Ivo y pago por pedido terminado. N3: lotes de 4. XP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Consulta el comedor; sin uniforme ni implante específico habilitados.",false,false,""));continue;
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Prepara lotes de 2 raciones con ingredientes de Ivo y pago por pedido terminado. N3: lotes de 4. Talentos: pizza de proteína y plato fresco. XP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+". Consulta el comedor; sin uniforme ni implante específico habilitados.",false,false,""));continue;
             }
             if(skill==WorkshopLedger.Profession.RIPPERDOC){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · "+p.xp()+" XP",

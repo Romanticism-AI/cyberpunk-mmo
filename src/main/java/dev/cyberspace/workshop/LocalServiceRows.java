@@ -56,11 +56,19 @@ final class LocalServiceRows {
                 var result=l.proteinCheck(id,inv,slots,n);
                 rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
+            if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
+                String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
+                rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
+            }
             var j=l.kitchenJob();
             if(j!=null&&j.owner().equals(id)){
-                rows.add(FixerDesk.row("cook_work",j.id().toString(),"Preparar "+j.quantity()+" raciones","Ingredientes del comedor. Pago "+j.pay()+" cr · plazo "+(j.deadline()-l.activeTicks())/20+" s activos. Permanece junto a Ivo.","Preparar",!busy));
+                rows.add(FixerDesk.row("cook_work",j.id().toString(),"Preparar "+j.label(),"Ingredientes del comedor. Pago "+j.pay()+" cr · plazo "+(j.deadline()-l.activeTicks())/20+" s activos. Permanece junto a Ivo.","Preparar",!busy));
                 rows.add(FixerDesk.row("cook_cancel",j.id().toString(),"Cancelar pedido","Libera ingredientes y devuelve la reserva a la caja. Sin pago.","Cancelar",true));
             }else{
+                if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
+                    String key=food==MenuFood.PIZZA?"pizza":"fresh";boolean ready=l.specialOffer(id,food);
+                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?"2 proteína + 1 sustrato · requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
+                }
                 int offer=l.kitchenOffer(id);
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
             }

@@ -113,7 +113,7 @@ final class WorkerCycle {
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
-                if(ivo.readyAtBench(l.canPrepareFood())&&l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");
+                if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza())){if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");}
             }else if(ivo!=null)ivo.readyAtBench(false);
         }else{home(nela,g);home(ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
         WorkerNpc mara=byRole.get(Role.MARA);

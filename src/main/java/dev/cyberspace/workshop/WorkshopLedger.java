@@ -585,7 +585,19 @@ final class WorkshopLedger extends SavedData {
     static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
     private int ingredients=12,foodPreparedPhase,mealDemand,mealServed,residentMeals;
     private boolean bioFood;
-    private int protein=4,localCulturesHarvested;
+    private int protein=4,localCulturesHarvested,pizzaStock,freshStock,freshIngredients;
+    int freshIngredients(){return freshIngredients;}
+    int menuStock(MenuFood food){return switch(food){case HOTDOG->rations;case PIZZA->pizzaStock;case FRESH->freshStock;};}
+    private void addMenu(MenuFood food,int amount){switch(food){case HOTDOG->rations+=amount;case PIZZA->pizzaStock+=amount;case FRESH->freshStock+=amount;}}
+    private boolean recipeInputs(MenuFood food,int quantity){return (food==MenuFood.HOTDOG?cookingStock()>=quantity:bioFood&&protein>=food.protein*quantity&&ingredients>=food.substrate*quantity&&freshIngredients>=food.fresh*quantity);}
+    private void consumeRecipe(MenuFood food,int quantity){if(food==MenuFood.HOTDOG)consumeCookingStock(quantity);else{protein-=food.protein*quantity;ingredients-=food.substrate*quantity;freshIngredients-=food.fresh*quantity;}}
+    private boolean canMenu(MenuFood food,int n){return recipeInputs(food,n)&&menuStock(food)+n<=food.cap&&foodPreparedPhase+n<=FOOD_PHASE_CAP;}
+    boolean canPreparePizza(){return bioFood&&workHours()&&kitchenJob==null&&rations>=16&&protein>=6&&ingredients>=6&&pizzaStock<2&&canMenu(MenuFood.PIZZA,1);}
+    boolean preparePizza(){if(!canPreparePizza())return false;consumeRecipe(MenuFood.PIZZA,1);addMenu(MenuFood.PIZZA,1);foodPreparedPhase++;setDirty();return true;}
+    boolean specialOffer(UUID id,MenuFood food){return bioFood&&food!=MenuFood.HOTDOG&&workHours()&&kitchenJob==null&&kitchenCompletedPhase!=activeTicks/PHASE&&rations>=12&&foodBudget>=food.wage&&canMenu(food,1)&&professionalTalents.has(id,food==MenuFood.PIZZA?ProfessionalTalents.Node.COOK_SUPPLY:ProfessionalTalents.Node.COOK_PRECISION);}
+    KitchenResult acceptSpecial(UUID id,MenuFood food){if(!workHours())return KitchenResult.CLOSED;if(kitchenJob!=null)return KitchenResult.BUSY;if(!specialOffer(id,food))return KitchenResult.NO_DEMAND;long end=Math.min(activeTicks+2400,(activeTicks/PHASE+1)*PHASE);kitchenJob=new KitchenJob(UUID.randomUUID(),id,1,end,food);foodBudget-=kitchenJob.pay();setDirty();return KitchenResult.OK;}
+    Trade menuCheck(UUID id,Container inv,int slots,MenuFood food){if(!bioFood||!workHours()||food==MenuFood.HOTDOG||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(menuStock(food)<1)return Trade.NO_STOCK;if(credits(id)<food.price||foodBudget>Integer.MAX_VALUE-food.price-kitchenEscrow())return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,food.item(),1)==null?Trade.FULL:Trade.BOUGHT;}
+    Trade buyMenu(UUID id,Container inv,int slots,MenuFood food){var check=menuCheck(id,inv,slots,food);if(check!=Trade.BOUGHT)return check;var plan=InventoryOps.planAdd(inv,slots,food.item(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);addMenu(food,-1);foodBudget+=food.price;balances.put(id,credits(id)-food.price);receipt(id,LinkReceipts.Kind.FOOD_BUY,food.price,food.label);setDirty();return Trade.BOUGHT;}
     private final long[] cultureReady={-1,-1};
     static final int PROTEIN_CAP=24,CULTURE_GROW=1200,CULTURE_YIELD=4,PROTEIN_PRICE=2;
     boolean bioFood(){return bioFood;}
@@ -595,7 +607,7 @@ final class WorkshopLedger extends SavedData {
     int cookingStock(){return bioFood?protein:ingredients;}
     long cultureRemaining(int tank){return tank<0||tank>=2||cultureReady[tank]<0?-1:Math.max(0,cultureReady[tank]-activeTicks);}
     boolean feedCulture(int tank){
-        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<(tank==1?6:2))return false;
+        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<(tank==1?6:2)+(kitchenJob==null?0:kitchenJob.recipe().substrate*kitchenJob.quantity()))return false;
         ingredients-=2;cultureReady[tank]=activeTicks+CULTURE_GROW;setDirty();return true;
     }
     boolean harvestCulture(int tank,Container inv,int slots){
@@ -647,9 +659,9 @@ final class WorkshopLedger extends SavedData {
     KitchenResult completeKitchen(UUID id,UUID owner){
         var j=kitchenJob;if(j==null||!j.id().equals(id))return KitchenResult.STALE;
         if(!j.owner().equals(owner))return KitchenResult.NOT_OWNER;
-        if(!workHours()||activeTicks>=j.deadline()||cookingStock()<j.quantity()||rations+j.quantity()>FOOD_CAP||foodPreparedPhase+j.quantity()>FOOD_PHASE_CAP||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
-        consumeCookingStock(j.quantity());rations+=j.quantity();foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
-        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(KitchenJob.XP+professionalTalents.cookXp(owner)));recordDistrictJob(owner);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.quantity()+" raciones preparadas");setDirty();return KitchenResult.OK;
+        if(!workHours()||activeTicks>=j.deadline()||!canMenu(j.recipe(),j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
+        consumeRecipe(j.recipe(),j.quantity());addMenu(j.recipe(),j.quantity());foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
+        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(j.recipe().xp+professionalTalents.cookXp(owner)));recordDistrictJob(owner);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.label()+" preparado");setDirty();return KitchenResult.OK;
     }
     KitchenResult cancelKitchen(UUID owner){return releaseKitchen(owner,CivilOutcomes.Reason.CANCELLED);}
     private KitchenResult releaseKitchen(UUID owner,CivilOutcomes.Reason reason){
@@ -691,20 +703,21 @@ final class WorkshopLedger extends SavedData {
         mealDay=day;mealDemand=8;mealServed=0;residentMeals=0;
     }
     private void saveFood(CompoundTag tag){
-        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putLongArray("CultureReady",cultureReady);
+        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);
-        if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
+        if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
     }
     private void loadFood(CompoundTag tag){
         if(!tag.contains("FoodProduction"))return;
         var row=tag.getCompound("FoodProduction");
-        bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));
+        bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");
+        if(pizzaStock<0||pizzaStock>MenuFood.PIZZA.cap||freshStock<0||freshStock>MenuFood.FRESH.cap||freshIngredients<0||freshIngredients>2)throw new IllegalStateException("Invalid menu stock");
         if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
         if(protein<0||protein>PROTEIN_CAP)throw new IllegalStateException("Invalid protein");
         ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");residentMeals=row.getInt("ResidentMeals");mealDay=row.getLong("Day");
         kitchenCompletedPhase=row.contains("CompletedPhase")?row.getLong("CompletedPhase"):-1;
-        if(row.contains("Job")){var j=row.getCompound("Job");kitchenJob=new KitchenJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"));}
-        if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&(cookingStock()<kitchenJob.quantity()||rations+kitchenJob.quantity()>FOOD_CAP||foodPreparedPhase+kitchenJob.quantity()>FOOD_PHASE_CAP||foodBudget>Integer.MAX_VALUE-kitchenEscrow()))throw new IllegalStateException("Invalid kitchen reservation");
+        if(row.contains("Job")){var j=row.getCompound("Job");kitchenJob=new KitchenJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"),j.contains("Recipe")?MenuFood.valueOf(j.getString("Recipe")):MenuFood.HOTDOG);}
+        if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&(!canMenu(kitchenJob.recipe(),kitchenJob.quantity())||foodBudget>Integer.MAX_VALUE-kitchenEscrow()))throw new IllegalStateException("Invalid kitchen reservation");
         if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||residentMeals<0||residentMeals>3||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
     }
     enum Trade { SOLD, BOUGHT, NO_STOCK, NO_FUNDS, FULL, INVALID }
@@ -763,6 +776,8 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             int n=Math.min(12,Math.min(INGREDIENT_CAP-ingredients,foodBudget/2));
             ingredients+=n;foodBudget-=2*n;
+            // Rare real food arrives as a paid raw parcel, never as a finished dish.
+            if(bioFood&&freshIngredients<2&&foodBudget>=40){freshIngredients++;foodBudget-=12;}
             int reagent=Math.min(6,Math.min(CHEM_RAW_CAP-chemicalRaw,chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
         }else{
             int n=Math.min(10,Math.min(30-rations,foodBudget/3));
@@ -828,7 +843,7 @@ final class WorkshopLedger extends SavedData {
         if(item==WorkshopContent.SCRAP.get())return Math.max(0,30-merchantScrap-transitMerchantScrap());
         if(item==WorkshopContent.ELECTRONICS.get())return 15-merchantElectronics;
         if(item==WorkshopContent.REPAIR_KIT.get())return 10-merchantKits;
-        if(item==WorkshopContent.RATION.get())return FOOD_CAP-rations-(kitchenJob==null?0:kitchenJob.quantity());
+        if(item==WorkshopContent.RATION.get())return FOOD_CAP-rations-(kitchenJob==null||kitchenJob.recipe()!=MenuFood.HOTDOG?0:kitchenJob.quantity());
         return 0;
     }
     /** Shared quote and settlement. No client price, no partial batch and no professional XP. */

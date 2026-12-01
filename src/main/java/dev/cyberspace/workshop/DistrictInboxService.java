@@ -85,8 +85,8 @@ public final class DistrictInboxService {
             }
         }
         var kitchen=ledger.kitchenJob();
-        if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Notice(Channel.COOK_ACTIVE,kitchen.id().toString(),"Ivo","Prepara "+kitchen.quantity()+" raciones en mi comedor. Plazo: "+(kitchen.deadline()-ledger.activeTicks())/20+" s activos."));
-        else if(ledger.kitchenOffer(player)>0)result.add(new Notice(Channel.COOK_OFFER,Long.toString(ledger.activeTicks()/WorkshopLedger.PHASE),"Ivo","Necesito preparar hasta "+ledger.kitchenOffer(player)+" raciones. Consulta el comedor."));
+        if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Notice(Channel.COOK_ACTIVE,kitchen.id().toString(),"Ivo","Prepara "+kitchen.label()+" en mi comedor. Plazo: "+(kitchen.deadline()-ledger.activeTicks())/20+" s activos."));
+        else if(ledger.kitchenOffer(player)>0||ledger.specialOffer(player,MenuFood.PIZZA)||ledger.specialOffer(player,MenuFood.FRESH))result.add(new Notice(Channel.COOK_OFFER,Long.toString(ledger.activeTicks()/WorkshopLedger.PHASE),"Ivo","Hay pedidos de cocina disponibles. Consulta el comedor y las recetas de tu rango."));
         var civil=ledger.civilOutcome(player);if(civil!=null)result.add(civil.notice());
         var intervention=ledger.combat.contract(player,ledger.activeTicks());
         if(intervention!=null)result.add(new Notice(Channel.INTERVENTION_ACTIVE,Long.toString(intervention.expires()),"Mara",
