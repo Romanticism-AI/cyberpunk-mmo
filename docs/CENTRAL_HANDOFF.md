@@ -8,3 +8,5 @@ Formato solicitado: publicar comentario de progreso en PR #25 y guardar aquí so
 Arsenal 02: Combat01 validado CI 46680439507; 13 armas, proyector y dos recursos con 16 modelos 3D/atlas originales, NPC con mismo catálogo y lógica de consumo, 63 talentos, defensa material. CI nuevo pendiente; verificar cliente y animación. Docs DISTRICT_ARSENAL_02.md. No se importaron dependencias ni modificaron agentes.
 
 Canonical organization cleanup and isolated TaCZ official 1.2.0-hotfix evaluation: docs/TACZ_INTEGRATION.md. New registry IDs require save backup; no automatic old item migration. No external backend enabled. CI/API report pending.
+
+TaCZ 02: previous canon CI 46685375138 success. Official branch 1.21.1 source 0c18675405838eae703d71a87d553a0f111220a4 reviewed. Optional TaczCompatibility guard and read-only snapshots, original Vector/Inductor inert preview pack, shared mock player and NPC item/equipment probe, pre-impact denial, normal static asset build + isolated PR CI. No TaCZ attack/loot or economy enabled. Obtain isolated CI evidence and inspect client before authorization and integration. See docs/TACZ_INTEGRATION.md.

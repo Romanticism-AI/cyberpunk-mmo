@@ -44,6 +44,10 @@ with zipfile.ZipFile(jar) as binary, zipfile.ZipFile(source) as src:
         declarations = sorted(set(re.findall(r"\b([A-Za-z_$][\w$]*)\s*\([^{};]*\)\s*(?:;|\{)", re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S))))
         interfaces[name] = {"source": choices[0], "methods": declarations}
     events = sorted(p for p in entries if "/api/event/" in p and p.endswith(".java"))
+    required = {"GunShootEvent","GunFireEvent","GunMeleeEvent","GunReloadEvent","EntityHurtByGunEvent","GunFirePostEvent"}
+    require(required <= {Path(p).stem for p in events}, "Required TaCZ event API missing")
+    for name in required:
+        require(any(p.endswith("/"+name+".class") for p in binary.namelist()), "Missing event class "+name)
     report = {"version": metadata["version_number"], "id": metadata["id"], "runtime_sha512": primary["hashes"]["sha512"],
               "source_sha512": sources[0]["hashes"]["sha512"], "interfaces": interfaces, "events": events,
               "status":"static inspection only; no combat backend enabled"}

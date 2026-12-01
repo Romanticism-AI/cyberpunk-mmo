@@ -33,14 +33,14 @@ public final class TaczCompatibility {
     }
     static boolean installed(){return bridge!=null;}
     private static Class<?> type(String name)throws ClassNotFoundException{return Class.forName(name,false,TaczCompatibility.class.getClassLoader());}
-    private record Bridge(Class<?> gun,Method gunId,Method magazine,Method operator,Method aiming,Method reloadState,Method cooldown,Method index){}
+    private record Bridge(Class<?> gun,Method gunId,Method magazine,Method operator,Method aiming,Method reloadState,Method reloadType,Method reloadCountdown,Method cooldown,Method index){}
     private record Hook(Class<? extends Event> type,Consumer<Event> callback){}
     private static void install(){
         if(bridge!=null)return;
         try{
             Class<?> gun=type(API+"item.IGun"),operator=type(API+"entity.IGunOperator");
             Bridge checked=new Bridge(gun,gun.getMethod("getGunId",ItemStack.class),gun.getMethod("getCurrentAmmoCount",ItemStack.class),
-                operator.getMethod("fromLivingEntity",LivingEntity.class),operator.getMethod("getSynIsAiming"),operator.getMethod("getSynReloadState"),operator.getMethod("getSynShootCoolDown"),
+                operator.getMethod("fromLivingEntity",LivingEntity.class),operator.getMethod("getSynIsAiming"),operator.getMethod("getSynReloadState"),type(API+"entity.ReloadState").getMethod("getStateType"),type(API+"entity.ReloadState").getMethod("getCountDown"),operator.getMethod("getSynShootCoolDown"),
                 type(API+"TimelessAPI").getMethod("getCommonGunIndex",ResourceLocation.class));
             var hooks=new java.util.ArrayList<Hook>();
             for(String name:java.util.List.of("GunShootEvent","GunFireEvent","GunMeleeEvent","GunReloadEvent")){
@@ -84,14 +84,14 @@ public final class TaczCompatibility {
         if(bridge==null||stack==null||stack.isEmpty()||!bridge.gun().isInstance(stack.getItem()))return Optional.empty();
         return Optional.ofNullable((ResourceLocation)invoke(bridge.gunId(),stack.getItem(),stack));
     }
-    record Snapshot(ResourceLocation id,int magazine,boolean aiming,String reload,long cooldown){}
+    record Snapshot(ResourceLocation id,int magazine,boolean aiming,String reload,long reloadMillis,long cooldown){}
     static Optional<Snapshot> snapshot(LivingEntity entity){
         if(bridge==null||entity==null||entity.level().isClientSide())return Optional.empty();
         var stack=entity.getMainHandItem();var id=gunId(stack);if(id.isEmpty())return Optional.empty();
         Object operator=invoke(bridge.operator(),null,entity);Object state=invoke(bridge.reloadState(),operator);
         int magazine=(Integer)invoke(bridge.magazine(),stack.getItem(),stack);
         long cooldown=(Long)invoke(bridge.cooldown(),operator);
-        return Optional.of(new Snapshot(id.get(),magazine,(Boolean)invoke(bridge.aiming(),operator),state==null?"":state.toString(),Math.max(0,cooldown)));
+        return Optional.of(new Snapshot(id.get(),magazine,(Boolean)invoke(bridge.aiming(),operator),state==null?"NOT_RELOADING":((Enum<?>)invoke(bridge.reloadType(),state)).name(),state==null?0:Math.max(0,(Long)invoke(bridge.reloadCountdown(),state)),Math.max(0,cooldown)));
     }
     static boolean hasIndex(ResourceLocation id){return bridge!=null&&((Optional<?>)invoke(bridge.index(),null,id)).isPresent();}
 }

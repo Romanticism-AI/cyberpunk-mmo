@@ -71,7 +71,15 @@ public final class TaczOperatorGameTests {
                         h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)instance).isCanceled(),"Preview denied before external resource consumption: "+name);
                     }
                 }
+                var hit=Class.forName("com.tacz.guns.api.event.common.EntityHurtByGunEvent$Pre");
+                var constructor=hit.getConstructor(net.minecraft.world.entity.Entity.class,net.minecraft.world.entity.Entity.class,LivingEntity.class,idType,idType,
+                    float.class,org.apache.commons.lang3.tuple.Pair.class,boolean.class,float.class,net.neoforged.fml.LogicalSide.class);
+                var event=(net.neoforged.bus.api.Event)constructor.newInstance(npc,player,npc,id,id,0f,null,false,1f,net.neoforged.fml.LogicalSide.SERVER);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+                h.assertTrue(((net.neoforged.bus.api.ICancellableEvent)event).isCanceled(),"No external preview impact settles district combat");
+                h.assertTrue(TaczCompatibility.snapshot(npc).orElseThrow().magazine()==0&&TaczCompatibility.snapshot(player).orElseThrow().magazine()==0,"No ammo mutation after guard");
             }
+            h.assertTrue(TaczCompatibility.protectedEntity(npc)&&!TaczCompatibility.preview(net.minecraft.world.item.ItemStack.EMPTY),"Managed NPC protected; empty hand not external equipment");
             LogUtils.getLogger().info("CV_GT_PASS tacz_preview_equipment");h.succeed();
         }catch(ReflectiveOperationException|LinkageError ex){h.fail("TaCZ custom preview API mismatch: "+ex);}
         finally{if(npc!=null)npc.discard();player.discard();}
