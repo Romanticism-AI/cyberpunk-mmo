@@ -62,11 +62,19 @@ public final class DistrictCombatGameTests{
         modBag.setItem(0,modGun);modBag.setItem(1,new ItemStack(scrap,3));modBag.setItem(2,new ItemStack(el,3));
         var recovery=WeaponFirmware.Module.RECOVERY;
         h.assertTrue(!WeaponFirmware.install(modBag,4,modGun,recovery,1)&&!WeaponFirmware.install(modBag,4,modGun,WeaponFirmware.Module.CAPACITOR,3),"Rank and technology gate");
+        h.assertTrue(!WeaponFirmware.install(modBag,4,modGun,recovery,2),"Street quality has no module slot");
+        WeaponQuality.write(modGun,Weapon.SIDEARM,2);
         h.assertTrue(WeaponFirmware.install(modBag,4,modGun,recovery,2)&&!WeaponFirmware.install(modBag,4,modGun,recovery,3),"One permanent slot");
         h.assertTrue(InventoryOps.count(modBag,4,scrap)==0&&InventoryOps.count(modBag,4,el)==0&&WeaponFirmware.installed(modGun.copy(),Weapon.SIDEARM)==recovery,"Material cost and persisted state");
         h.assertTrue(WeaponFirmware.stamina(recovery,10)==7&&WeaponFirmware.interval(recovery,16)==20,"Power tradeoff");
         h.assertTrue(WeaponFirmware.charge(WeaponFirmware.Module.CAPACITOR,24)==20&&WeaponFirmware.stamina(WeaponFirmware.Module.CAPACITOR,20)==23,"Tech tradeoff");
         h.assertTrue(WeaponFirmware.ram(WeaponFirmware.Module.COPROCESSOR)==2&&WeaponFirmware.interval(WeaponFirmware.Module.COPROCESSOR,22)==18,"Smart tradeoff");
+        var upgradeBag=new SimpleContainer(4);var upgradeGun=new ItemStack(CombatArsenal.item(Weapon.SIDEARM));upgradeBag.setItem(0,upgradeGun);
+        int upScrap=dev.cyberspace.core.WeaponProgression.upgradeScrap(Weapon.SIDEARM),upEl=dev.cyberspace.core.WeaponProgression.upgradeElectronics(Weapon.SIDEARM);
+        upgradeBag.setItem(1,new ItemStack(scrap,upScrap));upgradeBag.setItem(2,new ItemStack(el,upEl));
+        h.assertTrue(!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,5,2,true,2)&&!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,6,2,true,1),"No early upgrade");
+        h.assertTrue(WeaponQuality.upgrade(upgradeBag,4,upgradeGun,6,2,true,2)&&WeaponQuality.tier(upgradeGun,Weapon.SIDEARM)==2&&!WeaponQuality.upgrade(upgradeBag,4,upgradeGun,30,5,true,100),"One certified upgrade");
+        h.assertTrue(InventoryOps.count(upgradeBag,4,scrap)==0&&InventoryOps.count(upgradeBag,4,el)==0,"Upgrade pays materials once");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_ledger");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

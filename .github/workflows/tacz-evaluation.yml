@@ -61,6 +61,7 @@ jobs:
           set -euo pipefail
           test -f runs/pack-tacz-evaluation/gametest/world/level.dat
           mkdir -p runs/pack-tacz-evaluation/client/saves
+          printf 'onboardAccessibility:false\n' > runs/pack-tacz-evaluation/client/options.txt
           cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
           rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
           rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt runs/pack-tacz-evaluation/client/screenshots/nd-tacz-vector.png

@@ -28,13 +28,13 @@ public final class CombatArsenal {
     public static void register(IEventBus bus){ITEMS.register(bus);}
     public static ItemStack npcStack(Weapon w,int count){var s=new ItemStack(item(w));magazine(s,w,count);return s;}
     static Weapon weapon(ItemStack stack){return stack.getItem() instanceof CombatWeaponItem nativeItem?nativeItem.weapon:TaczCompatibility.managedWeapon(stack);}
-    static ItemStack preferred(Weapon w){var external=TaczCompatibility.createManaged(w);return external.isEmpty()?new ItemStack(item(w)):external;}
+    static ItemStack preferred(Weapon w){var external=TaczCompatibility.createManaged(w);return external.isEmpty()?(TaczCompatibility.lab()?new ItemStack(item(w)):ItemStack.EMPTY):external;}
     static ItemStack convert(ItemStack original,boolean external){
         var w=weapon(original);if(w==null||w.melee()||original.getCount()!=1||external==(TaczCompatibility.managedWeapon(original)!=null))return ItemStack.EMPTY;
         var result=external?TaczCompatibility.createManaged(w):new ItemStack(item(w));if(result.isEmpty())return result;
-        magazine(result,w,magazine(original,w));WeaponFirmware.write(result,WeaponFirmware.installed(original,w));return result;
+        magazine(result,w,magazine(original,w));WeaponQuality.write(result,w,WeaponQuality.tier(original,w));WeaponFirmware.write(result,WeaponFirmware.installed(original,w));return result;
     }
-    static ItemStack equippedStack(Weapon w,int count){var stack=preferred(w);magazine(stack,w,count);return stack;}
+    static ItemStack equippedStack(Weapon w,int count){var stack=preferred(w);if(!stack.isEmpty())magazine(stack,w,count);return stack;}
     static Item item(Weapon w){return GEAR.get(w).get();}
     static Item ammo(Weapon w){return w.energy==CombatRules.Energy.KINETIC?KINETIC.get():CELL.get();}
     static int magazine(ItemStack s,Weapon w){

@@ -23,7 +23,7 @@ final class CombatWeaponItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
     }
     @Override public void appendHoverText(ItemStack s,Item.TooltipContext context,List<Component> lines,TooltipFlag flag){
-        lines.add(Component.literal(weapon.technology()+" / "+weapon.family.name()+" · "+weapon.damage+" daño base · "+weapon.range+" alcance"));
+        lines.add(Component.literal(weapon.technology()+" / "+weapon.family.name()+" · T"+WeaponQuality.tier(s,weapon)+" · "+weapon.damage+" daño base · "+weapon.range+" alcance"));
         if(!weapon.melee())lines.add(Component.literal("Cargador "+CombatArsenal.magazine(s,weapon)+"/"+weapon.capacity+" · Mayús + clic derecho: recarga"));
         var module=WeaponFirmware.installed(s,weapon);if(module!=null)lines.add(Component.literal("Módulo: "+module.label));
         lines.add(Component.literal("Clic derecho: usar · sólo contrato de combate en calle pública"));

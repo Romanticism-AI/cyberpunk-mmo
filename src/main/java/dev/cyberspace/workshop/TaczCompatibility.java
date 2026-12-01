@@ -103,10 +103,13 @@ public final class TaczCompatibility {
     static boolean externalDistrictItem(ItemStack stack){return gunId(stack).map(id->districtId(id)||taggedAsset(stack,id)).orElse(false);}
     private static boolean taggedAsset(ItemStack stack,ResourceLocation id){var data=stack.get(DataComponents.CUSTOM_DATA);if(data==null)return false;var t=data.copyTag();return t.getBoolean("NdManaged")&&id.toString().equals(t.getString("NdPresentationId"));}
     static ResourceLocation managedId(Weapon w){return ResourceLocation.fromNamespaceAndPath(MANAGED,w.id);}
+    static boolean lab(){return Boolean.getBoolean("cyberspace.arsenal.lab");}
+    static boolean playable(ItemStack stack,Weapon w){if(w==null||stack.isEmpty())return false;if(lab())return true;var id=selectedId(w);return id!=null&&!districtId(id)&&managedWeapon(stack)==w&&gunId(stack).filter(id::equals).isPresent();}
     static ResourceLocation selectedId(Weapon w){
         String selected=System.getProperty("cyberspace.tacz.asset."+w.id,"");
-        if(selected.isBlank())return managedId(w);
-        var id=ResourceLocation.tryParse(selected);if(id==null||previewId(id))return null;return id;
+        if(selected.isBlank())selected=lab()?managedId(w).toString():dev.cyberspace.core.WeaponProgression.stockAsset(w);
+        if(selected==null)return null;
+        var id=ResourceLocation.tryParse(selected);if(id==null||previewId(id)||!lab()&&districtId(id))return null;return id;
     }
     static Weapon managedWeapon(ItemStack stack){
         if(!enabled())return null;

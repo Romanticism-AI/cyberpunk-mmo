@@ -124,13 +124,14 @@ public final class DistrictFactions {
         boolean needsReload(){return !weapon.melee()&&brain.magazine<CombatRules.ammoCost(weapon,false);}
         void equip(){
             var old=npc.getMainHandItem();boolean external=TaczCompatibility.enabled()&&!weapon.melee()&&TaczCompatibility.selectedId(weapon)!=null&&TaczCompatibility.hasIndex(TaczCompatibility.selectedId(weapon));
+            if(!TaczCompatibility.lab()&&!external){if(!old.isEmpty())npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,net.minecraft.world.item.ItemStack.EMPTY);return;}
             if(CombatArsenal.weapon(old)!=weapon||external!=(TaczCompatibility.managedWeapon(old)!=null)||external&&!TaczCompatibility.gunId(old).filter(TaczCompatibility.selectedId(weapon)::equals).isPresent())npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,CombatArsenal.equippedStack(weapon,brain.magazine));
             else if(CombatArsenal.magazine(old,weapon)!=brain.magazine)CombatArsenal.magazine(old,weapon,brain.magazine);
             npc.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND,0);
         }
         void refill(){brain.refill();brain.magazine=weapon.capacity;brain.reserve=CombatRules.npcReserve(weapon);chargeReady=-1;}
         boolean commit(long tick){
-            if(!CombatRules.canNpcAct(weapon,brain.magazine,tick,brain.lastShot))return false;
+            if(!TaczCompatibility.playable(npc.getMainHandItem(),weapon)||!CombatRules.canNpcAct(weapon,brain.magazine,tick,brain.lastShot))return false;
             if(weapon.charge>0){if(chargeReady<0){chargeReady=tick+weapon.charge;return false;}if(tick<chargeReady)return false;}
             brain.magazine-=CombatRules.ammoCost(weapon,false);brain.lastShot=tick;chargeReady=-1;return true;
         }
@@ -245,7 +246,8 @@ public final class DistrictFactions {
         var person=Person.of(target.districtIdentity());if(person==null||!eligible(person)||!available(person)||state.downUntil.containsKey(person))return null;
         var a=actors.get(person);if(a==null||a.npc!=target||!target.getUUID().equals(state.identities.get(person))||target.getHealth()<=target.getMaxHealth()*.30f)return null;
         if(active()&&(person==east||person==west||supportOrders.containsKey(person)))return null;
-        var l=WorkshopLedger.get(level);var c=l.combat.contract(p.getUUID(),l.activeTicks());
+        var l=WorkshopLedger.get(level);if(!dev.cyberspace.core.WeaponProgression.mayUse(a.weapon,WeaponQuality.tier(a.npc.getMainHandItem(),a.weapon),DistrictTalents.level(l,p.getUUID())))return null;
+        var c=l.combat.contract(p.getUUID(),l.activeTicks());
         if(c==null||!dev.cyberspace.core.CombatRules.rival(c.sponsor(),person.faction)||!l.combat.canClaim(p.getUUID(),person.id,l.activeTicks()))return null;
         var threat=threats.get(person);if(threat!=null&&threat.until()>now&&!threat.player().equals(p.getUUID()))return null;
         // One current opponent per contractor: no multi-pull or stealing another encounter.
@@ -298,7 +300,7 @@ public final class DistrictFactions {
         }
         return true;
     }
-    private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&!state.retreating.contains(p)&&now>=state.regroupUntil.getOrDefault(p,-1L);}
+    private boolean available(Person p){Actor a=actors.get(p);return a!=null&&a.npc.isAlive()&&TaczCompatibility.playable(a.npc.getMainHandItem(),a.weapon)&&!state.retreating.contains(p)&&now>=state.regroupUntil.getOrDefault(p,-1L);}
     private boolean at(Actor a,BlockPos p){return a.npc.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0;}
     private boolean visible(Actor a,Actor b){return a.npc.distanceToSqr(b.npc)<=Rules.SIGHT*Rules.SIGHT&&a.npc.hasLineOfSight(b.npc);}
     private boolean clear(Vec3 a,Vec3 b,StreetNpc n){return level.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,n)).getType()==HitResult.Type.MISS;}

@@ -1,6 +1,7 @@
 package dev.cyberspace.workshop;
 
 import dev.cyberspace.core.CombatRules;
+import dev.cyberspace.core.WeaponProgression;
 import dev.cyberspace.core.CombatRules.Weapon;
 import dev.cyberspace.core.Rules;
 import dev.cyberspace.game.StreetNpc;
@@ -32,9 +33,11 @@ public final class DistrictCombat {
     static boolean inStreet(ServerPlayer p){return eligible(p)&&DistrictFactions.publicSpace(p.position());}
     private static boolean authorized(ServerPlayer p,WorkshopLedger l){return inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
     static Weapon held(ServerPlayer p){return CombatArsenal.weapon(p.getMainHandItem());}
+    private static boolean permitted(ServerPlayer p,Weapon w){return TaczCompatibility.playable(p.getMainHandItem(),w)&&WeaponProgression.mayUse(w,WeaponQuality.tier(p.getMainHandItem(),w),DistrictTalents.level(WorkshopLedger.get(p.serverLevel()),p.getUUID()));}
     static void fire(ServerPlayer p){
         var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
+        if(!permitted(p,w)){message(p,"Equipo no disponible o nivel RPG insuficiente para su tier");return;}
         if(!authorized(p,l)){message(p,"Necesitas un encargo de intervención de Mara");return;}
         var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();var module=WeaponFirmware.installed(stack,w);
         if(w.neuralLink()&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
@@ -65,6 +68,7 @@ public final class DistrictCombat {
         CombatNet.visual(p,"shoot");
         boolean focus=perks.contains(Talent.AIM_DISCIPLINE)&&(w.family==CombatRules.Family.SIDEARM||w.family==CombatRules.Family.TECH)&&RpgComposure.consume(p);
         float damage=target==null?0:CombatRules.damage(w,p.distanceTo(target),focus,perks.contains(Talent.BRUTE_FORCE),perks.contains(Talent.BLADE_FLOW));
+        damage*=WeaponProgression.qualityFactor(w,WeaponQuality.tier(stack,w));
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         boolean hit=target!=null&&DistrictFactions.playerHit(p,target,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
@@ -103,7 +107,7 @@ public final class DistrictCombat {
         }return best;
     }
     static void reload(ServerPlayer p){
-        var w=held(p);if(w==null||w.melee()||!eligible(p))return;
+        var w=held(p);if(w==null||w.melee()||!eligible(p)||!permitted(p,w))return;
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var id=p.getUUID();var stack=p.getMainHandItem();
         if(pending.containsKey(p)||!l.combat.ready(id,now)||CombatArsenal.magazine(stack,w)>=w.capacity||InventoryOps.count(p.getInventory(),36,CombatArsenal.ammo(w))==0){message(p,"Recarga no disponible");return;}
         int duration=DistrictTalentRuntime.active(p).contains(Talent.QUICK_RELOAD)?Math.max(12,w.reload-8):w.reload;
@@ -118,7 +122,7 @@ public final class DistrictCombat {
         for(var p:e.getServer().getPlayerList().getPlayers()){
             if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
-            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
+            if(!eligible(p)||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null||!permitted(p,held(p))){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
             long now=WorkshopLedger.get(p.serverLevel()).activeTicks();
             if(action.reload()&&now>=action.ready()){
                 pending.remove(p);int n=CombatArsenal.reload(p.getInventory(),36,action.stack(),held(p));if(n==0)CombatNet.visual(p,"cancel_reload");message(p,"Recarga: "+n+" unidades");
@@ -130,7 +134,7 @@ public final class DistrictCombat {
         if(!eligible(p))return CombatNet.View.offline();
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();long now=l.activeTicks();var c=l.combat.contract(id,now);var w=held(p);var a=pending.get(p);
         String state=a==null?"":a.reload()?"RECARGA":now<a.ready()?"CARGANDO":"PULSO LISTO";
-        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology(),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
+        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology()+" T"+WeaponQuality.tier(p.getMainHandItem(),w),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
     }
     public static void stopped(ServerStoppedEvent e){pending.clear();CombatNet.clear();}
     static void message(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}
@@ -168,10 +172,17 @@ public final class DistrictCombat {
         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,item);p.getInventory().setChanged();
         return say(p,"Presentación convertida; se conserva el cargador.",true);
     }
+    private static int upgrade(ServerPlayer p){
+        if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var w=held(p);
+        if(w==null||!permitted(p,w)||!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(id,l.activeTicks()))return say(p,"Requiere equipo disponible y banco de Taro sin acción pendiente.",false);
+        boolean ok=WeaponQuality.upgrade(p.getInventory(),36,p.getMainHandItem(),DistrictTalents.level(l,id),l.profession(id,WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(id,w),l.combat.mastery(id,w.family));
+        return say(p,ok?"Calibración completada.":"Comprueba chasis, nivel, rango, familiaridad, plano y materiales.",ok);
+    }
     private static int installModule(ServerPlayer p,String key){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());
         if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
         var m=WeaponFirmware.Module.parse(key);if(m==null)return 0;
+        if(held(p)==null||!permitted(p,held(p)))return say(p,"Equipo no disponible o nivel insuficiente.",false);
         boolean ok=WeaponFirmware.install(p.getInventory(),36,p.getMainHandItem(),m,l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level());
         return say(p,ok?"Módulo instalado: "+m.label:"Comprueba materiales, rango, tecnología y ranura libre.",ok);
     }
@@ -180,9 +191,11 @@ public final class DistrictCombat {
         if(!MechanicService.accessible(p,l))return say(p,"Requiere banco de Taro y atención presencial.",false);
         var w=Weapon.parse(key);boolean success;
         if(w!=null){
-            if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<w.mechanicRank)return say(p,"Fabricación: nivel mecánico "+w.mechanicRank+" requerido.",false);
+            if(!WeaponProgression.mayFabricate(w,DistrictTalents.level(l,p.getUUID()),l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(p.getUUID(),w)))return say(p,"Requiere nivel RPG "+WeaponProgression.base(w).level+", mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+" y plano.",false);
             if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación favorable y una intervención con esta familia.",false);
-            success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.preferred(w),1,w.scrap,w.electronics);
+            var item=CombatArsenal.preferred(w);if(item.isEmpty()||!TaczCompatibility.playable(item,w))return say(p,"Sin recurso externo aprobado para este equipo.",false);
+            WeaponQuality.write(item,w,WeaponProgression.base(w).number);
+            success=CombatArsenal.craft(p.getInventory(),36,item,1,w.scrap,w.electronics);
         }else if(key.equals("field_guard")){if(l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level()<2)return say(p,"Proyector: mecánica 2 requerida.",false);success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.FIELD_GUARD.get(),1,6,4);}
         else if(key.equals("kinetic"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.KINETIC.get(),6,2,1);
         else if(key.equals("cell"))success=CombatArsenal.craft(p.getInventory(),36,CombatArsenal.CELL.get(),4,1,2);
@@ -196,12 +209,13 @@ public final class DistrictCombat {
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
+            .then(Commands.literal("upgrade").executes(c->upgrade(c.getSource().getPlayerOrException())))
             .then(Commands.literal("module").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
                 .suggests((ctx,b)->{for(var m:WeaponFirmware.Module.values())b.suggest(m.id);return b.buildFuture();})
                 .executes(ctx->installModule(ctx.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(ctx,"id")))))
             .then(Commands.literal("catalog").executes(c->{
                 var p=c.getSource().getPlayerOrException();
-                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
+                for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · T"+WeaponProgression.base(w).number+" · nivel "+WeaponProgression.base(w).level+" · "+(TaczCompatibility.selectedId(w)==null?"SIN RECURSO":"recurso candidato")+" · "+w.scrap+" CH / "+w.electronics+" EL · mecánica "+w.mechanicRank+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
                 for(var m:WeaponFirmware.Module.values())say(p,"Módulo "+m.id+" · "+m.label+" · "+m.type+" · "+m.scrap+" CH / "+m.electronics+" EL · mecánica "+m.rank,true);
                 say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: 6 CH + 4 EL, mecánica 2",true);return 1;
             }))

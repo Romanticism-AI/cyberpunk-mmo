@@ -19,6 +19,17 @@ public final class CombatRulesTest{
         check(Weapon.SIDEARM.technology()==Technology.POWER&&Weapon.PRECISION.technology()==Technology.POWER&&Weapon.REPEATER.technology()==Technology.POWER,"Power independent from form");
         check(Weapon.TECH.pulseCharge()&&Weapon.ION_DRIVER.pulseCharge()&&!Weapon.TECH.neuralLink(),"Tech charged");
         check(Weapon.SMART.neuralLink()&&!Weapon.SMART.pulseCharge()&&Weapon.MONO.technology()==Technology.MELEE,"Smart and melee distinct");
+        for(var w:Weapon.values()){
+            var tier=WeaponProgression.base(w);
+            check(WeaponProgression.mayUse(w,tier.number,tier.level)&&!WeaponProgression.mayUse(w,tier.number,tier.level-1),"Level gate");
+            check(!WeaponProgression.mayFabricate(w,30,5,false),"Blueprint gate");
+            check(!WeaponProgression.mayFabricate(w,30,tier.rank-1,true),"Profession gate");
+            check(WeaponProgression.validated(w,99)==WeaponProgression.maximum(w),"Bounded persisted tier");
+            if(w.melee())check(!WeaponProgression.socket(w,5),"No firearm modules on melee");
+        }
+        check(!WeaponProgression.socket(Weapon.SIDEARM,1)&&WeaponProgression.socket(Weapon.SIDEARM,2)&&!WeaponProgression.socket(Weapon.SCATTER,3),"Not all equipment has a socket");
+        check(!WeaponProgression.mayUpgrade(Weapon.SCATTER,3,30,5,true,100)&&WeaponProgression.mayUpgrade(Weapon.ION_DRIVER,4,27,5,true,5),"Explicit chassis upgrades only");
+        check(WeaponProgression.stockAsset(Weapon.SMART)==null&&WeaponProgression.stockAsset(Weapon.TECH)==null,"No fake technology presentation");
         System.out.println("CombatRulesTest OK");
     }
 }

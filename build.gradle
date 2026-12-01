@@ -46,6 +46,7 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file("${runRoot}/gametest")
+            systemProperty 'cyberspace.arsenal.lab', 'true'
             systemProperty 'neoforge.enabledGameTestNamespaces', 'cyberspace'
             systemProperty 'cyberspace.pack.expected', packIds
             systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
