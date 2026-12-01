@@ -16,7 +16,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 final class LinkConversations extends SavedData {
     static final int LIMIT=12;
     static final long COOLDOWN=200;
-    enum Topic { WORK, SERVICES, OFFER }
+    enum Topic { WORK, SERVICES, OFFER, REFERRAL, INTRODUCTION }
     record Exchange(UUID id,Topic topic,String question,String answer,long tick) {
         Exchange {
             if(id==null||topic==null||question==null||answer==null||question.length()>120||answer.length()>400||tick<0)
@@ -36,10 +36,24 @@ final class LinkConversations extends SavedData {
         list.add(e);if(list.size()>LIMIT)list.removeFirst();setDirty();return e;
     }
     Exchange ask(WorkshopLedger ledger,LinkPersonalData personal,UUID player,LinkPersonalData.Contact contact,Topic topic,boolean available){
-        if(!ledger.mapBound()||contact==null||!personal.known(player,contact)||topic==null||topic==Topic.OFFER)return null;
+        if(!ledger.mapBound()||contact==null||!personal.known(player,contact)||topic==null||(topic==Topic.OFFER||topic==Topic.INTRODUCTION))return null;
         long now=ledger.activeTicks();
-        var previous=thread(player,contact).stream().filter(e->e.topic()!=Topic.OFFER).reduce((a,b)->b).orElse(null);
+        var previous=thread(player,contact).stream().filter(e->e.topic()!=Topic.OFFER&&e.topic()!=Topic.INTRODUCTION).reduce((a,b)->b).orElse(null);
         if(previous!=null&&now>=previous.tick()&&now-previous.tick()<COOLDOWN)return null;
+        if(topic==Topic.REFERRAL){
+            if(contact!=LinkPersonalData.Contact.MARA)return null;
+            String question="¿Puedes presentarme a alguien del distrito?";
+            if(ledger.completedDistrictJobs(player)<LinkReferrals.CIVIL_JOBS)
+                return append(player,contact,topic,question,"Primero completa algún encargo. No doy referencias sin conocer cómo trabajas.",now);
+            if(!available)return append(player,contact,topic,question,"Ahora no estoy atendiendo. Hablamos cuando vuelva a mi puesto.",now);
+            var candidates=LinkReferrals.eligible(ledger,personal,player);
+            if(candidates.isEmpty())return append(player,contact,topic,question,"Por ahora no tengo nuevas referencias acordes a tu experiencia.",now);
+            var target=candidates.getFirst();
+            // No reward, fabricated meeting, contract reservation or faction enrollment.
+            personal.discover(player,target,false);
+            append(player,target,Topic.INTRODUCTION,"",LinkReferrals.introduction(target),now);
+            return append(player,contact,topic,question,"Te pondré en contacto con "+target.label+" ("+target.occupation+"). Ya puedes consultar su contacto y conversación.",now);
+        }
         String question=topic==Topic.WORK?"¿Tienes trabajo para mí?":"¿Qué servicios hay disponibles?";
         String answer=answer(ledger,player,contact,topic,available);
         return append(player,contact,topic,question,answer,now);

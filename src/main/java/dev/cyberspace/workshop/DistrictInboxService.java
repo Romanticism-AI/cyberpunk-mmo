@@ -394,6 +394,7 @@ public final class DistrictInboxService {
                     }
                     var exchange=LinkConversations.get(level).ask(ledger,personal,id,contact,topic,available);
                     if(exchange==null)p.displayClientMessage(Component.literal("Consulta no disponible. Intenta más tarde."),true);
+                    else p.sendSystemMessage(Component.literal("[District Link] "+contact.label+": "+exchange.answer()));
                 }catch(IllegalArgumentException invalid){/* invalid contact or topic */}
             }
             case "reply"->reply(p,request.channel(),request.key(),request.choice());
@@ -420,7 +421,7 @@ public final class DistrictInboxService {
         all.sort(java.util.Comparator.comparingLong((Item i)->i.exchange().tick()).reversed());
         return all.stream().limit(16).map(item->{
             var e=item.exchange();return new LinkPhoneView.Row(item.contact().name(),e.id().toString(),item.contact().label,
-                "Día "+(e.tick()/WorkshopLedger.DAY+1),"Tú: "+e.question()+"\n"+item.contact().label+": "+e.answer(),false,false,"");
+                "Día "+(e.tick()/WorkshopLedger.DAY+1),(e.question().isEmpty()?"":"Tú: "+e.question()+"\n")+item.contact().label+": "+e.answer(),false,false,"");
         }).toList();
     }
 }

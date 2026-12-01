@@ -18,7 +18,7 @@ final class LinkPhoneScreen extends Screen {
     private LinkPhoneView view;
     private Tab tab=Tab.MESSAGES;
     private int index,poll,left,top,pw,ph,detailTop,detailBottom,scroll,maxScroll;
-    private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread;
+    private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral;
     private String contactFilter="";
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
@@ -43,7 +43,7 @@ final class LinkPhoneScreen extends Screen {
         pw=Math.min(420,width-8);ph=Math.min(300,height-8);left=(width-pw)/2;top=(height-ph)/2;
         int tw=(pw-12)/Tab.values().length;
         for(int i=0;i<Tab.values().length;i++){var t=Tab.values()[i];addRenderableWidget(Button.builder(Component.literal(t.label),b->tab(t)).bounds(left+6+i*tw,top+30,tw-1,18).build());}
-        detailTop=top+78;detailBottom=top+ph-51;
+        detailTop=top+78;detailBottom=top+ph-72;
         int footer=top+ph-25;
         prev=addRenderableWidget(Button.builder(Component.literal("<"),b->change(-1)).bounds(left+8,footer,20,18).build());
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->change(1)).bounds(left+31,footer,20,18).build());
@@ -55,7 +55,8 @@ final class LinkPhoneScreen extends Screen {
         askWork=addRenderableWidget(Button.builder(Component.literal("Trabajo"),b->action("ask","WORK")).bounds(left+9+aw,detailBottom+4,aw,18).build());
         askServices=addRenderableWidget(Button.builder(Component.literal("Servicios"),b->action("ask","SERVICES")).bounds(left+11+aw*2,detailBottom+4,aw,18).build());
         track=addRenderableWidget(Button.builder(Component.literal("Seguir objetivo"),b->{var row=selected();if(row!=null)action(row.choice().equals("TRACKED")?"untrack":"track","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
-        thread=addRenderableWidget(Button.builder(Component.literal("Conversación"),b->openThread()).bounds(left+pw-150,footer,82,18).build());
+        thread=addRenderableWidget(Button.builder(Component.literal("Conversación"),b->openThread()).bounds(left+7,detailBottom+24,aw,18).build());
+        referral=addRenderableWidget(Button.builder(Component.literal("Referencias"),b->action("ask","REFERRAL")).bounds(left+9+aw,detailBottom+24,aw,18).build());
         addRenderableWidget(Button.builder(Component.literal("Cerrar"),b->onClose()).bounds(left+pw-62,footer,54,18).build());
         buttons();
     }
@@ -68,6 +69,7 @@ final class LinkPhoneScreen extends Screen {
         mark.visible=active&&tab==Tab.MESSAGES;mark.active=mark.visible&&row.unread();
         mute.visible=active&&tab==Tab.CONTACTS;mute.active=mute.visible;
         askWork.visible=askServices.visible=thread.visible=mute.visible;askWork.active=askServices.active=thread.active=mute.visible;
+        referral.visible=mute.visible&&row.id().equals("MARA");referral.active=referral.visible;
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
         track.visible=active&&tab==Tab.JOBS;track.active=track.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
