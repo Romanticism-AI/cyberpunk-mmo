@@ -74,5 +74,7 @@
   "item.cyberspace.ion_driver": "Inductor Q-9",
   "key.cyberspace.combat_use": "Integrated equipment action",
   "item.cyberspace.effort_cell": "Effort cell",
-  "item.cyberspace.bioprotein": "Cultured bioprotein"
+  "item.cyberspace.bioprotein": "Cultured bioprotein",
+  "item.cyberspace.bio_pizza": "Cultured protein pizza",
+  "item.cyberspace.fresh_meal": "Fresh meal"
 }

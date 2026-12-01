@@ -74,5 +74,7 @@
   "item.cyberspace.ion_driver": "Inductor Q-9",
   "key.cyberspace.combat_use": "Acción de armamento integrado",
   "item.cyberspace.effort_cell": "Celda de esfuerzo",
-  "item.cyberspace.bioprotein": "Bioproteína de cultivo"
+  "item.cyberspace.bioprotein": "Bioproteína de cultivo",
+  "item.cyberspace.bio_pizza": "Pizza de bioproteína",
+  "item.cyberspace.fresh_meal": "Plato fresco"
 }

@@ -195,6 +195,32 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_professional_talents");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtFoodMenu(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.enableBioFood();var cook=UUID.randomUUID();var customer=UUID.randomUUID();var inv=new SimpleContainer(4);
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(!l.specialOffer(cook,MenuFood.PIZZA)&&!l.specialOffer(cook,MenuFood.FRESH),"Skill gates distinct recipes");
+        l.awardProfession(cook,WorkshopLedger.Profession.COOK,60);
+        h.assertTrue(l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_SUPPLY)&&l.specialOffer(cook,MenuFood.PIZZA),"Real recipe unlocked");
+        int protein=l.protein(),base=l.ingredients(),budget=l.foodBudget();
+        h.assertTrue(l.acceptSpecial(cook,MenuFood.PIZZA)==WorkshopLedger.KitchenResult.OK&&l.foodBudget()==budget-3&&!l.preparePizza(),"Escrow and exclusive bench");
+        var job=l.kitchenJob();var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(job.equals(l.kitchenJob())&&l.completeKitchen(job.id(),customer)==WorkshopLedger.KitchenResult.NOT_OWNER,"Recipe and owner persistent");
+        h.assertTrue(l.completeKitchen(job.id(),cook)==WorkshopLedger.KitchenResult.OK&&l.protein()==protein-2&&l.ingredients()==base-1&&l.menuStock(MenuFood.PIZZA)==1&&l.credits(cook)==3,"Exact pizza conversion");
+        h.assertTrue(l.buyMenu(customer,inv,4,MenuFood.PIZZA)==WorkshopLedger.Trade.NO_FUNDS,"Luxury cannot be claimed free");
+        inv.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),3));
+        for(int i=0;i<3;i++)h.assertTrue(l.sell(customer,inv,4,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Actual earned credits");
+        h.assertTrue(l.buyMenu(customer,inv,4,MenuFood.PIZZA)==WorkshopLedger.Trade.BOUGHT&&l.menuStock(MenuFood.PIZZA)==0&&InventoryOps.count(inv,4,WorkshopContent.BIO_PIZZA.get())==1,"Purchase distinct edible item");
+        for(int day=0;day<2;day++){for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);l.awardProfession(cook,WorkshopLedger.Profession.COOK,60);}
+        h.assertTrue(l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_SPEED)&&l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_PRECISION),"Advanced cook");
+        h.assertTrue(l.freshIngredients()==2&&l.menuStock(MenuFood.FRESH)==0&&l.specialOffer(cook,MenuFood.FRESH),"Two daily paid fresh inputs, no finished goods minted");
+        h.assertTrue(l.acceptSpecial(cook,MenuFood.FRESH)==WorkshopLedger.KitchenResult.OK,"Fresh order");
+        var fresh=l.kitchenJob();h.assertTrue(l.completeKitchen(fresh.id(),cook)==WorkshopLedger.KitchenResult.OK&&l.freshIngredients()==1&&l.menuStock(MenuFood.FRESH)==1,"Fresh parcel consumed once");
+        h.assertTrue(l.buyMenu(customer,inv,4,MenuFood.FRESH)==WorkshopLedger.Trade.BOUGHT&&InventoryOps.count(inv,4,WorkshopContent.FRESH_MEAL.get())==1,"Real luxury item delivered");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.menuStock(MenuFood.FRESH)==0&&l.freshIngredients()==1&&l.menuStock(MenuFood.PIZZA)==0,"No reset of finished stock");
+        LogUtils.getLogger().info("CV_GT_PASS district_food_menu");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtBioculture(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();l.enableBioFood();
         var a=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();

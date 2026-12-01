@@ -108,7 +108,7 @@ final class WorkerCycle {
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");
-            boolean cook=l.mapBound()&&l.canPrepareFood();
+            boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza());
             boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
