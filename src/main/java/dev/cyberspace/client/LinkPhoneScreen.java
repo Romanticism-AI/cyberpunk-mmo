@@ -18,7 +18,7 @@ final class LinkPhoneScreen extends Screen {
     private LinkPhoneView view;
     private Tab tab=Tab.MESSAGES;
     private int index,poll,left,top,pw,ph,detailTop,detailBottom,scroll,maxScroll;
-    private Button prev,next,yes,no,mark,mute;
+    private Button prev,next,yes,no,mark,mute,track;
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
         case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();
@@ -50,6 +50,7 @@ final class LinkPhoneScreen extends Screen {
         no=addRenderableWidget(Button.builder(Component.literal("Ahora no"),b->action("reply","later")).bounds(left+9+aw,detailBottom+4,aw,18).build());
         mark=addRenderableWidget(Button.builder(Component.literal("Leer"),b->action("read","")).bounds(left+11+aw*2,detailBottom+4,aw,18).build());
         mute=addRenderableWidget(Button.builder(Component.literal("Silenciar"),b->{var row=selected();if(row!=null)action(row.choice().equals("MUTED")?"unmute":"mute","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
+        track=addRenderableWidget(Button.builder(Component.literal("Seguir objetivo"),b->{var row=selected();if(row!=null)action(row.choice().equals("TRACKED")?"untrack":"track","");}).bounds(left+7,detailBottom+4,aw*2,18).build());
         addRenderableWidget(Button.builder(Component.literal("Cerrar"),b->onClose()).bounds(left+pw-62,footer,54,18).build());
         buttons();
     }
@@ -62,6 +63,8 @@ final class LinkPhoneScreen extends Screen {
         mark.visible=active&&tab==Tab.MESSAGES;mark.active=mark.visible&&row.unread();
         mute.visible=active&&tab==Tab.CONTACTS;mute.active=mute.visible;
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar avisos":"Silenciar avisos"));
+        track.visible=active&&tab==Tab.JOBS;track.active=track.visible;
+        if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
     @Override public void tick(){if(++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
     private int wrapped(GuiGraphics g,String text,int x,int y,int w,int color){
@@ -80,6 +83,7 @@ final class LinkPhoneScreen extends Screen {
             yy=wrapped(g,row.subtitle(),left+12,yy,pw-25,DIM);
             yy=wrapped(g,row.body(),left+12,yy,pw-25,TEXT);
             if(tab==Tab.MESSAGES&&!row.choice().isEmpty())yy=wrapped(g,"Tu respuesta: "+(row.choice().equals("INTERESTED")?"Me interesa":"Ahora no"),left+12,yy,pw-25,ACCENT);
+            if(tab==Tab.JOBS&&row.choice().equals("TRACKED"))yy=wrapped(g,"Seguimiento activo en HUD",left+12,yy,pw-25,ACCENT);
             if(tab==Tab.MESSAGES&&row.reply())yy=wrapped(g,"El interés no reserva el encargo. Confirma con el NPC.",left+12,yy,pw-25,DIM);
             g.disableScissor();maxScroll=Math.max(0,yy+scroll-detailBottom);scroll=Math.min(scroll,maxScroll);
         }else{

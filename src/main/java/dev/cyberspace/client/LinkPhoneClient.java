@@ -11,14 +11,51 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class LinkPhoneClient {
+    private static String alertTitle="",alertBody="",trackTitle="",trackBody="";
+    private static int alertTicks,trackTicks;
+    @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut e){
+        alertTitle=alertBody=trackTitle=trackBody="";alertTicks=trackTicks=0;
+    }
+    public static void hud(LinkPhoneNet.Hud packet){
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||packet.title().length()>96||packet.body().length()>256)return;
+        switch(packet.kind()){
+            case "alert"->{
+                alertTitle=packet.title();alertBody=packet.body();alertTicks=100;
+                mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,.35f,1.5f);
+            }
+            case "track"->{trackTitle=packet.title();trackBody=packet.body();trackTicks=60;}
+            case "clear"->{trackTicks=0;trackTitle=trackBody="";}
+            default->{}
+        }
+    }
+    @SubscribeEvent public static void renderHud(RenderGuiEvent.Post e){
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||mc.screen!=null||mc.options.hideGui)return;
+        var g=e.getGuiGraphics();int right=g.guiWidth()-7;
+        int w=Math.min(180,Math.max(90,g.guiWidth()/3));int left=right-w;
+        if(alertTicks>0)panel(g,mc,left,9,w,"MENSAJE // "+alertTitle,alertBody,0xff62d8c7);
+        if(trackTicks>0)panel(g,mc,left,alertTicks>0?66:9,w,"OBJETIVO // "+trackTitle,trackBody,0xffe7bd6c);
+    }
+    private static void panel(net.minecraft.client.gui.GuiGraphics g,Minecraft mc,int x,int y,int w,String title,String body,int accent){
+        var lines=mc.font.split(net.minecraft.network.chat.Component.literal(body),w-12);
+        int count=Math.min(3,lines.size());int h=18+count*10;
+        g.fill(x,y,x+w,y+h,0xd910191e);g.fill(x,y,x+2,y+h,accent);
+        g.drawString(mc.font,mc.font.plainSubstrByWidth(title,w-12),x+6,y+5,accent,false);
+        for(int i=0;i<count;i++)g.drawString(mc.font,lines.get(i),x+6,y+16+i*10,0xffe4f0f0,false);
+    }
     private static final KeyMapping KEY=new KeyMapping("key.cyberspace.district_link",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_J,"key.categories.cyberspace");
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
+        if(alertTicks>0)alertTicks--;if(trackTicks>0)trackTicks--;
         while(KEY.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)PacketDistributor.sendToServer(LinkPhoneNet.Request.open());
     }
     public static void receive(LinkPhoneNet.Snapshot packet){

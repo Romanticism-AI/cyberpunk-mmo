@@ -14,6 +14,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class LinkPhoneNet {
     private LinkPhoneNet(){}
     private static final WeakHashMap<ServerPlayer,Long> last=new WeakHashMap<>();
+    private static final WeakHashMap<ServerPlayer,Long> lastPoll=new WeakHashMap<>();
     private static ResourceLocation key(String path){return ResourceLocation.fromNamespaceAndPath("cyberspace",path);}
     public record Request(String action,String channel,String key,String choice) implements CustomPacketPayload{
         public static final Type<Request> TYPE=new Type<>(LinkPhoneNet.key("link_phone_request"));
@@ -31,18 +32,25 @@ public final class LinkPhoneNet {
             ByteBufCodecs.STRING_UTF8,Snapshot::view,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
+    public record Hud(String kind,String title,String body) implements CustomPacketPayload {
+        public static final Type<Hud> TYPE=new Type<>(key("link_phone_hud"));
+        public static final StreamCodec<ByteBuf,Hud> CODEC=StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8,Hud::kind,ByteBufCodecs.STRING_UTF8,Hud::title,ByteBufCodecs.STRING_UTF8,Hud::body,Hud::new);
+        public Type<? extends CustomPacketPayload> type(){return TYPE;}
+    }
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("1");
+        var registrar=e.registrar("2");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
-            Long previous=last.get(p);
+            var limit=packet.action().equals("refresh")?lastPoll:last;
+            Long previous=limit.get(p);
             if(previous!=null&&now>=previous&&now-previous<5)return;
-            last.put(p,now);
+            limit.put(p,now);
             switch(packet.action()){
                 case "open"->send(p,true);
                 case "refresh"->send(p,false);
-                case "read","reply","mute","unmute"->{
+                case "read","reply","mute","unmute","track","untrack"->{
                     DistrictInboxService.phoneAction(p,packet);
                     send(p,false);
                 }
@@ -50,7 +58,9 @@ public final class LinkPhoneNet {
             }
         });
         registrar.playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->dev.cyberspace.client.LinkPhoneClient.receive(packet));
+        registrar.playToClient(Hud.TYPE,Hud.CODEC,(packet,ctx)->dev.cyberspace.client.LinkPhoneClient.hud(packet));
     }
+    static void hud(ServerPlayer p,String kind,String title,String body){PacketDistributor.sendToPlayer(p,new Hud(kind,title,body));}
     public static void send(ServerPlayer p,boolean open){
         PacketDistributor.sendToPlayer(p,new Snapshot(DistrictInboxService.phoneView(p).encode(),open));
     }

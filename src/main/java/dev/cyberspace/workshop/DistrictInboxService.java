@@ -113,6 +113,14 @@ public final class DistrictInboxService {
     public static void tick(ServerTickEvent.Post event) {
         var level = event.getServer().overworld();
         // Bound cadence; no chunk tickets, no scans outside the district, no client authority.
+        if(level.getGameTime()%20==0){
+            boolean online=available(level);
+            for(var p:event.getServer().getPlayerList().getPlayers()){
+                if(LinkTracking.current(p).isEmpty())continue;
+                if(!online||!eligible(p,level))LinkTracking.clear(p);
+                else LinkTracking.update(p,WorkshopLedger.get(level));
+            }
+        }
         if (level.getGameTime() % 100 != 0 || !available(level)) return;
         var ledger = WorkshopLedger.get(level);
         var inbox = LinkInboxData.get(level);
@@ -120,16 +128,19 @@ public final class DistrictInboxService {
         for (var player : level.players()) {
             if (!eligible(player, level)) continue;
             int added = 0;
+            String sender="";
             for (var notice : reachableNotices(ledger, personal, player.getUUID())) {
                 if (!inbox.observe(player.getUUID(), notice)) {
                     if (!personal.known(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) personal.record(player.getUUID(), notice, ledger.activeTicks());
                     continue;
                 }
                 personal.record(player.getUUID(), notice, ledger.activeTicks());
-                if (!personal.muted(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) added++;
+                if (!personal.muted(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) {added++;sender=notice.sender();}
             }
-            if (added > 0) player.sendSystemMessage(Component.literal("[District Link] " + added
-                    + " mensaje(s) nuevo(s). /districtlink inbox"));
+            if (added > 0) {
+                LinkPhoneNet.hud(player,"alert",added==1?sender:"District Link",added==1?"Nuevo mensaje · J para abrir":added+" mensajes nuevos · J para abrir");
+                player.sendSystemMessage(Component.literal("[District Link] " + added + " mensaje(s) nuevo(s). J / /districtlink inbox"));
+            }
         }
     }
     public static void register(RegisterCommandsEvent event) {
@@ -307,9 +318,12 @@ public final class DistrictInboxService {
     static LinkPhoneView phoneView(ServerPlayer p){
         var level=p.serverLevel().getServer().overworld();
         if(!eligible(p,level)||!available(level))return LinkPhoneView.offline();
-        return phoneView(WorkshopLedger.get(level),LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ());
+        return phoneView(WorkshopLedger.get(level),LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p));
     }
     static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z){
+        return phoneView(ledger,personal,inbox,replies,id,x,z,"");
+    }
+    static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z,String tracking){
         if(!ledger.mapBound())return LinkPhoneView.offline();
         var live=reachableNotices(ledger,personal,id);
         var messages=new ArrayList<LinkPhoneView.Row>();
@@ -333,7 +347,7 @@ public final class DistrictInboxService {
         for(var o:LinkMissionGuide.objectives(ledger,id)){
             double dx=o.target().getX()+.5-x,dz=o.target().getZ()+.5-z;
             jobs.add(new LinkPhoneView.Row(o.id(),"",o.title(),Math.round(Math.hypot(dx,dz))+" bloques · "+LinkMissionGuide.direction(dx,dz),
-                    o.action()+" · "+o.target().toShortString()+(o.seconds()<0?"":" · "+o.seconds()+" "+o.timing()),false,false,""));
+                    o.action()+" · "+o.target().toShortString()+(o.seconds()<0?"":" · "+o.seconds()+" "+o.timing()),false,false,o.id().equals(tracking)?"TRACKED":""));
         }
         var history=new ArrayList<LinkPhoneView.Row>();
         for(var e:personal.history(id)){
@@ -355,6 +369,8 @@ public final class DistrictInboxService {
         var id=p.getUUID();var ledger=WorkshopLedger.get(level);var personal=LinkPersonalData.get(level);
         switch(request.action()){
             case "read"->markPhoneRead(ledger,personal,LinkInboxData.get(level),id,request.channel(),request.key());
+            case "track"->{if(LinkTracking.choose(p,ledger,request.channel()))LinkTracking.update(p,ledger);}
+            case "untrack"->LinkTracking.clear(p);
             case "reply"->reply(p,request.channel(),request.key(),request.choice());
             case "mute","unmute"->{
                 var contact=LinkPersonalData.Contact.parse(request.channel());
