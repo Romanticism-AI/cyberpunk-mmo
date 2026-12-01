@@ -332,6 +332,25 @@ public final class WorkshopGameTests {
         h.assertTrue(saved.implantProfile(p,empty).equals(installed)&&saved.clinicFunds()==90&&saved.clinicStock("arm_r1")==0,"One snapshot persists all transaction state");
         h.assertTrue(saved.operate(p,null,dev.calleviva.cyberware.Cyberware.Slot.ARM_RIGHT,installed.revision(),0)==WorkshopLedger.Clinic.OK&&saved.credits(p)==75&&saved.clinicFunds()==105,"Paid removal");
         h.assertTrue(saved.implantProfile(p,legacy).installed().size()==1&&saved.clinicStock("arm_r1")==0,"Removed piece cannot resurrect or mint stock");
+        var operator=UUID.randomUUID();var patient=UUID.randomUUID();
+        var third=new WorkshopLedger();third.bindMap();third.setClinicStation(new BlockPos(50,65,105));
+        for(int i=0;i<WorkshopLedger.PHASE;i++)third.advance(true,false);
+        h.assertTrue(third.fabricateImplant("arm_r1")==WorkshopLedger.Clinic.OK,"Third-party stock");
+        var payment=new SimpleContainer(36);payment.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),10));
+        for(int i=0;i<10;i++)h.assertTrue(third.sell(patient,payment,36,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Patient earns credits");
+        h.assertTrue(third.treat(patient,patient,"arm_r1",0)==WorkshopLedger.Clinic.SELF_SERVICE,"No self treatment");
+        h.assertTrue(third.treat(operator,patient,"arm_r1",0)==WorkshopLedger.Clinic.NO_CONSENT,"No unauthorized surgery");
+        h.assertTrue(third.consent(patient,operator,"arm_r1",0,0)==WorkshopLedger.Clinic.OK,"Patient authorizes exact treatment");
+        h.assertTrue(third.treat(q,patient,"arm_r1",0)==WorkshopLedger.Clinic.NO_CONSENT&&third.treat(operator,patient,"eye_scrap",0)==WorkshopLedger.Clinic.NO_CONSENT,"Consent binds operator and part");
+        h.assertTrue(third.treat(operator,patient,"arm_r1",600)==WorkshopLedger.Clinic.NO_CONSENT,"Expired consent");
+        third.consent(patient,operator,"arm_r1",0,601);third.revokeConsent(patient);
+        h.assertTrue(third.treat(operator,patient,"arm_r1",601)==WorkshopLedger.Clinic.NO_CONSENT,"Revocation");
+        third.consent(patient,operator,"arm_r1",0,602);
+        third=WorkshopLedger.load(third.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(third.treat(operator,patient,"arm_r1",602)==WorkshopLedger.Clinic.NO_CONSENT,"Restart invalidates consent");
+        third.consent(patient,operator,"arm_r1",0,603);
+        h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.OK,"Consented treatment");
+        h.assertTrue(third.treat(operator,patient,"arm_r1",603)==WorkshopLedger.Clinic.NO_CONSENT&&third.clinicStock("arm_r1")==0&&third.credits(patient)==90&&third.clinicFunds()==90&&third.implantProfile(patient,empty).installed().containsValue("arm_r1")&&third.implantProfile(operator,empty).installed().isEmpty(),"Single settlement for patient only");
         LogUtils.getLogger().info("CV_GT_PASS district_clinic_economy");h.succeed();
     }
 

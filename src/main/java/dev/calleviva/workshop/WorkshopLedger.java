@@ -83,7 +83,7 @@ final class WorkshopLedger extends SavedData {
     private int clinicFunds;
     private net.minecraft.core.BlockPos clinicStation;
     static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2");
-    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED }
+    enum Clinic { OK, CLOSED, UNKNOWN, NO_STOCK, NO_FUNDS, CAPACITY, OCCUPIED, MISSING, STALE, COOLDOWN, NO_MATERIALS, FULL, PROFESSION_LOCKED, SELF_SERVICE, NO_CONSENT }
     dev.calleviva.cyberware.Cyberware.Profile implantProfile(UUID id,dev.calleviva.cyberware.Cyberware.Profile legacy){
         var p=implants.get(id);if(p!=null)return p;
         implants.put(id,legacy);setDirty();return legacy;
@@ -102,6 +102,25 @@ final class WorkshopLedger extends SavedData {
         if(clinicStock(id)>=2)return Clinic.FULL;
         if(scrap<2||electronics<1)return Clinic.NO_MATERIALS;
         scrap-=2;electronics--;clinicStock.put(id,clinicStock(id)+1);setDirty();return Clinic.OK;
+    }
+    // Consent is deliberately session-only: restart invalidates outstanding authorizations.
+    private record ClinicalConsent(UUID operator,String part,long revision,long expires) {}
+    private final Map<UUID,ClinicalConsent> clinicalConsents=new HashMap<>();
+    Clinic consent(UUID patient,UUID operator,String part,long revision,long now){
+        if(patient.equals(operator))return Clinic.SELF_SERVICE;
+        if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
+        if(!CLINIC_PARTS.contains(part))return Clinic.UNKNOWN;
+        if(implants.getOrDefault(patient,dev.calleviva.cyberware.Cyberware.Profile.empty()).revision()!=revision)return Clinic.STALE;
+        clinicalConsents.put(patient,new ClinicalConsent(operator,part,revision,now+600));return Clinic.OK;
+    }
+    void revokeConsent(UUID patient){clinicalConsents.remove(patient);}
+    Clinic treat(UUID operator,UUID patient,String part,long now){
+        if(operator.equals(patient))return Clinic.SELF_SERVICE;
+        var consent=clinicalConsents.get(patient);
+        if(consent==null||!consent.operator().equals(operator)||!consent.part().equals(part)||now>=consent.expires())return Clinic.NO_CONSENT;
+        var result=operate(patient,part,null,consent.revision(),now);
+        if(result==Clinic.OK||result==Clinic.STALE)clinicalConsents.remove(patient);
+        return result;
     }
     Clinic operate(UUID id,String partId,dev.calleviva.cyberware.Cyberware.Slot remove,long revision,long now){
         if(!mapBound||!workHours()||clinicStation==null)return Clinic.CLOSED;
