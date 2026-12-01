@@ -16,7 +16,7 @@ Base validada ebf7067 CI 46336943996. Catálogo ampliado a 37 referencias equipa
 - nervous_mil · Reflejo Centinela N-5 (NERVOUS, Control neuromotor diseñado para mantener estabilidad bajo impacto., 4 cap): Mejora respuesta física, no acelera el reloj. false
 - nervous_chem · Nervio Fulgor V-2 (NERVOUS, Conducción sintética de impulsos para huidas cortas., 4 cap): Cuatro segundos de aceleración; consume energía. false
 - circulatory_civil · Bomba de Turno C-5 (CIRCULATORY, Circuito de amortiguación vascular para operarios de altura., 3 cap): Menos daño de caída; no restaura salud por sí solo. false
-- skeleton_scrap · Jaula Remache J-7 (SKELETON, Costillas de aleación reutilizada con amortiguadores., 4 cap): Protección y tolerancia a caídas; consume capacidad. false
+- skeleton_scrap · Jaula industrial J-7 (SKELETON, Costillas de aleación reutilizada con amortiguadores., 4 cap): Protección y tolerancia a caídas; consume capacidad. false
 - skeleton_trauma · Malla Ortopédica T-6 (SKELETON, Malla de soporte para pacientes con fracturas., 4 cap): Menos impacto sin aumentar curación. false
 - skin_scrap · Costra R-10 (SKIN, Placas de descarte remachadas bajo la piel., 4 cap): Protección económica con pérdida de movilidad. true
 - skin_chem · Membrana Ámbar Q-3 (SKIN, Membrana ficticia que se endurece al recibir una señal., 4 cap): Resistencia de cuatro segundos y coste energético. true

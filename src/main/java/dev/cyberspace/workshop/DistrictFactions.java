@@ -225,7 +225,7 @@ public final class DistrictFactions {
         for(StreetNpc n:loaded){
             Person p=Person.of(n.districtIdentity());if(p==null)continue;
             if(counts.get(p)!=1||!n.getUUID().equals(state.identities.get(p))||state.downUntil.containsKey(p)){n.getNavigation().stop();continue;}
-            if(n.getCustomName()==null||!n.getCustomName().getString().equals(p.id+" · "+p.name))n.assignDistrict(p.faction,p.id,p.name);
+            if(n.getCustomName()==null||!n.getCustomName().getString().equals(dev.cyberspace.core.DistrictOrganization.combatSide(p.faction).label+" · "+p.name))n.assignDistrict(p.faction,p.id,p.name);
             actors.computeIfAbsent(p,k->new Actor(p,n,state));
         }
     }

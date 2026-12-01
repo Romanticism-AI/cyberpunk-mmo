@@ -18,7 +18,7 @@ public final class StreetNpc extends PathfinderMob {
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(VISUAL,"");}
     public String visualIdentity(){return entityData.get(VISUAL);}
     public String districtIdentity(){return districtIdentity;}
-    public void assignDistrict(Rules.Role faction,String id,String name){assign(faction);districtIdentity=id;entityData.set(VISUAL,id);setCustomName(Component.literal(id+" · "+name));}
+    public void assignDistrict(Rules.Role faction,String id,String name){assign(faction);districtIdentity=id;entityData.set(VISUAL,id);setCustomName(Component.literal(dev.cyberspace.core.DistrictOrganization.combatSide(faction).label+" · "+name));}
     public StreetNpc(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.26).add(Attributes.FOLLOW_RANGE,32);}
     @Override protected void registerGoals() {} // Runtime is the sole decision owner.

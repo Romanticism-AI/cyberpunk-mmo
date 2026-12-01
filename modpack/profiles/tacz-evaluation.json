@@ -1,0 +1,17 @@
+{
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.267",
+  "mods": [
+    {
+      "name": "Timeless and Classics Zero",
+      "modId": "tacz",
+      "projectId": "SzzJttH8",
+      "versionId": "tJiZL0He",
+      "version": "1.2.0-hotfix",
+      "side": "both",
+      "license": "GPL-3.0-only (code); CC-BY-NC-ND-4.0 (upstream assets)",
+      "source": "https://github.com/MCModderAnchor/TACZ",
+      "purpose": "Isolated compatibility and API evaluation only; not a released gameplay dependency."
+    }
+  ]
+}

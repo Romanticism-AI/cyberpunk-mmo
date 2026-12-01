@@ -6,3 +6,5 @@ RPG 01 y District Link v10 aprobados en CI 46628034689. RPG 02 aprobado en CI 46
 Formato solicitado: publicar comentario de progreso en PR #25 y guardar aquí solo el traspaso corto actualizado; responder en el chat una línea con enlace, estado CI y bloqueos relevantes. No repetir código, mockups ni informes extensos salvo solicitud expresa. Consultar únicamente fragmentos necesarios de archivos y minimizar respuestas de herramientas.
 
 Arsenal 02: Combat01 validado CI 46680439507; 13 armas, proyector y dos recursos con 16 modelos 3D/atlas originales, NPC con mismo catálogo y lógica de consumo, 63 talentos, defensa material. CI nuevo pendiente; verificar cliente y animación. Docs DISTRICT_ARSENAL_02.md. No se importaron dependencias ni modificaron agentes.
+
+Canonical organization cleanup and isolated TaCZ official 1.2.0-hotfix evaluation: docs/TACZ_INTEGRATION.md. New registry IDs require save backup; no automatic old item migration. No external backend enabled. CI/API report pending.

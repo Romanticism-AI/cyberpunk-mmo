@@ -18,8 +18,8 @@ public final class NpcCyberware {
         case "MARA" -> build("cortex_civil");
         default -> Cyberware.Profile.empty();
     };}
-    /** Historical A/B laboratory factions remain prototypes, visual styles only until roster approved. */
-    public static Cyberware.Profile prototype(String id){return switch(id){
+    /** Curated district organization loadouts; stable roster slots are internal. */
+    public static Cyberware.Profile organization(String id){return switch(id){
         case "A01" -> build("arm_r2","eye_scrap");
         case "A02" -> build("arm_l2","skin_scrap");
         case "A03" -> build("leg_r2","eye_scrap");

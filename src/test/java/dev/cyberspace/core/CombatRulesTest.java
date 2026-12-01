@@ -15,6 +15,7 @@ public final class CombatRulesTest{
         check(npcWeapon("A03")==Weapon.REPEATER&&npcWeapon("B04")==Weapon.TECH&&npcWeapon("unknown")==null,"Distinct shared NPC catalog");
         check(!canNpcAct(Weapon.REPEATER,2,100,0)&&canNpcAct(Weapon.REPEATER,3,100,0),"NPC consumes same burst cost");
         check(npcReserve(Weapon.MONO)==0&&canNpcAct(Weapon.MONO,0,100,0),"Melee needs no ammunition");
+        check(DistrictOrganization.combatSide(Rules.Role.A)==DistrictOrganization.CHATARREROS&&DistrictOrganization.combatSide(Rules.Role.B)==DistrictOrganization.QUIMIOBARONES,"Canonical organization mapping");
         System.out.println("CombatRulesTest OK");
     }
 }

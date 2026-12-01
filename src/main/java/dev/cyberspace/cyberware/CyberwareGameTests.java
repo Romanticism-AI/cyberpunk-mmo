@@ -99,7 +99,7 @@ public final class CyberwareGameTests {
         var tag=new CompoundTag();w.addAdditionalSaveData(tag);var loaded=Cyberspace.WORKER.get().create(h.getLevel());loaded.readAdditionalSaveData(tag);
         h.assertTrue(loaded.implants().equals(w.implants()),"Persisted role reconstructs visible loadout");
         var n=Cyberspace.NPC.get().create(h.getLevel());n.assignDistrict(dev.cyberspace.core.Rules.Role.A,"A01","Bronce");
-        h.assertTrue(n.visualIdentity().equals("A01")&&NpcCyberware.prototype("A01").appearance().size()==2,"Prototype visual identity; combat unchanged");
+        h.assertTrue(n.visualIdentity().equals("A01")&&NpcCyberware.organization("A01").appearance().size()==2,"Organization visual identity; combat unchanged");
         w.discard();loaded.discard();n.discard();LogUtils.getLogger().info("CV_GT_PASS npc_cyberware_occupations");h.succeed();
     }
 }

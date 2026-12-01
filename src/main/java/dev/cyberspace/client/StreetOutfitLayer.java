@@ -22,6 +22,6 @@ final class StreetOutfitLayer extends RenderLayer<StreetNpc,HumanoidModel<Street
         m.setAllVisible(false);m.body.visible=true;m.rightArm.visible=true;m.leftArm.visible=true;
         var tex=ResourceLocation.fromNamespaceAndPath("cyberspace","textures/models/armor/"+kind+"_layer_1.png");
         m.renderToBuffer(stack,buffers.getBuffer(RenderType.entityCutoutNoCull(tex)),light,OverlayTexture.NO_OVERLAY);
-        fittings.render(getParentModel(),NpcCyberware.visual(NpcCyberware.prototype(id)),stack,buffers,light);
+        fittings.render(getParentModel(),NpcCyberware.visual(NpcCyberware.organization(id)),stack,buffers,light);
     }
 }

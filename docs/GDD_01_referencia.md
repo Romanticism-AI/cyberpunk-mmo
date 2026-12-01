@@ -29,8 +29,8 @@ Se propone un recinto plano de **96 × 64 bloques**, mayor que el boceto de 48 �
 |---|---|---|
 | H01 | 4–29 / 2–23 | Edificio de viviendas; cuatro plantas, dos unidades por planta, escalera y vestíbulo |
 | M01 | 35–60 / 2–23 | Mercado: alimentos, ferretería tecnológica y oficina del fixer al fondo |
-| GA | 66–91 / 2–23 | Refugio de Los Remaches, cuatro camas y patio restringido |
-| GB | 4–29 / 40–61 | Refugio de La Sutura, cuatro camas y patio restringido |
+| GA | 66–91 / 2–23 | Refugio de Chatarreros, cuatro camas y patio restringido |
+| GB | 4–29 / 40–61 | Refugio de Quimiobarones, cuatro camas y patio restringido |
 | W01 | 35–60 / 40–61 | Taller: almacén, banco de trabajo y punto de entrega |
 | S01 | 66–91 / 40–61 | Desguace público: 12 nodos de recuperación y zona de carga |
 | C01 | 0–95 / 27–36 | Calle neutral, acceso por X=0 y X=95 |
@@ -55,14 +55,14 @@ Se propone un recinto plano de **96 × 64 bloques**, mayor que el boceto de 48 �
 | N07 Sima | Recuperadora de electrónica | S01 / H01-03 |
 | N08 Rook | Transportista a pie | M01 ↔ W01 ↔ S01 / H01-04 |
 | N09 Ada | Auxiliar del taller | W01 / H01-04 |
-| A01 Bronce | Jefe de Los Remaches | GA / GA cama 1 |
-| A02 Remache | Guardia de acceso | GA / GA cama 2 |
-| A03 Cobre | Patrullero de Los Remaches | Calle este / GA cama 3 |
-| A04 Tiza | Explorador de Los Remaches | Calle este / GA cama 4 |
-| B01 Sable | Jefa de La Sutura | GB / GB cama 1 |
+| A01 Bronce | Jefe de Chatarreros | GA / GA cama 1 |
+| A02 Vigía del desguace | Guardia de acceso | GA / GA cama 2 |
+| A03 Cobre | Patrullero de Chatarreros | Calle este / GA cama 3 |
+| A04 Tiza | Explorador de Chatarreros | Calle este / GA cama 4 |
+| B01 Sable | Jefa de Quimiobarones | GB / GB cama 1 |
 | B02 Hilo | Guardia de acceso | GB / GB cama 2 |
-| B03 Aguja | Patrullera de La Sutura | Calle oeste / GB cama 3 |
-| B04 Velo | Explorador de La Sutura | Calle oeste / GB cama 4 |
+| B03 Aguja | Patrullera de Quimiobarones | Calle oeste / GB cama 3 |
+| B04 Velo | Explorador de Quimiobarones | Calle oeste / GB cama 4 |
 
 **H01:** unidades 01–04 reservadas a los nueve habitantes neutrales (2, 2, 3 y 2 personas respectivamente); 05–08 disponibles para jugadores, una o dos unidades por planta según numeración consecutiva. Cuatro viviendas de jugador, cada una con puerta, cama, contenedor personal y espacio decorable. Las ocho camas de banda están en los refugios, no en el edificio común. No existen NPC sin domicilio ni trabajadores ficticios ocultos. Los suministros externos se declaran explícitamente como una abstracción económica.
 
@@ -139,7 +139,7 @@ Primero se implementa una máquina de estados finita, con prioridades y temporiz
 |---|---|
 | Civil ↔ civil | Cooperación; sin ataques |
 | Civil ↔ banda | Neutral; se aparta de disturbios |
-| Remaches ↔ Sutura | Rivalidad; conflictos limitados según reglas anteriores |
+| Chatarreros ↔ Quimiobarones | Rivalidad; conflictos limitados según reglas anteriores |
 | Jugador nuevo ↔ todos | Neutral (0); no agresión automática por fama baja |
 | Jugador ↔ propiedad privada | Acceso solo por permiso; aviso de 5 s en refugios; en viviendas se deniega directamente |
 
