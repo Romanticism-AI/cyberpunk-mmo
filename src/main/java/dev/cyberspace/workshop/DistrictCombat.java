@@ -165,6 +165,7 @@ public final class DistrictCombat {
     }
     private static int convert(ServerPlayer p,boolean external){
         if(!DistrictTalentRuntime.eligible(p)||!TaczCompatibility.enabled())return 0;
+        if(!external&&!TaczCompatibility.lab())return say(p,"La presentación de laboratorio está retirada del juego.",false);
         var l=WorkshopLedger.get(p.serverLevel());
         if(!MechanicService.accessible(p,l)||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
         var item=CombatArsenal.convert(p.getMainHandItem(),external);
@@ -192,7 +193,7 @@ public final class DistrictCombat {
         var w=Weapon.parse(key);boolean success;
         if(w!=null){
             if(!WeaponProgression.mayFabricate(w,DistrictTalents.level(l,p.getUUID()),l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(p.getUUID(),w)))return say(p,"Requiere nivel RPG "+WeaponProgression.base(w).level+", mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+" y plano.",false);
-            if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación favorable y una intervención con esta familia.",false);
+            if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación y familiaridad de la organización requeridas.",false);
             var item=CombatArsenal.preferred(w);if(item.isEmpty()||!TaczCompatibility.playable(item,w))return say(p,"Sin recurso externo aprobado para este equipo.",false);
             WeaponQuality.write(item,w,WeaponProgression.base(w).number);
             success=CombatArsenal.craft(p.getInventory(),36,item,1,WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w));
@@ -217,7 +218,7 @@ public final class DistrictCombat {
                 var p=c.getSource().getPlayerOrException();
                 for(var w:Weapon.values())say(p,w.id+" · "+w.label+" · "+w.technology()+" / "+w.family+" · T"+WeaponProgression.base(w).number+" · nivel "+WeaponProgression.base(w).level+" · "+(TaczCompatibility.selectedId(w)==null?"SIN RECURSO":"recurso candidato")+" · "+WeaponProgression.fabricationScrap(w)+" CH / "+WeaponProgression.fabricationElectronics(w)+" EL · mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+(w.sponsor()==null?"":" · plano "+label(w.sponsor())),true);
                 for(var m:WeaponFirmware.Module.values())say(p,"Módulo "+m.id+" · "+m.label+" · "+m.type+" · T"+m.minTier+" · "+m.scrap+" CH / "+m.electronics+" EL · mecánica "+m.rank,true);
-                say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: 6 CH + 4 EL, mecánica 2",true);return 1;
+                say(p,"kinetic: 2 CH + 1 EL → 6 cargas · cell: 1 CH + 2 EL → 4 celdas · field_guard: recurso externo pendiente",true);return 1;
             }))
             .then(Commands.literal("fabricate").then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())
                 .suggests((c,b)->{for(var w:Weapon.values())b.suggest(w.id);b.suggest("kinetic");b.suggest("cell");b.suggest("field_guard");return b.buildFuture();})

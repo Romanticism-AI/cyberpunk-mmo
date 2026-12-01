@@ -30,7 +30,12 @@ public final class CombatArsenal {
     static Weapon weapon(ItemStack stack){return stack.getItem() instanceof CombatWeaponItem nativeItem?nativeItem.weapon:TaczCompatibility.managedWeapon(stack);}
     static ItemStack preferred(Weapon w){var external=TaczCompatibility.createManaged(w);return external.isEmpty()?(TaczCompatibility.lab()?new ItemStack(item(w)):ItemStack.EMPTY):external;}
     static ItemStack convert(ItemStack original,boolean external){
-        var w=weapon(original);if(w==null||w.melee()||original.getCount()!=1||external==(TaczCompatibility.managedWeapon(original)!=null))return ItemStack.EMPTY;
+        var w=weapon(original);if(w==null||w.melee()||original.getCount()!=1)return ItemStack.EMPTY;
+        if(!external&&(!TaczCompatibility.lab()||TaczCompatibility.managedWeapon(original)==null))return ItemStack.EMPTY;
+        if(external&&TaczCompatibility.managedWeapon(original)!=null){
+            var chosen=TaczCompatibility.selectedId(w);
+            if(chosen==null||TaczCompatibility.gunId(original).filter(chosen::equals).isPresent())return ItemStack.EMPTY;
+        }
         var result=external?TaczCompatibility.createManaged(w):new ItemStack(item(w));if(result.isEmpty())return result;
         magazine(result,w,magazine(original,w));WeaponQuality.write(result,w,WeaponQuality.tier(original,w));WeaponFirmware.write(result,WeaponFirmware.installed(original,w));return result;
     }
