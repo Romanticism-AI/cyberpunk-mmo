@@ -98,6 +98,8 @@ jobs:
           gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation build
           python3 tools/prepare_modpack.py tacz-evaluation --export-jar build/libs/cyberspace-0.1.0-spike.jar
           python3 tools/check_tacz_export.py build/modpack/tacz-evaluation/cyberspace-tacz-evaluation.mrpack
+          python3 world/district_01/export_pack.py --profile tacz-evaluation
+          python3 tools/package_tacz_playtest.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -113,4 +115,5 @@ jobs:
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
             build/modpack/tacz-evaluation/resolved.json
             build/modpack/tacz-evaluation/*.mrpack
+            build/modpack/tacz-evaluation/neon-district-private-playtest.zip
           if-no-files-found: warn

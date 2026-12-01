@@ -30,3 +30,5 @@ Servicio Taro CI 46712316242 / 46712316301 aprobado. Nueva UI local EquipmentScr
 CI catálogo 46714296832 / 46714296876 aprobado. Taller refit T1–T3: calibración y módulo como servicio pagado, objeto exacto, cancelación y revalidación, pestaña de mejoras, tests. CI nuevo pendiente. Sin modelos ni agentes modificados.
 
 Deployment phase: explicit installed arsenal JSON (default disabled, evaluation export config enables 5 validated stock assets); client smoke uses actual file rather than JVM enable flag. Private .mrpack export gate, strict external archive metadata audit with self-test, candidate review registry. No approved additional art; no modifications to agents. Current CI pending.
+
+Playtest bundle gate: export same-profile native map, launcher config, sha512 manifest and user instructions. /districtcombat readiness and inspect. Prior refit TaCZ CI 46716627035 passed; principal still running when checked. New CI required. No real client UI or full game session claimed.

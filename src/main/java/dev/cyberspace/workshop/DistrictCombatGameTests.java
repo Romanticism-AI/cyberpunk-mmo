@@ -172,6 +172,9 @@ public final class DistrictCombatGameTests{
         h.assertTrue(inv.getItem(0)==gun&&CombatArsenal.magazine(gun,Weapon.SIDEARM)==3&&InventoryOps.count(inv,4,scrap)==13&&InventoryOps.count(inv,4,el)==9,"Original item, exact material cost, retained magazine");
         h.assertTrue(l.profession(id,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.completedDistrictJobs(id)==10,"No progression farm");
         h.assertTrue(new EquipmentNet.Request("refit","recovery").valid()&&!new EquipmentNet.Request("refit","unknown").valid(),"Refit protocol whitelist");
+        var description=EquipmentInspection.describe(gun);
+        h.assertTrue(description.stream().anyMatch(line->line.contains("T2"))&&description.stream().anyMatch(line->line.contains("Recuperador cinético"))&&description.stream().anyMatch(line->line.contains("3/5")),"Inspection reflects retained RPG state and not external model stats");
+        h.assertTrue(EquipmentInspection.describe(ItemStack.EMPTY).isEmpty(),"No fabricated inspection of empty item");
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_refit");h.succeed();
     }
 }
