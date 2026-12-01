@@ -19,32 +19,60 @@ final class DistrictTalents extends SavedData {
         static Attribute parse(String id){try{return valueOf(id.toUpperCase(java.util.Locale.ROOT));}catch(RuntimeException ex){return null;}}
     }
     enum Talent {
-        BRUTE_FORCE(Attribute.BODY,4,"Fuerza bruta","+1 daño cuerpo a cuerpo",null),
-        PAIN_EDITOR(Attribute.BODY,9,"Umbral de dolor","+15% resistencia al retroceso",BRUTE_FORCE),
-        ADRENALINE(Attribute.BODY,15,"Adrenalina","+2 armadura por debajo de 50% de salud",PAIN_EDITOR),
-        QUICK_HANDS(Attribute.REFLEXES,4,"Respuesta rápida","+8% velocidad de ataque",null),
-        STREET_LEGS(Attribute.REFLEXES,9,"Corredor urbano","+8% velocidad al esprintar",QUICK_HANDS),
-        SOFT_LANDING(Attribute.REFLEXES,15,"Aterrizaje controlado","+3 bloques de caída segura",STREET_LEGS),
-        SALVAGE_PRO(Attribute.TECHNICAL,4,"Desmontaje preciso","Extracción de recursos: -3 ticks, mínimo 20",null),
-        FIELD_TECH(Attribute.TECHNICAL,9,"Técnico de campo","Implante de reparación: 30% de durabilidad por kit en vez de 20%",SALVAGE_PRO),
-        CHROME_TUNING(Attribute.TECHNICAL,15,"Ajuste de cromo","Recarga de implantes no informáticos -10%",FIELD_TECH),
-        SIGNAL_READER(Attribute.INTELLIGENCE,4,"Lector de señales","Escaneo de recursos visibles sin implante; /district_rpg scan",null),
-        NETWORK_MAPPING(Attribute.INTELLIGENCE,9,"Cartografía de red","+4 bloques de alcance en escaneos y diagnóstico",SIGNAL_READER),
-        ICE_OPTIMIZATION(Attribute.INTELLIGENCE,15,"Optimización ICE","Recarga de escaneo y diagnóstico implantados -15%",NETWORK_MAPPING),
-        LOW_PROFILE(Attribute.COOL,4,"Perfil bajo","+15 puntos porcentuales a velocidad agachado",null),
-        STEADY_HAND(Attribute.COOL,9,"Pulso firme","+12% velocidad de ataque mientras estás agachado",LOW_PROFILE),
-        GHOST(Attribute.COOL,15,"Fantasma","+1.5 daño cuerpo a cuerpo mientras estás agachado",STEADY_HAND);
-        final Attribute attribute;final int rank;final String label,description;final Talent prerequisite;
-        Talent(Attribute attribute,int rank,String label,String description,Talent prerequisite){
-            this.attribute=attribute;this.rank=rank;this.label=label;this.description=description;this.prerequisite=prerequisite;
+        BRUTE_FORCE(Attribute.BODY,0,4,"Fuerza bruta","+1 daño melee",null),
+        FIELD_RATION(Attribute.BODY,1,4,"Ración de emergencia","Consumir 1 ración para curar 2 salud, incluso con hambre llena",null),
+        PAIN_EDITOR(Attribute.BODY,0,9,"Umbral de dolor","+15% resistencia al retroceso",BRUTE_FORCE),
+        FIELD_MEDIC(Attribute.BODY,1,9,"Primeros auxilios","Ración de emergencia cura 4 salud",FIELD_RATION),
+        ADRENALINE(Attribute.BODY,0,15,"Adrenalina","+2 armadura bajo 50% salud",PAIN_EDITOR),
+        EMERGENCY_PROTOCOL(Attribute.BODY,1,15,"Protocolo de crisis","Ración cura 2 salud extra bajo 30% salud",FIELD_MEDIC),
+        BULWARK(Attribute.BODY,0,20,"Bastión","Activa resistencia I durante 5 s; exige alimento, recarga 40 s",ADRENALINE,FIELD_MEDIC),
+        SURVIVOR(Attribute.BODY,1,20,"Superviviente","Ración concede 2 absorción, máximo 2; recarga 20 s",EMERGENCY_PROTOCOL,PAIN_EDITOR),
+        QUICK_HANDS(Attribute.REFLEXES,0,4,"Respuesta rápida","+8% velocidad de ataque",null),
+        CARGO_RUNNER(Attribute.REFLEXES,1,4,"Mensajero","+4% movimiento con carga recogida",null),
+        DASH(Attribute.REFLEXES,0,9,"Impulso","Desplazamiento horizontal terrestre, recarga 4 s",QUICK_HANDS),
+        STREET_LEGS(Attribute.REFLEXES,1,9,"Corredor urbano","+8% movimiento al esprintar",CARGO_RUNNER),
+        SOFT_LANDING(Attribute.REFLEXES,0,15,"Aterrizaje controlado","+3 bloques de caída segura",DASH),
+        CARGO_BALANCE(Attribute.REFLEXES,1,15,"Carga estabilizada","+2 bloques de caída segura con carga recogida",STREET_LEGS),
+        AIR_DASH(Attribute.REFLEXES,0,20,"Impulso aéreo","Permite un impulso en el aire por salto, sin elevarte",SOFT_LANDING,STREET_LEGS),
+        EXPRESS(Attribute.REFLEXES,1,20,"Entrega exprés","Impulso recarga 2 s con carga recogida",CARGO_BALANCE,DASH),
+        SALVAGE_PRO(Attribute.TECHNICAL,0,4,"Desmontaje preciso","Extracción -3 ticks; mínimo 20",null),
+        TOOL_PATCH(Attribute.TECHNICAL,1,4,"Kit de campo","Repara una armadura equipada con 1 kit, sin implante",null),
+        ELECTRONICS_SPECIALIST(Attribute.TECHNICAL,0,9,"Microsoldadura","Extracción electrónica -5 ticks adicionales",SALVAGE_PRO),
+        FIELD_TECH(Attribute.TECHNICAL,1,9,"Técnico de campo","Cada kit repara 30% de durabilidad",TOOL_PATCH),
+        BENCH_CALIBRATION(Attribute.TECHNICAL,0,15,"Banco calibrado","Fabricación de encargos 20% más rápida",ELECTRONICS_SPECIALIST),
+        CHROME_TUNING(Attribute.TECHNICAL,1,15,"Ajuste de cromo","Recarga de implantes no informáticos -10%",FIELD_TECH),
+        INDUSTRIAL_FOCUS(Attribute.TECHNICAL,0,20,"Producción industrial","Fabricación 35% más rápida; exige ambas ramas",BENCH_CALIBRATION,FIELD_TECH),
+        CHROME_OVERDRIVE(Attribute.TECHNICAL,1,20,"Sobremarcha","Pulsos temporales no informáticos duran 20% más",CHROME_TUNING,ELECTRONICS_SPECIALIST),
+        SIGNAL_READER(Attribute.INTELLIGENCE,0,4,"Lector de señales","Escaneo visible sin implante; recarga 30 s",null),
+        MARKET_FEED(Attribute.INTELLIGENCE,1,4,"Canal comercial","Consulta stock público del mercado y comedor por red",null),
+        NETWORK_MAPPING(Attribute.INTELLIGENCE,0,9,"Cartografía de red","+4 bloques alcance de escaneo y diagnóstico",SIGNAL_READER),
+        CONTRACT_FEED(Attribute.INTELLIGENCE,1,9,"Canal de encargos","Informe de ofertas accesibles y trabajos propios",MARKET_FEED),
+        ICE_OPTIMIZATION(Attribute.INTELLIGENCE,0,15,"Optimización ICE","Recarga de escaneo y diagnóstico implantados -15%",NETWORK_MAPPING),
+        SERVICE_FEED(Attribute.INTELLIGENCE,1,15,"Monitor de servicios","Informe de atención real y horario de los puestos",CONTRACT_FEED),
+        DEEP_SCAN(Attribute.INTELLIGENCE,0,20,"Barrido profundo","Escanea nodos registrados en chunks cargados sin línea visual",ICE_OPTIMIZATION,CONTRACT_FEED),
+        DISTRICT_ANALYST(Attribute.INTELLIGENCE,1,20,"Analista del distrito","Añade seguridad pública al informe y reduce recarga del informe a 10 s",SERVICE_FEED,NETWORK_MAPPING),
+        STREET_DEAL(Attribute.COOL,0,4,"Negociador","Compra de material: -1 cr por unidad",null),
+        CONTACT_CADENCE(Attribute.COOL,1,4,"Don de gentes","Consultas a contactos: recarga 5 s en vez de 10",null),
+        LOCAL_MEAL(Attribute.COOL,0,9,"Cliente habitual","Raciones compradas: 4 cr en vez de 5",STREET_DEAL),
+        TRUSTED_INTRO(Attribute.COOL,1,9,"Buenas referencias","Referencias profesionales desde 2 trabajos, conservando rango exigido",CONTACT_CADENCE),
+        BROKER(Attribute.COOL,0,15,"Intermediario","Venta de electrónica y kits: +2 cr por unidad, pagados por el comercio",LOCAL_MEAL),
+        DEADLINE(Attribute.COOL,1,15,"Negociar plazo","Nuevas reservas de transporte: +5 minutos activos",TRUSTED_INTRO),
+        MARKET_MASTER(Attribute.COOL,0,20,"Mayorista","Compra de kits: 15% de descuento, sin apilar descuento base",BROKER,TRUSTED_INTRO),
+        FIXER_NETWORK(Attribute.COOL,1,20,"Red del Fixer","Mara puede presentar también a Ada y Rook tras 3 trabajos y rango 2 correspondiente",DEADLINE,LOCAL_MEAL);
+        final Attribute attribute;final int branch,rank;final String label,description;final Talent prerequisite,secondary;
+        Talent(Attribute attribute,int branch,int rank,String label,String description,Talent prerequisite){this(attribute,branch,rank,label,description,prerequisite,null);}
+        Talent(Attribute attribute,int branch,int rank,String label,String description,Talent prerequisite,Talent secondary){
+            this.attribute=attribute;this.branch=branch;this.rank=rank;this.label=label;this.description=description;this.prerequisite=prerequisite;this.secondary=secondary;
         }
+        boolean requirements(EnumSet<Talent> current){return (prerequisite==null||current.contains(prerequisite))&&(secondary==null||current.contains(secondary));}
+        String required(){return prerequisite==null?"":prerequisite.label+(secondary==null?"":" + "+secondary.label);}
         static Talent parse(String id){try{return valueOf(id.toUpperCase(java.util.Locale.ROOT));}catch(RuntimeException ex){return null;}}
     }
     enum Result { OK, INVALID, OWNED, PREREQUISITE, ATTRIBUTE, NO_POINTS, MAXED, OFFLINE }
     private static final class Build {
         final EnumMap<Attribute,Integer> attributes=new EnumMap<>(Attribute.class);
         final EnumSet<Talent> perks=EnumSet.noneOf(Talent.class);
-        long scanReady;
+        final EnumMap<Talent,Long> ready=new EnumMap<>(Talent.class);
     }
     private static final Factory<DistrictTalents> FACTORY=new Factory<>(DistrictTalents::new,DistrictTalents::load,null);
     private final Map<UUID,Build> players=new HashMap<>();
@@ -77,7 +105,7 @@ final class DistrictTalents extends SavedData {
         var current=purchased(id);
         if(current.contains(t))return Result.OWNED;
         if(attribute(id,t.attribute)<t.rank)return Result.ATTRIBUTE;
-        if(t.prerequisite!=null&&!current.contains(t.prerequisite))return Result.PREREQUISITE;
+        if(!t.requirements(current))return Result.PREREQUISITE;
         return perkPoints(l,id)>0?Result.OK:Result.NO_POINTS;
     }
     Result unlock(WorkshopLedger l,UUID id,Talent t){
@@ -87,34 +115,44 @@ final class DistrictTalents extends SavedData {
     EnumSet<Talent> active(WorkshopLedger l,UUID id){
         if(!valid(l,id))return EnumSet.noneOf(Talent.class);
         var result=EnumSet.noneOf(Talent.class);
-        for(var t:purchased(id))if(attribute(id,t.attribute)>=t.rank&&(t.prerequisite==null||result.contains(t.prerequisite)))result.add(t);
+        for(var t:purchased(id))if(attribute(id,t.attribute)>=t.rank&&t.requirements(result))result.add(t);
         return result;
     }
-    boolean beginScan(WorkshopLedger l,UUID id){
-        if(!active(l,id).contains(Talent.SIGNAL_READER))return false;
-        var b=build(id);long now=l.activeTicks();if(now<b.scanReady)return false;
-        b.scanReady=now+600;setDirty();return true;
+    boolean ready(WorkshopLedger l,UUID id,Talent ability){
+        return active(l,id).contains(ability)&&l.activeTicks()>=build(id).ready.getOrDefault(ability,0L);
+    }
+    boolean begin(WorkshopLedger l,UUID id,Talent ability,int cooldown){
+        if(cooldown<1||cooldown>2400||!ready(l,id,ability))return false;
+        build(id).ready.put(ability,l.activeTicks()+cooldown);setDirty();return true;
+    }
+    boolean beginScan(WorkshopLedger l,UUID id){return begin(l,id,Talent.SIGNAL_READER,600);}
+    long remaining(WorkshopLedger l,UUID id,Talent ability){var b=players.get(id);return b==null?0:Math.max(0,b.ready.getOrDefault(ability,0L)-l.activeTicks());}
+    Result refund(WorkshopLedger l,UUID id,Talent t){
+        if(!valid(l,id)||t==null||!purchased(id).contains(t))return Result.INVALID;
+        if(purchased(id).stream().anyMatch(other->other.prerequisite==t||other.secondary==t))return Result.PREREQUISITE;
+        build(id).perks.remove(t);setDirty();return Result.OK;
     }
     @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider){
-        root.putInt("Schema",2);
+        root.putInt("Schema",3);
         var all=new CompoundTag();
         players.forEach((id,b)->{
             var row=new CompoundTag();var attrs=new CompoundTag();var perks=new CompoundTag();
             b.attributes.forEach((a,n)->attrs.putInt(a.name(),n));b.perks.forEach(t->perks.putBoolean(t.name(),true));
-            row.put("Attributes",attrs);row.put("Perks",perks);row.putLong("ScanReady",b.scanReady);all.put(id.toString(),row);
+            var cooldowns=new CompoundTag();b.ready.forEach((ability,ready)->cooldowns.putLong(ability.name(),ready));row.put("Attributes",attrs);row.put("Perks",perks);row.put("Cooldowns",cooldowns);all.put(id.toString(),row);
         });root.put("Players",all);return root;
     }
     static DistrictTalents load(CompoundTag root,HolderLookup.Provider provider){
         var result=new DistrictTalents();
         // V1 was an incompatible experimental tree: reset choices, preserve ledger-derived progression.
-        if(root.getInt("Schema")!=2)return result;
+        int schema=root.getInt("Schema");if(schema!=2&&schema!=3)return result;
         var all=root.getCompound("Players");
         for(String key:all.getAllKeys()){
             UUID id;try{id=UUID.fromString(key);}catch(IllegalArgumentException ex){continue;}
             var row=all.getCompound(key);var attrs=row.getCompound("Attributes");var perks=row.getCompound("Perks");var b=new Build();
             for(var a:Attribute.values())if(attrs.contains(a.name()))b.attributes.put(a,Math.max(BASE,Math.min(MAX,attrs.getInt(a.name()))));
-            for(var t:Talent.values())if(perks.getBoolean(t.name())&&b.attributes.getOrDefault(t.attribute,BASE)>=t.rank&&(t.prerequisite==null||b.perks.contains(t.prerequisite)))b.perks.add(t);
-            b.scanReady=Math.max(0,row.getLong("ScanReady"));result.players.put(id,b);
+            for(var t:Talent.values())if(perks.getBoolean(t.name())&&b.attributes.getOrDefault(t.attribute,BASE)>=t.rank&&t.requirements(b.perks))b.perks.add(t);
+            var cooldowns=row.getCompound("Cooldowns");for(var ability:Talent.values())if(cooldowns.contains(ability.name()))b.ready.put(ability,Math.max(0,cooldowns.getLong(ability.name())));
+            if(schema==2)b.ready.put(Talent.SIGNAL_READER,Math.max(0,row.getLong("ScanReady")));result.players.put(id,b);
         }return result;
     }
 }

@@ -78,7 +78,7 @@ public final class CyberwareRuntime {
         var change=profile.activate(chosen,now);
         if(change.result()!=Cyberware.Result.OK){p.displayClientMessage(Component.literal("Cyberware: "+change.result()),true);return false;}
         var part=Cyberware.find(chosen).orElseThrow();
-        int duration=part.pulse().duration();
+        int duration=dev.cyberspace.workshop.DistrictTalentRuntime.duration(p,part.pulse().duration(),part.ability());
         boolean success=switch(part.ability()){
             case LOW_LIGHT -> p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,duration,0,false,false));
             case RUSH -> p.getFoodData().getFoodLevel()>6&&p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,duration,1,false,true));
@@ -101,6 +101,7 @@ public final class CyberwareRuntime {
         return true;
     }
     /** Repair consumes one real kit; first damaged equipped armor only, no creation. */
+    public static boolean fieldPatch(ServerPlayer p){return patch(p);}
     static boolean patch(net.minecraft.world.entity.player.Player p){
         var inventory=p.getInventory();int kit=-1;
         for(int i=0;i<36;i++)if(inventory.getItem(i).is(dev.cyberspace.workshop.WorkshopContent.REPAIR_KIT.get())){kit=i;break;}

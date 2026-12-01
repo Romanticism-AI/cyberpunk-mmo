@@ -41,7 +41,7 @@ final class DeliveryService {
         boolean ok;
         if(a==Action.ACCEPT){
             if(quantity<1||quantity>l.deliveryOffer(p.getUUID())||lot!=null)return msg(p,"Sin demanda/capacidad o ya tienes un encargo.",false);
-            ok=l.reserveDelivery(UUID.randomUUID(),id,quantity);
+            ok=l.reserveDelivery(UUID.randomUUID(),id,quantity,DistrictTalentRuntime.active(p));
         }else{
             if(lot==null)return msg(p,"No tienes un encargo activo.",false);
             ok=switch(a){

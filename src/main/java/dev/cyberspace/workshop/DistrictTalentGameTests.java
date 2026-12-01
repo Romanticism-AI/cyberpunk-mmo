@@ -54,6 +54,15 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Math.abs(npc.getAttributeValue(Attributes.MOVEMENT_SPEED)-speed)<.0001,"Modifier removed");npc.discard();
         var old=new CompoundTag();old.put("Players",new CompoundTag());
         h.assertTrue(DistrictTalents.load(old,reg).attributePoints(l,a)==8,"Old build reset without losing earned levels");
+        h.assertTrue(Talent.values().length==40,"Forty functional nodes");
+        for(var attr:Attribute.values())for(int branch=0;branch<2;branch++){final int lane=branch;h.assertTrue(java.util.Arrays.stream(Talent.values()).filter(n->n.attribute==attr&&n.branch==lane).count()==4,"Four connected nodes in each lane");}
+        h.assertTrue(Talent.BULWARK.secondary==Talent.FIELD_MEDIC&&!Talent.BULWARK.requirements(EnumSet.of(Talent.ADRENALINE)),"Cross branch capstone gate");
+        h.assertTrue(t.refund(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==1,"Leaf refund returns one point");
+        h.assertTrue(DistrictRpgActions.rationHealing(EnumSet.of(Talent.FIELD_MEDIC,Talent.EMERGENCY_PROTOCOL),true)==6,"Critical ration");
+        h.assertTrue(DistrictRpgActions.dashCooldown(EnumSet.of(Talent.EXPRESS),true)==40,"Cargo dash cooldown");
+        h.assertTrue(DistrictTalentRuntime.fabricationTicks(80,EnumSet.of(Talent.INDUSTRIAL_FOCUS))==52,"Industrial fabrication");
+        h.assertTrue(DistrictRpgEconomy.buy(55,true,EnumSet.of(Talent.MARKET_MASTER))==47&&DistrictRpgEconomy.sale(32,true,EnumSet.of(Talent.BROKER))==34,"Bounded prices");
+        h.assertTrue(DistrictRpgEconomy.ration(EnumSet.of(Talent.LOCAL_MEAL))==4&&DistrictRpgEconomy.deliveryDeadline(EnumSet.of(Talent.DEADLINE))==30000,"Civil benefits");
         LogUtils.getLogger().info("CV_GT_PASS district_talents");h.succeed();
     }
 }

@@ -51,11 +51,12 @@ public final class MechanicService {
         }
         if(now<=work.lastTick())return;
         int elapsed=work.elapsed()+1;
-        if(elapsed>=j.workTicks()){
+        int required=DistrictTalentRuntime.fabricationTicks(p,j.workTicks());
+        if(elapsed>=required){
             working.remove(level);var result=l.completeMechanic(j.id(),p.getUUID());msg(p,"Fabricación: "+result+(result==WorkshopLedger.MechanicResult.OK?" · "+j.pay()+" cr · "+j.quantity()*MechanicJob.XP+" XP potencial":"") ,result==WorkshopLedger.MechanicResult.OK);
         }else{
             working.put(level,new Work(work.order(),work.player(),now,elapsed));
-            if(elapsed%10==0)p.displayClientMessage(Component.literal("Fabricación · "+elapsed*100/j.workTicks()+"%"),true);
+            if(elapsed%10==0)p.displayClientMessage(Component.literal("Fabricación · "+elapsed*100/required+"%"),true);
         }
     }
     static void pause(ServerLevel level){working.remove(level);}

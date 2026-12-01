@@ -26,18 +26,18 @@ public final class DistrictTalentRuntime {
             &&WorkerCycle.DISTRICT_AREA.contains(p.position())&&level.hasChunkAt(DistrictMap.TERMINAL)
             &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).mapBound();
     }
-    private static EnumSet<Talent> active(ServerPlayer p){
+    static EnumSet<Talent> active(ServerPlayer p){
         if(!eligible(p))return EnumSet.noneOf(Talent.class);
         var level=p.serverLevel();return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
     }
-    private static int rank(ServerPlayer p,DistrictTalents.Attribute attribute){
+    static int rank(ServerPlayer p,DistrictTalents.Attribute attribute){
         if(!eligible(p))return DistrictTalents.BASE;
         var level=p.serverLevel();var t=DistrictTalents.get(level);
         return t.valid(WorkshopLedger.get(level),p.getUUID())?t.attribute(p.getUUID(),attribute):DistrictTalents.BASE;
     }
     public static void tick(ServerTickEvent.Post e){
         if(e.getServer().getTickCount()%5!=0)return;
-        for(var p:e.getServer().getPlayerList().getPlayers())refresh(p);
+        for(var p:e.getServer().getPlayerList().getPlayers()){DistrictRpgActions.tick(p);refresh(p);}
     }
     private static void refresh(ServerPlayer p){
         var attrs=new EnumMap<DistrictTalents.Attribute,Integer>(DistrictTalents.Attribute.class);
@@ -48,20 +48,19 @@ public final class DistrictTalentRuntime {
         double body=ranks.getOrDefault(DistrictTalents.Attribute.BODY,3)-3;
         double reflex=ranks.getOrDefault(DistrictTalents.Attribute.REFLEXES,3)-3;
         double tech=ranks.getOrDefault(DistrictTalents.Attribute.TECHNICAL,3)-3;
-        double cool=ranks.getOrDefault(DistrictTalents.Attribute.COOL,3)-3;
+        
         value(entity,Attributes.MAX_HEALTH,"body",body*.5);
         mult(entity,Attributes.MOVEMENT_SPEED,"reflexes",reflex*.005);
         value(entity,Attributes.ARMOR,"technical",tech*.15);
-        value(entity,Attributes.SNEAKING_SPEED,"cool",cool*.01);
         value(entity,Attributes.ATTACK_DAMAGE,"brute_force",perks.contains(Talent.BRUTE_FORCE)?1:0);
         value(entity,Attributes.KNOCKBACK_RESISTANCE,"pain_editor",perks.contains(Talent.PAIN_EDITOR)?.15:0);
         value(entity,Attributes.ARMOR,"adrenaline",perks.contains(Talent.ADRENALINE)&&entity.getHealth()<entity.getMaxHealth()*.5?2:0);
         mult(entity,Attributes.ATTACK_SPEED,"quick_hands",perks.contains(Talent.QUICK_HANDS)?.08:0);
         mult(entity,Attributes.MOVEMENT_SPEED,"street_legs",perks.contains(Talent.STREET_LEGS)&&entity.isSprinting()?.08:0);
         value(entity,Attributes.SAFE_FALL_DISTANCE,"soft_landing",perks.contains(Talent.SOFT_LANDING)?3:0);
-        value(entity,Attributes.SNEAKING_SPEED,"low_profile",perks.contains(Talent.LOW_PROFILE)?.15:0);
-        mult(entity,Attributes.ATTACK_SPEED,"steady_hand",perks.contains(Talent.STEADY_HAND)&&entity.isShiftKeyDown()?.12:0);
-        value(entity,Attributes.ATTACK_DAMAGE,"ghost",perks.contains(Talent.GHOST)&&entity.isShiftKeyDown()?1.5:0);
+        boolean cargo=entity instanceof ServerPlayer p&&eligible(p)&&carrying(WorkshopLedger.get(p.serverLevel()),p.getUUID());
+        mult(entity,Attributes.MOVEMENT_SPEED,"cargo_runner",cargo&&perks.contains(Talent.CARGO_RUNNER)?.04:0);
+        value(entity,Attributes.SAFE_FALL_DISTANCE,"cargo_balance",cargo&&perks.contains(Talent.CARGO_BALANCE)?2:0);
         if(entity.getHealth()>entity.getMaxHealth())entity.setHealth(entity.getMaxHealth());
     }
     private static void value(LivingEntity e,Holder<Attribute> a,String name,double n){modifier(e,a,name,n,AttributeModifier.Operation.ADD_VALUE);}
@@ -73,7 +72,10 @@ public final class DistrictTalentRuntime {
         if(old==null||old.amount()!=n||old.operation()!=op)instance.addOrUpdateTransientModifier(new AttributeModifier(id,n,op));
     }
     static int recoveryTicks(int base,EnumSet<Talent> perks){return Math.max(20,base-(perks.contains(Talent.SALVAGE_PRO)?3:0));}
-    static int recoveryTicks(ServerPlayer p,int base){return recoveryTicks(base,active(p));}
+    static int recoveryTicks(ServerPlayer p,int base,boolean electronics){var perks=active(p);return Math.max(20,recoveryTicks(base,perks)-(electronics&&perks.contains(Talent.ELECTRONICS_SPECIALIST)?5:0));}
+    static boolean carrying(WorkshopLedger l,java.util.UUID id){var lot=l.activeDelivery(id);return lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP;}
+    static int fabricationTicks(int base,EnumSet<Talent> perks){return Math.max(20,(int)Math.ceil(base*(perks.contains(Talent.INDUSTRIAL_FOCUS)?.65:perks.contains(Talent.BENCH_CALIBRATION)?.8:1)));}
+    static int fabricationTicks(ServerPlayer p,int base){return fabricationTicks(base,active(p));}
     static int repairAmount(int durability,EnumSet<Talent> perks){return Math.max(1,durability*(perks.contains(Talent.FIELD_TECH)?30:20)/100);}
     public static int repairAmount(ServerPlayer p,int durability){return repairAmount(durability,active(p));}
     static double scanRange(double base,int intelligence,EnumSet<Talent> perks){
@@ -86,16 +88,25 @@ public final class DistrictTalentRuntime {
         return Math.max(1,(int)Math.ceil(base*(1-reduction)));
     }
     public static int cooldown(ServerPlayer p,int base,Cyberware.Ability ability){return cooldown(base,ability,active(p));}
+    public static int duration(ServerPlayer p,int base,Cyberware.Ability ability){
+        boolean timed=ability==Cyberware.Ability.RUSH||ability==Cyberware.Ability.LOW_LIGHT||ability==Cyberware.Ability.BRACE||ability==Cyberware.Ability.STABILIZE;
+        return timed&&active(p).contains(Talent.CHROME_OVERDRIVE)?Math.max(base,(int)Math.ceil(base*1.2)):base;
+    }
     private static int scan(ServerPlayer p){
         if(!eligible(p))return 0;
         var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());
         if(!t.beginScan(l,p.getUUID())){p.sendSystemMessage(Component.literal("Lector de señales no aprendido o en recarga."));return 0;}
-        RecoveryWork.scan(p,scanRange(p,12));return 1;
+        RecoveryWork.scan(p,scanRange(p,12),active(p).contains(Talent.DEEP_SCAN));return 1;
     }
     public static void register(RegisterCommandsEvent event){
         event.getDispatcher().register(Commands.literal("district_rpg")
             .executes(c->status(c.getSource().getPlayerOrException()))
             .then(Commands.literal("scan").executes(c->scan(c.getSource().getPlayerOrException())))
+            .then(Commands.literal("cast").then(Commands.argument("ability",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .suggests((c,b)->{for(var a:DistrictRpgActions.Ability.values())b.suggest(a.name().toLowerCase(Locale.ROOT));return b.buildFuture();})
+                .executes(c->DistrictRpgActions.cast(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"ability"))?1:0)))
+            .then(Commands.literal("refund").then(Commands.argument("talent",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .executes(c->refund(c.getSource().getPlayerOrException(),Talent.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"talent"))))))
             .then(Commands.literal("attribute").then(Commands.argument("attribute",com.mojang.brigadier.arguments.StringArgumentType.word())
                 .suggests((c,b)->{for(var a:DistrictTalents.Attribute.values())b.suggest(a.name().toLowerCase(Locale.ROOT));return b.buildFuture();})
                 .executes(c->raise(c.getSource().getPlayerOrException(),DistrictTalents.Attribute.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"attribute"))))))
@@ -114,22 +125,28 @@ public final class DistrictTalentRuntime {
             for(var perk:Talent.values())if(perk.attribute==a){
                 var state=t.check(l,id,perk);
                 String text="  "+perk.label+" ["+perk.rank+"] · "+perk.description+" · "+switch(state){
-                    case OWNED->"Aprendida";case PREREQUISITE->"Requiere "+perk.prerequisite.label;case ATTRIBUTE->"Atributo insuficiente";case NO_POINTS->"Sin puntos";case OK->"1 pt";default->"No disponible";
+                    case OWNED->"Aprendida";case PREREQUISITE->"Requiere "+perk.required();case ATTRIBUTE->"Atributo insuficiente";case NO_POINTS->"Sin puntos";case OK->"1 pt";default->"No disponible";
                 };
                 p.sendSystemMessage(state==DistrictTalents.Result.OK?clickable(text,"/district_rpg unlock "+perk.name().toLowerCase(Locale.ROOT)):Component.literal(text));
             }
         }return 1;
     }
-    private static int raise(ServerPlayer p,DistrictTalents.Attribute a){
+    static int raise(ServerPlayer p,DistrictTalents.Attribute a){
         if(!eligible(p))return 0;
         var l=WorkshopLedger.get(p.serverLevel());var t=DistrictTalents.get(p.serverLevel());var result=t.raise(l,p.getUUID(),a);
         if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal(a.label+" "+t.attribute(p.getUUID(),a)));return 1;}
         p.sendSystemMessage(Component.literal("Atributo: "+result));return 0;
     }
-    private static int unlock(ServerPlayer p,Talent talent){
+    static int unlock(ServerPlayer p,Talent talent){
         if(!eligible(p))return 0;
         var result=DistrictTalents.get(p.serverLevel()).unlock(WorkshopLedger.get(p.serverLevel()),p.getUUID(),talent);
         if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal("Ventaja aprendida: "+talent.label));return 1;}
         p.sendSystemMessage(Component.literal("Ventaja: "+result));return 0;
+    }
+    static int refund(ServerPlayer p,Talent talent){
+        if(!eligible(p))return 0;
+        var l=WorkshopLedger.get(p.serverLevel());var result=DistrictTalents.get(p.serverLevel()).refund(l,p.getUUID(),talent);
+        if(result==DistrictTalents.Result.OK){refresh(p);p.sendSystemMessage(Component.literal("Ventaja devuelta: "+talent.label));return 1;}
+        p.sendSystemMessage(Component.literal("No se puede devolver: "+result));return 0;
     }
 }

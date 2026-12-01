@@ -64,7 +64,7 @@ public final class RecoveryWork {
         int ticks=CyberwareRuntime.profile(p).recoveryTicks();
         if(professionalNode(level,pos)){
             ticks=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).recoveryDuration(ticks);
-            ticks=DistrictTalentRuntime.recoveryTicks(p,ticks);
+            ticks=DistrictTalentRuntime.recoveryTicks(p,ticks,block==WorkshopContent.ELECTRONICS_NODE.get());
         }
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"),true);
@@ -116,10 +116,11 @@ public final class RecoveryWork {
         if(next>=job.duration())return false;
         jobs.put(id,new Job(job.node(),job.block(),job.start(),next));return true;
     }
-    public static void scan(ServerPlayer p,double range){
+    public static void scan(ServerPlayer p,double range){scan(p,range,false);}
+    public static void scan(ServerPlayer p,double range,boolean mapped){
         int seen=0;var level=p.serverLevel();
         for(var m:DistrictMap.markers()){
-            var pos=m.pos();if(!visible(p,pos,range))continue;var s=level.getBlockState(pos);
+            var pos=m.pos();if(!level.hasChunkAt(pos)||(!mapped&&!visible(p,pos,range))||(mapped&&p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))>range*range))continue;var s=level.getBlockState(pos);
             if(s.getBlock() instanceof RecoveryNodeBlock){
                 seen++;p.sendSystemMessage(Component.literal("SABUESO · "+(s.is(WorkshopContent.SCRAP_NODE.get())?"Chatarra":"Electrónica")+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
             }

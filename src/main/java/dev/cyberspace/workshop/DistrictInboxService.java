@@ -399,7 +399,7 @@ public final class DistrictInboxService {
                             available=ledger.workHours()&&worker!=null&&!worker.panicked(ledger.activeTicks())&&WorkerCycle.at(worker,WorkerCycle.Layout.district().mechanic());
                         }else available=WorkerCycle.serviceOpen(level,ledger,role);
                     }
-                    var exchange=LinkConversations.get(level).ask(ledger,personal,id,contact,topic,available);
+                    var exchange=LinkConversations.get(level).ask(ledger,personal,id,contact,topic,available,DistrictTalentRuntime.active(p));
                     if(exchange==null)p.displayClientMessage(Component.literal("Consulta no disponible. Intenta más tarde."),true);
                     else p.sendSystemMessage(Component.literal("[District Link] "+contact.label+": "+exchange.answer()));
                 }catch(IllegalArgumentException invalid){/* invalid contact or topic */}
