@@ -29,7 +29,7 @@ public final class FixerNet {
         public static View decode(String json){
             if(json==null||json.length()>15000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>16||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>24||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
             return v;
         }
     }

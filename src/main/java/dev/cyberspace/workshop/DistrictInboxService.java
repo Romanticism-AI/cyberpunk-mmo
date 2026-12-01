@@ -396,7 +396,7 @@ public final class DistrictInboxService {
             receipts.add(new LinkPhoneView.Row("receipt",n.key(),n.sender(),(receipt.kind().debit()?"−":"+")+receipt.credits()+" cr · Día "+(receipt.tick()/WorkshopLedger.DAY+1),n.body(),false,false,""));
         }
         java.util.Collections.reverse(receipts);
-        return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts.subList(0,Math.min(32,receipts.size())));
+        return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts.subList(0,Math.min(32,receipts.size()))).withCareers(CareerGuide.rows(ledger,id));
     }
     static void phoneAction(ServerPlayer p,LinkPhoneNet.Request request){
         var level=p.serverLevel().getServer().overworld();

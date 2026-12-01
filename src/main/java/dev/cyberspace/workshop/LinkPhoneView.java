@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import java.util.List;
 
 /** Bounded display-only snapshot. No player UUID, inventory or mutation authority crosses the wire. */
-public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts,List<Row> district,List<Row> conversations){
+public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts,List<Row> district,List<Row> conversations,List<Row> careers){
     private static final Gson GSON=new Gson();
     public record Row(String id,String key,String title,String subtitle,String body,boolean unread,boolean reply,String choice){
         public Row{
@@ -15,29 +15,30 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
     }
     public LinkPhoneView{
         messages=bounded(messages,13);contacts=bounded(contacts,9);jobs=bounded(jobs,6);
-        history=bounded(history,32);receipts=bounded(receipts,32);district=bounded(district,6);conversations=bounded(conversations,24);
+        history=bounded(history,32);receipts=bounded(receipts,32);district=bounded(district,6);conversations=bounded(conversations,24);careers=bounded(careers,9);
     }
     private static List<Row> bounded(List<Row> rows,int max){
         if(rows==null||rows.size()>max)throw new IllegalArgumentException("Invalid phone list");
         return List.copyOf(rows);
     }
     public LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts){
-        this(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(),List.of());
+        this(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(),List.of(),List.of());
     }
-    public LinkPhoneView withDistrict(Row row){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(row),conversations);}
+    public LinkPhoneView withDistrict(Row row){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(row),conversations,careers);}
     public LinkPhoneView withDirectory(List<Row> rows){
         var all=new java.util.ArrayList<>(district);all.addAll(rows);
-        return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,all,conversations);
+        return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,all,conversations,careers);
     }
-    public LinkPhoneView withConversations(List<Row> rows){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,district,rows);}
-    public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of());}
+    public LinkPhoneView withConversations(List<Row> rows){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,district,rows,careers);}
+    public LinkPhoneView withCareers(List<Row> rows){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,district,conversations,rows);}
+    public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),List.of());}
     public String encode(){
         String text=GSON.toJson(this);
         // Trim oldest optional records rather than dropping the whole phone packet.
         int c=conversations.size(),h=history.size(),r=receipts.size();
         while(text.length()>30000&&(c>0||h>0||r>0)){
             if(c>0)c--;else if(h>0)h--;else r--;
-            text=GSON.toJson(new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history.subList(0,h),receipts.subList(0,r),district,conversations.subList(0,c)));
+            text=GSON.toJson(new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history.subList(0,h),receipts.subList(0,r),district,conversations.subList(0,c),careers));
         }
         if(text.length()>30000)throw new IllegalArgumentException("Phone snapshot too large");
         return text;

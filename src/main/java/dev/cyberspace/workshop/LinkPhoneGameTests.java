@@ -45,6 +45,14 @@ public final class LinkPhoneGameTests {
         var housing=LocalServiceRows.rows(l,a,WorkerNpc.Role.VERA,bag,4,true,false,n->n==5);
         h.assertTrue(housing.size()==4&&housing.stream().filter(row->!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().noneMatch(FixerNet.Row::enabled),"No housing without funds");
+        var novice=UUID.randomUUID();
+        h.assertTrue(CareerGuide.rows(l,novice).size()==3&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
+        l.awardProfession(novice,WorkshopLedger.Profession.RECOVERY,30);
+        h.assertTrue(CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("RECOVERY")&&row.choice().equals("CLAIMABLE")),"Rank reward available");
+        h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().anyMatch(row->row.id().equals("uniform_RECOVERY"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY")),"Owner rank gate");
+        var reward=new net.minecraft.world.SimpleContainer(4);
+        h.assertTrue(l.claimUniform(novice,WorkshopLedger.Profession.RECOVERY,reward,4)==WorkshopLedger.UniformResult.OK&&l.claimUniform(novice,WorkshopLedger.Profession.RECOVERY,reward,4)==WorkshopLedger.UniformResult.CLAIMED,"One actual reward");
+        h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY"))&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Claim reflected everywhere");
         LogUtils.getLogger().info("CV_GT_PASS district_fixer_desk");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

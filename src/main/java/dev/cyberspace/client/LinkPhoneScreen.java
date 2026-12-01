@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Native responsive phone screen; server owns all data and accepts only explicit actions. */
 final class LinkPhoneScreen extends Screen {
     private static final int BACK=0xff10191e,PANEL=0xff1b2c32,LINE=0xff31565d,ACCENT=0xff62d8c7,TEXT=0xffe4f0f0,DIM=0xff98b1b8;
-    private enum Tab { MESSAGES("Mensajes"), CONTACTS("Contactos"), JOBS("Encargos"), HISTORY("Historial"), RECEIPTS("Pagos"), DISTRICT("Distrito"), THREADS("Chats");
+    private enum Tab { MESSAGES("Mensajes"), CONTACTS("Contactos"), JOBS("Encargos"), HISTORY("Historial"), RECEIPTS("Pagos"), DISTRICT("Distrito"), THREADS("Chats"), CAREERS("Profesiones");
         final String label;Tab(String label){this.label=label;}
     }
     private LinkPhoneView view;
@@ -22,7 +22,7 @@ final class LinkPhoneScreen extends Screen {
     private String contactFilter="";
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;if(view.signal()&&view.contacts().isEmpty()&&view.messages().isEmpty()&&!view.district().isEmpty()){tab=Tab.DISTRICT;index=view.district().size()>1?1:0;}}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
-        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
+        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case CAREERS->view.careers();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
     };}
     private LinkPhoneView.Row selected(){var list=rows();return list.isEmpty()?null:list.get(Math.min(index,list.size()-1));}
     void update(LinkPhoneView nextView){
@@ -32,6 +32,7 @@ final class LinkPhoneScreen extends Screen {
         }else index=0;
         buttons();
     }
+    static LinkPhoneScreen careerFixture(LinkPhoneView view){var screen=new LinkPhoneScreen(view);screen.tab=Tab.CAREERS;screen.index=0;return screen;}
     private void tab(Tab target){tab=target;contactFilter="";index=0;scroll=0;buttons();}
     private void openThread(){var row=selected();if(row==null)return;contactFilter=row.id();tab=Tab.THREADS;index=0;scroll=0;buttons();}
     private void change(int delta){index=Math.max(0,Math.min(rows().size()-1,index+delta));scroll=0;buttons();}
@@ -41,9 +42,9 @@ final class LinkPhoneScreen extends Screen {
     }
     @Override protected void init(){
         pw=Math.min(420,width-8);ph=Math.min(300,height-8);left=(width-pw)/2;top=(height-ph)/2;
-        int tw=(pw-12)/Tab.values().length;
-        for(int i=0;i<Tab.values().length;i++){var t=Tab.values()[i];addRenderableWidget(Button.builder(Component.literal(t.label),b->tab(t)).bounds(left+6+i*tw,top+30,tw-1,18).build());}
-        detailTop=top+78;detailBottom=top+ph-72;
+        int columns=4,tw=(pw-12)/columns;
+        for(int i=0;i<Tab.values().length;i++){var t=Tab.values()[i];addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(t.label,tw-5)),b->tab(t)).bounds(left+6+(i%columns)*tw,top+30+(i/columns)*20,tw-1,18).build());}
+        detailTop=top+98;detailBottom=top+ph-72;
         int footer=top+ph-25;
         prev=addRenderableWidget(Button.builder(Component.literal("<"),b->change(-1)).bounds(left+8,footer,20,18).build());
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->change(1)).bounds(left+31,footer,20,18).build());
@@ -86,15 +87,16 @@ final class LinkPhoneScreen extends Screen {
         g.drawString(font,"DISTRICT LINK // "+(view.signal()?"EN LÍNEA":"SIN SEÑAL"),left+8,top+6,ACCENT,false);
         g.drawString(font,view.signal()?view.credits()+" cr · "+view.renown()+" trabajos completados":"Fuera de cobertura del distrito",left+8,top+18,DIM,false);
         var row=selected();
-        g.fill(left+7,top+51,left+pw-7,detailBottom,PANEL);
-        g.drawString(font,tab.label+" · "+rows().size(),left+12,top+57,ACCENT,false);
+        g.fill(left+7,top+71,left+pw-7,detailBottom,PANEL);
+        g.drawString(font,tab.label+" · "+rows().size(),left+12,top+77,ACCENT,false);
         if(row!=null&&view.signal()){
-            g.drawString(font,(row.unread()?"● ":"")+row.title(),left+12,top+68,TEXT,false);
+            g.drawString(font,(row.unread()?"● ":"")+row.title(),left+12,top+88,TEXT,false);
             int yy=detailTop+4-scroll;g.enableScissor(left+9,detailTop,left+pw-9,detailBottom);
             yy=wrapped(g,row.subtitle(),left+12,yy,pw-25,DIM);
             yy=wrapped(g,row.body(),left+12,yy,pw-25,TEXT);
             if(tab==Tab.MESSAGES&&!row.choice().isEmpty())yy=wrapped(g,"Tu respuesta: "+(row.choice().equals("INTERESTED")?"Me interesa":"Ahora no"),left+12,yy,pw-25,ACCENT);
             if((tab==Tab.JOBS||tab==Tab.DISTRICT)&&row.choice().equals("TRACKED"))yy=wrapped(g,"Seguimiento activo en HUD",left+12,yy,pw-25,ACCENT);
+            if(tab==Tab.CAREERS&&row.choice().equals("CLAIMABLE"))yy=wrapped(g,"Uniforme disponible: visita a Mara y selecciónalo en su mesa.",left+12,yy,pw-25,ACCENT);
             if(tab==Tab.MESSAGES&&row.reply())yy=wrapped(g,"El interés no reserva el encargo. Confirma con el NPC.",left+12,yy,pw-25,DIM);
             g.disableScissor();maxScroll=Math.max(0,yy+scroll-detailBottom);scroll=Math.min(scroll,maxScroll);
         }else{

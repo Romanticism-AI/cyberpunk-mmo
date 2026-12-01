@@ -1,0 +1,31 @@
+package dev.cyberspace.workshop;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Read-only career view of currently live progression; never awards XP. */
+final class CareerGuide {
+    private CareerGuide(){}
+    static List<LinkPhoneView.Row> rows(WorkshopLedger l,UUID id){
+        if(!l.mapBound())return List.of();
+        var rows=new ArrayList<LinkPhoneView.Row>();
+        for(var skill:WorkshopLedger.Profession.values()){
+            var job=ProfessionCatalog.Job.valueOf(skill.name());
+            var p=l.profession(id,skill);int level=p.level();
+            String unlocks=switch(skill){
+                case RECOVERY->"Extrae recursos de nodos y recoge residuos. N3: habilita limpieza tras incidentes.";
+                case LOGISTICS->"Entrega lotes y abastece a Mara. Capacidad máxima actual: "+l.deliveryLimit(id)+" CH; N3: 5, N5: 6.";
+                case MECHANIC->"Completa pedidos del taller. N3: pedidos de hasta dos kits según demanda.";
+            };
+            String uniform=l.uniformClaimed(id,skill)?"Reclamado":level>=2?"Disponible con Mara":"Bloqueado hasta N2";
+            String implant=dev.cyberspace.cyberware.Cyberware.find(job.implant).map(part->part.label()).orElse(job.implant);
+            String subtitle=ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP"+(level<5?" / "+p.nextThreshold():" · máximo");
+            rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,subtitle,
+                unlocks+"\nXP diaria disponible: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY)+"/"+ProfessionalProgress.DAILY_LIMIT+
+                ".\nUniforme: "+uniform+".\nImplante "+implant+": "+(level>=4?"rango autorizado; requiere stock, capacidad y pago.":"requiere N4.")+"\nLa profesión no implica afiliación ni limita otras carreras.",
+                false,false,level>=2&&!l.uniformClaimed(id,skill)?"CLAIMABLE":""));
+        }
+        return List.copyOf(rows);
+    }
+}

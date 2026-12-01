@@ -17,7 +17,7 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","home_info","rent_5","rent_6","rent_7","rent_8"->true;
+                 "buy_ration","sell_ration","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
             default->id.matches("transport_[1-8]");
         };
     }
@@ -57,6 +57,13 @@ final class FixerDesk {
             String detail=!combatEnabled?"Intervenciones no disponibles en este distrito.":!ready?"Debes terminar el descanso entre intervenciones.":"Encargo voluntario; requiere equipo disponible. No implica afiliación permanente.";
             rows.add(row("intervention_a","intervention_a","Apoyar a Chatarreros",detail,"Aceptar",ready));
             rows.add(row("intervention_b","intervention_b","Apoyar a Quimiobarones",detail,"Aceptar",ready));
+        }
+        for(var skill:WorkshopLedger.Profession.values()){
+            var p=l.profession(id,skill);
+            if(p.level()>=2&&!l.uniformClaimed(id,skill)){
+                var job=ProfessionCatalog.Job.valueOf(skill.name());
+                rows.add(row("uniform_"+skill.name(),"uniform:"+skill.name(),"Uniforme · "+job.label,"Reconocimiento profesional N2. Una sola entrega, sin coste. Requiere espacio en inventario.","Reclamar",true));
+            }
         }
         return List.copyOf(rows);
     }
@@ -100,6 +107,11 @@ final class FixerDesk {
             case "buy_ration","sell_ration"->{
                 var result=id.equals("buy_ration")?l.buyRation(player,p.getInventory(),36):l.sellRation(player,p.getInventory(),36);
                 p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("workshop.cyberspace.trade."+result.name().toLowerCase(java.util.Locale.ROOT)));
+            }
+            case "uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->{
+                var skill=WorkshopLedger.Profession.valueOf(id.substring(8));
+                var result=l.claimUniform(player,skill,p.getInventory(),36);
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Uniforme profesional: "+result));
             }
             case "rent_5","rent_6","rent_7","rent_8"->HousingService.rent(p,Integer.parseInt(id.substring(5)));
             case "intervention_a"->DistrictCombat.contract(p,Rules.Role.A);
