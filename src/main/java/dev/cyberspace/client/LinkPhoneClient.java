@@ -19,10 +19,10 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class LinkPhoneClient {
-    private static String alertTitle="",alertBody="",trackTitle="",trackBody="";
-    private static int alertTicks,trackTicks;
+    private static String alertTitle="",alertBody="",trackTitle="",trackBody="",bulletinTitle="",bulletinBody="";
+    private static int alertTicks,trackTicks,bulletinTicks;
     @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut e){
-        alertTitle=alertBody=trackTitle=trackBody="";alertTicks=trackTicks=0;
+        alertTitle=alertBody=trackTitle=trackBody=bulletinTitle=bulletinBody="";alertTicks=trackTicks=bulletinTicks=0;
     }
     public static void hud(LinkPhoneNet.Hud packet){
         var mc=Minecraft.getInstance();
@@ -32,6 +32,8 @@ public final class LinkPhoneClient {
                 alertTitle=packet.title();alertBody=packet.body();alertTicks=100;
                 mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,.35f,1.5f);
             }
+            case "bulletin"->{bulletinTitle=packet.title();bulletinBody=packet.body();bulletinTicks=160;
+                mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(),.35f,.8f);}
             case "track"->{trackTitle=packet.title();trackBody=packet.body();trackTicks=60;}
             case "clear"->{trackTicks=0;trackTitle=trackBody="";}
             default->{}
@@ -42,8 +44,10 @@ public final class LinkPhoneClient {
         if(mc.player==null||mc.screen!=null||mc.options.hideGui)return;
         var g=e.getGuiGraphics();int right=g.guiWidth()-7;
         int w=Math.min(180,Math.max(90,g.guiWidth()/3));int left=right-w;
-        if(alertTicks>0)panel(g,mc,left,9,w,"MENSAJE // "+alertTitle,alertBody,0xff62d8c7);
-        if(trackTicks>0)panel(g,mc,left,alertTicks>0?66:9,w,"OBJETIVO // "+trackTitle,trackBody,0xffe7bd6c);
+        int y=9;
+        if(bulletinTicks>0){panel(g,mc,left,y,w,bulletinTitle,bulletinBody,0xffee9877);y+=53;}
+        else if(alertTicks>0){panel(g,mc,left,y,w,"MENSAJE // "+alertTitle,alertBody,0xff62d8c7);y+=53;}
+        if(trackTicks>0)panel(g,mc,left,y,w,"OBJETIVO // "+trackTitle,trackBody,0xffe7bd6c);
     }
     private static void panel(net.minecraft.client.gui.GuiGraphics g,Minecraft mc,int x,int y,int w,String title,String body,int accent){
         var lines=mc.font.split(net.minecraft.network.chat.Component.literal(body),w-12);
@@ -55,7 +59,7 @@ public final class LinkPhoneClient {
     private static final KeyMapping KEY=new KeyMapping("key.cyberspace.district_link",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_J,"key.categories.cyberspace");
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
-        if(alertTicks>0)alertTicks--;if(trackTicks>0)trackTicks--;
+        if(alertTicks>0&&bulletinTicks==0)alertTicks--;if(trackTicks>0)trackTicks--;if(bulletinTicks>0)bulletinTicks--;
         while(KEY.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)PacketDistributor.sendToServer(LinkPhoneNet.Request.open());
     }
     public static void receive(LinkPhoneNet.Snapshot packet){

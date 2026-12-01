@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Native responsive phone screen; server owns all data and accepts only explicit actions. */
 final class LinkPhoneScreen extends Screen {
     private static final int BACK=0xff10191e,PANEL=0xff1b2c32,LINE=0xff31565d,ACCENT=0xff62d8c7,TEXT=0xffe4f0f0,DIM=0xff98b1b8;
-    private enum Tab { MESSAGES("Mensajes"), CONTACTS("Contactos"), JOBS("Encargos"), HISTORY("Historial"), RECEIPTS("Pagos");
+    private enum Tab { MESSAGES("Mensajes"), CONTACTS("Contactos"), JOBS("Encargos"), HISTORY("Historial"), RECEIPTS("Pagos"), DISTRICT("Distrito");
         final String label;Tab(String label){this.label=label;}
     }
     private LinkPhoneView view;
@@ -21,7 +21,7 @@ final class LinkPhoneScreen extends Screen {
     private Button prev,next,yes,no,mark,mute,track;
     LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
-        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();
+        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();
     };}
     private LinkPhoneView.Row selected(){var list=rows();return list.isEmpty()?null:list.get(Math.min(index,list.size()-1));}
     void update(LinkPhoneView nextView){
@@ -39,7 +39,7 @@ final class LinkPhoneScreen extends Screen {
     }
     @Override protected void init(){
         pw=Math.min(420,width-8);ph=Math.min(300,height-8);left=(width-pw)/2;top=(height-ph)/2;
-        int tw=(pw-12)/5;
+        int tw=(pw-12)/Tab.values().length;
         for(int i=0;i<Tab.values().length;i++){var t=Tab.values()[i];addRenderableWidget(Button.builder(Component.literal(t.label),b->tab(t)).bounds(left+6+i*tw,top+30,tw-1,18).build());}
         detailTop=top+78;detailBottom=top+ph-51;
         int footer=top+ph-25;

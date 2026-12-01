@@ -125,6 +125,7 @@ public final class DistrictInboxService {
         var ledger = WorkshopLedger.get(level);
         var inbox = LinkInboxData.get(level);
         var personal = LinkPersonalData.get(level);
+        var bulletin=LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks());
         for (var player : level.players()) {
             if (!eligible(player, level)) continue;
             int added = 0;
@@ -136,6 +137,10 @@ public final class DistrictInboxService {
                 }
                 personal.record(player.getUUID(), notice, ledger.activeTicks());
                 if (!personal.muted(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) {added++;sender=notice.sender();}
+            }
+            if(bulletin.alert()&&inbox.observe(player.getUUID(),bulletin.notice())){
+                LinkPhoneNet.hud(player,"bulletin",bulletin.title(),bulletin.body());
+                player.sendSystemMessage(Component.literal("[Red del distrito] "+bulletin.body()));
             }
             if (added > 0) {
                 LinkPhoneNet.hud(player,"alert",added==1?sender:"District Link",added==1?"Nuevo mensaje · J para abrir":added+" mensajes nuevos · J para abrir");
@@ -318,7 +323,9 @@ public final class DistrictInboxService {
     static LinkPhoneView phoneView(ServerPlayer p){
         var level=p.serverLevel().getServer().overworld();
         if(!eligible(p,level)||!available(level))return LinkPhoneView.offline();
-        return phoneView(WorkshopLedger.get(level),LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p));
+        var ledger=WorkshopLedger.get(level);
+        return phoneView(ledger,LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p))
+            .withDistrict(LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks()).row());
     }
     static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z){
         return phoneView(ledger,personal,inbox,replies,id,x,z,"");

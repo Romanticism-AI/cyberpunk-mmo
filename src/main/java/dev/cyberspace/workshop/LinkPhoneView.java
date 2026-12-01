@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import java.util.List;
 
 /** Bounded display-only snapshot. No player UUID, inventory or mutation authority crosses the wire. */
-public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts){
+public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts,List<Row> district){
     private static final Gson GSON=new Gson();
     public record Row(String id,String key,String title,String subtitle,String body,boolean unread,boolean reply,String choice){
         public Row{
@@ -15,13 +15,17 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
     }
     public LinkPhoneView{
         messages=bounded(messages,11);contacts=bounded(contacts,9);jobs=bounded(jobs,5);
-        history=bounded(history,32);receipts=bounded(receipts,16);
+        history=bounded(history,32);receipts=bounded(receipts,16);district=bounded(district,1);
     }
     private static List<Row> bounded(List<Row> rows,int max){
         if(rows==null||rows.size()>max)throw new IllegalArgumentException("Invalid phone list");
         return List.copyOf(rows);
     }
-    public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of());}
+    public LinkPhoneView(boolean signal,int credits,int renown,List<Row> messages,List<Row> contacts,List<Row> jobs,List<Row> history,List<Row> receipts){
+        this(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of());
+    }
+    public LinkPhoneView withDistrict(Row row){return new LinkPhoneView(signal,credits,renown,messages,contacts,jobs,history,receipts,List.of(row));}
+    public static LinkPhoneView offline(){return new LinkPhoneView(false,0,0,List.of(),List.of(),List.of(),List.of(),List.of(),List.of());}
     public String encode(){
         String text=GSON.toJson(this);
         if(text.length()>30000)throw new IllegalArgumentException("Phone snapshot too large");
