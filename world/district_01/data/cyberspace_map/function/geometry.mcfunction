@@ -1550,7 +1550,9 @@ fill 70 58 124 91 63 124 minecraft:deepslate_bricks keep
 fill 70 58 111 70 63 123 minecraft:deepslate_bricks keep
 fill 91 58 111 91 63 123 minecraft:deepslate_bricks keep
 fill 71 58 115 82 58 117 minecraft:polished_blackstone keep
-fill 74 58 111 74 63 114 minecraft:deepslate_bricks keep
+fill 74 58 111 74 63 112 minecraft:deepslate_bricks keep
+fill 74 58 114 74 63 114 minecraft:deepslate_bricks keep
+fill 74 60 113 74 63 113 minecraft:deepslate_bricks keep
 fill 84 58 118 84 63 123 minecraft:deepslate_bricks keep
 fill 90 58 121 90 63 121 minecraft:ladder[facing=west] keep
 setblock 72 58 112 minecraft:raw_iron_block keep
