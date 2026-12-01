@@ -28,7 +28,7 @@ final class DeliveryService {
     static int status(ServerPlayer p){
         var l=WorkshopLedger.get(p.serverLevel());var lot=l.activeDelivery(p.getUUID());
         if(!l.mapBound())return msg(p,"Encargos de transporte: solo Distrito 01.",false);
-        if(lot==null)return msg(p,"Mara · demanda disponible "+l.deliveryOffer(p.getUUID())+" CH. /district transport accept <cantidad>. Recoge con Nela y entrega a Taro. Recompensa: 2 cr por unidad.",true);
+        if(lot==null)return msg(p,"Mara · "+(l.priorityProcurement(p.getUUID())?"abastecimiento prioritario · ":"")+"demanda disponible "+l.deliveryOffer(p.getUUID())+" CH. /district transport accept <cantidad>. Recoge con Nela y entrega a Taro. Recompensa: 2 cr por unidad.",true);
         var g=WorkerCycle.layout(l);
         return msg(p,"Carga "+lot.id()+" · "+lot.quantity()+" CH · "+lot.state()+" · "+(lot.state()==DeliveryLot.State.RESERVED?"Nela "+g.merchant().toShortString():"Taro "+g.mechanic().toShortString())+" · /district transport pickup|deliver|return|cancel",true);
     }

@@ -19,6 +19,48 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
+    private final Map<UUID,java.util.EnumMap<ContactStanding.Contact,ContactStanding>> contacts=new HashMap<>();
+    ContactStanding contact(UUID id,ContactStanding.Contact who){
+        var rows=contacts.get(id);return rows==null?ContactStanding.EMPTY:rows.getOrDefault(who,ContactStanding.EMPTY);
+    }
+    void recordContact(UUID id,ContactStanding.Contact who,int points){
+        if(!mapBound)return;
+        var before=contact(id,who);var after=before.complete(points,activeTicks/DAY);
+        if(!before.equals(after)){contacts.computeIfAbsent(id,k->new java.util.EnumMap<>(ContactStanding.Contact.class)).put(who,after);setDirty();}
+    }
+    boolean preferredSupplier(UUID id){
+        return ContactStanding.qualified(profession(id,Profession.LOGISTICS).level(),contact(id,ContactStanding.Contact.MARA).points(),contact(id,ContactStanding.Contact.TARO).points());
+    }
+    boolean priorityProcurement(UUID id){
+        return mapBound&&workHours()&&preferredSupplier(id)&&workshopKits+carrierKits<2&&electronics>0;
+    }
+    private void saveContacts(CompoundTag tag){
+        var all=new CompoundTag();
+        contacts.forEach((id,rows)->{
+            var person=new CompoundTag();
+            rows.forEach((who,s)->{var row=new CompoundTag();row.putInt("Points",s.points());row.putInt("Completed",s.completed());row.putInt("Today",s.today());row.putLong("Day",s.day());person.put(who.name(),row);});
+            all.put(id.toString(),person);
+        });
+        tag.put("PersonalContacts",all);
+    }
+    private void loadContacts(CompoundTag tag){
+        if(!tag.contains("PersonalContacts")){
+            // Old fixer-only trust is imported once. It is not a claim of known job count.
+            trust.forEach((id,n)->{if(n>0)contacts.computeIfAbsent(id,k->new java.util.EnumMap<>(ContactStanding.Contact.class)).put(ContactStanding.Contact.MARA,ContactStanding.legacy(n));});
+            return;
+        }
+        var all=tag.getCompound("PersonalContacts");
+        for(String id:all.getAllKeys()){
+            var person=all.getCompound(id);var rows=new java.util.EnumMap<ContactStanding.Contact,ContactStanding>(ContactStanding.Contact.class);
+            for(String key:person.getAllKeys()){
+                var who=ContactStanding.Contact.valueOf(key);var r=person.getCompound(key);
+                var value=new ContactStanding(r.getInt("Points"),r.getInt("Completed"),r.getInt("Today"),r.getLong("Day"));
+                if(value.day()>activeTicks/DAY)throw new IllegalStateException("Future contact day");
+                rows.put(who,value);
+            }
+            contacts.put(UUID.fromString(id),rows);
+        }
+    }
     enum Profession { RECOVERY, LOGISTICS, MECHANIC }
     enum MechanicResult { OK, CLOSED, NO_DEMAND, LOCKED, BUSY, NOT_OWNER, STALE, NO_MATERIALS }
     private MechanicJob mechanicJob;
@@ -49,7 +91,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),job.pay());
         scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
-        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);setDirty();return MechanicResult.OK;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);recordContact(player,ContactStanding.Contact.TARO,5);setDirty();return MechanicResult.OK;
     }
     MechanicResult cancelMechanic(UUID player){
         if(mechanicJob==null||!mechanicJob.owner().equals(player))return MechanicResult.NOT_OWNER;
@@ -108,7 +150,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel)awardProfession(player,Profession.RECOVERY,kind.bonus);}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordContact(player,kind==CleanupJob.Kind.MARKET?ContactStanding.Contact.NELA:ContactStanding.Contact.MARA,kind==CleanupJob.Kind.MARKET?4:6);}}
         else cleanupJobs.put(kind,job.release());
         setDirty();return CleanupResult.OK;
     }
@@ -317,9 +359,9 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Long> deliveryDeadlines=new HashMap<>();
     int reservedDeliveryUnits(){return reservedMerchantScrap()+transitMerchantScrap();}
     int reservedDeliveryBudget(){return 8*reservedDeliveryUnits();}
-    int deliveryOffer(){return deliveryOffer(4);}
-    int deliveryOffer(UUID id){return deliveryOffer(deliveryLimit(id));}
-    private int deliveryOffer(int limit){return !mapBound||!workHours()?0:Math.max(0,Math.min(limit,Math.min(8-scrap-carrierScrap-reservedScrap(),Math.min(merchantScrap-reservedMerchantScrap(),(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8))));}
+    int deliveryOffer(){return deliveryOffer(4,8);}
+    int deliveryOffer(UUID id){return deliveryOffer(deliveryLimit(id),priorityProcurement(id)?10:8);}
+    private int deliveryOffer(int limit,int target){return !mapBound||!workHours()?0:Math.max(0,Math.min(limit,Math.min(target-scrap-carrierScrap-reservedScrap(),Math.min(merchantScrap-reservedMerchantScrap(),(budget-reservedDeliveryBudget()-PAYMENT*reservedContract())/8))));}
     long deliveryRemaining(UUID id){return Math.max(0,deliveryDeadlines.getOrDefault(id,activeTicks)-activeTicks);}
     private void expireDeliveries(){
         if(deliveryDeadlines.isEmpty())return;
@@ -371,7 +413,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);setDirty();return true;
+        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);recordContact(player,ContactStanding.Contact.MARA,3);recordContact(player,ContactStanding.Contact.NELA,2);recordContact(player,ContactStanding.Contact.TARO,3);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -452,7 +494,7 @@ final class WorkshopLedger extends SavedData {
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);recordContact(player,ContactStanding.Contact.MARA,5);recordContact(player,ContactStanding.Contact.TARO,2);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -524,7 +566,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("DeliveredPhase",deliveredPhase);tag.putInt("LoadedPhase",loadedPhase);
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
-        tag.put("Trust",reputation);
+        tag.put("Trust",reputation);saveContacts(tag);
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
@@ -611,7 +653,7 @@ final class WorkshopLedger extends SavedData {
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
-        ledger.loadCleanup(tag);ledger.loadMechanic(tag);
+        ledger.loadContacts(tag);ledger.loadCleanup(tag);ledger.loadMechanic(tag);
         return ledger;
     }
 }

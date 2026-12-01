@@ -1,5 +1,6 @@
 package dev.cyberspace.client;
 import dev.cyberspace.workshop.ProfessionCatalog;
+import dev.cyberspace.workshop.ContactStanding;
 import dev.cyberspace.workshop.ProfessionCatalog.Job;
 import dev.cyberspace.workshop.ProfessionProfile;
 import dev.cyberspace.workshop.ProfessionNet;
@@ -18,7 +19,8 @@ final class ProfessionScreen extends Screen{
     private static final List<Job> JOBS=Arrays.stream(Job.values()).sorted(Comparator.comparing(Job::live).reversed()).toList();
     private ProfessionProfile data;
     private int selected,left,top,w,h,poll,scroll,contentHeight;
-    private Button claim,previous,next;
+    private Button claim,previous,next,contactsButton;
+    private boolean contacts;
     ProfessionScreen(ProfessionProfile data){super(Component.literal("DISTRICT LINK / PROFESIONES"));this.data=data;}
     private Job job(){return JOBS.get(selected);}
     private ProfessionProfile.Entry entry(){return data.find(job()).orElse(null);}
@@ -29,12 +31,14 @@ final class ProfessionScreen extends Screen{
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->select(1)).bounds(left+w-26,top+29,18,18).build());
         claim=addRenderableWidget(Button.builder(Component.literal("Uniforme"),b->{var e=entry();if(e!=null&&e.canClaim()&&data.reception())PacketDistributor.sendToServer(new ProfessionNet.Request("claim:"+job().name()));}).bounds(left+w-122,top+h-24,114,18).build());
         addRenderableWidget(Button.builder(Component.literal("Encargos"),b->PacketDistributor.sendToServer(new MissionNet.Request("open"))).bounds(left+8,top+h-24,78,18).build());
+        contactsButton=addRenderableWidget(Button.builder(Component.literal("Contactos"),b->{contacts=!contacts;scroll=0;refresh();}).bounds(left+w-94,top+4,86,18).build());
         refresh();
     }
     private void select(int delta){selected=Math.floorMod(selected+delta,JOBS.size());scroll=0;refresh();}
     private void refresh(){
         if(claim==null)return;var e=entry();
-        claim.visible=e!=null;claim.active=e!=null&&e.canClaim()&&data.reception();
+        claim.visible=e!=null&&!contacts;claim.active=claim.visible&&e.canClaim()&&data.reception();
+        previous.visible=next.visible=!contacts;contactsButton.setMessage(Component.literal(contacts?"Profesiones":"Contactos"));
         claim.setMessage(Component.literal(e==null?"Uniforme":e.uniform()?"Uniforme obtenido":e.level()<2?"Requiere nivel 2":data.reception()?"Reclamar uniforme":"Visita a Mara"));
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -56,11 +60,20 @@ final class ProfessionScreen extends Screen{
         g.drawString(font,"DISTRICT LINK // PROFESIONES",left+8,top+6,ACCENT,false);
         g.drawString(font,data.bound()?"Día activo "+data.day()+" · "+(data.reception()?"Mara disponible":"Consulta remota"):"Distrito no vinculado",left+8,top+17,DIM,false);
         var job=job();var e=entry();
-        g.drawCenteredString(font,font.plainSubstrByWidth(job.label()+"   "+(selected+1)+"/"+JOBS.size(),w-66),left+w/2,top+34,TEXT);
+        g.drawCenteredString(font,font.plainSubstrByWidth(contacts?"RED DE CONTACTOS":job.label()+"   "+(selected+1)+"/"+JOBS.size(),w-66),left+w/2,top+34,TEXT);
         int x=left+14,start=top+52,end=top+h-29;
         g.fill(left+7,start-2,left+w-7,end,PANEL);g.enableScissor(left+8,start,left+w-8,end);
         int y=start+3-scroll;
         if(!data.bound())y=text(g,"El perfil se activa en el distrito vinculado, en modo supervivencia o aventura.",x,y,DIM);
+        else if(contacts){
+            for(var c:data.contacts()){
+                y=text(g,c.who().label()+" / "+c.who().role()+" · "+c.rank(),x,y,ACCENT);
+                y=text(g,c.points()+" / 100 confianza · "+c.completed()+" trabajos registrados · hoy "+c.daily()+"/12",x,y,DIM);y=bar(g,x,y,c.points()/100f);
+            }
+            y=text(g,"ABASTECIMIENTO PRIORITARIO",x,y,ACCENT);
+            y=text(g,data.preferredSupplier()?(data.priority()?"Solicitud disponible: consulta el diario de encargos.":"Autorizado. Se activa cuando el taller necesita kits e insumos."):"Requiere Repartidor N3, Mara 10 y Taro 25 de confianza.",x,y,TEXT);
+            y=text(g,"La confianza se gana completando trabajos, no por comprar objetos o aceptar encargos.",x,y,DIM);
+        }
         else if(e==null){y=text(g,"EN DESARROLLO",x,y,WARN);y=text(g,job.activity(),x,y,TEXT);y=text(g,"Sin XP, recompensas ni servicios disponibles todavía.",x,y,DIM);}
         else{
             y=text(g,"Nivel "+e.level()+" / 5 · "+ProfessionCatalog.rank(e.level()),x,y,ACCENT);

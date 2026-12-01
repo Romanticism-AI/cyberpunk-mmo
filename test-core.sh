@@ -11,3 +11,5 @@ javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspa
 java -cp build/core-test dev.cyberspace.workshop.DeliveryLotTest
 javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspace/workshop/MissionJournal.java src/main/java/dev/cyberspace/workshop/MissionTracking.java src/test/java/dev/cyberspace/workshop/MissionTrackingTest.java
 java -cp build/core-test dev.cyberspace.workshop.MissionTrackingTest
+javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspace/workshop/ContactStanding.java src/test/java/dev/cyberspace/workshop/ContactStandingTest.java
+java -cp build/core-test dev.cyberspace.workshop.ContactStandingTest

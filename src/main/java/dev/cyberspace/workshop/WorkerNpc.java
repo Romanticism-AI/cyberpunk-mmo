@@ -71,6 +71,16 @@ public final class WorkerNpc extends PathfinderMob {
         if(level().isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         if(p.isShiftKeyDown()&&p.getMainHandItem().isEmpty()&&(role==Role.MARA||role==Role.NELA||role==Role.TARO||role==Role.ADA)){MissionNet.open(p);return InteractionResult.CONSUME;}
+        var contact=switch(role){case MARA->ContactStanding.Contact.MARA;case NELA->ContactStanding.Contact.NELA;case TARO->ContactStanding.Contact.TARO;default->null;};
+        if(contact!=null&&p.serverLevel()==p.serverLevel().getServer().overworld()&&isAlive()&&p.distanceToSqr(this)<=16&&p.hasLineOfSight(this)){
+            var ledger=WorkshopLedger.get(p.serverLevel());
+            if(ledger.mapBound()&&!panicked(ledger.activeTicks())){
+                var standing=ledger.contact(p.getUUID(),contact);
+                if(standing.points()>=25)p.sendSystemMessage(Component.literal(contact.label()+": Buen trabajo. Ya conocemos tu experiencia."));
+                else if(standing.points()>=10)p.sendSystemMessage(Component.literal(contact.label()+": Me alegra verte de nuevo."));
+                if(role==Role.MARA&&ledger.priorityProcurement(p.getUUID())&&ledger.deliveryOffer(p.getUUID())>0)p.sendSystemMessage(Component.literal("Mara: Taro necesita recuperar el ritmo de fabricación. Tengo un abastecimiento prioritario para ti."));
+            }
+        }
         if(role==Role.NELA||role==Role.IVO){
             MarketTerminalBlock.interactWorker(p,role);
             if(role==Role.NELA){DeliveryService.status(p);CleanupService.status(p);}
