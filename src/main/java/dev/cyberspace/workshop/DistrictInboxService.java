@@ -1,0 +1,117 @@
+package dev.cyberspace.workshop;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import static dev.cyberspace.workshop.LinkInboxData.Channel;
+import static dev.cyberspace.workshop.LinkInboxData.Notice;
+
+/** Live messages from the authoritative district ledger. Reading is never accepting or settling. */
+public final class DistrictInboxService {
+    private DistrictInboxService() {}
+    private static boolean available(ServerLevel level) {
+        return level.hasChunkAt(DistrictMap.TERMINAL)
+                && level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())
+                && WorkshopLedger.get(level).mapBound();
+    }
+    private static boolean eligible(ServerPlayer p, ServerLevel level) {
+        return p.serverLevel() == level && p.isAlive() && !p.isCreative() && !p.isSpectator()
+                && WorkerCycle.DISTRICT_AREA.contains(p.position());
+    }
+    static List<Notice> notices(WorkshopLedger ledger, UUID player) {
+        if (!ledger.mapBound()) return List.of();
+        var result = new ArrayList<Notice>();
+        String day = Long.toString(ledger.activeTicks() / WorkshopLedger.DAY);
+        var g = WorkerCycle.Layout.district();
+        if (player.equals(ledger.owner())) {
+            result.add(new Notice(Channel.FIXER_ACTIVE, day, "Mara",
+                    "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en el puesto Fixer " + g.fixer().toShortString() + "."));
+        } else if (ledger.published() && ledger.workHours()) {
+            result.add(new Notice(Channel.FIXER_OFFER, day, "Mara",
+                    "Busco suministros para el taller. Consulta mi puesto " + g.fixer().toShortString() + "."));
+        }
+        var lot = ledger.activeDelivery(player);
+        if (lot != null) {
+            boolean pickup = lot.state() == DeliveryLot.State.RESERVED;
+            result.add(new Notice(Channel.DELIVERY_ACTIVE, lot.id() + ":" + lot.state(), pickup ? "Nela" : "Taro",
+                    (pickup ? "Retira " + lot.quantity() + " CH en " + g.merchant().toShortString() + ". /district transport pickup"
+                            : "Entrega " + lot.quantity() + " CH en " + g.mechanic().toShortString() + ". /district transport deliver")));
+        } else {
+            int offer = ledger.deliveryOffer(player);
+            if (offer > 0) result.add(new Notice(Channel.DELIVERY_OFFER, day, "Mara",
+                    "El taller necesita transporte de hasta " + offer + " CH. Consulta /district transport y acércate al Fixer."));
+        }
+        var mechanic = ledger.mechanicJob();
+        if (mechanic != null && player.equals(mechanic.owner())) {
+            long remaining = Math.max(0, (mechanic.deadline() - ledger.activeTicks()) / 20);
+            result.add(new Notice(Channel.MECHANIC_ACTIVE, mechanic.id().toString(), "Taro",
+                    "Pedido de " + mechanic.quantity() + " kits. Quedan " + remaining + " s activos. Banco " + g.mechanic().toShortString() + ". /district mechanic work"));
+        } else {
+            int offer = ledger.mechanicOffer(player);
+            if (offer > 0) result.add(new Notice(Channel.MECHANIC_OFFER, day, "Taro",
+                    "Necesito fabricar hasta " + offer + " kits. Consulta el banco del taller; /district mechanic."));
+        }
+        for (var kind : CleanupJob.Kind.values()) {
+            var job = ledger.cleanup(kind);
+            if (job == null) continue;
+            boolean market = kind == CleanupJob.Kind.MARKET;
+            String sender = market ? "Nela" : "Mara";
+            String action = kind.name().toLowerCase(java.util.Locale.ROOT);
+            if (player.equals(job.owner())) {
+                boolean finished = job.remaining() == 0;
+                result.add(new Notice(market ? Channel.MARKET_ACTIVE : Channel.INCIDENT_ACTIVE,
+                        job.source() + ":" + job.deadline() + ":" + finished, sender,
+                        finished ? "Limpieza terminada. Regresa a mi puesto. /district missions finish " + action
+                        : "Quedan " + job.remaining() + " residuos. Contenedor " + CleanupService.bin(kind).toShortString() + "."));
+            } else if (job.owner() == null && job.remaining() > 0 && ledger.workHours()
+                    && ledger.profession(player, WorkshopLedger.Profession.RECOVERY).level() >= kind.rank) {
+                result.add(new Notice(market ? Channel.MARKET_OFFER : Channel.INCIDENT_OFFER,
+                        Long.toString(job.source()), sender, kind.label + ": " + job.remaining()
+                        + " residuos pendientes. Consulta conmigo disponibilidad y presupuesto."));
+            }
+        }
+        return List.copyOf(result);
+    }
+    public static void tick(ServerTickEvent.Post event) {
+        var level = event.getServer().overworld();
+        // Bound cadence; no chunk tickets, no scans outside the district, no client authority.
+        if (level.getGameTime() % 100 != 0 || !available(level)) return;
+        var ledger = WorkshopLedger.get(level);
+        var inbox = LinkInboxData.get(level);
+        for (var player : level.players()) {
+            if (!eligible(player, level)) continue;
+            int added = 0;
+            for (var notice : notices(ledger, player.getUUID())) if (inbox.observe(player.getUUID(), notice)) added++;
+            if (added > 0) player.sendSystemMessage(Component.literal("[District Link] " + added
+                    + " mensaje(s) nuevo(s). /districtlink inbox"));
+        }
+    }
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("districtlink")
+                .then(Commands.literal("inbox").executes(c -> show(c.getSource().getPlayerOrException()))));
+    }
+    private static int show(ServerPlayer p) {
+        var level = p.serverLevel().getServer().overworld();
+        if (!eligible(p, level) || !available(level)) {
+            p.sendSystemMessage(Component.literal("District Link: señal local del distrito no disponible."));
+            return 0;
+        }
+        var inbox = LinkInboxData.get(level);
+        var messages = notices(WorkshopLedger.get(level), p.getUUID());
+        if (messages.isEmpty()) p.sendSystemMessage(Component.literal("[District Link] Sin mensajes vigentes."));
+        else p.sendSystemMessage(Component.literal("[District Link] Bandeja personal · " + messages.size() + " mensajes vigentes"));
+        for (var notice : messages) {
+            boolean fresh = inbox.unread(p.getUUID(), notice);
+            p.sendSystemMessage(Component.literal((fresh ? "[Nuevo] " : "") + notice.sender() + " · " + notice.body()));
+            inbox.read(p.getUUID(), notice);
+        }
+        if (!messages.isEmpty()) p.sendSystemMessage(Component.literal("Los encargos requieren presencia física, horario y validación del NPC."));
+        return 1;
+    }
+}
