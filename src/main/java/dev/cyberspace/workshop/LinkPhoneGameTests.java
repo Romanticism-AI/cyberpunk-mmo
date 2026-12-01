@@ -42,6 +42,18 @@ public final class LinkPhoneGameTests {
         view=DistrictInboxService.phoneView(l,personal,inbox,replies,a,0,0);
         h.assertTrue(view.jobs().stream().noneMatch(row->row.id().equals("intervention"))&&view.messages().stream().anyMatch(row->row.id().equals("INTERVENTION_RESULT")&&row.body().contains("concluida")),"Result persists without active contract");
         h.assertTrue(l.combat.xp(a)==30&&l.combat.xp(b)==0,"Phone does not grant XP");
+        var c=UUID.randomUUID();long start=l.activeTicks();
+        h.assertTrue(l.combat.accept(c,dev.cyberspace.core.Rules.Role.B,start)&&l.combat.claim(c,"A03",start),"Reserve before expiry");
+        var deadline=l.combat.contract(c,start).expires();
+        var paused=l.activeTicks();l.advance(false,false);
+        h.assertTrue(l.activeTicks()==paused&&l.combat.contract(c,paused)!=null,"Inactive district freezes deadline");
+        l=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        for(long t=l.activeTicks();t<deadline;t++)l.advance(true,false);
+        h.assertTrue(l.combat.contract(c,deadline)==null&&l.combat.claimant("A03",deadline)==null,"Deadline survives save and releases target");
+        h.assertTrue(l.combat.outcome(c).result()==CombatRecords.Resolution.EXPIRED&&!l.combat.accept(c,dev.cyberspace.core.Rules.Role.B,deadline)&&l.combat.xp(c)==0,"No instant expiry farm or XP");
+        var expired=DistrictInboxService.phoneView(l,personal,inbox,replies,c,0,0);
+        h.assertTrue(expired.messages().stream().anyMatch(row->row.id().equals("INTERVENTION_RESULT")&&row.body().contains("Venció"))&&expired.jobs().stream().noneMatch(row->row.id().equals("intervention")),"Confirmed expiry notification");
+        h.assertTrue(l.combat.accept(c,dev.cyberspace.core.Rules.Role.B,deadline+dev.cyberspace.core.CombatRules.REST_TICKS),"Rest boundary");
         LogUtils.getLogger().info("CV_GT_PASS district_link_phone");h.succeed();
     }
 }

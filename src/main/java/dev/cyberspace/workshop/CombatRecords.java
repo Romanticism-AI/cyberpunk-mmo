@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 /** Ledger-owned private records: contracts, actual victories, weapon familiarity and finite stamina. */
 final class CombatRecords {
     record Contract(Rules.Role sponsor,long expires,String target){}
-    enum Resolution { COMPLETED, WITHDRAWN, CANCELLED }
+    enum Resolution { COMPLETED, WITHDRAWN, CANCELLED, EXPIRED }
     record Outcome(Resolution result,Rules.Role sponsor,long tick){}
     private static final class Account {
         Contract contract;Outcome outcome;long next,ready,staminaAt,defenseReady;int stamina=100,xp,wins,losses,a,b;
@@ -16,12 +16,27 @@ final class CombatRecords {
     }
     private final Map<UUID,Account> accounts=new HashMap<>();
     private final Map<String,UUID> claims=new HashMap<>();
+    private record Deadline(UUID owner,long tick){}
+    private final PriorityQueue<Deadline> deadlines=new PriorityQueue<>(Comparator.comparingLong(Deadline::tick));
+    private void schedule(UUID id,Contract c){deadlines.add(new Deadline(id,c.expires()));}
+    /** Process only due deadlines, not the whole historical account registry. */
+    void expire(long now){
+        while(!deadlines.isEmpty()&&deadlines.peek().tick()<=now){
+            var d=deadlines.remove();var a=accounts.get(d.owner());
+            if(a!=null&&a.contract!=null&&a.contract.expires()==d.tick())expireOne(d.owner(),a,now);
+        }
+    }
+    private void expireOne(UUID id,Account a,long now){
+        var c=a.contract;if(c==null||now<c.expires())return;
+        release(id,a);a.contract=null;a.next=c.expires()+CombatRules.REST_TICKS;
+        a.outcome=new Outcome(Resolution.EXPIRED,c.sponsor(),c.expires());
+    }
     private Account get(UUID id){return accounts.computeIfAbsent(id,k->new Account());}
     Contract contract(UUID id,long now){var a=accounts.get(id);return a!=null&&a.contract!=null&&now<a.contract.expires()?a.contract:null;}
     boolean accept(UUID id,Rules.Role side,long now){
         if(side==null||side==Rules.Role.C||contract(id,now)!=null)return false;
-        var a=get(id);if(now<a.next)return false;
-        release(id,a);a.contract=new Contract(side,now+CombatRules.CONTRACT_TICKS,"");return true;
+        var a=get(id);expireOne(id,a,now);if(now<a.next)return false;
+        release(id,a);a.contract=new Contract(side,now+CombatRules.CONTRACT_TICKS,"");schedule(id,a.contract);return true;
     }
     private void release(UUID id,Account a){if(a.contract!=null&&!a.contract.target().isEmpty())claims.remove(a.contract.target(),id);}
     UUID claimant(String target,long now){
@@ -84,7 +99,7 @@ final class CombatRecords {
             a.stamina=Math.clamp(row.getInt("Stamina"),0,100);a.xp=Math.clamp(row.getInt("XP"),0,10000);
             a.wins=Math.clamp(row.getInt("Wins"),0,10000);a.losses=Math.clamp(row.getInt("Losses"),0,10000);
             a.a=current?Math.clamp(row.getInt("Chatarreros"),-100,100):0;a.b=current?Math.clamp(row.getInt("Quimiobarones"),-100,100):0;
-            if(current&&row.contains("Sponsor")){var side= switch(row.getString("Sponsor")){case "chatarreros"->Rules.Role.A;case "quimiobarones"->Rules.Role.B;default->Rules.Role.C;};long expires=row.getLong("Expires");if(side!=Rules.Role.C&&expires>now&&expires<=now+CombatRules.CONTRACT_TICKS){String target=row.getString("Target");if(target.length()>16||(!target.isEmpty()&&claims.putIfAbsent(target,id)!=null))target="";a.contract=new Contract(side,expires,target);}}
+            if(current&&row.contains("Sponsor")){var side= switch(row.getString("Sponsor")){case "chatarreros"->Rules.Role.A;case "quimiobarones"->Rules.Role.B;default->Rules.Role.C;};long expires=row.getLong("Expires");if(side!=Rules.Role.C&&expires>now&&expires<=now+CombatRules.CONTRACT_TICKS){String target=row.getString("Target");if(target.length()>16||(!target.isEmpty()&&claims.putIfAbsent(target,id)!=null))target="";a.contract=new Contract(side,expires,target);schedule(id,a.contract);}}
             if(current&&row.contains("LastResolution")){
                 var o=row.getCompound("LastResolution");var side=switch(o.getString("Sponsor")){case "chatarreros"->Rules.Role.A;case "quimiobarones"->Rules.Role.B;default->Rules.Role.C;};long tick=o.getLong("Tick");
                 try{if(side!=Rules.Role.C&&tick>=0&&tick<=now)a.outcome=new Outcome(Resolution.valueOf(o.getString("Result")),side,tick);}catch(IllegalArgumentException ignored){}

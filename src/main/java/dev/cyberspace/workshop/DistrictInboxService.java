@@ -85,6 +85,7 @@ public final class DistrictInboxService {
                 case COMPLETED->"Intervención concluida a favor de "+DistrictCombat.label(outcome.sponsor())+". Se registró la experiencia y la reputación correspondientes.";
                 case WITHDRAWN->"Intervención interrumpida. Se registró la retirada, sin recompensa.";
                 case CANCELLED->"Intervención cancelada. No se entregaron recompensas.";
+                case EXPIRED->"Venció el plazo de la intervención. Se liberó la reserva; no se entregaron recompensas.";
             }));
         var receipts=ledger.linkReceipts(player);
         if(!receipts.isEmpty())result.add(receipts.getLast().notice());
