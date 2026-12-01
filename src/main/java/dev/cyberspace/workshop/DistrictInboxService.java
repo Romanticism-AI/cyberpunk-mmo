@@ -87,8 +87,9 @@ public final class DistrictInboxService {
                 case CANCELLED->"Intervención cancelada. No se entregaron recompensas.";
                 case EXPIRED->"Venció el plazo de la intervención. Se liberó la reserva; no se entregaron recompensas.";
             }));
-        var receipts=ledger.linkReceipts(player);
-        if(!receipts.isEmpty())result.add(receipts.getLast().notice());
+        // Routine expenses remain in the journal; they do not flood the phone or discover contacts.
+        ledger.linkReceipts(player).stream().filter(receipt->receipt.kind().notifies()).reduce((first,last)->last)
+            .ifPresent(receipt->result.add(receipt.notice()));
         return List.copyOf(result);
     }
     static List<Notice> reachableNotices(WorkshopLedger ledger, LinkPersonalData personal, UUID player) {
@@ -328,7 +329,7 @@ public final class DistrictInboxService {
         var level=signal(p);if(level==null)return 0;
         var list=WorkshopLedger.get(level).linkReceipts(p.getUUID());
         p.sendSystemMessage(Component.literal("[District Link] Comprobantes de trabajo · "+list.size()));
-        for(var receipt:list)p.sendSystemMessage(Component.literal("Día "+(receipt.tick()/WorkshopLedger.DAY+1)+" · "+receipt.kind().sender+" · "+receipt.notice().body()));
+        for(var receipt:list.subList(Math.max(0,list.size()-16),list.size()))p.sendSystemMessage(Component.literal("Día "+(receipt.tick()/WorkshopLedger.DAY+1)+" · "+receipt.kind().sender+" · "+receipt.notice().body()));
         return 1;
     }
 
@@ -395,7 +396,7 @@ public final class DistrictInboxService {
             receipts.add(new LinkPhoneView.Row("receipt",n.key(),n.sender(),(receipt.kind().debit()?"−":"+")+receipt.credits()+" cr · Día "+(receipt.tick()/WorkshopLedger.DAY+1),n.body(),false,false,""));
         }
         java.util.Collections.reverse(receipts);
-        return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts);
+        return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts.subList(0,Math.min(32,receipts.size())));
     }
     static void phoneAction(ServerPlayer p,LinkPhoneNet.Request request){
         var level=p.serverLevel().getServer().overworld();

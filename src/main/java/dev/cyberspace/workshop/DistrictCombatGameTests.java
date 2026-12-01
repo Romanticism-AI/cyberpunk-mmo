@@ -134,7 +134,7 @@ public final class DistrictCombatGameTests{
         h.assertTrue(l.commission(id,inv,4,w,gun)==WorkshopLedger.CommissionResult.MATERIALS_OR_SPACE&&l.credits(id)==balance-fee,"Repeat with missing materials never pays again");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.credits(id)==balance-fee&&l.workshopFunds()==funds+fee,"Settlement survives save");
-        var receipts=l.linkReceipts(id);h.assertTrue(receipts.size()==1&&receipts.getFirst().kind()==LinkReceipts.Kind.EQUIPMENT_SERVICE&&receipts.getFirst().kind().debit()&&receipts.getFirst().credits()==fee&&l.linkReceipts(other).isEmpty(),"One private persisted debit receipt");
+        var receipts=l.linkReceipts(id);h.assertTrue(receipts.size()==2&&receipts.getFirst().kind()==LinkReceipts.Kind.RETAIL_SELL&&receipts.getLast().kind()==LinkReceipts.Kind.EQUIPMENT_SERVICE&&receipts.getLast().kind().debit()&&receipts.getLast().credits()==fee&&l.linkReceipts(other).isEmpty(),"Private sale and persisted equipment debit receipts");
         LogUtils.getLogger().info("CV_GT_PASS district_equipment_commission");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

@@ -24,8 +24,9 @@ final class WorkshopLedger extends SavedData {
     private final LinkReceipts linkReceipts=new LinkReceipts();
     final CombatRecords combat=new CombatRecords();
     java.util.List<LinkReceipts.Receipt> linkReceipts(UUID player){return linkReceipts.forPlayer(player);}
-    private void receipt(UUID player,LinkReceipts.Kind kind,int amount){
-        if(mapBound)linkReceipts.add(player,kind,amount,activeTicks);
+    private void receipt(UUID player,LinkReceipts.Kind kind,int amount){receipt(player,kind,amount,"");}
+    private void receipt(UUID player,LinkReceipts.Kind kind,int amount,String detail){
+        if(mapBound&&amount>0)linkReceipts.add(player,kind,amount,activeTicks,detail);
     }
     int completedDistrictJobs(UUID id){return completedDistrictJobs.getOrDefault(id,0);}
     private void recordDistrictJob(UUID id){
@@ -122,6 +123,7 @@ final class WorkshopLedger extends SavedData {
         balances.put(player,balance);
         if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
+        if(cancel&&wage>0)receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET_PARTIAL:LinkReceipts.Kind.INCIDENT_PARTIAL,wage,"Residuos retirados: "+(job.assigned()-job.remaining()));
         setDirty();return CleanupResult.OK;
     }
     private void expireCleanup(){
@@ -189,7 +191,7 @@ final class WorkshopLedger extends SavedData {
         if(occupants.containsKey(unit))return Housing.OCCUPIED;
         if(credits(id)<RENT)return Housing.NO_FUNDS;
         int next=Math.addExact(housingFunds,RENT);
-        balances.put(id,credits(id)-RENT);occupants.put(unit,id);housingFunds=next;setDirty();
+        balances.put(id,credits(id)-RENT);occupants.put(unit,id);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENT,"Unidad H01-0"+unit);setDirty();
         return Housing.RENTED;
     }
     // Clinical stock, credits and installed state share a single SavedData snapshot.
@@ -241,6 +243,8 @@ final class WorkshopLedger extends SavedData {
         int funds=Math.addExact(clinicFunds,cost);
         balances.put(id,credits(id)-cost);clinicFunds=funds;implants.put(id,next);
         if(remove==null)clinicStock.put(partId,clinicStock(partId)-1);
+        receipt(id,remove==null?LinkReceipts.Kind.CLINIC_INSTALL:LinkReceipts.Kind.CLINIC_REMOVE,cost,
+            remove==null?dev.cyberspace.cyberware.Cyberware.find(partId).orElseThrow().label():remove.name());
         setDirty();return Clinic.OK;
     }
     static final int DAY=24000, PHASE=6000, CONTRACT_LIMIT=12000;
@@ -487,6 +491,7 @@ final class WorkshopLedger extends SavedData {
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
+    private static String marketDetail(Item item){return item==WorkshopContent.SCRAP.get()?"Chatarra":item==WorkshopContent.ELECTRONICS.get()?"Electrónica":"Kit de reparación";}
     static int sellPrice(Item item){return item==WorkshopContent.SCRAP.get()?6:item==WorkshopContent.ELECTRONICS.get()?18:item==WorkshopContent.REPAIR_KIT.get()?32:0;}
     static int buyPrice(Item item){return item==WorkshopContent.SCRAP.get()?10:item==WorkshopContent.ELECTRONICS.get()?28:item==WorkshopContent.REPAIR_KIT.get()?55:0;}
     Trade sell(UUID player,Container inv,int slots,Item item){
@@ -502,7 +507,7 @@ final class WorkshopLedger extends SavedData {
         if(item==WorkshopContent.SCRAP.get())merchantScrap++;
         else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics++;
         else merchantKits++;
-        merchantBudget-=price;balances.put(player,balance);setDirty();return Trade.SOLD;
+        merchantBudget-=price;balances.put(player,balance);receipt(player,LinkReceipts.Kind.RETAIL_SELL,price,marketDetail(item));setDirty();return Trade.SOLD;
     }
     /** Purchase from N03 at GDD retail prices; source stock and money move together. */
     Trade buyMaterial(UUID player,Container inv,int slots,Item item){
@@ -520,7 +525,7 @@ final class WorkshopLedger extends SavedData {
         if(item==WorkshopContent.SCRAP.get())merchantScrap--;
         else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics--;
         else merchantKits--;
-        balances.put(player,credits(player)-price);merchantBudget=funds;setDirty();return Trade.BOUGHT;
+        balances.put(player,credits(player)-price);merchantBudget=funds;receipt(player,LinkReceipts.Kind.RETAIL_BUY,price,marketDetail(item));setDirty();return Trade.BOUGHT;
     }
     static final int RATION_BUY=5,RATION_SELL=2;
     Trade sellRation(UUID player,Container inv,int slots){
@@ -530,7 +535,7 @@ final class WorkshopLedger extends SavedData {
         if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
         int balance=Math.addExact(credits(player),RATION_SELL);
         InventoryOps.take(inv,slots,item,1);inv.setChanged();
-        balances.put(player,balance);foodBudget-=RATION_SELL;rations++;setDirty();return Trade.SOLD;
+        balances.put(player,balance);foodBudget-=RATION_SELL;rations++;receipt(player,LinkReceipts.Kind.FOOD_SELL,RATION_SELL);setDirty();return Trade.SOLD;
     }
     /** Buy one basic ration for 5 credits. Never debit unless full delivery is possible. */
     Trade buyRation(UUID player,Container inv,int slots){
@@ -540,7 +545,7 @@ final class WorkshopLedger extends SavedData {
         if(plan==null)return Trade.FULL;
         int nextFoodBudget=Math.addExact(foodBudget,RATION_BUY);
         InventoryOps.apply(inv,plan);
-        balances.put(player,credits(player)-RATION_BUY);foodBudget=nextFoodBudget;rations--;setDirty();return Trade.BOUGHT;
+        balances.put(player,credits(player)-RATION_BUY);foodBudget=nextFoodBudget;rations--;receipt(player,LinkReceipts.Kind.FOOD_BUY,RATION_BUY);setDirty();return Trade.BOUGHT;
     }
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
