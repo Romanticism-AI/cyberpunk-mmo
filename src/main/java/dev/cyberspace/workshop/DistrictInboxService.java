@@ -341,7 +341,7 @@ public final class DistrictInboxService {
             inbox.observe(id,n);
             personal.record(id,n,ledger.activeTicks());
             var reply=replies.reply(id,n);
-            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Pago confirmado":"Encargo activo",
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.RECEIPT?"Movimiento confirmado":"Encargo activo",
                     n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
         }
         var contacts=new ArrayList<LinkPhoneView.Row>();
@@ -373,7 +373,7 @@ public final class DistrictInboxService {
         var receipts=new ArrayList<LinkPhoneView.Row>();
         for(var receipt:ledger.linkReceipts(id)){
             var n=receipt.notice();
-            receipts.add(new LinkPhoneView.Row("receipt",n.key(),n.sender(),"+"+receipt.credits()+" cr · Día "+(receipt.tick()/WorkshopLedger.DAY+1),n.body(),false,false,""));
+            receipts.add(new LinkPhoneView.Row("receipt",n.key(),n.sender(),(receipt.kind().debit()?"−":"+")+receipt.credits()+" cr · Día "+(receipt.tick()/WorkshopLedger.DAY+1),n.body(),false,false,""));
         }
         java.util.Collections.reverse(receipts);
         return new LinkPhoneView(true,ledger.credits(id),ledger.completedDistrictJobs(id),messages,contacts,jobs,history,receipts);

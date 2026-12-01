@@ -203,6 +203,7 @@ public final class DistrictCombat {
                 .then(Commands.literal("quimiobarones").executes(c->contract(c.getSource().getPlayerOrException(),Rules.Role.B))))
             .then(Commands.literal("cancel").executes(c->cancel(c.getSource().getPlayerOrException())))
             .then(Commands.literal("presentation").then(Commands.literal("native").executes(c->convert(c.getSource().getPlayerOrException(),false))).then(Commands.literal("tacz").executes(c->convert(c.getSource().getPlayerOrException(),true))))
+            .then(Commands.literal("workshop").executes(c->{EquipmentNet.open(c.getSource().getPlayerOrException());return 1;}))
             .then(Commands.literal("commission").executes(c->EquipmentCommission.status(c.getSource().getPlayerOrException()))
                 .then(Commands.literal("cancel").executes(c->EquipmentCommission.cancel(c.getSource().getPlayerOrException())))
                 .then(Commands.argument("id",com.mojang.brigadier.arguments.StringArgumentType.word())

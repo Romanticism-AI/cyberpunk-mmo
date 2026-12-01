@@ -16,7 +16,9 @@ final class LinkReceipts {
         DELIVERY("Taro","La carga llegó al taller. Gracias por la entrega."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
-        INCIDENT("Mara","La retirada de residuos está confirmada. Buen trabajo.");
+        INCIDENT("Mara","La retirada de residuos está confirmada. Buen trabajo."),
+        EQUIPMENT_SERVICE("Taro","Servicio de equipamiento entregado.");
+        boolean debit(){return this==EQUIPMENT_SERVICE;}
         final String sender, text;
         Kind(String sender,String text){this.sender=sender;this.text=text;}
     }
@@ -26,7 +28,7 @@ final class LinkReceipts {
         }
         LinkInboxData.Notice notice(){
             return new LinkInboxData.Notice(LinkInboxData.Channel.RECEIPT,id.toString(),kind.sender,
-                    kind.text+" Pago confirmado: "+credits+" cr.");
+                    kind.text+(kind.debit()?" Cargo confirmado: ":" Pago confirmado: ")+credits+" cr.");
         }
     }
     private final Map<UUID,ArrayList<Receipt>> rows=new HashMap<>();

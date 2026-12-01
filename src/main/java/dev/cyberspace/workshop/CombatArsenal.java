@@ -54,11 +54,14 @@ public final class CombatArsenal {
         return craft(inventory,slots,new ItemStack(output),count,scrap,el);
     }
     static boolean craft(Container inventory,int slots,ItemStack output,int count,int scrap,int el){
-        if(output.isEmpty()||count<1||scrap<0||el<0||InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())<scrap||InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())<el)return false;
+        var plan=planCraft(inventory,slots,output,count,scrap,el);if(plan==null)return false;
+        InventoryOps.apply(inventory,plan);return true;
+    }
+    static ItemStack[] planCraft(Container inventory,int slots,ItemStack output,int count,int scrap,int el){
+        if(output.isEmpty()||count<1||scrap<0||el<0||InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())<scrap||InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())<el)return null;
         var copy=new SimpleContainer(slots);for(int i=0;i<slots;i++)copy.setItem(i,inventory.getItem(i).copy());
         InventoryOps.take(copy,slots,WorkshopContent.SCRAP.get(),scrap);InventoryOps.take(copy,slots,WorkshopContent.ELECTRONICS.get(),el);
-        var plan=InventoryOps.planAdd(copy,slots,output,count);if(plan==null)return false;
-        InventoryOps.apply(inventory,plan);return true;
+        return InventoryOps.planAdd(copy,slots,output,count);
     }
     static boolean consume(ItemStack stack,Weapon w,int count){
         if(weapon(stack)!=w||count<0)return false;

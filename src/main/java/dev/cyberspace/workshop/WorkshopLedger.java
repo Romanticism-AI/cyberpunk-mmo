@@ -450,7 +450,7 @@ final class WorkshopLedger extends SavedData {
         int fee=dev.cyberspace.core.WeaponProgression.commissionFee(w);
         if(credits(id)<fee||workshopFunds>Integer.MAX_VALUE-fee)return CommissionResult.NO_FUNDS;
         if(!CombatArsenal.craft(inv,slots,output,1,dev.cyberspace.core.WeaponProgression.fabricationScrap(w),dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)))return CommissionResult.MATERIALS_OR_SPACE;
-        balances.put(id,credits(id)-fee);workshopFunds+=fee;setDirty();return CommissionResult.OK;
+        balances.put(id,credits(id)-fee);workshopFunds+=fee;receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,fee);setDirty();return CommissionResult.OK;
     }
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
