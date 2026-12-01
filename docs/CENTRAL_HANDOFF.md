@@ -83,3 +83,6 @@ Mapped district no longer imports finished rations at midnight. Ingredients cost
 
 ### Playable cooking
 Ivo targets a minimum service stock of 16 and leaves production room for player orders up to 20. One active kitchen order reserves ingredients, phase throughput, capacity and escrow; 2 portions at novice, 4 at rank 3, 2 cr and 6 XP per completed portion. Physical timed work next to Ivo, interrupted on departure, panic, closure or disconnect. One completed order per phase; expiry returns escrow. Cook is independently persisted, exposed in phone and desk, no unimplemented rewards. No invented physical ingredients or new art.
+
+### Physical resident meals
+Vera and Ada leave their normal work stations during separate afternoon windows, navigate to a walkable approach beside Ivo, wait for preparation/service and purchase one ration from a finite daily meal allowance (3 cr per resident). They return to their duties on settlement or time-out. Panic/absence/closed or missing stall stops settlement; no teleport, no purchase from an absent NPC. Two persistent role bits block repeated purchases. Aggregate outside orders remain separately labelled. Real map route and full-day NPC assertions gate the change.

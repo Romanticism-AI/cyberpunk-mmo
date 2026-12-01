@@ -79,6 +79,16 @@ final class WorkerCycle {
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
     }
+    private static boolean mealBreak(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc resident,WorkerNpc ivo){
+        if(resident==null)return false;
+        if(!l.residentMealDue(resident.role())){resident.readyAtBench(false);return false;}
+        var approach=g.food().south();
+        boolean arrived=go(resident,approach,"Descanso · acudir al comedor");
+        boolean open=at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
+        if(arrived)resident.activity(open&&l.rations()>0?"Comer · descanso":"Esperar servicio de comedor");
+        if(resident.readyAtBench(arrived&&open&&l.rations()>0)&&l.serveResident(resident.role()))LogUtils.getLogger().info("CV_WORK {} bought a resident meal at Ivo",resident.role());
+        return true;
+    }
     private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
     static void step(ServerLevel level,WorkshopLedger l,Layout g,List<WorkerNpc> workers,boolean active){
         if(!active){for(WorkerNpc w:workers){w.getNavigation().stop();w.readyAtRecovery(null,false);w.readyAtBench(false);}return;}
@@ -115,10 +125,14 @@ final class WorkerCycle {
         if(l.mapBound()){
             WorkerNpc vera=byRole.get(Role.VERA),ada=byRole.get(Role.ADA);
             if(l.workHours()){
-                if(l.phase()==1)go(vera,g.reception(),"Recepción de viviendas");
-                else go(vera,g.inspection(),"Inspección de zonas comunes");
-                if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
-                else go(ada,g.dispatch(),"Preparar entregas");
+                if(!mealBreak(level,l,g,vera,ivo)){
+                    if(l.phase()==1)go(vera,g.reception(),"Recepción de viviendas");
+                    else go(vera,g.inspection(),"Inspección de zonas comunes");
+                }
+                if(!mealBreak(level,l,g,ada,ivo)){
+                    if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
+                    else go(ada,g.dispatch(),"Preparar entregas");
+                }
             }else{home(vera,g);home(ada,g);}
         }
         WorkerNpc lio=byRole.get(Role.LIO);

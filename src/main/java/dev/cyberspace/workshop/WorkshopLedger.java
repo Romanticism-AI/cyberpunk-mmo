@@ -486,7 +486,7 @@ final class WorkshopLedger extends SavedData {
     private int foodBudget=100,rations=20;
     // Mapped food service: finite imported ingredients; actual prep and bounded outside demand.
     static final int FOOD_CAP=30, INGREDIENT_CAP=24, FOOD_TARGET=20, FOOD_PHASE_CAP=8;
-    private int ingredients=12,foodPreparedPhase,mealDemand,mealServed;
+    private int ingredients=12,foodPreparedPhase,mealDemand,mealServed,residentMeals;
     private long mealDay=-1,kitchenCompletedPhase=-1;
     private KitchenJob kitchenJob;
     KitchenJob kitchenJob(){return kitchenJob;}
@@ -532,24 +532,37 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound||!workHours()||mealDemand==0||rations==0||foodBudget>Integer.MAX_VALUE-3-kitchenEscrow())return false;
         rations--;mealDemand--;mealServed++;foodBudget+=3;setDirty();return true;
     }
+    // Two named residents receive a finite 3-credit meal allowance each active day.
+    // Mask is keyed by stable roles, not entity instance/UUID; duplicate identities cannot buy twice.
+    private static int mealBit(WorkerNpc.Role role){return role==WorkerNpc.Role.VERA?1:role==WorkerNpc.Role.ADA?2:0;}
+    boolean residentMealDue(WorkerNpc.Role role){
+        int bit=mealBit(role);long t=activeTicks%DAY;
+        return mapBound&&workHours()&&mealDay==activeTicks/DAY&&bit!=0&&(residentMeals&bit)==0&&
+            (role==WorkerNpc.Role.VERA?t>=12900&&t<14300:t>=14500&&t<15900);
+    }
+    int residentMealsServed(){return Integer.bitCount(residentMeals);}
+    boolean serveResident(WorkerNpc.Role role){
+        if(!residentMealDue(role)||rations==0||foodBudget>Integer.MAX_VALUE-3-kitchenEscrow())return false;
+        rations--;foodBudget+=3;residentMeals|=mealBit(role);setDirty();return true;
+    }
     private void openMealDemand(){
         long day=activeTicks/DAY;
         if(mealDay==day)return;
-        mealDay=day;mealDemand=8;mealServed=0;
+        mealDay=day;mealDemand=8;mealServed=0;residentMeals=0;
     }
     private void saveFood(CompoundTag tag){
         var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);
-        row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);
+        row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
     }
     private void loadFood(CompoundTag tag){
         if(!tag.contains("FoodProduction"))return;
         var row=tag.getCompound("FoodProduction");
-        ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");mealDay=row.getLong("Day");
+        ingredients=row.getInt("Ingredients");foodPreparedPhase=row.getInt("PreparedPhase");mealDemand=row.getInt("Demand");mealServed=row.getInt("Served");residentMeals=row.getInt("ResidentMeals");mealDay=row.getLong("Day");
         kitchenCompletedPhase=row.contains("CompletedPhase")?row.getLong("CompletedPhase"):-1;
         if(row.contains("Job")){var j=row.getCompound("Job");kitchenJob=new KitchenJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"));}
         if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&(ingredients<kitchenJob.quantity()||rations+kitchenJob.quantity()>FOOD_CAP||foodPreparedPhase+kitchenJob.quantity()>FOOD_PHASE_CAP||foodBudget>Integer.MAX_VALUE-kitchenEscrow()))throw new IllegalStateException("Invalid kitchen reservation");
-        if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
+        if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||residentMeals<0||residentMeals>3||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
     }
     enum Trade { SOLD, BOUGHT, NO_STOCK, NO_FUNDS, FULL, INVALID }
     int merchantBudget(){return merchantBudget;}

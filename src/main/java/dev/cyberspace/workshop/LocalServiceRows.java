@@ -50,7 +50,7 @@ final class LocalServiceRows {
             }
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
         }else if(role==WorkerNpc.Role.IVO){
-            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Ingredientes: "+l.ingredients()+"/24. Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Producción depende del horario y presencia de Ivo.","Consultar",false));
+            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Ingredientes: "+l.ingredients()+"/24. Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/2. Producción depende del horario y presencia de Ivo.","Consultar",false));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             var j=l.kitchenJob();
             if(j!=null&&j.owner().equals(id)){

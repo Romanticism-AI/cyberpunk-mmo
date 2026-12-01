@@ -153,6 +153,14 @@ public final class WorkshopGameTests {
         h.assertTrue(l.rations()==16&&l.ingredients()==20&&l.foodBudget()==100,"Raw imports cost 24, no finished rations minted");
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(l.mealDemand()==8&&l.mealServed()==0,"Next active day renews demand once");
+        h.assertTrue(!l.serveResident(WorkerNpc.Role.VERA),"No premature named meal");
+        while(l.activeTicks()%WorkshopLedger.DAY<12900)l.advance(true,false);
+        int before=l.foodBudget(),food=l.rations();
+        h.assertTrue(l.serveResident(WorkerNpc.Role.VERA)&&!l.serveResident(WorkerNpc.Role.VERA)&&!l.serveResident(WorkerNpc.Role.ADA),"Named allowance, window and replay gate");
+        l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.residentMealsServed()==1&&l.foodBudget()==before+3&&l.rations()==food-1&&!l.serveResident(WorkerNpc.Role.VERA),"Named purchase persists");
+        while(l.activeTicks()%WorkshopLedger.DAY<14500)l.advance(true,false);
+        h.assertTrue(l.serveResident(WorkerNpc.Role.ADA)&&l.residentMealsServed()==2,"Staggered second resident");
         LogUtils.getLogger().info("CV_GT_PASS district_food_production");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

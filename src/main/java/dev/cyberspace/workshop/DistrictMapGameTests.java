@@ -139,6 +139,10 @@ public final class DistrictMapGameTests {
         checkRoute(h,g.homes().get(WorkerNpc.Role.VERA),g.reception(),"Vera reception");
         checkRoute(h,g.reception(),g.inspection(),"Vera inspection");
         checkRoute(h,g.inspection(),g.homes().get(WorkerNpc.Role.VERA),"Vera return");
+        checkRoute(h,g.inspection(),g.food().south(),"Vera lunch route");
+        checkRoute(h,g.food().south(),g.inspection(),"Vera lunch return");
+        checkRoute(h,g.dispatch(),g.food().south(),"Ada lunch route");
+        checkRoute(h,g.food().south(),g.dispatch(),"Ada lunch return");
         checkRoute(h,g.homes().get(WorkerNpc.Role.ADA),g.assistant(),"Ada workshop");
         checkRoute(h,g.assistant(),g.dispatch(),"Ada dispatch");
         checkRoute(h,g.dispatch(),g.homes().get(WorkerNpc.Role.ADA),"Ada return");
@@ -310,6 +314,8 @@ public final class DistrictMapGameTests {
                     h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
                     h.assertTrue(ledger.rations()>=12&&ledger.rations()<=20&&ledger.ingredients()<=WorkshopLedger.INGREDIENT_CAP,"Finite kitchen production and raw imports");
                     h.assertTrue(ledger.mealServed()>0,"Ivo fulfilled actual finite aggregate demand");
+                    h.assertTrue(ledger.residentMealsServed()==2,"Both residents physically reached Ivo and bought a meal");
+                    LogUtils.getLogger().info("CV_GT_PASS district_resident_meals physical=2");
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
                     for(var w:workers)w.discard();
                     for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());

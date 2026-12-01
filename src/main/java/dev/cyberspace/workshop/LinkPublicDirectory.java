@@ -66,7 +66,7 @@ final class LinkPublicDirectory {
             var o=resolve(l,PREFIX+c.name());if(o==null)continue;
             String state=status.getOrDefault(c,l.workHours()?"Confirma atención al llegar":"Fuera del horario de atención");
             result.add(new LinkPhoneView.Row(o.id(),"public",o.title(),state+" · "+LinkTracking.detail(o,x,z),
-                description(c)+(c==LinkPersonalData.Contact.IVO?" Raciones: "+l.rations()+"; ingredientes: "+l.ingredients()+"; pedidos vecinales pendientes: "+l.mealDemand()+".":"")+" Dirección: "+o.target().toShortString()+". Visita personalmente para establecer contacto. No reserva servicios.",
+                description(c)+(c==LinkPersonalData.Contact.IVO?" Raciones: "+l.rations()+"; ingredientes: "+l.ingredients()+"; pedidos vecinales pendientes: "+l.mealDemand()+"; residentes atendidos: "+l.residentMealsServed()+"/2.":"")+" Dirección: "+o.target().toShortString()+". Visita personalmente para establecer contacto. No reserva servicios.",
                 false,false,o.id().equals(tracking)?"TRACKED":""));
         }
         return List.copyOf(result);
