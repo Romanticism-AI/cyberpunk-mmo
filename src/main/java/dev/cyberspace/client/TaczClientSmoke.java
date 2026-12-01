@@ -90,12 +90,12 @@ public final class TaczClientSmoke {
                     boolean ok=Files.isRegularFile(path)&&Files.size(path)>1024;
                     if(!ok){finish(mc,false,"Client screenshot was not written");return;}
                     if(!firstSaved){firstSaved=true;capturing=false;heldTicks=0;mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);return;}
-                    finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; first and third held model screenshots saved");
+                    equipping=false;LocalUiSmoke.start(mc);
                 }catch(java.io.IOException ex){finish(mc,false,"Screenshot verification failed: "+ex);}
             }));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){finish(mc,false,"Held model probe failed: "+ex);}
     }
-    private static void finish(Minecraft mc,boolean success,String message){
+    static void finish(Minecraft mc,boolean success,String message){
         done=true;
         try{Files.writeString(mc.gameDirectory.toPath().resolve("nd-tacz-client-result.txt"),(success?"PASS ":"FAIL ")+message+"\n");}
         catch(java.io.IOException ex){com.mojang.logging.LogUtils.getLogger().error("Could not write client evidence",ex);}

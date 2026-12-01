@@ -100,6 +100,10 @@ jobs:
           grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
+          grep -F "CV_UI_PASS local_screens count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          for screen in mara nela taro supplies directory; do
+            test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
+          done
       - name: Export a playable private evaluation pack after validation
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         run: |
@@ -136,6 +140,11 @@ jobs:
             runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-mara.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-nela.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-taro.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-supplies.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-directory.png
             build/modpack/tacz-evaluation/resolved.json
             build/modpack/tacz-evaluation/*.mrpack
             build/modpack/tacz-evaluation/neon-district-private-playtest.zip

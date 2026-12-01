@@ -20,6 +20,7 @@ public final class EquipmentScreen extends Screen {
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
     private boolean all=false,refit=false,supply=false;
     private EquipmentScreen(EquipmentNet.View view,String token){super(Component.literal("TARO // TALLER"));this.view=view;this.token=token;}
+    static EquipmentScreen fixture(EquipmentNet.View view){var screen=new EquipmentScreen(view,"fixture");screen.supply=true;return screen;}
     public static void receive(EquipmentNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
             if(mc.player==null)return;
@@ -38,7 +39,7 @@ public final class EquipmentScreen extends Screen {
         return all?view.offers():view.offers().stream().filter(o->o.asset()).toList();
     }
     private EquipmentNet.Offer chosen(){return offers().stream().filter(o->o.id().equals(selected)).findFirst().orElse(null);}
-    private void send(String action,String id){if(minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new EquipmentNet.Request(action,id,token));}
+    private void send(String action,String id){if(!LocalUiSmoke.active()&&minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new EquipmentNet.Request(action,id,token));}
     @Override protected void init(){
         w=Math.min(456,width-8);h=Math.min(252,height-8);x=(width-w)/2;y=(height-h)/2;
         listW=Math.max(92,(w-20)*43/100);body=y+72;footer=y+h-24;

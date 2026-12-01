@@ -1,0 +1,55 @@
+package dev.cyberspace.workshop;
+
+import dev.cyberspace.core.CombatRules.Weapon;
+import dev.cyberspace.core.WeaponProgression;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+
+/** Render fixtures only: detached ledger, never world SavedData or player inventory. */
+public final class UiFixtureViews {
+    private UiFixtureViews(){}
+    private static void gate(){
+        if(!Boolean.getBoolean("cyberspace.tacz.clientSmoke"))throw new IllegalStateException("UI fixture outside disposable smoke");
+    }
+    private static WorkshopLedger ledger(){
+        gate();var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);return l;
+    }
+    private static SimpleContainer bag(){
+        var inv=new SimpleContainer(12);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),12));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),8));return inv;
+    }
+    public static FixerNet.View desk(String role){
+        var l=ledger();var id=UUID.randomUUID();var inv=bag();
+        l.sell(id,inv,12,WorkshopContent.ELECTRONICS.get());
+        l.sell(id,inv,12,WorkshopContent.SCRAP.get());
+        var worker=WorkerNpc.Role.valueOf(role);
+        if(worker==WorkerNpc.Role.MARA){
+            l.publishOffer();
+            return new FixerNet.View(true,l.credits(id),FixerDesk.rows(l,id,true,true),role);
+        }
+        if(l.reserveDelivery(UUID.randomUUID(),id,1)&&worker==WorkerNpc.Role.TARO){
+            var lot=l.activeDelivery(id);l.pickUpDelivery(lot.id(),id,"merchant");
+        }
+        return new FixerNet.View(true,l.credits(id),LocalServiceRows.rows(l,id,worker,inv,12,true,false),role);
+    }
+    public static EquipmentNet.View equipment(){
+        var l=ledger();var inv=bag();var id=UUID.randomUUID();
+        var supplies=new ArrayList<EquipmentNet.Supply>();
+        for(var b:EquipmentSupply.Batch.values())supplies.add(new EquipmentNet.Supply(b.id,b.label,b.count(),b.scrap(),b.electronics(),0,EquipmentSupply.reason(inv,12,b)));
+        var offers=new ArrayList<EquipmentNet.Offer>();
+        for(var w:Weapon.values()){
+            var t=WeaponProgression.base(w);boolean asset=WeaponProgression.stockAsset(w)!=null;
+            offers.add(new EquipmentNet.Offer(w.id,w.label,w.technology().name(),t.number,t.level,Math.max(w.mechanicRank,t.rank),(t.number-1)*3,
+                WeaponProgression.commissionFee(w),WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),WeaponProgression.commissionTicks(w)/20,asset,asset?"Créditos insuficientes":"Recurso externo pendiente"));
+        }
+        return new EquipmentNet.View(true,l.credits(id),1,0,12,8,"",0,false,List.copyOf(offers),"",List.of(),"",List.copyOf(supplies));
+    }
+    public static LinkPhoneView phone(){
+        var l=ledger();var id=UUID.randomUUID();
+        return DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),id,48,96)
+            .withDistrict(LinkDistrictBulletin.current(new DistrictFactions.State(),l.activeTicks()).row())
+            .withDirectory(LinkPublicDirectory.rows(l,48,96,"",java.util.Map.of()));
+    }
+}

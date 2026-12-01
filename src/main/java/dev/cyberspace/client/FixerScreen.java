@@ -15,6 +15,7 @@ public final class FixerScreen extends Screen {
     private Button prev,next,confirm;
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
     private FixerScreen(FixerNet.View view,String token){super(Component.literal("MARA // FIXER"));this.view=view;this.token=token;}
+    static FixerScreen fixture(FixerNet.View view){return new FixerScreen(view,"fixture");}
     public static void receive(FixerNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
             if(mc.player==null)return;
@@ -27,7 +28,7 @@ public final class FixerScreen extends Screen {
             }catch(RuntimeException invalid){if(mc.screen instanceof FixerScreen current)current.onClose();}
         });
     }
-    private void send(String id,String key){if(minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new FixerNet.Request(id,key,token));}
+    private void send(String id,String key){if(!LocalUiSmoke.active()&&minecraft!=null&&minecraft.player!=null)PacketDistributor.sendToServer(new FixerNet.Request(id,key,token));}
     private FixerNet.Row chosen(){return view.rows().stream().filter(r->r.id().equals(selected)).findFirst().orElse(null);}
     @Override protected void init(){
         w=Math.min(448,width-8);h=Math.min(246,height-8);x=(width-w)/2;y=(height-h)/2;

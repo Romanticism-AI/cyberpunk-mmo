@@ -36,7 +36,7 @@ final class LinkPhoneScreen extends Screen {
     private void openThread(){var row=selected();if(row==null)return;contactFilter=row.id();tab=Tab.THREADS;index=0;scroll=0;buttons();}
     private void change(int delta){index=Math.max(0,Math.min(rows().size()-1,index+delta));scroll=0;buttons();}
     private void action(String action,String choice){
-        var row=selected();if(row==null||!view.signal())return;
+        var row=selected();if(row==null||!view.signal()||LocalUiSmoke.active())return;
         PacketDistributor.sendToServer(new LinkPhoneNet.Request(action,row.id(),row.key(),choice));
     }
     @Override protected void init(){
@@ -77,7 +77,7 @@ final class LinkPhoneScreen extends Screen {
         track.visible=active&&((tab==Tab.JOBS&&!row.key().equals("status"))||(tab==Tab.DISTRICT&&row.id().startsWith("directory:")));track.active=track.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
-    @Override public void tick(){if(++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
+    @Override public void tick(){if(!LocalUiSmoke.active()&&++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
     private int wrapped(GuiGraphics g,String text,int x,int y,int w,int color){
         for(var line:font.split(Component.literal(text),Math.max(20,w))){g.drawString(font,line,x,y,color,false);y+=11;}return y+5;
     }
