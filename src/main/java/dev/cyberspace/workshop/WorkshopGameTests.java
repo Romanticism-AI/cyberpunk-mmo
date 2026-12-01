@@ -112,6 +112,29 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtKitchenContracts(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        for(int i=0;i<4;i++)l.serveNeighborhood();
+        int treasury=l.foodBudget(),raw=l.ingredients();
+        h.assertTrue(l.kitchenOffer(a)==2&&l.acceptKitchen(a,4)==WorkshopLedger.KitchenResult.NO_DEMAND,"Novice limit");
+        h.assertTrue(l.acceptKitchen(a,2)==WorkshopLedger.KitchenResult.OK&&l.acceptKitchen(b,2)==WorkshopLedger.KitchenResult.BUSY&&!l.prepareFood(),"Exclusive real production reservation");
+        var j=l.kitchenJob();h.assertTrue(l.foodBudget()==treasury-j.pay()&&l.ingredients()==raw,"Escrow but no premature transformation");
+        h.assertTrue(l.completeKitchen(j.id(),b)==WorkshopLedger.KitchenResult.NOT_OWNER&&l.credits(b)==0,"Owner gate");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(j.equals(l.kitchenJob()),"Persistent private order");
+        h.assertTrue(l.completeKitchen(j.id(),a)==WorkshopLedger.KitchenResult.OK&&l.completeKitchen(j.id(),a)==WorkshopLedger.KitchenResult.STALE,"Single settlement");
+        h.assertTrue(l.ingredients()==raw-2&&l.rations()==18&&l.credits(a)==4&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==12&&l.completedDistrictJobs(a)==1,"Conservation, payment and XP");
+        h.assertTrue(l.kitchenOffer(b)==0,"One completed order per phase");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(l.acceptKitchen(b,2)==WorkshopLedger.KitchenResult.OK,"New phase");
+        int reserved=l.foodBudget();long deadline=l.kitchenJob().deadline();
+        while(l.activeTicks()<deadline)l.advance(true,false);
+        h.assertTrue(l.kitchenJob()==null&&l.foodBudget()==reserved+4&&l.credits(b)==0&&l.civilOutcome(b).reason()==CivilOutcomes.Reason.EXPIRED,"Expiry restores escrow without XP");
+        h.assertTrue(l.linkReceipts(a).stream().anyMatch(r->r.kind()==LinkReceipts.Kind.COOK)&&l.linkReceipts(b).isEmpty(),"Private journal");
+        LogUtils.getLogger().info("CV_GT_PASS district_kitchen_contracts");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtFoodProduction(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();
         var reg=h.getLevel().registryAccess();
@@ -120,13 +143,13 @@ public final class WorkshopGameTests {
         h.assertTrue(l.mealDemand()==8&&l.rations()==20&&l.ingredients()==12,"Clock opens finite demand, creates no finished goods");
         for(int i=0;i<8;i++)h.assertTrue(l.serveNeighborhood(),"Finite paid household order");
         h.assertTrue(!l.serveNeighborhood()&&l.foodBudget()==124&&l.rations()==12&&l.mealServed()==8,"Demand and income bounded");
-        for(int i=0;i<4;i++)h.assertTrue(l.prepareFood(),"Actual preparation consumes ingredients");
-        h.assertTrue(!l.prepareFood()&&l.rations()==20&&l.ingredients()==4&&l.foodPreparedPhase()==8,"Exact conversion and phase cap");
+        for(int i=0;i<2;i++)h.assertTrue(l.prepareFood(),"Actual preparation consumes ingredients");
+        h.assertTrue(!l.prepareFood()&&l.rations()==16&&l.ingredients()==8&&l.foodPreparedPhase()==4,"Exact conversion and phase cap");
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
-        h.assertTrue(l.mealServed()==8&&l.ingredients()==4&&!l.prepareFood(),"Persist production and demand");
+        h.assertTrue(l.mealServed()==8&&l.ingredients()==8&&!l.prepareFood(),"Persist production and demand");
         l.advance(false,false);h.assertTrue(l.activeTicks()==WorkshopLedger.PHASE,"Offline clock paused");
         for(int i=0;i<3*WorkshopLedger.PHASE;i++)l.advance(true,false);
-        h.assertTrue(l.rations()==20&&l.ingredients()==16&&l.foodBudget()==100,"Raw imports cost 24, no finished rations minted");
+        h.assertTrue(l.rations()==16&&l.ingredients()==20&&l.foodBudget()==100,"Raw imports cost 24, no finished rations minted");
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(l.mealDemand()==8&&l.mealServed()==0,"Next active day renews demand once");
         LogUtils.getLogger().info("CV_GT_PASS district_food_production");h.succeed();

@@ -52,6 +52,14 @@ final class LocalServiceRows {
         }else if(role==WorkerNpc.Role.IVO){
             rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Ingredientes: "+l.ingredients()+"/24. Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Producción depende del horario y presencia de Ivo.","Consultar",false));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
+            var j=l.kitchenJob();
+            if(j!=null&&j.owner().equals(id)){
+                rows.add(FixerDesk.row("cook_work",j.id().toString(),"Preparar "+j.quantity()+" raciones","Ingredientes del comedor. Pago "+j.pay()+" cr · plazo "+(j.deadline()-l.activeTicks())/20+" s activos. Permanece junto a Ivo.","Preparar",!busy));
+                rows.add(FixerDesk.row("cook_cancel",j.id().toString(),"Cancelar pedido","Libera ingredientes y devuelve la reserva a la caja. Sin pago.","Cancelar",true));
+            }else{
+                int offer=l.kitchenOffer(id);
+                for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
+            }
         }else if(role==WorkerNpc.Role.VERA){
             int home=l.home(id);
             if(home>0){

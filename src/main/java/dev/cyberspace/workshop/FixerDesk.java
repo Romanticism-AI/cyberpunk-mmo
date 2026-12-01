@@ -17,7 +17,7 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","food_info","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
+                 "buy_ration","sell_ration","food_info","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
             default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null;
         };
     }
@@ -60,7 +60,7 @@ final class FixerDesk {
         }
         for(var skill:WorkshopLedger.Profession.values()){
             var p=l.profession(id,skill);
-            if(skill!=WorkshopLedger.Profession.RIPPERDOC&&p.level()>=2&&!l.uniformClaimed(id,skill)){
+            if(skill!=WorkshopLedger.Profession.RIPPERDOC&&skill!=WorkshopLedger.Profession.COOK&&p.level()>=2&&!l.uniformClaimed(id,skill)){
                 var job=ProfessionCatalog.Job.valueOf(skill.name());
                 rows.add(row("uniform_"+skill.name(),"uniform:"+skill.name(),"Uniforme · "+job.label,"Reconocimiento profesional N2. Una sola entrega, sin coste. Requiere espacio en inventario.","Reclamar",true));
             }
@@ -75,7 +75,7 @@ final class FixerDesk {
         if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
         return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
             CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
-            MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
+            role==WorkerNpc.Role.IVO?KitchenService.busy(p.serverLevel()):MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
             unit->HousingService.ready(p.serverLevel(),HousingService.unit(unit)));
     }
     static void execute(ServerPlayer p,String id){
@@ -98,6 +98,9 @@ final class FixerDesk {
             case "market_accept"->CleanupService.execute(p,"accept","market");
             case "market_finish"->CleanupService.execute(p,"finish","market");
             case "market_cancel"->CleanupService.execute(p,"cancel","market");
+            case "cook_2","cook_4"->KitchenService.execute(p,"accept",Integer.parseInt(id.substring(5)));
+            case "cook_work"->KitchenService.execute(p,"work",0);
+            case "cook_cancel"->KitchenService.execute(p,"cancel",0);
             case "mechanic_1","mechanic_2"->MechanicService.execute(p,"accept",Integer.parseInt(id.substring(9)));
             case "mechanic_work"->MechanicService.execute(p,"work",0);
             case "mechanic_cancel"->MechanicService.execute(p,"cancel",0);

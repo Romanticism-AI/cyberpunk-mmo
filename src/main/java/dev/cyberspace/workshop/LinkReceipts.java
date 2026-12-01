@@ -26,6 +26,7 @@ final class LinkReceipts {
         CLINIC_INSTALL("Clínica","Instalación clínica.",true,false),
         CLINIC_REMOVE("Clínica","Retirada clínica.",true,false),
         CLINIC_SERVICE("Clínica","Comisión por tratamiento autorizado.",false,false),
+        COOK("Ivo","Pedido de cocina completado."),
         MARKET_PARTIAL("Nela","Liquidación parcial de limpieza.",false,false),
         INCIDENT_PARTIAL("Mara","Liquidación parcial de retirada.",false,false);
         boolean debit(){return debit;}

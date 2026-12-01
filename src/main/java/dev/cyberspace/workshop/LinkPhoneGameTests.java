@@ -39,14 +39,14 @@ public final class LinkPhoneGameTests {
         h.assertTrue(l.completeDelivery(delivery,a,"workshop")&&LocalServiceRows.rows(l,a,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"Settled cargo removed from desk");
         h.assertTrue(WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get())==10&&WorkshopLedger.sellPrice(WorkshopContent.SCRAP.get())==6,"Same prices in quote and ledger");
         var dining=LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false);
-        h.assertTrue(dining.size()==7&&dining.stream().filter(row->!row.id().equals("food_info")).allMatch(row->TradeBatch.parse(row.id()).product()==TradeBatch.Product.RATION),"Explicit food only");
+        h.assertTrue(dining.size()==9&&dining.stream().filter(row->TradeBatch.parse(row.id())!=null).allMatch(row->TradeBatch.parse(row.id()).product()==TradeBatch.Product.RATION),"Explicit food only");
         bag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.RATION.get()));
         h.assertTrue(LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false).stream().anyMatch(row->row.id().equals("sell_ration")&&row.enabled()),"Food quote checks physical stock");
         var housing=LocalServiceRows.rows(l,a,WorkerNpc.Role.VERA,bag,4,true,false,n->n==5);
         h.assertTrue(housing.size()==4&&housing.stream().filter(row->!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().noneMatch(FixerNet.Row::enabled),"No housing without funds");
         var novice=UUID.randomUUID();
-        h.assertTrue(CareerGuide.rows(l,novice).size()==4&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
+        h.assertTrue(CareerGuide.rows(l,novice).size()==5&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
         l.awardProfession(novice,WorkshopLedger.Profession.RECOVERY,30);
         h.assertTrue(CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("RECOVERY")&&row.choice().equals("CLAIMABLE")),"Rank reward available");
         h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().anyMatch(row->row.id().equals("uniform_RECOVERY"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY")),"Owner rank gate");
