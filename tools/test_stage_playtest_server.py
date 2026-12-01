@@ -123,6 +123,26 @@ class DedicatedServerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "datapack differs"):
             verify(self.client, self.server, self.payload())
 
+    def test_disabled_authentication(self):
+        stage(self.client, self.server, self.payload())
+        path = self.server / "server.properties"
+        path.write_text(path.read_text().replace("online-mode=true", "online-mode=false"))
+        with self.assertRaisesRegex(ValueError, "authentication"):
+            verify(self.client, self.server, self.payload())
+
+    def test_server_extra_mod(self):
+        stage(self.client, self.server, self.payload())
+        (self.server / "mods/extra.jar").write_bytes(archive({META: '[[mods]]\nmodId="extra_mod"\n'}))
+        with self.assertRaisesRegex(ValueError, "missing on client"):
+            verify(self.client, self.server, self.payload())
+
+    def test_unsafe_external_path(self):
+        self.index["files"][0]["path"] = "mods/../escape.jar"
+        self.pack["modrinth.index.json"] = json.dumps(self.index)
+        self.build()
+        with self.assertRaisesRegex(ValueError, "unsafe external path"):
+            self.payload()
+
     def test_duplicate_json(self):
         self.pack["overrides/" + CONFIG] = '{"schema":1,"schema":1,"enabled":true,"assets":{}}'
         self.build()

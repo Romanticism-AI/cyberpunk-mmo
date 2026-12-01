@@ -103,7 +103,28 @@ def validate_client(client, payload):
     return external
 
 
+def verify_properties(server):
+    path = server / "server.properties"
+    require(path.is_file() and path.stat().st_size <= 65536, "missing server properties")
+    # Java rewrites simple keys as key=value. Require explicit unambiguous values;
+    # reject continuations and duplicates for the protected properties.
+    wanted = {"online-mode": "true", "white-list": "true",
+              "enforce-whitelist": "true", "level-name": "world"}
+    found = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "!")):
+            continue
+        require(not line.endswith(chr(92)), "unsupported property continuation")
+        key, sep, value = line.partition("=")
+        if key.strip() in wanted:
+            require(sep and key.strip() not in found, "duplicate server property")
+            found[key.strip()] = value.strip()
+    require(found == wanted, "server authentication, whitelist or world name differs")
+
+
 def verify(client, server, payload):
+    verify_properties(server)
     validate_client(client, payload)
     report = compare(client / "mods", server / "mods", required=["cyberspace", "tacz"])
     require(report["ok"], "; ".join(report["errors"]))

@@ -12,6 +12,9 @@ on:
       - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
       - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
       - 'tools/check_tacz_export.py'
+      - 'tools/stage_playtest_server.py'
+      - 'tools/check_mod_parity.py'
+      - 'tools/package_tacz_playtest.py'
       - 'build.gradle'
       - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
       - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
@@ -32,6 +35,9 @@ on:
       - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
       - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
       - 'tools/check_tacz_export.py'
+      - 'tools/stage_playtest_server.py'
+      - 'tools/check_mod_parity.py'
+      - 'tools/package_tacz_playtest.py'
       - 'build.gradle'
       - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
       - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
@@ -100,6 +106,20 @@ jobs:
           python3 tools/check_tacz_export.py build/modpack/tacz-evaluation/cyberspace-tacz-evaluation.mrpack
           python3 world/district_01/export_pack.py --profile tacz-evaluation
           python3 tools/package_tacz_playtest.py
+      - name: Stage and verify dedicated server with actual resolved mod files
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d)
+          trap 'rm -rf "$staging"' EXIT
+          mkdir -p "$staging/client/mods" "$staging/client/config"
+          cp build/libs/cyberspace-0.1.0-spike.jar "$staging/client/mods/"
+          cp build/modpack/tacz-evaluation/mods/*.jar "$staging/client/mods/"
+          cp modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json "$staging/client/config/"
+          bundle=build/modpack/tacz-evaluation/neon-district-private-playtest.zip
+          python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" | tee build/tacz-api-audit/server-preflight.log
+          python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" --verify-only | tee -a build/tacz-api-audit/server-preflight.log
+          grep -F "ND_SERVER_PREFLIGHT_PASS" build/tacz-api-audit/server-preflight.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -110,6 +130,7 @@ jobs:
             build/tacz-api-audit/nd_arsenal/
             build/tacz-api-audit/gametest.log
             build/tacz-api-audit/client.log
+            build/tacz-api-audit/server-preflight.log
             runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
