@@ -489,5 +489,56 @@
       "issuer": "MARA",
       "rank": 3
     }
-  ]
+  ],
+  "underground": {
+    "id": "U01",
+    "area": {
+      "min": [
+        70,
+        57,
+        110
+      ],
+      "max": [
+        91,
+        64,
+        124
+      ]
+    },
+    "entry": [
+      90,
+      65,
+      121
+    ],
+    "approach": [
+      89,
+      65,
+      121
+    ],
+    "landing": [
+      90,
+      58,
+      120
+    ],
+    "nodes": [
+      {
+        "pos": [
+          72,
+          58,
+          112
+        ],
+        "vanilla": "minecraft:raw_iron_block",
+        "mod": "cyberspace:scrap_node"
+      },
+      {
+        "pos": [
+          88,
+          58,
+          112
+        ],
+        "vanilla": "minecraft:redstone_block",
+        "mod": "cyberspace:electronics_node"
+      }
+    ],
+    "purpose": "Drainage waste gallery; no wildlife yet"
+  }
 }

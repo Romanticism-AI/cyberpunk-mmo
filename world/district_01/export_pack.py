@@ -34,6 +34,11 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as z:
                "execute if function cyberspace_map:preflight run function cyberspace_map:place_native_checked\n")
     lines = ["# Internal installer; invoke place_native instead."]
     lines.extend(f"place template cyberspace_map:district/tile_{x}_{k} {32*x} 64 {64+32*k}" for k in range(2) for x in range(3))
+    geometry=(source/"data/cyberspace_map/function/geometry.mcfunction").read_text()
+    lower=geometry.split("# BEGIN_U01_LOWER\n",1)[1].split("# END_U01_LOWER",1)[0]
+    assert lower.strip(), "Missing U01 lower construction"
+    z.writestr("data/cyberspace_map/function/u01_lower.mcfunction", lower)
+    lines.append("function cyberspace_map:u01_lower")
     lines.extend(["setworldspawn 48 65 96",
                   'tellraw @s {"text":"Distrito 01 colocado. /district bind_map si tienes el mod.","color":"aqua"}'])
     z.writestr("data/cyberspace_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")

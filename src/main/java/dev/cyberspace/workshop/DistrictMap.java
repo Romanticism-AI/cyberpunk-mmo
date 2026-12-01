@@ -25,6 +25,9 @@ final class DistrictMap {
         new Marker(TERMINAL,Blocks.LODESTONE,WorkshopContent.TERMINAL.get()),
         new Marker(at(42,11),Blocks.WAXED_CUT_COPPER,WorkshopContent.MARKET.get()),
         new Marker(at(54,11),Blocks.HAY_BLOCK,WorkshopContent.FOOD_STALL.get()));}
+    static List<Marker> recoveryMarkers(WorkshopLedger ledger){
+        var list=new ArrayList<Marker>(markers());if(ledger.sewerEnabled())list.addAll(SewerZone.markers());return List.copyOf(list);
+    }
     static boolean walkable(ServerLevel level,BlockPos p){
         return level.hasChunkAt(p)&&level.getBlockState(p).isAir()&&level.getBlockState(p.above()).isAir()
             &&level.getBlockState(p.below()).isFaceSturdy(level,p.below(),net.minecraft.core.Direction.UP);
@@ -50,6 +53,9 @@ final class DistrictMap {
         if(level.hasChunkAt(old)&&level.getBlockState(old).is(WorkshopContent.TERMINAL.get()))return fail(s,"Legacy workshop exists; use a new world");
         if(!level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).isEmpty())return fail(s,"Workers already present");
         String error=validate(level);if(error!=null)return fail(s,error);
+        boolean sewer=SewerZone.present(level);
+        var allMarkers=new ArrayList<Marker>(markers());
+        if(sewer){for(var m:SewerZone.markers())if(!level.getBlockState(m.pos()).is(m.vanilla()))return fail(s,"Incorrect U01 marker at "+m.pos().toShortString());allMarkers.addAll(SewerZone.markers());}
         var spawned=new ArrayList<WorkerNpc>();
         for(var role:WorkerNpc.Role.values()){
             WorkerNpc w=Cyberspace.WORKER.get().create(level);
@@ -60,7 +66,7 @@ final class DistrictMap {
             spawned.add(w);
         }
         var changed=new ArrayList<Marker>();
-        for(Marker m:markers()){
+        for(Marker m:allMarkers){
             if(!level.setBlock(m.pos(),m.replacement().defaultBlockState(),Block.UPDATE_ALL)){
                 spawned.forEach(WorkerNpc::discard);
                 for(Marker previous:changed)level.setBlockAndUpdate(previous.pos(),previous.vanilla().defaultBlockState());
@@ -68,10 +74,10 @@ final class DistrictMap {
             }
             changed.add(m);
         }
-        ledger.bindMap();if(BioFoodService.present(level))ledger.enableBioFood();
+        ledger.bindMap();if(sewer)ledger.enableSewer();if(BioFoodService.present(level))ledger.enableBioFood();
         // New maps contain C01; older maps can still use the administrative bind command.
         if(level.getBlockState(CLINIC).is(Blocks.SMITHING_TABLE)&&walkable(level,CLINIC_OPERATOR))ledger.setClinicStation(CLINIC);
-        s.sendSuccess(()->Component.literal("Distrito 01 vinculado: nueve habitantes. El mapa se conserva; solo se sustituyeron seis marcadores."),false);
+        s.sendSuccess(()->Component.literal("Distrito 01 vinculado: nueve habitantes. El mapa se conserva; marcadores de servicios y recuperación vinculados."),false);
         return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}

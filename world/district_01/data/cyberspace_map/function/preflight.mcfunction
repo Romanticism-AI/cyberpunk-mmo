@@ -24,7 +24,7 @@ execute unless loaded 80 64 64 run return fail
 execute unless loaded 80 64 80 run return fail
 execute unless loaded 80 64 96 run return fail
 execute unless loaded 80 64 112 run return fail
-# Certify one 32x32 horizontal slice as exactly air; then compare all 138 slices.
+# Certify one 32x32 horizontal slice as exactly air; then compare all surface slices and eight reserved underground slices.
 execute unless block 0 64 64 minecraft:air run return fail
 execute unless block 0 64 65 minecraft:air run return fail
 execute unless block 0 64 66 minecraft:air run return fail
@@ -1186,4 +1186,12 @@ execute unless blocks 0 64 64 31 64 95 32 86 64 all run return fail
 execute unless blocks 0 64 64 31 64 95 32 86 96 all run return fail
 execute unless blocks 0 64 64 31 64 95 64 86 64 all run return fail
 execute unless blocks 0 64 64 31 64 95 64 86 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 56 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 57 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 58 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 59 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 60 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 61 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 62 96 all run return fail
+execute unless blocks 0 64 64 31 64 95 64 63 96 all run return fail
 return 1

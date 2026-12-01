@@ -331,7 +331,9 @@ final class WorkshopLedger extends SavedData {
     // Exclusive logical inventories: material is held by exactly one location or in-transit lot.
     private int collectorCargo,depotElectronics,carrierElectronics,carrierKits;
     private int collectedPhase,producedPhase,deliveredPhase,loadedPhase;
-    private boolean mapBound;
+    private boolean mapBound,sewerEnabled;
+    boolean sewerEnabled(){return sewerEnabled;}
+    void enableSewer(){if(mapBound&&!sewerEnabled){sewerEnabled=true;setDirty();}}
     // In the mapped district, a fixer publishes and reserves a real offer before acceptance.
     private long offerUntil;
     boolean published(){return mapBound&&owner==null&&offerUntil>activeTicks;}
@@ -989,7 +991,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("MapBound",mapBound);tag.putLong("OfferUntil",offerUntil);
+        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putLong("OfferUntil",offerUntil);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
         tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
@@ -1040,7 +1042,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.mapBound=tag.getBoolean("MapBound");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
+        ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

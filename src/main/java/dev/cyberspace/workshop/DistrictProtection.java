@@ -19,9 +19,13 @@ public final class DistrictProtection {
     static boolean restricted(boolean bound,BlockPos pos,boolean administrator){
         return bound&&!administrator&&WorkerCycle.DISTRICT_AREA.contains(Vec3.atCenterOf(pos));
     }
+    static boolean restricted(boolean bound,boolean sewer,BlockPos pos,boolean administrator){
+        return restricted(bound,pos,administrator)||bound&&sewer&&!administrator&&SewerZone.contains(Vec3.atCenterOf(pos));
+    }
+    private static boolean sewer(ServerLevel l){return bound(l)&&WorkshopLedger.get(l).sewerEnabled();}
     private static boolean bound(ServerLevel l){return l==l.getServer().overworld()&&WorkshopLedger.get(l).mapBound();}
     private static boolean admin(Entity e){return e instanceof ServerPlayer p&&p.isCreative()&&p.hasPermissions(2);}
-    private static boolean blocked(ServerLevel l,BlockPos pos,Entity e){return restricted(bound(l),pos,admin(e));}
+    private static boolean blocked(ServerLevel l,BlockPos pos,Entity e){return restricted(bound(l),sewer(l),pos,admin(e));}
     static boolean anyRestricted(boolean bound,Collection<BlockPos> positions,boolean admin){
         return positions.stream().anyMatch(p->restricted(bound,p,admin));
     }
@@ -38,20 +42,20 @@ public final class DistrictProtection {
     }
     public static void placing(BlockEvent.EntityPlaceEvent e){
         if(!(e.getLevel() instanceof ServerLevel l)||!bound(l)||admin(e.getEntity()))return;
-        if(restricted(true,e.getPos(),false)||e instanceof BlockEvent.EntityMultiPlaceEvent multi
-            &&multi.getReplacedBlockSnapshots().stream().anyMatch(s->restricted(true,s.getPos(),false)))e.setCanceled(true);
+        if(restricted(true,sewer(l),e.getPos(),false)||e instanceof BlockEvent.EntityMultiPlaceEvent multi
+            &&multi.getReplacedBlockSnapshots().stream().anyMatch(s->restricted(true,sewer(l),s.getPos(),false)))e.setCanceled(true);
     }
     public static void explosion(ExplosionEvent.Detonate e){
-        if(e.getLevel() instanceof ServerLevel l)filterExplosion(bound(l),e.getAffectedBlocks());
+        if(e.getLevel() instanceof ServerLevel l)e.getAffectedBlocks().removeIf(pos->restricted(bound(l),sewer(l),pos,false));
     }
     public static void piston(PistonEvent.Pre e){
         if(!(e.getLevel() instanceof ServerLevel l)||!bound(l))return;
-        if(restricted(true,e.getPos(),false)||restricted(true,e.getFaceOffsetPos(),false)){e.setCanceled(true);return;}
+        if(restricted(true,sewer(l),e.getPos(),false)||restricted(true,sewer(l),e.getFaceOffsetPos(),false)){e.setCanceled(true);return;}
         var resolver=e.getStructureHelper();
-        if(resolver!=null&&resolver.resolve()&&pistonTouches(true,e.getPos(),e.getFaceOffsetPos(),resolver.getToPush(),resolver.getToDestroy(),resolver.getPushDirection()))e.setCanceled(true);
+        if(resolver!=null&&resolver.resolve()&&(pistonTouches(true,e.getPos(),e.getFaceOffsetPos(),resolver.getToPush(),resolver.getToDestroy(),resolver.getPushDirection())||sewer(l)&&(resolver.getToDestroy().stream().anyMatch(pos->SewerZone.contains(Vec3.atCenterOf(pos)))||resolver.getToPush().stream().anyMatch(pos->SewerZone.contains(Vec3.atCenterOf(pos))||SewerZone.contains(Vec3.atCenterOf(pos.relative(resolver.getPushDirection())))))))e.setCanceled(true);
     }
     public static void fluid(BlockEvent.FluidPlaceBlockEvent e){
-        if(e.getLevel() instanceof ServerLevel l&&restricted(bound(l),e.getPos(),false))e.setCanceled(true);
+        if(e.getLevel() instanceof ServerLevel l&&restricted(bound(l),sewer(l),e.getPos(),false))e.setCanceled(true);
     }
     public static void tool(BlockEvent.BlockToolModificationEvent e){
         if(e.getLevel() instanceof ServerLevel l&&blocked(l,e.getPos(),e.getPlayer()))e.setCanceled(true);

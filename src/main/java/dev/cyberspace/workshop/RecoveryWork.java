@@ -103,7 +103,7 @@ public final class RecoveryWork {
     }
     static boolean professionalNode(ServerLevel level,BlockPos pos){
         if(level!=level.getServer().overworld()||!WorkshopLedger.get(level).mapBound())return false;
-        return DistrictMap.markers().stream().anyMatch(m->m.pos().equals(pos)&&m.replacement() instanceof RecoveryNodeBlock);
+        return DistrictMap.recoveryMarkers(WorkshopLedger.get(level)).stream().anyMatch(m->m.pos().equals(pos)&&m.replacement() instanceof RecoveryNodeBlock);
     }
     private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable("workshop.cyberspace.node."+key),true);}
     public static void tick(ServerTickEvent.Post event){
@@ -151,7 +151,7 @@ public final class RecoveryWork {
     public static void scan(ServerPlayer p,double range){scan(p,range,false);}
     public static void scan(ServerPlayer p,double range,boolean mapped){
         int seen=0;var level=p.serverLevel();
-        for(var m:DistrictMap.markers()){
+        for(var m:DistrictMap.recoveryMarkers(WorkshopLedger.get(level))){
             var pos=m.pos();if(!level.hasChunkAt(pos)||(!mapped&&!visible(p,pos,range))||(mapped&&p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))>range*range))continue;var s=level.getBlockState(pos);
             if(s.getBlock() instanceof RecoveryNodeBlock){
                 seen++;p.sendSystemMessage(Component.literal("SABUESO · "+(s.is(WorkshopContent.SCRAP_NODE.get())?"Chatarra":"Electrónica")+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));

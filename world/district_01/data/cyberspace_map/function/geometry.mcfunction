@@ -1538,3 +1538,24 @@ setblock 25 65 116 minecraft:cauldron keep
 setblock 26 65 116 minecraft:purple_concrete keep
 setblock 26 66 116 minecraft:lantern keep
 setblock 26 65 117 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"Q01"}','{"text":"QUIMIOBARONES"}','{"text":"PREPARACION"}','{"text":""}']}} keep
+
+# U01: guarded underground waste gallery. Surface shaft included in native tiles.
+setblock 90 64 121 minecraft:ladder[facing=west] replace
+setblock 90 65 121 minecraft:ladder[facing=west] keep
+setblock 89 65 120 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"U01"}','{"text":"ALCANTARILLADO"}','{"text":"RECUPERACION"}','{"text":"ESCALERA"}']}} keep
+# BEGIN_U01_LOWER
+fill 70 57 110 91 57 124 minecraft:deepslate_tiles keep
+fill 70 58 110 91 63 110 minecraft:deepslate_bricks keep
+fill 70 58 124 91 63 124 minecraft:deepslate_bricks keep
+fill 70 58 111 70 63 123 minecraft:deepslate_bricks keep
+fill 91 58 111 91 63 123 minecraft:deepslate_bricks keep
+fill 71 58 115 82 58 117 minecraft:polished_blackstone keep
+fill 74 58 111 74 63 114 minecraft:deepslate_bricks keep
+fill 84 58 118 84 63 123 minecraft:deepslate_bricks keep
+fill 90 58 121 90 63 121 minecraft:ladder[facing=west] keep
+setblock 72 58 112 minecraft:raw_iron_block keep
+setblock 88 58 112 minecraft:redstone_block keep
+setblock 72 61 114 minecraft:sea_lantern keep
+setblock 88 61 114 minecraft:sea_lantern keep
+setblock 88 61 121 minecraft:sea_lantern keep
+# END_U01_LOWER

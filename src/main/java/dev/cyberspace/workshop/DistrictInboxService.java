@@ -22,7 +22,7 @@ public final class DistrictInboxService {
     }
     private static boolean eligible(ServerPlayer p, ServerLevel level) {
         return p.serverLevel() == level && p.isAlive() && !p.isCreative() && !p.isSpectator()
-                && WorkerCycle.DISTRICT_AREA.contains(p.position());
+                && SewerZone.playerArea(WorkshopLedger.get(level),p.position());
     }
     static List<Notice> notices(WorkshopLedger ledger, UUID player) {
         if (!ledger.mapBound()) return List.of();

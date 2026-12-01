@@ -60,6 +60,19 @@ public final class DistrictMapGameTests {
             }
         }
         for(BlockPos station:DistrictMap.stations())h.assertTrue(visited.contains(station),"Disconnected station "+station);
+        h.assertTrue(SewerZone.present(level)&&visited.contains(SewerZone.APPROACH),"Physical U01 entrance connected to street");
+        for(int y=58;y<=65;y++)h.assertTrue(level.getBlockState(new BlockPos(90,y,121)).is(Blocks.LADDER),"Continuous access ladder "+y);
+        var underground=new HashSet<BlockPos>();var lower=new ArrayDeque<BlockPos>();lower.add(SewerZone.LANDING);underground.add(SewerZone.LANDING);
+        while(!lower.isEmpty()){var here=lower.remove();for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){var next=here.relative(d);if(SewerZone.contains(Vec3.atCenterOf(next))&&!underground.contains(next)&&DistrictMap.walkable(level,next)){underground.add(next);lower.add(next);}}}
+        for(var m:SewerZone.markers()){
+            h.assertTrue(level.getBlockState(m.pos()).is(m.vanilla()),"Real U01 resource marker");
+            h.assertTrue(java.util.stream.Stream.of(m.pos().north(),m.pos().south(),m.pos().east(),m.pos().west()).anyMatch(underground::contains),"Reachable lower resource");
+        }
+        var sewerLedger=new WorkshopLedger();sewerLedger.bindMap();sewerLedger.enableSewer();
+        h.assertTrue(SewerZone.playerArea(sewerLedger,Vec3.atCenterOf(SewerZone.LANDING))&&!WorkerCycle.DISTRICT_AREA.contains(Vec3.atCenterOf(SewerZone.LANDING)),"Underground activity independent of street combat");
+        h.assertTrue(DistrictProtection.restricted(true,true,SewerZone.LANDING,false)&&!DistrictProtection.restricted(true,false,SewerZone.LANDING,false),"Only expanded maps protect U01");
+        h.assertTrue(WorkshopLedger.load(sewerLedger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess()).sewerEnabled(),"U01 flag persists");
+        LogUtils.getLogger().info("CV_GT_PASS district_sewer_geometry reachable={}",underground.size());
         h.assertTrue(BioFoodService.present(level)&&visited.contains(BioFoodService.APPROACH),"B01 culture tanks are constructed and reachable");
         h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
@@ -209,7 +222,7 @@ public final class DistrictMapGameTests {
             var lines=Files.readAllLines(dir.resolve("preflight.mcfunction"));
             h.assertTrue(Files.readString(dir.resolve("build.mcfunction")).contains("execute if function cyberspace_map:preflight run function cyberspace_map:build_checked"),"Positive preflight gate");
             h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless block ")).count()==1024,"Reference slice covers every cell");
-            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless blocks ")).count()==137,"All remaining slices compared");
+            h.assertTrue(lines.stream().filter(l->l.startsWith("execute unless blocks ")).count()==145,"All remaining slices compared");
             var commands=lines.stream().filter(line->line.endsWith("run return fail")).map(DistrictMapGameTests::shiftGuard)
                 .map(line->line.replace("run return fail","run setblock 160 90 64 minecraft:redstone_block")).toList();
             for(int x=160;x<256;x++)for(int z=64;z<128;z++)for(int y=64;y<87;y++)
@@ -220,7 +233,7 @@ public final class DistrictMapGameTests {
                 level.getServer().getCommands().performPrefixedCommand(source,cmd);
                 h.assertTrue(level.getBlockState(marker).isAir(),"Empty isolated volume rejected: "+cmd);
             }
-            for(var obstacle:java.util.List.of(new BlockPos(191,64,95),new BlockPos(255,86,127))){
+            for(var obstacle:java.util.List.of(new BlockPos(191,64,95),new BlockPos(255,86,127),new BlockPos(248,58,120))){
                 level.setBlockAndUpdate(obstacle,Blocks.STONE.defaultBlockState());
                 try{
                     level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());
@@ -229,7 +242,7 @@ public final class DistrictMapGameTests {
                     h.assertTrue(level.getBlockState(obstacle).is(Blocks.STONE),"Never overwrite obstacle");
                 }finally{level.setBlockAndUpdate(obstacle,Blocks.AIR.defaultBlockState());}
             }
-            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=141312 isolated=true");
+            LogUtils.getLogger().info("CV_GT_PASS district_install_preflight volume=149504 isolated=true");
         }catch(java.io.IOException ex){throw new IllegalStateException("Missing preflight source",ex);}
         finally{level.setBlockAndUpdate(marker,Blocks.AIR.defaultBlockState());}
     }
