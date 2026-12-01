@@ -78,6 +78,36 @@ public final class DistrictInboxService {
         }
         return List.copyOf(result);
     }
+    static List<Notice> reachableNotices(WorkshopLedger ledger, LinkPersonalData personal, UUID player) {
+        var result = new ArrayList<Notice>();
+        for (var n : notices(ledger, player)) {
+            var contact = LinkPersonalData.Contact.parse(n.sender());
+            if (contact == null) continue;
+            boolean assigned = switch(n.channel()) {
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE -> true;
+                default -> false;
+            };
+            // An existing assignment authorizes its participating NPCs to contact its owner.
+            // Unknown unsolicited contacts require actual completed work plus relevant experience.
+            boolean referral = ledger.completedDistrictJobs(player) >= 3 && switch(contact) {
+                case MARA -> true;
+                case NELA -> ledger.profession(player, WorkshopLedger.Profession.RECOVERY).level() >= 2;
+                case TARO -> ledger.profession(player, WorkshopLedger.Profession.MECHANIC).level() >= 2;
+                default -> false;
+            };
+            if (personal.known(player, contact) || assigned) result.add(n);
+            else if (referral) {
+                String intro = switch(contact) {
+                    case MARA -> "He oído hablar de tus trabajos en el distrito. ";
+                    case NELA -> "Me recomendaron tus servicios de recuperación. ";
+                    case TARO -> "Me han hablado de tu experiencia en el taller. ";
+                    default -> "";
+                };
+                result.add(new Notice(n.channel(),n.key(),n.sender(),intro+n.body()));
+            }
+        }
+        return List.copyOf(result);
+    }
     public static void tick(ServerTickEvent.Post event) {
         var level = event.getServer().overworld();
         // Bound cadence; no chunk tickets, no scans outside the district, no client authority.
@@ -88,8 +118,11 @@ public final class DistrictInboxService {
         for (var player : level.players()) {
             if (!eligible(player, level)) continue;
             int added = 0;
-            for (var notice : notices(ledger, player.getUUID())) {
-                if (!inbox.observe(player.getUUID(), notice)) continue;
+            for (var notice : reachableNotices(ledger, personal, player.getUUID())) {
+                if (!inbox.observe(player.getUUID(), notice)) {
+                    if (!personal.known(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) personal.record(player.getUUID(), notice, ledger.activeTicks());
+                    continue;
+                }
                 personal.record(player.getUUID(), notice, ledger.activeTicks());
                 if (!personal.muted(player.getUUID(), LinkPersonalData.Contact.parse(notice.sender()))) added++;
             }
@@ -122,7 +155,7 @@ public final class DistrictInboxService {
         var inbox = LinkInboxData.get(level);
         var ledger = WorkshopLedger.get(level);
         var personal = LinkPersonalData.get(level);
-        var messages = notices(ledger, p.getUUID());
+        var messages = reachableNotices(ledger, personal, p.getUUID());
         for (var notice : messages) personal.record(p.getUUID(), notice, ledger.activeTicks());
         if (messages.isEmpty()) p.sendSystemMessage(Component.literal("[District Link] Sin mensajes vigentes."));
         else p.sendSystemMessage(Component.literal("[District Link] Bandeja personal · " + messages.size() + " mensajes vigentes"));
@@ -154,10 +187,11 @@ public final class DistrictInboxService {
     }
     private static int contacts(ServerPlayer p) {
         var level = signal(p); if (level == null) return 0;
-        var all = LinkPersonalData.get(level).contacts(p.getUUID());
-        p.sendSystemMessage(Component.literal("[District Link] Contactos · " + all.size()));
+        var personal = LinkPersonalData.get(level);
+        var all = personal.contacts(p.getUUID());
+        p.sendSystemMessage(Component.literal("[District Link] Contactos · " + all.keySet().stream().filter(c -> personal.known(p.getUUID(),c)).count()));
         for (var c : LinkPersonalData.Contact.values()) {
-            var state = all.get(c); if (state == null) continue;
+            var state = all.get(c); if (state == null || !personal.known(p.getUUID(), c)) continue;
             String trust = c == LinkPersonalData.Contact.MARA ? " · confianza " + WorkshopLedger.get(level).trust(p.getUUID()) : "";
             p.sendSystemMessage(Component.literal(c.label + " · " + c.occupation + (state.met() ? " · conocido en persona" : " · contacto por mensaje") + (state.muted() ? " · silenciado" : "") + trust));
         }
@@ -170,7 +204,7 @@ public final class DistrictInboxService {
             p.sendSystemMessage(Component.literal("Contacto desconocido.")); return 0;
         }
         var ledger = WorkshopLedger.get(level);
-        var live = notices(ledger, p.getUUID());
+        var live = reachableNotices(ledger, LinkPersonalData.get(level), p.getUUID());
         var entries = LinkPersonalData.get(level).history(p.getUUID());
         var selected = entries.stream().filter(e -> contact == null || LinkPersonalData.Contact.parse(e.notice().sender()) == contact).toList();
         p.sendSystemMessage(Component.literal("[District Link] Historial · " + selected.size() + " mensajes"));

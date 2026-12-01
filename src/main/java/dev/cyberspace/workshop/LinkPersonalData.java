@@ -26,7 +26,7 @@ final class LinkPersonalData extends SavedData {
             catch (IllegalArgumentException ex) { return null; }
         }
     }
-    record ContactState(boolean met, boolean muted) {}
+    record ContactState(boolean met, boolean muted, boolean introduced) {}
     record Entry(LinkInboxData.Notice notice, long tick) {}
     private static final class Account {
         final EnumMap<Contact, ContactState> contacts = new EnumMap<>(Contact.class);
@@ -50,8 +50,8 @@ final class LinkPersonalData extends SavedData {
         if (contact == null) return false;
         var a = account(player);
         var previous = a.contacts.get(contact);
-        if (previous != null && (!met || previous.met())) return false;
-        a.contacts.put(contact, new ContactState(met, previous != null && previous.muted()));
+        if (previous != null && (met ? previous.met() : previous.introduced())) return false;
+        a.contacts.put(contact, new ContactState(met || previous != null && previous.met(), previous != null && previous.muted(), !met || previous != null && previous.introduced()));
         setDirty();
         return true;
     }
@@ -60,10 +60,15 @@ final class LinkPersonalData extends SavedData {
         if (a == null || contact == null || !a.contacts.containsKey(contact)) return false;
         var previous = a.contacts.get(contact);
         if (previous.muted() != muted) {
-            a.contacts.put(contact, new ContactState(previous.met(), muted));
+            a.contacts.put(contact, new ContactState(previous.met(), muted, previous.introduced()));
             setDirty();
         }
         return true;
+    }
+    boolean known(UUID player, Contact contact) {
+        var a = players.get(player);
+        var state = a == null || contact == null ? null : a.contacts.get(contact);
+        return state != null && (state.met() || state.introduced());
     }
     boolean muted(UUID player, Contact contact) {
         var a = players.get(player);
@@ -92,7 +97,7 @@ final class LinkPersonalData extends SavedData {
             var contacts = new CompoundTag();
             a.contacts.forEach((contact, state) -> {
                 var value = new CompoundTag();
-                value.putBoolean("Met", state.met()); value.putBoolean("Muted", state.muted());
+                value.putBoolean("Met", state.met()); value.putBoolean("Muted", state.muted()); value.putBoolean("Introduced", state.introduced());
                 contacts.put(contact.name(), value);
             });
             row.put("Contacts", contacts);
@@ -119,7 +124,7 @@ final class LinkPersonalData extends SavedData {
             var contacts = row.getCompound("Contacts");
             for (var c : Contact.values()) if (contacts.contains(c.name())) {
                 var value = contacts.getCompound(c.name());
-                a.contacts.put(c, new ContactState(value.getBoolean("Met"), value.getBoolean("Muted")));
+                a.contacts.put(c, new ContactState(value.getBoolean("Met"), value.getBoolean("Muted"), value.getBoolean("Introduced")));
             }
             var entries = row.getList("History", 10);
             for (int i = Math.max(0, entries.size() - LIMIT); i < entries.size(); i++) {
@@ -132,7 +137,7 @@ final class LinkPersonalData extends SavedData {
                     if (tick >= 0 && contact != null && n.body().length() <= 512
                             && a.history.stream().noneMatch(e -> same(e.notice(), n))) {
                         a.history.add(new Entry(n, tick));
-                        a.contacts.putIfAbsent(contact, new ContactState(false, false));
+                        a.contacts.putIfAbsent(contact, new ContactState(false, false, false));
                     }
                 } catch (IllegalArgumentException malformed) { /* skip corrupt archive row */ }
             }

@@ -19,6 +19,12 @@ final class WorkshopLedger extends SavedData {
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
     private final Map<UUID,Integer> trust=new HashMap<>();
+    // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
+    private final Map<UUID,Integer> completedDistrictJobs=new HashMap<>();
+    int completedDistrictJobs(UUID id){return completedDistrictJobs.getOrDefault(id,0);}
+    private void recordDistrictJob(UUID id){
+        if(mapBound)completedDistrictJobs.put(id,Math.min(10000,completedDistrictJobs(id)+1));
+    }
     enum Profession { RECOVERY, LOGISTICS, MECHANIC }
     enum MechanicResult { OK, CLOSED, NO_DEMAND, LOCKED, BUSY, NOT_OWNER, STALE, NO_MATERIALS }
     private MechanicJob mechanicJob;
@@ -49,7 +55,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),job.pay());
         scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
-        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);setDirty();return MechanicResult.OK;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*MechanicJob.XP);recordDistrictJob(player);setDirty();return MechanicResult.OK;
     }
     MechanicResult cancelMechanic(UUID player){
         if(mechanicJob==null||!mechanicJob.owner().equals(player))return MechanicResult.NOT_OWNER;
@@ -108,7 +114,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel)awardProfession(player,Profession.RECOVERY,kind.bonus);}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);}}
         else cleanupJobs.put(kind,job.release());
         setDirty();return CleanupResult.OK;
     }
@@ -371,7 +377,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);setDirty();return true;
+        balances.put(player,playerNext);deliveryReservations.put(id,next);awardProfession(player,Profession.LOGISTICS,4*quantity);recordDistrictJob(player);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -452,7 +458,7 @@ final class WorkshopLedger extends SavedData {
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);owner=null;contractTicks=0;awardProfession(player,Profession.LOGISTICS,12);recordDistrictJob(player);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -525,6 +531,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
+        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
@@ -570,6 +577,16 @@ final class WorkshopLedger extends SavedData {
         ledger.deliveredPhase=tag.getInt("DeliveredPhase");ledger.loadedPhase=tag.getInt("LoadedPhase");
         CompoundTag reputation=tag.getCompound("Trust");
         for(String id:reputation.getAllKeys())ledger.trust.put(UUID.fromString(id),reputation.getInt(id));
+        if(tag.contains("CompletedDistrictJobs")){
+            var completed=tag.getCompound("CompletedDistrictJobs");
+            for(String id:completed.getAllKeys()){
+                try{ledger.completedDistrictJobs.put(UUID.fromString(id),Math.max(0,Math.min(10000,completed.getInt(id))));}
+                catch(IllegalArgumentException malformed){/* ignore invalid legacy UUID */}
+            }
+        }else if(ledger.mapBound){
+            // Legacy Fixer trust was earned at +5 per settled supply contract.
+            ledger.trust.forEach((id,n)->ledger.completedDistrictJobs.put(id,Math.max(0,Math.min(10000,n/5))));
+        }
         if(tag.hasUUID("Owner"))ledger.owner=tag.getUUID("Owner");
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
@@ -587,6 +604,7 @@ final class WorkshopLedger extends SavedData {
             var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
             var lot=DeliveryLot.offer(id,"merchant","workshop",row.getInt("Quantity")).reserve(player);
             ledger.deliveryReservations.put(id,row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,"merchant").deliver(player,"workshop"):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot);
+            if(!tag.contains("CompletedDistrictJobs")&&ledger.deliveryReservations.get(id).state()==DeliveryLot.State.DELIVERED)ledger.recordDistrictJob(player);
             if(ledger.deliveryReservations.get(id).state()==DeliveryLot.State.RESERVED)
                 ledger.deliveryDeadlines.put(id,row.contains("Deadline")?row.getLong("Deadline"):Math.addExact(ledger.activeTicks,DELIVERY_DEADLINE));
         }
