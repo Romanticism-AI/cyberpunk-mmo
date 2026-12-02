@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
-/** Experimental prepaid housing allocation; no expiry/eviction until safe storage reconciliation exists. */
+/** Finite apartments, subsidy through level five, and owner-bound storage. */
 public final class HousingService {
     private HousingService(){}
     record Unit(int id,BlockPos bed,BlockPos storage,BlockPos entrance){}
@@ -27,9 +27,9 @@ public final class HousingService {
     static int status(ServerPlayer p){
         var ledger=WorkshopLedger.get(p.serverLevel());
         if(!ledger.mapBound()){p.sendSystemMessage(Component.literal("Viviendas solo en Distrito 01."));return 0;}
-        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · asignación piloto "+WorkshopLedger.RENT+" créditos, sin renovación automática."));
+        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · entrada "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 3 días activos; subsidio hasta N5."));
         int home=ledger.home(p.getUUID());
-        if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: H01-0"+home+" · "+unit(home).entrance().toShortString()));
+        if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: H01-0"+home+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
         for(int i=5;i<=8;i++){
             Unit u=unit(i);String state=ledger.occupant(i)!=null?"ocupada":ready(p.serverLevel(),u)?"libre":"no habilitada";
             p.sendSystemMessage(Component.literal("H01-0"+i+" · "+state));
@@ -42,9 +42,40 @@ public final class HousingService {
                 ||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16){
             p.sendSystemMessage(Component.literal("Acércate a Vera durante su horario; unidad construida requerida."));return 0;
         }
+        if(!(l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b)||!b.isEmpty()){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
+        if(ledger.starterHome(p.getUUID(),id)){p.sendSystemMessage(Component.literal("Vivienda inicial gratuita · H01-0"+id));return 1;}
         var result=ledger.rent(p.getUUID(),id);
         p.sendSystemMessage(Component.literal("Vivienda · "+result+(result==WorkshopLedger.Housing.RENTED?" · entrada "+u.entrance().toShortString():"")));
         return result==WorkshopLedger.Housing.RENTED?1:0;
+    }
+    static String leaseText(WorkshopLedger l,java.util.UUID id){
+        long due=l.rentDue(id);return due==0?"Subsidio hasta N5":l.overdue(id)?"Vencida · reconciliación pendiente":"Renta: "+WorkshopLedger.RENEWAL+" cr · vence en "+Math.max(1,(due-l.activeTicks()+WorkshopLedger.DAY-1)/WorkshopLedger.DAY)+" días activos";
+    }
+    static int renew(ServerPlayer p){
+        var l=p.serverLevel();var w=WorkshopLedger.get(l);
+        if(p.isCreative()||p.isSpectator()||!WorkerCycle.serviceOpen(l,w,WorkerNpc.Role.VERA)||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16)return 0;
+        boolean ok=w.renew(p.getUUID());p.sendSystemMessage(Component.literal(ok?"Renta renovada por tres días activos":"Renta no disponible o saldo insuficiente"));return ok?1:0;
+    }
+    static void tick(ServerLevel l,WorkshopLedger w){
+        if(!w.mapBound()||w.activeTicks()%20!=0)return;
+        for(int i=5;i<=8;i++){
+            var id=w.occupant(i);if(id==null)continue;
+            w.updateLease(id);
+            if(!w.overdue(id))continue;
+            var u=unit(i);if(!ready(l,u)||!(l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b))continue;
+            var p=l.getServer().getPlayerList().getPlayer(id);
+            if(p!=null)p.closeContainer();
+            if(!w.stash(id).migrate(b))continue; // never transfer another tenant's contents
+            if(w.evict(id,i)&&p!=null){
+                p.sendSystemMessage(Component.literal("Vera · Renta vencida. Has perdido H01-0"+i+". Tu stash queda sellado."));
+                if(p.serverLevel()==l&&p.position().distanceToSqr(Vec3.atBottomCenterOf(u.bed()))<64)p.teleportTo(48.5,65,96.5);
+            }
+        }
+        for(var p:l.players())if(p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&WorkerCycle.DISTRICT_AREA.contains(p.position())&&w.starterEligible(p.getUUID())){
+            for(int i=5;i<=8;i++){var u=unit(i);if(w.occupant(i)==null&&ready(l,u)&&l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b&&b.isEmpty()&&w.starterHome(p.getUUID(),i)){
+                p.sendSystemMessage(Component.literal("Vera · Te asignamos H01-0"+i+" gratis hasta N5. Stash privado en "+u.storage().toShortString()));break;
+            }}
+        }
     }
     static int protectedUnit(BlockPos pos){
         for(int id=5;id<=8;id++){var u=unit(id);if(pos.equals(u.storage())||pos.equals(u.bed())||pos.equals(u.bed().north()))return id;}
@@ -57,7 +88,12 @@ public final class HousingService {
     public static void interact(PlayerInteractEvent.RightClickBlock e){
         if(!(e.getEntity() instanceof ServerPlayer p))return;
         var l=WorkshopLedger.get(p.serverLevel());
-        if(!canUse(l,p.getUUID(),e.getPos(),admin(p))){e.setCanceled(true);p.displayClientMessage(Component.literal("Unidad privada o aún sin asignar."),true);}
+        if(!canUse(l,p.getUUID(),e.getPos(),admin(p))){e.setCanceled(true);p.displayClientMessage(Component.literal("Unidad privada o aún sin asignar."),true);return;}
+        int id=protectedUnit(e.getPos());if(id!=0&&!admin(p)&&l.mapBound()&&e.getPos().equals(unit(id).storage())){
+            e.setCanceled(true);if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||l.overdue(p.getUUID()))return;
+            var stash=l.stash(p.getUUID());if(!(p.serverLevel().getBlockEntity(e.getPos()) instanceof BarrelBlockEntity b)||!stash.migrate(b))return;
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider((window,inv,player)->net.minecraft.world.inventory.ChestMenu.threeRows(window,inv,stash),Component.literal("Stash · H01-0"+id)));
+        }
     }
     public static void breaking(BlockEvent.BreakEvent e){
         if(e.getLevel() instanceof ServerLevel l&&e.getPlayer() instanceof ServerPlayer p&&WorkshopLedger.get(l).mapBound()&&protectedUnit(e.getPos())!=0&&!admin(p))e.setCanceled(true);
