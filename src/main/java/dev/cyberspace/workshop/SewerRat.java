@@ -12,41 +12,50 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Native district animal. No natural spawning or reward outside U01. */
 public final class SewerRat extends PathfinderMob {
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> MUTANT=net.minecraft.network.syncher.SynchedEntityData.defineId(SewerRat.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(MUTANT,false);}
+    public boolean mutant(){return entityData.get(MUTANT);}
+    void makeMutant(){entityData.set(MUTANT,true);getAttribute(Attributes.MAX_HEALTH).setBaseValue(14);getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.32);setHealth(14);setCustomName(net.minecraft.network.chat.Component.literal("Rata mutante"));setCustomNameVisible(true);}
+    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.addAdditionalSaveData(t);t.putBoolean("Mutant",mutant());}
+    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.readAdditionalSaveData(t);if(t.getBoolean("Mutant")){float health=getHealth();makeMutant();setHealth(Math.min(14,health));}}
     public SewerRat(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();xpReward=0;}
     public static AttributeSupplier.Builder attributes(){
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,5).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,12);
     }
     @Override protected void registerGoals(){
         goalSelector.addGoal(0,new FloatGoal(this));
-        goalSelector.addGoal(1,new PanicGoal(this,1.35));
-        goalSelector.addGoal(2,new AvoidEntityGoal<>(this,Player.class,5f,1.05,1.35));
+        goalSelector.addGoal(1,new PanicGoal(this,1.35){@Override public boolean canUse(){return !mutant()&&super.canUse();}@Override public boolean canContinueToUse(){return !mutant()&&super.canContinueToUse();}});
+        goalSelector.addGoal(2,new AvoidEntityGoal<Player>(this,Player.class,5f,1.05,1.35){@Override public boolean canUse(){return !mutant()&&super.canUse();}@Override public boolean canContinueToUse(){return !mutant()&&super.canContinueToUse();}});
         goalSelector.addGoal(3,new MoveTowardsRestrictionGoal(this,1.0));
         goalSelector.addGoal(4,new WaterAvoidingRandomStrollGoal(this,.8));
         goalSelector.addGoal(5,new RandomLookAroundGoal(this));
     }
     private boolean canonical(ServerLevel l){
-        return l==l.getServer().overworld()&&WorkshopLedger.get(l).sewerEnabled()&&WorkshopLedger.get(l).sewerEcology.owns(getUUID());
+        var w=WorkshopLedger.get(l);return l==l.getServer().overworld()&&(mutant()?w.danger.installed()&&w.danger.mutants.owns(getUUID()):w.sewerEnabled()&&w.sewerEcology.owns(getUUID()));
     }
     static boolean hunter(ServerPlayer p,ServerLevel l){
-        return l==l.getServer().overworld()&&p.serverLevel()==l&&p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&SewerZone.contains(p.position());
+        return l==l.getServer().overworld()&&p.serverLevel()==l&&p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&(SewerZone.contains(p.position())||DangerZones.insideAllowed(p,DangerZones.Zone.DEEP));
     }
+    private boolean habitat(){return mutant()?DangerZones.zone(position())==DangerZones.Zone.DEEP:SewerZone.ratHabitat(position());}
+    private boolean sameHunt(ServerPlayer p,ServerLevel l){return hunter(p,l)&&(mutant()?DangerZones.insideAllowed(p,DangerZones.Zone.DEEP):SewerZone.contains(p.position()));}
     boolean canHunt(ServerPlayer p){
-        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&SewerZone.ratHabitat(position())&&hunter(p,l)&&DistrictCombat.hunting(p);
+        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&habitat()&&sameHunt(p,l)&&DistrictCombat.hunting(p);
     }
     boolean huntHit(ServerPlayer p,float amount){
         return canHunt(p)&&Float.isFinite(amount)&&amount>0&&hurt(damageSources().playerAttack(p),Math.min(20,amount));
     }
     @Override public boolean hurt(DamageSource source,float amount){
-        if(level() instanceof ServerLevel l&&(!canonical(l)||!SewerZone.ratHabitat(position())||!(source.getEntity() instanceof ServerPlayer p)||!hunter(p,l)))return false;
+        if(level() instanceof ServerLevel l&&(!canonical(l)||!habitat()||!(source.getEntity() instanceof ServerPlayer p)||!sameHunt(p,l)))return false;
         return super.hurt(source,amount);
     }
     @Override public void die(DamageSource source){
         if(level() instanceof ServerLevel l&&canonical(l)){
             var ledger=WorkshopLedger.get(l);
-            if(ledger.sewerEcology.remove(getUUID())){
+            var colony=mutant()?ledger.danger.mutants:ledger.sewerEcology;
+            if(colony.remove(getUUID())){
                 ledger.setDirty();
-                if(SewerZone.ratHabitat(position())&&source.getEntity() instanceof ServerPlayer p&&hunter(p,l))
-                    spawnAtLocation(WorkshopContent.RAT_CARCASS.get());
+                if(habitat()&&source.getEntity() instanceof ServerPlayer p&&sameHunt(p,l))
+                    spawnAtLocation(mutant()?WorkshopContent.MUTANT_MEAT.get():WorkshopContent.RAT_CARCASS.get());
             }
         }
         super.die(source);
@@ -55,14 +64,18 @@ public final class SewerRat extends PathfinderMob {
         super.tick();
         if(level() instanceof ServerLevel l&&isAlive()){
             if(!canonical(l)){discard();return;}
-            if(!SewerZone.ratHabitat(position())){
-                var ledger=WorkshopLedger.get(l);ledger.sewerEcology.remove(getUUID());ledger.setDirty();discard();return;
+            if(!habitat()){
+                var ledger=WorkshopLedger.get(l);(mutant()?ledger.danger.mutants:ledger.sewerEcology).remove(getUUID());ledger.setDirty();discard();return;
             }
             if(tickCount%20==0){
-                restrictTo(SewerZone.RAT_HOME,4);
-                boolean active=l.players().stream().anyMatch(p->hunter(p,l));
+                restrictTo(mutant()?DangerZones.RAT_HOMES[1]:SewerZone.RAT_HOME,mutant()?8:4);
+                boolean active=l.players().stream().anyMatch(p->sameHunt(p,l));
                 if(isNoAi()==active)setNoAi(!active);
                 if(!active)getNavigation().stop();
+                else if(mutant()){
+                    var target=l.players().stream().filter(p->sameHunt(p,l)&&distanceToSqr(p)<=64&&hasLineOfSight(p)).min(java.util.Comparator.comparingDouble(p->distanceToSqr(p))).orElse(null);
+                    if(target!=null){if(distanceToSqr(target)<2.0){getNavigation().stop();target.hurt(l.damageSources().mobAttack(this),3f);}else getNavigation().moveTo(target,1.2);}
+                }
             }
         }
     }
