@@ -216,8 +216,12 @@ final class WorkshopLedger extends SavedData {
     boolean inventoryLimited(){return inventoryLimited;}
     void enableInventory(){if(mapBound&&!inventoryLimited){inventoryLimited=true;setDirty();}}
     static final int BACKPACK_PRICE=85;
+    private final Map<UUID,ItemStack> backEquipment=new HashMap<>();
+    ItemStack back(UUID id){return backEquipment.getOrDefault(id,ItemStack.EMPTY);}
+    boolean equipBack(UUID id,ItemStack item){if(!mapBound||!inventoryLimited||!back(id).isEmpty()||!BackpackStorage.valid(item))return false;backEquipment.put(id,item.copy());setDirty();return true;}
+    boolean unequipBack(UUID id,Container inv,int slots){var item=back(id);if(item.isEmpty())return false;var plan=InventoryOps.planAdd(inv,slots,item,1);if(plan==null)return false;InventoryOps.apply(inv,plan);backEquipment.remove(id);setDirty();return true;}
     boolean buyBackpack(UUID id,Container inv,int slots){
-        if(!mapBound||!inventoryLimited||!workHours()||credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE||merchantScrap<2||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return false;
+        if(!mapBound||!inventoryLimited||!workHours()||credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE||merchantScrap<2||!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return false;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1);if(plan==null)return false;
         InventoryOps.apply(inv,plan);balances.put(id,credits(id)-BACKPACK_PRICE);merchantBudget+=BACKPACK_PRICE;merchantScrap-=2;setDirty();return true;
     }
@@ -1335,6 +1339,7 @@ final class WorkshopLedger extends SavedData {
         var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDueEpochMs",due);
         var subsidy=new CompoundTag();starterHousingUsed.forEach(id->subsidy.putBoolean(id.toString(),true));tag.put("StarterHousing",subsidy);
         var stashTag=new CompoundTag();stashes.forEach((id,stash)->stashTag.put(id.toString(),stash.save(registries)));tag.put("ResidentialStashes",stashTag);
+        var backTag=new CompoundTag();backEquipment.forEach((id,item)->{if(!item.isEmpty())backTag.put(id.toString(),item.save(registries));});tag.put("BackEquipment",backTag);
         CompoundTag lots=new CompoundTag();
         var savedLots=new java.util.LinkedHashMap<UUID,DeliveryLot>(recentDeliveries);savedLots.putAll(deliveryReservations);
         savedLots.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
@@ -1406,6 +1411,7 @@ final class WorkshopLedger extends SavedData {
         if(!tag.contains("RentDueEpochMs")&&tag.contains("RentDue")){var legacy=tag.getCompound("RentDue");for(String key:legacy.getAllKeys()){var id=UUID.fromString(key);if(ledger.home(id)!=0&&legacy.getLong(key)>0)ledger.rentDue.put(id,wallNow()+RENT_PERIOD);}}
         var subsidy=tag.getCompound("StarterHousing");for(String key:subsidy.getAllKeys())if(subsidy.getBoolean(key))ledger.starterHousingUsed.add(UUID.fromString(key));ledger.starterHousingUsed.addAll(ledger.occupants.values());
         var stashTag=tag.getCompound("ResidentialStashes");for(String key:stashTag.getAllKeys())ledger.stash(UUID.fromString(key)).load(stashTag.getCompound(key),registries);
+        var backTag=tag.getCompound("BackEquipment");for(String key:backTag.getAllKeys()){var stack=ItemStack.parseOptional(registries,backTag.getCompound(key));if(BackpackStorage.valid(stack))ledger.backEquipment.put(UUID.fromString(key),stack);else if(!stack.isEmpty())throw new IllegalStateException("Invalid equipped backpack; reconcile save before loading");}
         ledger.inventoryLimited=tag.getBoolean("InventoryLimited");ledger.housingFunds=tag.getInt("HousingFunds");
         if(ledger.housingFunds<0)throw new IllegalStateException("Invalid housing funds");
         var retired=tag.getList("RetiredDeliveryIds",8);
