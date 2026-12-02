@@ -18,9 +18,9 @@ public final class MilitechSecurity {
     // Two existing patrols plus four bounded slots. New endpoints must pass
     // loaded-chunk and walkability checks; no forced chunks or map construction.
     static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
-        new BlockPos(48,65,96),new BlockPos(48,65,69),new BlockPos(42,65,75),new BlockPos(54,65,75));
+        new BlockPos(48,65,96),new BlockPos(48,65,70),new BlockPos(42,65,76),new BlockPos(48,65,109));
     static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),
-        new BlockPos(48,65,100),new BlockPos(48,65,77),new BlockPos(42,65,79),new BlockPos(54,65,79));
+        new BlockPos(48,65,100),new BlockPos(48,65,77),new BlockPos(42,65,82),new BlockPos(54,65,109));
     private final UUID[] guards=new UUID[POSTS.size()];
     int strikes(UUID id,long now){var x=incidents.get(id);return x==null||now-x.last()>WINDOW?0:x.count();}
     boolean flagged(UUID id,long now){var x=incidents.get(id);return x!=null&&now<x.until();}
@@ -43,11 +43,24 @@ public final class MilitechSecurity {
         var id=p.getUUID();long now=w.activeTicks();
         if(w.security.record(id,now)){w.setDirty();p.displayClientMessage(Component.literal(w.security.flagged(id,now)?"MILITECH · infracción reiterada · vigilancia temporal":"MILITECH · objetivo protegido. Ataque bloqueado."),true);}
     }
+    // An authored marker or service station must not become an occupied post.
+    // Resolve extra patrol anchors to nearby loaded street cells, deterministically.
+    private static BlockPos patrolCell(ServerLevel level,BlockPos anchor,int slot){
+        if(slot<2)return level.isPositionEntityTicking(anchor)&&DistrictMap.walkable(level,anchor)?anchor:null;
+        var stations=DistrictMap.stations();
+        for(int radius=1;radius<=2;radius++)for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
+            var p=anchor.offset(dx,0,dz);
+            if(stations.contains(p)||!level.isPositionEntityTicking(p)||!DistrictMap.walkable(level,p))continue;
+            return p;
+        }
+        return null;
+    }
     void step(ServerLevel l,WorkshopLedger w){
         long now=w.activeTicks();if(now%20!=0||!active(l,w))return;
         if(now%200==0&&incidents.entrySet().removeIf(e->now-e.getValue().last()>WINDOW&&now>=e.getValue().until()))w.setDirty();
         for(int i=0;i<guards.length;i++){
-            var post=POSTS.get(i);var end=ENDS.get(i);if(!l.isPositionEntityTicking(post)||!l.isPositionEntityTicking(end)||!DistrictMap.walkable(l,post)||!DistrictMap.walkable(l,end))continue;
+            var post=patrolCell(l,POSTS.get(i),i);var end=patrolCell(l,ENDS.get(i),i);if(post==null||end==null||post.equals(end))continue;
             if(guards[i]==null){
                 if(!l.getEntitiesOfClass(MilitechGuard.class,new net.minecraft.world.phys.AABB(post).inflate(1)).isEmpty())continue;
                 var g=dev.cyberspace.Cyberspace.MILITECH_GUARD.get().create(l);if(g==null)continue;
