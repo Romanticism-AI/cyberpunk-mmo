@@ -33,6 +33,15 @@ final class WorkshopLedger extends SavedData {
         if(mapBound)civilOutcomes.put(player,kind,reason,activeTicks,paid);
     }
     final CombatRecords combat=new CombatRecords();
+    final FactionAffinity affinity=new FactionAffinity();
+    void factionAward(UUID id,FactionAffinity.Faction f,int points){if(mapBound&&affinity.award(id,f,points,activeTicks/DAY))setDirty();}
+    void factionPenalty(UUID id,FactionAffinity.Faction f,int points){if(mapBound&&affinity.penalize(id,f,points))setDirty();}
+    boolean canJoinFaction(UUID id,FactionAffinity.Faction f){
+        return mapBound&&DistrictTalents.level(this,id)>=8&&combat.contract(id,activeTicks)==null
+            &&affinity.canJoin(id,f,activeTicks/DAY)&&(f!=FactionAffinity.Faction.MILITECH||!security.flagged(id,activeTicks));
+    }
+    boolean joinFaction(UUID id,FactionAffinity.Faction f){if(!canJoinFaction(id,f)||!affinity.join(id,f,activeTicks/DAY))return false;setDirty();return true;}
+    boolean leaveFaction(UUID id){if(combat.contract(id,activeTicks)!=null||!affinity.leave(id,activeTicks/DAY))return false;setDirty();return true;}
     java.util.List<LinkReceipts.Receipt> linkReceipts(UUID player){return linkReceipts.forPlayer(player);}
     private void receipt(UUID player,LinkReceipts.Kind kind,int amount){receipt(player,kind,amount,"");}
     private void receipt(UUID player,LinkReceipts.Kind kind,int amount,String detail){
@@ -133,7 +142,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
         if(cancel){
             if(wage>0)receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET_PARTIAL:LinkReceipts.Kind.INCIDENT_PARTIAL,wage,"Residuos retirados: "+(job.assigned()-job.remaining()));
@@ -542,7 +551,7 @@ final class WorkshopLedger extends SavedData {
     boolean salvageHours(){return mapBound&&phase()==2;}
     boolean salvageEligible(UUID id){
         var contract=combat.contract(id,activeTicks);
-        return combat.reputation(id,dev.cyberspace.core.Rules.Role.A)>=-5&&(contract==null||contract.sponsor()!=dev.cyberspace.core.Rules.Role.B);
+        return affinity.score(id,FactionAffinity.Faction.CHATARREROS)>-12&&combat.reputation(id,dev.cyberspace.core.Rules.Role.A)>=-5&&(contract==null||contract.sponsor()!=dev.cyberspace.core.Rules.Role.B);
     }
     boolean processSalvage(){
         if(!salvageHours()||salvageRaw<3||salvageElectronics>=SALVAGE_OUTPUT_CAP||salvageProcessed>=2)return false;
@@ -576,6 +585,7 @@ final class WorkshopLedger extends SavedData {
             InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),quantity);inv.setChanged();
             salvageRaw+=quantity;salvageFunds-=pay;balances.put(id,credits(id)+pay);
             salvageStanding.put(id,Math.min(100,salvageStanding(id)+quantity));
+            factionAward(id,FactionAffinity.Faction.CHATARREROS,quantity*2);
             receipt(id,LinkReceipts.Kind.SALVAGE_SELL,pay,"Chatarra ×"+quantity);
         }
         setDirty();return result;
@@ -625,7 +635,7 @@ final class WorkshopLedger extends SavedData {
         if(board)chemicalBoards++;else chemicalCasings++;
         chemicalFunds-=pay;balances.put(id,credits(id)+pay);
         int old=chemicalFavors.getOrDefault(id,0);chemicalFavors.put(id,old|bit);
-        if((old&bit)==0)recordDistrictJob(id);
+        if((old&bit)==0){recordDistrictJob(id);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,6);}else factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);
         if(chemicalTrained(id)&&professionalTalents.has(id,ProfessionalTalents.Node.CHEMIST_SUPPLY))awardProfession(id,Profession.CHEMIST,2);
         receipt(id,LinkReceipts.Kind.CHEMICAL_SUPPLY,pay,board?"Controlador electrónico":"Material de carcasa");setDirty();return Trade.SOLD;
     }
@@ -649,7 +659,7 @@ final class WorkshopLedger extends SavedData {
         if(!chemicalHours()||!chemicalEligible(owner)||!chemicalTrained(owner)||activeTicks>=j.deadline()||!chemicalInputs(j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return ChemicalResult.CLOSED;
         convertChemical(j.quantity());balances.put(owner,credits(owner)+j.pay());chemicalJob=null;chemicalCompletedDay=activeTicks/DAY;
         awardProfession(owner,Profession.CHEMIST,j.quantity()*(ChemicalJob.XP+professionalTalents.chemistXp(owner)));recordDistrictJob(owner);
-        receipt(owner,LinkReceipts.Kind.CHEMICAL_WORK,j.pay(),"Celdas de esfuerzo ×"+j.quantity());setDirty();return ChemicalResult.OK;
+        factionAward(owner,FactionAffinity.Faction.QUIMIOBARONES,6);receipt(owner,LinkReceipts.Kind.CHEMICAL_WORK,j.pay(),"Celdas de esfuerzo ×"+j.quantity());setDirty();return ChemicalResult.OK;
     }
     ChemicalResult cancelChemical(UUID owner){return releaseChemical(owner,CivilOutcomes.Reason.CANCELLED);}
     private ChemicalResult releaseChemical(UUID owner,CivilOutcomes.Reason reason){
@@ -664,7 +674,7 @@ final class WorkshopLedger extends SavedData {
     boolean chemicalHours(){return mapBound&&phase()==1;}
     boolean chemicalEligible(UUID id){
         var c=combat.contract(id,activeTicks);
-        return combat.reputation(id,dev.cyberspace.core.Rules.Role.B)>=-5&&(c==null||c.sponsor()!=dev.cyberspace.core.Rules.Role.A);
+        return affinity.score(id,FactionAffinity.Faction.QUIMIOBARONES)>-12&&combat.reputation(id,dev.cyberspace.core.Rules.Role.B)>=-5&&(c==null||c.sponsor()!=dev.cyberspace.core.Rules.Role.A);
     }
     boolean prepareChemical(){
         if(!chemicalHours()||chemicalJob!=null||chemicalPrepared>=2||!chemicalInputs(1))return false;
@@ -1253,7 +1263,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
-        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());
+        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());tag.put("FactionAffinity",affinity.save());
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
@@ -1385,7 +1395,7 @@ final class WorkshopLedger extends SavedData {
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&(7|(1<<Profession.TRADER.ordinal())));
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
         ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);ledger.loadProgress(tag.getCompound("ChemistProgress"),Profession.CHEMIST);ledger.loadProgress(tag.getCompound("TraderProgress"),Profession.TRADER);ledger.professionalTalents.load(ledger,tag.getCompound("ProfessionalTalents"));
-        ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.expireHunt();ledger.expireChemical();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
+        ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.expireHunt();ledger.expireChemical();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);ledger.affinity.load(tag.getCompound("FactionAffinity"),ledger.activeTicks/DAY);
         return ledger;
     }
 }
