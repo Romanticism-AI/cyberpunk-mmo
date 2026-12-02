@@ -14,7 +14,7 @@ public record LinkPhoneView(boolean signal,int credits,int renown,List<Row> mess
         }
     }
     public LinkPhoneView{
-        messages=bounded(messages,17);contacts=bounded(contacts,9);jobs=bounded(jobs,9);
+        messages=bounded(messages,20);contacts=bounded(contacts,9);jobs=bounded(jobs,10);
         history=bounded(history,32);receipts=bounded(receipts,32);district=bounded(district,13);conversations=bounded(conversations,24);careers=bounded(careers,40);
     }
     private static List<Row> bounded(List<Row> rows,int max){

@@ -19,7 +19,7 @@ final class LinkPublicDirectory {
             case MARA->"Encargos de suministros, transporte y limpieza; intervenciones voluntarias. Un buen primer contacto.";
             case NELA->"Compra y venta de materiales, limpieza comercial y recogida o devolución de cargas.";
             case TARO->"Entrega de transporte, pedidos profesionales, fabricación personal, equipamiento y suministros.";
-            case IVO->"Comedor: perritos sintéticos, pizza cultivada y platos frescos de lujo según existencias.";
+            case IVO->"Comedor comunitario: raciones subvencionadas para vecinos; agua y platos según existencias.";
             case VERA->"Recepción y consulta de unidades de vivienda.";
             default->throw new IllegalArgumentException("Not a public address");
         };
@@ -70,7 +70,7 @@ final class LinkPublicDirectory {
             var o=resolve(l,PREFIX+c.name());if(o==null)continue;
             String state=status.getOrDefault(c,l.workHours()?"Confirma atención al llegar":"Fuera del horario de atención");
             result.add(new LinkPhoneView.Row(o.id(),"public",o.title(),state+" · "+LinkTracking.detail(o,x,z),
-                description(c)+(c==LinkPersonalData.Contact.IVO?" Raciones: "+l.rations()+"; sustrato: "+l.ingredients()+(l.bioFood()?"; proteína: "+l.protein()+"; pizza: "+l.menuStock(MenuFood.PIZZA)+"; fresco: "+l.menuStock(MenuFood.FRESH):"")+"; pedidos vecinales pendientes: "+l.mealDemand()+"; residentes atendidos: "+l.residentMealsServed()+"/2.":"")+" Dirección: "+o.target().toShortString()+". Visita personalmente para establecer contacto. No reserva servicios.",
+                description(c)+(c==LinkPersonalData.Contact.IVO?" Raciones: "+l.rations()+"; sustrato: "+l.ingredients()+(l.bioFood()?"; proteína: "+l.protein()+"; pizza: "+l.menuStock(MenuFood.PIZZA)+"; fresco: "+l.menuStock(MenuFood.FRESH):"")+"; pedidos vecinales pendientes: "+l.mealDemand()+"; residentes atendidos: "+l.residentMealsServed()+"/"+l.residentMealTarget()+"; residentes con hambre atrasada: "+l.residentMissed()+"; sustrato en almacén: "+l.community.depot()+"; carga en reparto: "+l.community.cargo()+".":"")+" Dirección: "+o.target().toShortString()+". Visita personalmente para establecer contacto. No reserva servicios.",
                 false,false,o.id().equals(tracking)?"TRACKED":""));
         }
         return List.copyOf(result);

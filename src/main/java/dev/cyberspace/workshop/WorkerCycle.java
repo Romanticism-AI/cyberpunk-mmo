@@ -75,13 +75,13 @@ final class WorkerCycle {
         if(target.equals(w.navigationTarget)&&!w.getNavigation().isDone())return false;
         w.navigationTarget=target;
         var path=DistrictRoutes.nextPath(w,target);
-        if(path!=null&&path.canReach())w.getNavigation().moveTo(path,1.0);
+        if(path!=null&&path.canReach()){var ledger=w.level() instanceof ServerLevel sl?WorkshopLedger.get(sl):null;w.getNavigation().moveTo(path,ledger!=null&&ledger.agriculture.enabled()&&ledger.residentHungry(w.role())?.8:1.0);}
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
     }
     private static boolean mealBreak(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc resident,WorkerNpc ivo){
         if(resident==null)return false;
-        if(!l.residentMealDue(resident.role())){resident.readyAtBench(false);return false;}
+        if(!l.residentMealDue(resident.role())){if(resident.role()==Role.VERA||resident.role()==Role.ADA)resident.readyAtBench(false);return false;}
         var approach=g.food().south();
         boolean arrived=go(resident,approach,"Descanso · acudir al comedor");
         boolean open=at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
@@ -105,6 +105,13 @@ final class WorkerCycle {
                 }
             }
         }
+        if(l.agriculture.enabled()&&l.workHours()){
+            var cook=byRole.get(Role.IVO);
+            for(var role:List.of(Role.SIMA,Role.LIO,Role.NELA,Role.TARO,Role.ROOK,Role.MARA)){
+                if(role==Role.SIMA&&l.collectorCargo()>0||role==Role.LIO&&l.collectorScrap()>0||role==Role.ROOK&&(l.hasSupplyCargo()||l.carrierKits()>0||l.community.cargo()>0)||role==Role.TARO&&(MechanicService.busy(level)||EquipmentCommission.busy(level)))continue;
+                if(mealBreak(level,l,g,byRole.get(role),cook)){var worker=byRole.remove(role);if(worker!=null)worker.readyAtRecovery(null,false);}
+            }
+        }
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");
@@ -112,6 +119,7 @@ final class WorkerCycle {
             boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
+                if(l.agriculture.enabled()&&l.residentMealDue(Role.IVO))l.serveResident(Role.IVO);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
                 if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat())){if(l.processSewerMeat())LogUtils.getLogger().info("CV_WORK N02 processed U01 protein");else if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");}
             }else if(ivo!=null)ivo.readyAtBench(false);
@@ -178,6 +186,10 @@ final class WorkerCycle {
             if(!l.workHours()||l.merchantKits()+l.carrierKits()>10||l.merchantBudget()<32*l.carrierKits()){
                 if(go(rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
             }else if(go(rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
+        }else if(l.community.cargo()>0){
+            if(go(rook,g.food().south(),"Entregar sustrato al comedor")&&at(ivo,g.food())&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
+        }else if(l.community.wantsCargo(l)){
+            if(go(rook,g.market(),"Recoger sustrato del almacén")&&at(nela,g.merchant())&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
         }else if(l.canLoadElectronics()||l.canLoadScrap()){
             if(go(rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
         }else if(l.canLoadKits()){

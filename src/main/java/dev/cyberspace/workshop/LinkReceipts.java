@@ -29,6 +29,7 @@ final class LinkReceipts {
         CLINIC_SERVICE("Clínica","Comisión por tratamiento autorizado.",false,false),
         COOK("Ivo","Pedido de cocina completado."),
         HUNT("Ivo","Abastecimiento de U01 completado."),
+        COMMUNITY_FOOD("Ivo","Abastecimiento comunitario completado."),
         CHEMICAL_WORK("Sable","Pedido Q01 completado."), CHEMICAL_SUPPLY("Sable","Suministro de mantenimiento Q01.",false,false),
         CHEMICAL_BUY("Quimiobarones","Compra en Q01.",true,false),
         SALVAGE_BUY("Chatarreros","Compra en S02.",true,false), SALVAGE_SELL("Chatarreros","Entrega de material en S02.",false,false),

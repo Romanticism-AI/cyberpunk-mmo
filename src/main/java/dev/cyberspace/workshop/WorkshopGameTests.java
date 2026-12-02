@@ -212,6 +212,16 @@ public final class WorkshopGameTests {
         h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.INVALID&&thirst.drinkingTrade(b,goods,6,false)==WorkshopLedger.Trade.NO_FUNDS,"No replay or unbacked water purchase");
         thirst=WorkshopLedger.load(thirst.save(new CompoundTag(),reg),reg);
         h.assertTrue(thirst.hydration.water(a)==12&&thirst.hydration.water(b)==19&&thirst.hydration.drink(a,8)&&!thirst.hydration.drink(a,8),"Hydration persists and cannot drink above cap");
+        var city=new WorkshopLedger();city.bindMap();city.enableSewer();city.enableBioFood();city.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)city.advance(true,false);
+        h.assertTrue(city.residentMealTarget()==9&&city.residentMealDue(WorkerNpc.Role.SIMA)==false,"Expanded residents have staggered breaks");
+        for(int i=0;i<8;i++)city.serveNeighborhood();
+        for(int i=0;i<7200-WorkshopLedger.PHASE;i++)city.advance(true,false);
+        h.assertTrue(city.serveResident(WorkerNpc.Role.SIMA)&&!city.serveResident(WorkerNpc.Role.SIMA),"Actual named meal consumes a ration once");
+        for(int i=0;i<WorkshopLedger.DAY;i++)city.advance(true,false);
+        h.assertTrue(city.community.depot()>0&&city.residentMissed()>0,"Paid import depot and missed meal persistence");
+        var cityReload=WorkshopLedger.load(city.save(new CompoundTag(),reg),reg);
+        h.assertTrue(cityReload.community.depot()==city.community.depot()&&cityReload.residentMissed()==city.residentMissed(),"Community balances survive reload");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

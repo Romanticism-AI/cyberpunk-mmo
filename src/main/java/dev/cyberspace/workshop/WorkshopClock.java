@@ -20,6 +20,13 @@ public final class WorkshopClock {
         if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
         AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
         boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&(ledger.mapBound()?SewerZone.playerArea(ledger,p.position()):area.contains(p.position())));
+        // An installed U02 district can keep working when its actual worker chunks are loaded.
+        // Never force-load chunks or invent offline delivery: unloaded/paused worlds do not progress.
+        if(!active&&ledger.mapBound()&&ledger.agriculture.enabled()){
+            var workers=WorkerCycle.inhabitants(level,ledger);
+            var roles=workers.stream().map(WorkerNpc::role).distinct().count();
+            active=roles==WorkerNpc.Role.values().length&&workers.size()==roles&&workers.stream().allMatch(w->level.hasChunkAt(w.blockPosition()));
+        }
         if(!active){
             MechanicService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);ChemicalService.pause(level);ClinicService.pause(level);
             for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();

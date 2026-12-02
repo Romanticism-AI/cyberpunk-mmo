@@ -11,7 +11,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /** One bounded, private set of notification cursors per player; never stores rewards or contracts. */
 final class LinkInboxData extends SavedData {
-    enum Channel { FIXER_OFFER, FIXER_ACTIVE, DELIVERY_OFFER, DELIVERY_ACTIVE, MECHANIC_OFFER, MECHANIC_ACTIVE, MARKET_OFFER, MARKET_ACTIVE, INCIDENT_OFFER, INCIDENT_ACTIVE, RECEIPT, DISTRICT_BULLETIN, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, COOK_OFFER }
+    enum Channel { FIXER_OFFER, FIXER_ACTIVE, DELIVERY_OFFER, DELIVERY_ACTIVE, MECHANIC_OFFER, MECHANIC_ACTIVE, MARKET_OFFER, MARKET_ACTIVE, INCIDENT_OFFER, INCIDENT_ACTIVE, RECEIPT, DISTRICT_BULLETIN, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, COOK_OFFER, FOOD_REQUEST, FOOD_EMERGENCY, FOOD_ACTIVE }
     record Notice(Channel channel, String key, String sender, String body) {
         Notice {
             if (channel == null || key == null || key.isBlank() || key.length() > 96 || sender == null || body == null)

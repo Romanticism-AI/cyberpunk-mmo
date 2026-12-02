@@ -50,7 +50,7 @@ final class LocalServiceRows {
             }
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
         }else if(role==WorkerNpc.Role.IVO){
-            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Sustrato/ingredientes: "+l.ingredients()+"/24. "+(l.bioFood()?"Bioproteína: "+l.protein()+"/24. ":"")+" Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/2. Producción depende del horario y presencia de Ivo.","Consultar",false));
+            rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Sustrato/ingredientes: "+l.ingredients()+"/24. "+(l.bioFood()?"Bioproteína: "+l.protein()+"/24. ":"")+" Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/"+l.residentMealTarget()+". Producción depende del horario y presencia de Ivo.","Consultar",false));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             if(l.bioFood())for(int n:new int[]{1,4}){
                 var result=l.proteinCheck(id,inv,slots,n);
@@ -80,6 +80,12 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
+                var order=l.community.order();
+                if(order!=null&&id.equals(order.owner())){
+                    var check=l.communityDeliveryCheck(id,inv,slots);
+                    rows.add(FixerDesk.row("community_deliver",order.id().toString(),"Abastecimiento comunitario","4 bioproteínas · 10 cr. Plazo: "+Math.max(0,(order.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.CommunityResult.OK));
+                    rows.add(FixerDesk.row("community_cancel",order.id().toString(),"Cancelar abastecimiento","Devuelve reserva al comedor. Sin pago.","Cancelar",true));
+                }else if(l.community.offer(l)&&!l.community.emergency(l))rows.add(FixerDesk.row("community_accept","food:local:"+l.community.shortage(),"Ivo solicita provisiones","Entrega 4 bioproteínas; 10 cr. Abierto a principiantes.","Aceptar",true));
                 var drink=l.drinkingCheck(id,inv,slots,false);var relief=l.drinkingCheck(id,inv,slots,true);
                 rows.add(FixerDesk.row("water_buy","water:buy","Agua potable","2 cr · agua sellada +8 sed. Reserva del comedor: "+l.agriculture.drinkingStock()+"/12.","Comprar",drink==WorkshopLedger.Trade.BOUGHT));
                 rows.add(FixerDesk.row("water_relief","water:relief","Vaso de asistencia","Sin coste · +6 sed si tienes 6 o menos, una vez por día activo. No entrega botella.","Beber",relief==WorkshopLedger.Trade.BOUGHT));
