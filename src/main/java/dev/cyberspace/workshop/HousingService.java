@@ -66,6 +66,7 @@ public final class HousingService {
     }
     static void tick(ServerLevel l,WorkshopLedger w){
         if(!w.mapBound()||l.getServer().getTickCount()%20!=0)return;
+        HousingExpansion.step(l,w);
         for(int i=FIRST;i<=LAST;i++){
             if(!available(w,i))continue;var id=w.occupant(i);if(id==null)continue;
             w.updateLease(id);
@@ -90,6 +91,7 @@ public final class HousingService {
         return 0;
     }
     static boolean canUse(WorkshopLedger l,java.util.UUID player,BlockPos pos,boolean admin){
+        if(l.housingExpansion()&&HousingExpansion.residentFixture(pos)&&!admin)return false;
         int unit=protectedUnit(pos);return admin||!l.mapBound()||unit==0||!available(l,unit)||player.equals(l.occupant(unit))&&!l.overdue(player);
     }
     private static boolean admin(ServerPlayer p){return p.isCreative()&&p.hasPermissions(2);}
