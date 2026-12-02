@@ -1,7 +1,7 @@
 {
   "entity.cyberspace.npc": "NPC del laboratorio",
-  "item.cyberspace.scrap": "Chatarra recuperada",
-  "item.cyberspace.electronics": "Componentes recuperados",
+  "item.cyberspace.scrap": "Chatarra",
+  "item.cyberspace.electronics": "Componentes",
   "block.cyberspace.scrap_node": "Nodo de chatarra",
   "block.cyberspace.electronics_node": "Nodo de componentes",
   "block.cyberspace.workshop_terminal": "Terminal de encargos",
@@ -91,11 +91,12 @@
   "item.cyberspace.tainted_wheat": "Trigo contaminado",
   "item.cyberspace.tainted_beet": "Remolacha contaminada",
   "item.cyberspace.aid_ration": "Ración de asistencia · no comercial",
-  "item.cyberspace.nutrient_substrate": "Sustrato nutritivo recuperado",
+  "item.cyberspace.nutrient_substrate": "Sustrato",
   "item.cyberspace.recovery_wrench": "Llave de desmontaje T1",
   "item.cyberspace.recovery_cutter": "Martillo de precisión T2",
   "item.cyberspace.recovery_drill": "Desmontador industrial T3",
   "item.cyberspace.rat_dung": "Heces de rata",
   "block.cyberspace.dung_node": "Depósito de heces T1",
-  "block.cyberspace.substrate_node": "Sustrato concentrado T3"
+  "block.cyberspace.substrate_node": "Sustrato concentrado T3",
+  "item.cyberspace.mutant_meat": "Carne mutante"
 }
