@@ -96,7 +96,7 @@ public final class TaczCompatibility {
     }
     static boolean protectedEntity(Entity e){
         if(e==null||!(e.level() instanceof ServerLevel l))return false;
-        if(e instanceof StreetNpc||e instanceof WorkerNpc||e instanceof SewerRat)return true;
+        if(e instanceof StreetNpc||e instanceof WorkerNpc||e instanceof SewerRat||e instanceof SewerBat)return true;
         return l==l.getServer().overworld()&&WorkshopLedger.get(l).mapBound()&&(DistrictFactions.inside(e.position())||WorkshopLedger.get(l).sewerEnabled()&&SewerZone.contains(e.position()));
     }
     static boolean previewId(ResourceLocation id){return id!=null&&PREVIEW.equals(id.getNamespace());}
