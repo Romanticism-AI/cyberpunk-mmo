@@ -90,6 +90,22 @@ final class DistrictAgriculture {
         if(!l.alchemistTrained(owner))practices.put(owner,3);
         l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.setDirty();return Result.OK;
     }
+    static int firstSlot(Container inv,int slots,Item item){
+        if(item==null)return -1;for(int i=0;i<DistrictInventory.usable(inv,slots);i++)if(inv.getItem(i).is(item))return i;return -1;
+    }
+    private static void removeOne(Container inv,int slot){var s=inv.getItem(slot).copy();s.shrink(1);inv.setItem(slot,s.isEmpty()?ItemStack.EMPTY:s);}
+    Result serumBatch(WorkshopLedger l,UUID owner,Container inv,int slots,int selected){
+        if(!enabled||!valid(inv,slots)||owner==null||selected<0||selected>=DistrictInventory.usable(inv,slots))return Result.INVALID;
+        var sample=inv.getItem(selected);int tier=sample.is(WorkshopContent.BAT_GUANO.get())?2:sample.is(WorkshopContent.SUBSTRATE.get())?3:0;
+        int grade=ResourceQuality.grade(sample);if(tier==0||ResourceQuality.tier(sample)!=tier||SerumBatch.doses(tier,grade)==0)return Result.NO_INPUT;
+        if(!SerumBatch.qualified(tier,grade,DistrictTalents.level(l,owner),l.profession(owner,WorkshopLedger.Profession.CHEMIST).level(),l.alchemistTrained(owner)))return Result.LOCKED;
+        int water=SerumBatch.water(tier),bottles=SerumBatch.bottles(tier,grade),count=SerumBatch.doses(tier,grade);
+        if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<water||InventoryOps.count(inv,slots,Items.GLASS_BOTTLE)<bottles)return Result.NO_INPUT;
+        var copy=IndustrialInventory.copy(inv,slots);removeOne(copy,selected);
+        var output=ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),count,ResourceQuality.STANDARD,tier);
+        if(!InventoryOps.exchange(copy,copy.getContainerSize(),new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get(),water),new ItemStack(Items.GLASS_BOTTLE,bottles)},new ItemStack[]{output}))return Result.FULL;
+        InventoryOps.apply(inv,IndustrialInventory.snapshot(copy));l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,tier==2?12:24,tier);l.setDirty();return Result.OK;
+    }
     static int growthTicks(WorkshopLedger l,UUID owner,Crop crop){
         int base=crop.ticks;
         if(!l.alchemistTrained(owner))return base;
@@ -100,6 +116,9 @@ final class DistrictAgriculture {
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots){return plant(l,owner,index,inv,slots,false);}
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet){return plant(l,owner,index,inv,slots,beet,null);}
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,Item fertilizer){
+        return plantSelected(l,owner,index,inv,slots,beet,valid(inv,slots)?firstSlot(inv,slots,fertilizer):-1);
+    }
+    Result plantSelected(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,int nutrientSlot){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
         if(index==CivicGarden.PLOT)return Result.LOCKED;
         if(plots[index]!=null)return Result.BUSY;
@@ -109,13 +128,25 @@ final class DistrictAgriculture {
         var crop=beet?(secure?Crop.BEET_FORTIFIED:Crop.BEET):(secure?Crop.FORTIFIED:Crop.GRAIN);
         var seed=stack(crop.seed());boolean clean=secure||InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())>0;var water=stack(clean?WorkshopContent.FILTERED_WATER.get():WorkshopContent.RAW_WATER.get());
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
-        boolean nutrient=fertilizer==WorkshopContent.RAT_DUNG.get()||fertilizer==WorkshopContent.BAT_GUANO.get()||fertilizer==WorkshopContent.SUBSTRATE.get();
-        if(nutrient&&(!clean||InventoryOps.count(inv,slots,fertilizer)<1))return Result.NO_INPUT;
-        int nutrientTier=nutrient?FertilizerBalance.effectiveTier(ResourceQuality.firstTier(inv,slots,fertilizer),ResourceQuality.firstGrade(inv,slots,fertilizer)):0;
-        if(nutrient&&!ResourceAccess.recover(DistrictTalents.level(l,owner),nutrientTier))return Result.LOCKED;
-        boolean enriched=nutrientTier>=2,manure=nutrientTier==1;
-        var inputs=secure?(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get()),stack(fertilizer)}:new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}):(nutrient?new ItemStack[]{seed,water,stack(fertilizer)}:new ItemStack[]{seed,water});
-        if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
+        if(nutrientSlot < -1||nutrientSlot>=DistrictInventory.usable(inv,slots))return Result.INVALID;
+        var nutrient=nutrientSlot<0?ItemStack.EMPTY:inv.getItem(nutrientSlot);
+        boolean raw=nutrient.is(WorkshopContent.RAT_DUNG.get())||nutrient.is(WorkshopContent.BAT_GUANO.get())||nutrient.is(WorkshopContent.SUBSTRATE.get());
+        boolean heldSerum=nutrient.is(WorkshopContent.GROWTH_SERUM.get());
+        if(nutrientSlot>=0&&!raw&&!heldSerum)return Result.INVALID;
+        int serumSlot=heldSerum?nutrientSlot:secure?firstSlot(inv,slots,WorkshopContent.GROWTH_SERUM.get()):-1;
+        var serum=serumSlot<0?ItemStack.EMPTY:inv.getItem(serumSlot);
+        int serumTier=serumSlot<0?0:SerumBatch.potency(ResourceQuality.tier(serum),ResourceQuality.grade(serum));
+        int rawTier=raw?FertilizerBalance.effectiveTier(ResourceQuality.tier(nutrient),ResourceQuality.grade(nutrient)):0;
+        if((raw||heldSerum)&&!clean||secure&&serumSlot<0)return Result.NO_INPUT;
+        if(raw&&serumTier>=rawTier)return Result.NO_INPUT; // Never spend a redundant second nutrient.
+        int nutrientTier=Math.max(rawTier,serumTier);
+        if(nutrientTier>0&&!ResourceAccess.recover(DistrictTalents.level(l,owner),nutrientTier))return Result.LOCKED;
+        boolean enriched=nutrientTier>=2;
+        var copy=IndustrialInventory.copy(inv,slots);
+        if(raw)removeOne(copy,nutrientSlot);
+        if(serumSlot>=0)removeOne(copy,serumSlot);
+        if(!InventoryOps.exchange(copy,copy.getContainerSize(),new ItemStack[]{seed,water},new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,serumSlot>=0?2:1)}))return Result.FULL;
+        InventoryOps.apply(inv,IndustrialInventory.snapshot(copy));
         int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0)+FertilizerBalance.extraYield(nutrientTier);yield=Math.min(10,yield);
         int grade=ResourceQuality.roll(clean,secure,enriched,l.alchemistTrained(owner)?rank:1,Math.max(0,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)-FertilizerBalance.qualityBoost(nutrientTier)));
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+FertilizerBalance.growth(growthTicks(l,owner,crop),crop.ticks,nutrientTier),yield,false,grade);l.setDirty();return Result.OK;

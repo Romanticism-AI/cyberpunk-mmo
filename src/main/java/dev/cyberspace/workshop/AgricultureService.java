@@ -68,13 +68,17 @@ public final class AgricultureService {
             var plot=a.plot(index);
             if(index==CivicGarden.PLOT&&(plot==null||!plot.owner().equals(owner))){p.sendSystemMessage(Component.literal("Huerto comunitario de Ada · reserva vecinal; usa las parcelas públicas de U02."));return;}
             if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
-            var held=p.getMainHandItem();var fertilizer=held.is(WorkshopContent.RAT_DUNG.get())||held.is(WorkshopContent.BAT_GUANO.get())||held.is(WorkshopContent.SUBSTRATE.get())?held.getItem():null;
-            boolean beet=held.is(Items.BEETROOT_SEEDS)||fertilizer!=null&&InventoryOps.count(inv,36,Items.WHEAT_SEEDS)==0&&InventoryOps.count(inv,36,Items.BEETROOT_SEEDS)>0;
-            label=plot==null?"Sembrar · sostén fertilizante para usarlo; semilla de remolacha selecciona remolacha":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plant(l,owner,index,inv,36,beet,fertilizer):a.harvest(l,owner,index,inv,36);
+            var held=p.getMainHandItem();boolean fertilizer=held.is(WorkshopContent.RAT_DUNG.get())||held.is(WorkshopContent.BAT_GUANO.get())||held.is(WorkshopContent.SUBSTRATE.get())||held.is(WorkshopContent.GROWTH_SERUM.get());
+            boolean beet=held.is(Items.BEETROOT_SEEDS)||fertilizer&&(p.isShiftKeyDown()||InventoryOps.count(inv,36,Items.WHEAT_SEEDS)==0)&&InventoryOps.count(inv,36,Items.BEETROOT_SEEDS)>0;
+            label=plot==null?"Sembrar · sostén nutriente; agáchate para elegir remolacha con nutriente":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plantSelected(l,owner,index,inv,36,beet,fertilizer?inv.selected:-1):a.harvest(l,owner,index,inv,36);
         }else if(pos.equals(ORGANIC_PROCESSOR)){p.sendSystemMessage(Component.literal("Reciclador U02: procesa residuos para el circuito ecológico. El guano T2 aparece donde vuelan los murciélagos."));return;
         }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
         else if(pos.equals(FILTER)){if(p.getMainHandItem().is(WorkshopContent.SUBSTRATE.get())){label="U02 · Entregar sustrato T3 al medio filtrante";result=a.supplyFilter(l,owner,inv,36,inv.selected);}else{label="Purificadora U02 · agua estancada + "+a.filterFee()+" cr";result=a.filter(l,owner,inv,36);}p.sendSystemMessage(Component.literal(a.filterStatus()));}
-        else if(pos.equals(LAB)){label="Suero · agua tratada + sustrato T1 · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
+        else if(pos.equals(LAB)){
+            var sample=p.getMainHandItem();int tier=sample.is(WorkshopContent.BAT_GUANO.get())?2:sample.is(WorkshopContent.SUBSTRATE.get())?3:0;
+            if(tier>0){int grade=ResourceQuality.grade(sample);label="Lote U02 · "+SerumBatch.doses(tier,grade)+" dosis T"+tier+" · "+SerumBatch.water(tier)+" agua tratada + "+SerumBatch.bottles(tier,grade)+" botellas vacías · N"+ResourceAccess.level(tier)+"/Químico R"+tier;result=a.serumBatch(l,owner,inv,36,inv.selected);}
+            else{label="Suero · agua tratada + sustrato T1 · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
+        }
         else{label="Molino · 2 trigos (granos antiguos compatibles)";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
         if(index>=0&&result==DistrictAgriculture.Result.OK)renderPlot(level,pos,a.plot(index),l.activeTicks());
         p.sendSystemMessage(Component.literal(label+" · "+result));
