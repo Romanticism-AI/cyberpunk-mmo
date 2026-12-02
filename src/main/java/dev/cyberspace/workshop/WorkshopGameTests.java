@@ -119,8 +119,8 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(e.organic()==0&&!e.canBreed(),"Time alone creates no organic stock");
         for(int i=0;i<6;i++)l.serveNeighborhood();
-        h.assertTrue(l.prepareFood()&&e.organic()==1,"Actual cooking creates organic offcuts");
-        h.assertTrue(!e.canBreed(),"One offcut does not produce an animal");
+        h.assertTrue(l.prepareFood()&&e.organic()==7,"Actual cooking creates organic offcuts");
+        h.assertTrue(e.canBreed(),"Meals and preparation generate actual organic waste");
         h.assertTrue(e.remove(a)&&!e.remove(a),"Canonical death settles once");
         e.waste(12);
         h.assertTrue(e.register(b,l.activeTicks())&&e.register(c,l.activeTicks())&&e.register(d,l.activeTicks())&&!e.register(a,l.activeTicks()),"Bounded colony regardless of waste");
@@ -282,7 +282,7 @@ public final class WorkshopGameTests {
         h.assertTrue(garden.civicGarden.deliver(garden)&&garden.civicGarden.stock()==2&&!garden.civicGarden.deliver(garden),"Finite civic delivery persists");
         var compost=new SimpleContainer(4);var seedGuano=new CompoundTag();seedGuano.putIntArray("GuanoPatches",new int[]{1,0});garden.batColony.load(seedGuano,garden.activeTicks());
         h.assertTrue(garden.agriculture.recoverGuano(garden,BatColony.GUANO.getFirst(),compost,4,ResourceQuality.STANDARD)==DistrictAgriculture.Result.OK&&garden.batColony.guano()==0&&InventoryOps.count(compost,4,WorkshopContent.BAT_GUANO.get())==1,"Real guano replaces arbitrary recycler output");
-        int ing=garden.ingredients(),cash=garden.credits(a);h.assertTrue(garden.sellFertilizer(a,compost,4,false)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing&&garden.credits(a)==cash+20&&compost.isEmpty(),"T2 fertilizer retains its market value without entering the kitchen");
+        int ing=garden.ingredients(),cash=garden.credits(a),merchantFunds=garden.merchantBudget();h.assertTrue(garden.sellFertilizer(a,compost,4,false)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing&&garden.credits(a)==cash+20&&garden.merchantBudget()==merchantFunds-20&&compost.isEmpty(),"T2 fertilizer retains its market value without entering the kitchen");
         var premium=new SimpleContainer(4);premium.setItem(0,ResourceQuality.stack(WorkshopContent.SCRAP.get(),2,ResourceQuality.PREMIUM));
         h.assertTrue(garden.sell(a,premium,4,WorkshopContent.SCRAP.get())==WorkshopLedger.Trade.SOLD&&garden.credits(a)==cash+28&&premium.getItem(0).getCount()==1,"Real quality premium over standard scrap");
         premium.setItem(1,ResourceQuality.stack(WorkshopContent.FLOUR.get(),1,ResourceQuality.SELECT));
@@ -328,7 +328,7 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(l.sewerWaste(false)==0&&l.sewerWaste(true)==0,"Time alone produces no waste");
         h.assertTrue(l.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK,"Actual kit reserved");
-        h.assertTrue(l.produceOne()&&l.sewerWaste(false)==1&&l.sewerWaste(true)==0&&!l.takeSewerWaste(false,2),"Actual NPC offcut insufficient for a lot");
+        h.assertTrue(l.produceOne()&&l.sewerWaste(false)==1&&l.sewerWaste(true)==0&&!l.takeSewerWaste(false,2),"Actual NPC offcut cannot fund a larger yield");
         h.assertTrue(l.completeMechanic(l.mechanicJob().id(),a)==WorkshopLedger.MechanicResult.OK&&l.sewerWaste(false)==2,"Player fabrication contributes second offcut");
         h.assertTrue(l.takeSewerWaste(false,2)&&l.sewerWaste(false)==0,"Only accumulated material recovered");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);

@@ -39,7 +39,6 @@ final class BatColony {
             return;
         }
     }
-    private static BlockPos nearestPatch(BlockPos home){return GUANO.stream().min(java.util.Comparator.comparingDouble(home::distSqr)).orElseThrow();}
     CompoundTag save(){var t=new CompoundTag();t.putIntArray("GuanoPatches",guano);t.putLong("Next",nextArrival);t.putLongArray("Vacancies",arrivals.save());t.putLong("Last",lastGuano);var ids=new CompoundTag();bats.forEach((id,tick)->ids.putLong(id.toString(),tick));t.put("Bats",ids);return t;}
     void load(CompoundTag t,long now){bats.clear();var stock=t.getIntArray("GuanoPatches");for(int i=0;i<guano.length;i++)guano[i]=stock.length==guano.length?Math.clamp(stock[i],0,GUANO_CAP/guano.length):0;nextArrival=Math.clamp(t.getLong("Next"),0,now+800);lastGuano=t.contains("Last")?Math.clamp(t.getLong("Last"),-1,now):-1;var ids=t.getCompound("Bats");for(String key:ids.getAllKeys())try{if(bats.size()<CAP)bats.put(UUID.fromString(key),Math.clamp(ids.getLong(key),0,now));}catch(IllegalArgumentException ignored){}arrivals.load(t.getLongArray("Vacancies"),bats.size(),now);}
 }

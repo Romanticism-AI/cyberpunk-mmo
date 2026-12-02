@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 /** One visible pile = one resource. All births, decay and consumption are server-owned. */
 final class WildPatches {
     enum Kind {
-        DUNG(1,10,6000), GUANO(2,6,6000), BAT_BODY(2,6,3600), MUTANT_BODY(3,8,3600);
+        DUNG(1,FaunaCycle.cap(1),FaunaCycle.DUNG_LIFE), GUANO(2,FaunaCycle.cap(2),FaunaCycle.DUNG_LIFE), BAT_BODY(2,6,FaunaCycle.CORPSE_LIFE), MUTANT_BODY(3,8,FaunaCycle.CORPSE_LIFE);
         final int tier,cap,life;
         Kind(int tier,int cap,int life){this.tier=tier;this.cap=cap;this.life=life;}
         boolean corpse(){return this==BAT_BODY||this==MUTANT_BODY;}
@@ -32,6 +32,8 @@ final class WildPatches {
     boolean matches(BlockPos p,Block b){var patch=patches.get(p);return patch!=null&&patch.kind().block()==b;}
     List<DistrictMap.Marker> markers(){return patches.entrySet().stream().filter(e->!e.getValue().kind().corpse()).map(e->new DistrictMap.Marker(e.getKey(),Blocks.AIR,e.getValue().kind().block())).toList();}
     private boolean safe(ServerLevel l,BlockPos p,Kind k){
+        // Only authored floor surfaces: never deposit on a crop, machine or wall ledge.
+        if(!l.hasChunkAt(p))return false;var floor=l.getBlockState(p.below());if(!floor.is(Blocks.DEEPSLATE_TILES)&&!floor.is(Blocks.POLISHED_BLACKSTONE)&&!floor.is(Blocks.POLISHED_BLACKSTONE_BRICKS)&&!floor.is(Blocks.POLISHED_BLACKSTONE_BRICK_SLAB))return false;
         return k.habitat(p)&&l.isPositionEntityTicking(p)&&!patches.containsKey(p)&&l.getBlockState(p).isAir()&&l.getBlockState(p.above()).isAir()&&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)&&!p.equals(SewerZone.LANDING)&&!DistrictMap.stations().contains(p)&&!RecoveryWork.reserved(l,p);
     }
     private BlockPos find(ServerLevel l,Vec3 origin,Kind k){
@@ -44,7 +46,7 @@ final class WildPatches {
         java.util.Collections.shuffle(candidates,new java.util.Random(l.getRandom().nextLong()));
         return candidates.stream().min(Comparator.comparingDouble(p->p.distToCenterSqr(origin.x,origin.y,origin.z))).orElse(null);
     }
-    private boolean place(ServerLevel l,WorkshopLedger w,Kind k,Vec3 origin,UUID owner){
+    boolean place(ServerLevel l,WorkshopLedger w,Kind k,Vec3 origin,UUID owner){
         if(count(k)>=k.cap)return false;var pos=find(l,origin,k);if(pos==null)return false;
         long now=w.activeTicks();if(!l.setBlockAndUpdate(pos,k.block().defaultBlockState()))return false;
         patches.put(pos,new Patch(k,now+k.life,owner,owner==null?0:now+400));w.setDirty();return true;
@@ -60,6 +62,7 @@ final class WildPatches {
     void step(ServerLevel l,WorkshopLedger w){
         if(!w.agriculture.enabled())return;upgrade(l,w);if(!migrated)return;
         long now=w.activeTicks();
+        if(now%600==0)reconcileOrphans(l,w);
         for(var pos:List.copyOf(patches.keySet())){var patch=patches.get(pos);if(!l.hasChunkAt(pos))continue;
             if(now>=patch.expires()||!l.getBlockState(pos).is(patch.kind().block())){if(l.getBlockState(pos).is(patch.kind().block()))l.removeBlock(pos,false);patches.remove(pos);w.setDirty();}}
         if(!w.agriculture.enabled()||l.players().stream().noneMatch(p->SewerRat.hunter(p,l)&&SewerZone.contains(p.position())))return;
@@ -74,16 +77,19 @@ final class WildPatches {
             if(due==null){next.put(id,now+delay(l,kind));w.setDirty();continue;}
             if(now<due)continue;
             // A rat consumes an actual organic offcut; bats migrate in from the wider sewer ecosystem.
-            boolean fed=kind!=Kind.DUNG||w.sewerEcology.organic()>0;
+            boolean fed=FaunaCycle.canDrop(kind.tier,count(kind),w.sewerEcology.organic(),entity.isAlive());
             boolean placed=fed&&place(l,w,kind,entity.position(),null);
             if(placed&&kind==Kind.DUNG)w.sewerEcology.withdrawOrganic(1);
             next.put(id,now+(placed?delay(l,kind):200+l.getRandom().nextInt(201)));w.setDirty();
         }
     }
-    private static int delay(ServerLevel l,Kind k){return k==Kind.DUNG?1400+l.getRandom().nextInt(1001):1800+l.getRandom().nextInt(1201);}
+    private void reconcileOrphans(ServerLevel l,WorkshopLedger w){
+        for(int x=71;x<=90;x++)for(int z=111;z<=123;z++)for(int y=w.danger.installed()?50:58;y<=63;y++){if(y==57||y==56)continue;var pos=new BlockPos(x,y,z);if(!l.hasChunkAt(pos)||DangerZones.deposit(pos)!=null)continue;var block=l.getBlockState(pos).getBlock();if((block==WorkshopContent.DUNG_NODE.get()||block==WorkshopContent.GUANO_NODE.get()||block==WorkshopContent.BAT_BODY_NODE.get()||block==WorkshopContent.MUTANT_BODY_NODE.get())&&!matches(pos,block))l.removeBlock(pos,false);}
+    }
+    private static int delay(ServerLevel l,Kind k){return FaunaCycle.delay(k.tier,l.getRandom().nextInt(FaunaCycle.spread(k.tier)+1));}
     boolean corpse(ServerLevel l,WorkshopLedger w,Entity animal,ServerPlayer killer,int tier){
         Kind kind=tier==2?Kind.BAT_BODY:Kind.MUTANT_BODY;
-        UUID claim=ResourceAccess.hunt(DistrictTalents.level(w,killer.getUUID()),tier)?killer.getUUID():null;
+        UUID claim=ResourceAccess.recover(DistrictTalents.level(w,killer.getUUID()),tier)?killer.getUUID():null;
         boolean placed=place(l,w,kind,animal.position(),claim);
         killer.displayClientMessage(Component.literal(placed?(claim==null?"Animal abatido. Se requiere acreditación N"+ResourceAccess.level(tier)+" para recuperar la muestra intacta.":"Cuerpo disponible · recupera la muestra antes de que se deteriore."):"El cuerpo se perdió entre agua y residuos."),true);
         return placed;
@@ -103,7 +109,7 @@ final class WildPatches {
         var l=p.serverLevel();if(l!=l.getServer().overworld())return;var w=WorkshopLedger.get(l);var patch=patches.get(pos);
         if(patch==null||!patch.kind().corpse()||patch.expires()<=w.activeTicks()||!matches(pos,block)||!l.getBlockState(pos).is(block)||!p.isAlive()||p.isCreative()||p.isSpectator()||!RecoveryWork.visible(p,pos,4.5))return;
         int tier=patch.kind().tier;
-        if(!ResourceAccess.hunt(DistrictTalents.level(w,p.getUUID()),tier)||tier==3&&!DangerZones.insideAllowed(p,DangerZones.Zone.DEEP)||tier==2&&!SewerZone.contains(p.position())){p.displayClientMessage(Component.literal("Manipulación biológica: requiere N"+ResourceAccess.level(tier)+" y acceso a la zona."),true);return;}
+        if(!ResourceAccess.recover(DistrictTalents.level(w,p.getUUID()),tier)||tier==3&&!DangerZones.insideAllowed(p,DangerZones.Zone.DEEP)||tier==2&&!SewerZone.contains(p.position())){p.displayClientMessage(Component.literal("Manipulación biológica: requiere N"+ResourceAccess.level(tier)+" y acceso a la zona."),true);return;}
         if(patch.owner()!=null&&!patch.owner().equals(p.getUUID())&&w.activeTicks()<patch.exclusive()){p.displayClientMessage(Component.literal("El cazador tiene prioridad temporal."),true);return;}
         var tool=p.getMainHandItem();
         if(tier==2&&!tool.is(WorkshopContent.BUTCHER_KNIFE.get())||tier==3&&(!tool.is(WorkshopContent.RECOVERY_SAMPLER.get())||tool.getDamageValue()>=tool.getMaxDamage())){p.displayClientMessage(Component.literal(tier==2?"Usa un cuchillo para recuperar el cuerpo sin dañarlo.":"Usa un muestreador biológico sellado; evita contaminación."),true);return;}

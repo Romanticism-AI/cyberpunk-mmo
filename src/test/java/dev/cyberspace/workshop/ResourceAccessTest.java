@@ -5,7 +5,7 @@ public final class ResourceAccessTest {
     public static void main(String[] args){
         int[] levels={0,1,6,15};
         for(int level=1;level<=30;level++)for(int tier=1;tier<=3;tier++){
-            check(ResourceAccess.hunt(level,tier)==(level>=levels[tier]),"hunt gate");
+            check(ResourceAccess.recover(level,tier)==(level>=levels[tier]),"sample recovery gate");
             for(int rank=1;rank<=5;rank++){
                 boolean allowed=level>=levels[tier]&&rank>=tier;
                 check(ResourceAccess.extract(level,rank,tier)==allowed,"extraction gate");
@@ -19,7 +19,7 @@ public final class ResourceAccessTest {
         }
         check(DistrictBalance.qualityValue(16,3)==22,"premium bat body");
         check(DistrictBalance.qualityValue(24,2)==28,"selected bat meat");
-        check(ResourceAccess.dungInterval(0)==Integer.MAX_VALUE&&ResourceAccess.dungInterval(1)==1800,"no bat no production");
+        check(!FaunaCycle.canDrop(2,0,0,false)&&FaunaCycle.canDrop(2,0,0,true),"no bat no production");
         check(DistrictBalance.threshold(6)==1210&&DistrictBalance.threshold(15)==15043,"level gates");
         var p=ProfessionalProgress.EMPTY.earn(240,1).earn(40,1);
         check(p.xp()==250&&p.earn(40,2).xp()==290,"independent professional soft cap");

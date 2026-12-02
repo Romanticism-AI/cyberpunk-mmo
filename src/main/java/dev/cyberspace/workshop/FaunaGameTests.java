@@ -29,7 +29,10 @@ public final class FaunaGameTests {
         var mutants=new SewerEcology();mutants.waste(12);
         h.assertTrue(!mutants.produceCondensed(0,1)&&mutants.produceCondensed(0,2)&&mutants.organic()==9&&!mutants.produceCondensed(3599,2)&&mutants.produceCondensed(3600,2),"Condensation needs living mutants, waste and time");
         var bat=Cyberspace.SEWER_BAT.get().create(h.getLevel());h.assertTrue(bat!=null,"Native registered bat");if(bat!=null)bat.discard();
-        h.assertTrue(ResourceAccess.hunt(1,1)&&!ResourceAccess.hunt(5,2)&&ResourceAccess.hunt(6,2)&&!ResourceAccess.hunt(14,3),"Fauna level boundaries");
+        h.assertTrue(ResourceAccess.recover(1,1)&&!ResourceAccess.recover(5,2)&&ResourceAccess.recover(6,2)&&!ResourceAccess.recover(14,3),"Sample recovery level boundaries; damage is not level-gated");
+        var circuit=new ItemStack(WorkshopContent.RECOVERY_CIRCUIT.get());var corer=new ItemStack(WorkshopContent.RECOVERY_CORER.get());var shear=new ItemStack(WorkshopContent.RECOVERY_DRILL.get());
+        var industrial=RecoveryTiers.node(DangerZones.SCRAP,WorkshopContent.SCRAP_NODE.get());var electronics=RecoveryTiers.node(DangerZones.COMPONENTS,WorkshopContent.ELECTRONICS_NODE.get());var substrate=RecoveryTiers.node(DangerZones.SUBSTRATE,WorkshopContent.CONDENSED_NODE.get());
+        h.assertTrue(RecoveryTiers.allowedFor(industrial,15,3,shear)&&!RecoveryTiers.allowedFor(industrial,15,3,circuit)&&RecoveryTiers.allowedFor(electronics,15,3,circuit)&&!RecoveryTiers.allowedFor(electronics,15,3,shear)&&RecoveryTiers.allowedFor(substrate,15,3,corer)&&!RecoveryTiers.allowedFor(substrate,15,3,shear),"T3 tools are specialized, not interchangeable");
         h.succeed();
     }
 }
