@@ -53,7 +53,7 @@ public final class DangerZones {
     }
     static boolean permitted(ServerPlayer p,Zone zone){
         var l=WorkshopLedger.get(p.serverLevel());
-        return p.serverLevel()==p.getServer().overworld()&&l.danger.installed&&entryAllowed(l,p.getUUID(),zone);
+        return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&p.serverLevel()==p.serverLevel().getServer().overworld()&&l.danger.installed&&entryAllowed(l,p.getUUID(),zone);
     }
     static boolean insideAllowed(ServerPlayer p,Zone zone){return zone!=null&&zone(p.position())==zone&&permitted(p,zone);}
     static boolean hostile(WorkshopLedger l,UUID id){
@@ -72,14 +72,14 @@ public final class DangerZones {
             &&insideAllowed(p,Zone.YARD)&&p.level()==npc.level()&&hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())
             &&!WorkshopLedger.get(p.serverLevel()).danger.withdrawn(npc);
     }
-    private boolean withdrawn(StreetNpc n){int i=crewIndex(n.districtIdentity());return i<0||i>=2||((ServerLevel)n.level()).getGameTime()<withdrawnUntil[i];}
+    private boolean withdrawn(StreetNpc n){int i=crewIndex(n.districtIdentity());return i<0||i>=2||WorkshopLedger.get((ServerLevel)n.level()).activeTicks()<withdrawnUntil[i];}
     public static boolean canDefend(ServerPlayer p,StreetNpc n){return yardTarget(p,n)&&p.distanceToSqr(n)<=40*40;}
     static boolean strike(ServerPlayer p,StreetNpc n,float amount){
         if(!canDefend(p,n)||!Float.isFinite(amount)||amount<=0)return false;
         boolean hit=n.zoneHit(p,amount);
         if(hit&&n.getHealth()<=n.getMaxHealth()*.31f){
             var d=WorkshopLedger.get(p.serverLevel()).danger;int i=crewIndex(n.districtIdentity());
-            d.withdrawnUntil[i]=p.serverLevel().getGameTime()+600;d.workStarted[i]=-1;n.getNavigation().stop();
+            d.withdrawnUntil[i]=WorkshopLedger.get(p.serverLevel()).activeTicks()+600;WorkshopLedger.get(p.serverLevel()).setDirty();d.workStarted[i]=-1;n.getNavigation().stop();
             RecoveryWork.releaseNpc(n.getUUID(),p.serverLevel(),i==0?SCRAP:COMPONENTS);
         }
         return hit;
@@ -142,7 +142,7 @@ public final class DangerZones {
         var exit=z==Zone.YARD?YARD_EXIT:DEEP_EXIT;
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
-        p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
+        if(DistrictMap.walkable(l,exit))p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
         p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Nivel 6, confianza de Mara 10 o aliado.":"QUIMIOBARONES · No tienes nombre aquí. Gana afinidad o completa encargos."),true);
     }
     void step(ServerLevel l,WorkshopLedger w){
@@ -161,8 +161,9 @@ public final class DangerZones {
             if(crew[i]==null||!(l.getEntity(crew[i]) instanceof StreetNpc n)||!n.isAlive())continue;
             if(i==2){go(n,home);continue;}
             var pos=i==0?SCRAP:COMPONENTS;var approach=i==0?pos.south():pos.north();var drop=new BlockPos(i==0?112:122,65,99);
-            if(l.getGameTime()<withdrawnUntil[i]){n.getNavigation().stop();go(n,home);continue;}
-            if(n.getHealth()<n.getMaxHealth()*.5f)n.setHealth(n.getMaxHealth());
+            if(now<withdrawnUntil[i]){n.getNavigation().stop();go(n,home);continue;}
+            if(withdrawnUntil[i]>0){n.setHealth(n.getMaxHealth());withdrawnUntil[i]=0;w.setDirty();}
+            if(zone(n.position())!=Zone.YARD){go(n,home);continue;}
             var enemy=l.players().stream().filter(p->insideAllowed(p,Zone.YARD)&&hostile(w,p.getUUID())&&p.distanceToSqr(n)<8*8&&n.hasLineOfSight(p))
                 .min(Comparator.comparingDouble(p->p.distanceToSqr(n))).orElse(null);
             if(enemy!=null){workStarted[i]=-1;RecoveryWork.releaseNpc(n.getUUID(),l,pos);if(n.distanceToSqr(enemy)<3){n.getNavigation().stop();enemy.hurt(l.damageSources().mobAttack(n),3f);}else n.getNavigation().moveTo(enemy,1.05);continue;}
@@ -198,13 +199,14 @@ public final class DangerZones {
     }
     CompoundTag save(){
         var t=new CompoundTag();t.putBoolean("Installed",installed);t.putInt("Scrap",scrap);t.putInt("Components",components);t.putInt("SplitScrap",splitScrap);t.putInt("SplitComponents",splitComponents);
-        if(gate!=null)t.putUUID("Gate",gate);for(int i=0;i<crew.length;i++)if(crew[i]!=null)t.putUUID("Crew"+i,crew[i]);t.putIntArray("Cargo",cargo);t.put("Mutants",mutants.save());return t;
+        if(gate!=null)t.putUUID("Gate",gate);for(int i=0;i<crew.length;i++)if(crew[i]!=null)t.putUUID("Crew"+i,crew[i]);t.putIntArray("Cargo",cargo);t.putLongArray("Withdrawn",withdrawnUntil);t.put("Mutants",mutants.save());return t;
     }
     void load(CompoundTag t,long now){
         installed=t.getBoolean("Installed");scrap=Math.clamp(t.getInt("Scrap"),0,18);components=Math.clamp(t.getInt("Components"),0,8);splitScrap=Math.clamp(t.getInt("SplitScrap"),0,1);splitComponents=Math.clamp(t.getInt("SplitComponents"),0,1);
         gate=t.hasUUID("Gate")?t.getUUID("Gate"):null;var ids=new HashSet<UUID>();if(gate!=null)ids.add(gate);
         for(int i=0;i<crew.length;i++){crew[i]=t.hasUUID("Crew"+i)?t.getUUID("Crew"+i):null;if(crew[i]!=null&&!ids.add(crew[i]))throw new IllegalStateException("Duplicate S03/Q03 actor");}
         var c=t.getIntArray("Cargo");if(c.length==2)for(int i=0;i<2;i++)cargo[i]=Math.clamp(c[i],0,i==0?3:2);
+        var retreat=t.getLongArray("Withdrawn");if(retreat.length==2)for(int i=0;i<2;i++)withdrawnUntil[i]=Math.clamp(retreat[i],0,now+600);
         if(t.contains("Mutants"))mutants.load(t.getCompound("Mutants"),now);
     }
 }
