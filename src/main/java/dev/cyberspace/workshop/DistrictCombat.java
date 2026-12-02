@@ -116,6 +116,7 @@ public final class DistrictCombat {
     }
     public static void attack(AttackEntityEvent e){
         if(!(e.getEntity() instanceof ServerPlayer p))return;
+        if(MilitechSecurity.blockAttack(p,e.getTarget())){e.setCanceled(true);return;}
         if(held(p)!=null){e.setCanceled(true);fire(p);}
     }
     public static boolean interactWeapon(ServerPlayer p){if(held(p)==null)return false;if(p.isShiftKeyDown())reload(p);else fire(p);return true;}

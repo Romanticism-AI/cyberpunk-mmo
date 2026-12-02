@@ -303,6 +303,11 @@ public final class WorkshopGameTests {
         h.assertTrue(garden.sewerEcology.produceDung(garden.activeTicks(),2)&&garden.sewerEcology.organic()==org-2&&!garden.sewerEcology.produceDung(garden.activeTicks(),2),"Finite excretion consumes organics and has cooldown");
         var dungBag=new SimpleContainer(2);h.assertTrue(garden.agriculture.recoverDung(garden,dungBag,2)==DistrictAgriculture.Result.OK&&InventoryOps.count(dungBag,2,WorkshopContent.RAT_DUNG.get())==1,"Real manure item");
         garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);h.assertTrue(garden.sewerEcology.dung()==1,"Dung stock persists");
+        var security=garden.security;long now=garden.activeTicks();var trouble=UUID.randomUUID();
+        h.assertTrue(security.record(trouble,now)&&!security.record(trouble,now)&&security.strikes(trouble,now)==1,"Security warning debounced");
+        for(int i=0;i<200;i++)garden.advance(true,false);h.assertTrue(security.record(trouble,garden.activeTicks()),"Second warning");
+        for(int i=0;i<200;i++)garden.advance(true,false);h.assertTrue(security.record(trouble,garden.activeTicks())&&security.flagged(trouble,garden.activeTicks())&&!security.flagged(a,garden.activeTicks()),"Individual repeated aggression alert");
+        garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);h.assertTrue(garden.security.flagged(trouble,garden.activeTicks())&&!garden.security.flagged(trouble,garden.activeTicks()+MilitechSecurity.ALERT),"Security persists and expires");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

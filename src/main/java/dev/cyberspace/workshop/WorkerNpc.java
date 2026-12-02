@@ -51,6 +51,7 @@ public final class WorkerNpc extends PathfinderMob {
     }
     void frightened(long tick){dangerUntil=tick+dev.cyberspace.core.Rules.CIVIL_WAIT;benchTicks=0;readyAtRecovery(null,false);}
     @Override public boolean hurt(net.minecraft.world.damagesource.DamageSource source,float amount){
+        if(level() instanceof net.minecraft.server.level.ServerLevel l&&MilitechSecurity.active(l,WorkshopLedger.get(l))&&SewerZone.playerArea(WorkshopLedger.get(l),position()))return false;
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&DistrictFactions.enabled(l)&&DistrictFactions.inside(position()))return false;
         return super.hurt(source,amount);
     }
