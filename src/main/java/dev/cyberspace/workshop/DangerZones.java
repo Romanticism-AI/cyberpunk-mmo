@@ -211,7 +211,7 @@ public final class DangerZones {
         if(!mutants.canArrive(now,true))return;
         for(var p:RAT_HOMES){
             if(!DistrictMap.walkable(l,p)||!l.getEntitiesOfClass(SewerRat.class,new AABB(p).inflate(.75)).isEmpty()||l.players().stream().anyMatch(player->player.isAlive()&&player.distanceToSqr(Vec3.atBottomCenterOf(p))<9))continue;
-            var n=Cyberspace.SEWER_RAT.get().create(l);if(n==null)return;n.makeMutant();
+            var n=Cyberspace.SEWER_RAT.get().create(l);if(n==null)return;n.makeMutant();n.assignHabitat(p);
             n.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
             if(l.addFreshEntity(n)){if(!mutants.arrive(n.getUUID(),now,true))n.discard();else w.setDirty();}return;
         }
