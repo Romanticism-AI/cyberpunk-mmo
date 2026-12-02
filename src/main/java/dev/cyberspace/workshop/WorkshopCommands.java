@@ -82,7 +82,7 @@ public final class WorkshopCommands {
             }
             if(!job.live){p.sendSystemMessage(Component.literal(job.label+" · en desarrollo · "+job.activity));continue;}
             var skill=WorkshopLedger.Profession.valueOf(job.name());var progress=ledger.profession(p.getUUID(),skill);
-            p.sendSystemMessage(Component.literal(job.label+" · "+ProfessionCatalog.rank(progress.level())+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
+            p.sendSystemMessage(Component.literal(job.label+" · "+ProfessionCatalog.rank(progress.level())+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria a rendimiento completo restante "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
             p.sendSystemMessage(Component.literal("N2 uniforme "+(ledger.uniformClaimed(p.getUUID(),skill)?"reclamado":progress.level()>=2?"disponible":"bloqueado")+" · N4 implante "+job.implant+(progress.level()>=4?" autorizado":" bloqueado")+(skill==WorkshopLedger.Profession.LOGISTICS?" · carga máxima "+ledger.deliveryLimit(p.getUUID()):"")));
         }
         p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recolector|repartidor|mecanico|comerciante"));
