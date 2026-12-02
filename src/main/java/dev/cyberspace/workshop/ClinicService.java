@@ -71,7 +71,7 @@ public final class ClinicService {
         var profile=CyberwareRuntime.profile(p);
         msg(p,"Clínica piloto · "+station.toShortString()+" · "+(l.workHours()?"abierta":"cerrada")+" · saldo "+l.credits(p.getUUID())+" · revisión "+profile.revision(),true);
         for(String id:WorkshopLedger.CLINIC_PARTS.stream().sorted().toList()){
-            var part=Cyberware.find(id).orElseThrow();msg(p,id+" · "+part.label()+" · "+part.price()+" cr · stock "+l.clinicStock(id)+(l.professionalImplantAllowed(p.getUUID(),id)?"":" · requiere rango profesional Experto"),true);
+            var part=Cyberware.find(id).orElseThrow();msg(p,id+" · "+part.label()+" · "+part.price()+" cr · stock "+l.clinicStock(id)+(l.professionalImplantAllowed(p.getUUID(),id)?"":" · requiere rango profesional o afiliación vigente"),true);
         }
         msg(p,"Retirar: 15 cr. Sustituir: precio +15 cr. Pieza retirada se descarta; sin devolución.",true);return 1;
     }
