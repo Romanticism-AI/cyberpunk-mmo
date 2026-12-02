@@ -22,7 +22,7 @@ public final class MilitechGuard extends PathfinderMob {
     public MilitechGuard(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,48);}
     @Override protected void registerGoals(){}
-    void assign(int n){post=Math.max(0,Math.min(1,n));activity="";activity("Patrulla");setCustomNameVisible(true);}
+    void assign(int n){post=Math.max(0,Math.min(MilitechSecurity.POSTS.size()-1,n));activity="";activity("Patrulla");setCustomNameVisible(true);}
     void activity(String text){if(!text.equals(activity)){activity=text;setCustomName(Component.literal("Militech · M0"+(post+1)+" · "+text));}}
     @Override public boolean hurt(DamageSource s,float amount){return false;}
     @Override protected InteractionResult mobInteract(Player p,InteractionHand h){
