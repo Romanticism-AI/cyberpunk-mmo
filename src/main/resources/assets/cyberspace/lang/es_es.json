@@ -99,5 +99,6 @@
   "block.cyberspace.dung_node": "Depósito de heces T1",
   "block.cyberspace.substrate_node": "Sustrato concentrado T3",
   "item.cyberspace.mutant_meat": "Carne mutante",
-  "item.cyberspace.backpack": "Mochila"
+  "item.cyberspace.backpack": "Mochila",
+  "key.cyberspace.backpack": "Abrir mochila"
 }
