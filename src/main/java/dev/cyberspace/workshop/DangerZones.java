@@ -97,7 +97,7 @@ public final class DangerZones {
     public static boolean interact(StreetNpc n,ServerPlayer p){
         if(!zoneIdentity(n.districtIdentity()))return false;
         int i=crewIndex(n.districtIdentity());if(regular(i))return true;
-        if(i==BOSS){if(canonical(n))p.sendSystemMessage(Component.literal(hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())?"Jefe · Este taller es privado. Fuera.":"Jefe · Bienvenido. Los depósitos son compartidos; entrega material en S02 para ganar afinidad."));return true;}
+        if(i==BOSS){if(canonical(n))p.sendSystemMessage(Component.literal(hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())?"Garrick Rourke · Este taller es privado. Fuera.":"Garrick Rourke · Bienvenido. Los depósitos son compartidos; entrega material en S02 para ganar afinidad."));return true;}
         if(canonical(n)&&crewIndex(n.districtIdentity())==2&&insideAllowed(p,Zone.DEEP)&&p.getMainHandItem().is(WorkshopContent.MUTANT_MEAT.get())){var w=WorkshopLedger.get(p.serverLevel());boolean ok=w.sellMutantMeat(p.getUUID(),p.getInventory(),36);p.sendSystemMessage(Component.literal(ok?"Quimiobarones · Carne mutante entregada. +9 cr":"Quimiobarones · Comercio reservado a aliados o sin demanda."));return true;}
         if(canonical(n))p.sendSystemMessage(Component.literal(crewIndex(n.districtIdentity())==2?
             (permitted(p,Zone.DEEP)?"Quimiobarones · Baja. No confundas confianza con inmunidad.":"Quimiobarones · Todavía no tienes nombre aquí."):
@@ -168,7 +168,7 @@ public final class DangerZones {
             var home=CREW_HOME[i];
             if(crew[i]==null&&now>=respawnAt[i]&&l.isPositionEntityTicking(home)&&DistrictMap.walkable(l,home)&&(!regular(i)||l.players().stream().noneMatch(p->p.isAlive()&&p.distanceToSqr(Vec3.atBottomCenterOf(home))<16))){
                 var n=Cyberspace.NPC.get().create(l);if(n==null)continue;
-                n.assignDistrict(i==GUARD?Rules.Role.B:Rules.Role.A,identity(i),i==GUARD?"Vigía":i==BOSS?"Jefe":"Chatarrero");
+                n.assignDistrict(i==GUARD?Rules.Role.B:Rules.Role.A,identity(i),i==GUARD?"Darian Krell":i==BOSS?"Garrick «Fundidor» Rourke":"Chatarrero");
                 n.moveTo(home.getX()+.5,home.getY(),home.getZ()+.5,0,0);if(l.addFreshEntity(n)){crew[i]=n.getUUID();seen[i]=now;w.setDirty();}
             }
             if(crew[i]==null)continue;
