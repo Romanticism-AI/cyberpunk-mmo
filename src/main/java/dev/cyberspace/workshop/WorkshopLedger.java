@@ -932,6 +932,7 @@ final class WorkshopLedger extends SavedData {
     }
     private void expireKitchen(){if(kitchenJob!=null&&activeTicks>=kitchenJob.deadline())releaseKitchen(kitchenJob.owner(),CivilOutcomes.Reason.EXPIRED);}
     private int foodEscrow(){return (kitchenJob==null?0:kitchenJob.pay())+(huntOrder==null?0:HuntOrder.PAY)+community.escrow();}
+    boolean communityInterest(UUID id,boolean yes){if(!agriculture.enabled()||!workHours()||id==null)return false;boolean changed=community.interest(id,yes);if(changed)setDirty();return changed;}
     enum CommunityResult { OK, NO_DEMAND, NOT_OWNER, NO_STOCK, FULL, CLOSED }
     CommunityResult acceptCommunity(UUID id,boolean emergency){
         if(!community.reserve(this,id,emergency))return CommunityResult.NO_DEMAND;

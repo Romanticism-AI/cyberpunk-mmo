@@ -86,7 +86,7 @@ public final class DistrictInboxService {
         }
         var foodOrder=ledger.community.order();
         if(foodOrder!=null&&player.equals(foodOrder.owner()))result.add(new Notice(Channel.FOOD_ACTIVE,foodOrder.id().toString(),"Ivo","Entrega 4 bioproteínas al comedor comunitario. Pago reservado: 10 cr."));
-        else if(ledger.community.offer(ledger)){
+        else if(ledger.community.offer(ledger)&&(ledger.community.emergency(ledger)||ledger.community.interested(player))){
             boolean urgent=ledger.community.emergency(ledger);
             result.add(new Notice(urgent?Channel.FOOD_EMERGENCY:Channel.FOOD_REQUEST,Long.toString(ledger.community.shortage()),urgent?"Mara":"Ivo",urgent?"Emergencia: el comedor casi no tiene raciones. Cualquier residente puede aceptar el abastecimiento de 4 bioproteínas en mi oficina; entrega a Ivo.":"Necesito provisiones para el comedor comunitario: 4 bioproteínas. Pásate por mi puesto si te interesa."));
         }

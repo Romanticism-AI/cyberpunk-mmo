@@ -233,6 +233,8 @@ public final class WorkshopGameTests {
             crisis.advance(true,false);
             if(k==4){
                 h.assertTrue(crisis.community.offer(crisis)&&!crisis.community.emergency(crisis),"First local shortage offer");
+                var contacts=new LinkPersonalData();contacts.discover(a,LinkPersonalData.Contact.IVO,true);contacts.discover(b,LinkPersonalData.Contact.IVO,true);
+                h.assertTrue(crisis.communityInterest(a,true)&&DistrictInboxService.reachableNotices(crisis,contacts,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_REQUEST)&&DistrictInboxService.reachableNotices(crisis,contacts,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.FOOD_REQUEST),"Known interested contacts only");
                 h.assertTrue(crisis.acceptCommunity(a,false)==WorkshopLedger.CommunityResult.OK&&crisis.cancelCommunity(b)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.cancelCommunity(a)==WorkshopLedger.CommunityResult.OK,"Exclusive local reservation and refund");
             }
         }
@@ -244,7 +246,16 @@ public final class WorkshopGameTests {
         var parcel=new SimpleContainer(2);parcel.setItem(0,new ItemStack(WorkshopContent.BIOPROTEIN.get(),4));
         crisis=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
         h.assertTrue(crisis.deliverCommunity(a,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.OK&&crisis.credits(b)==10&&crisis.protein()==8&&parcel.isEmpty(),"Persistent emergency settlement, owner and inventory");
-        h.assertTrue(crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER,"No repeated payment");
+        h.assertTrue(crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.community.interested(a)&&!crisis.community.interested(b),"No repeated payment; preference persists");
+        var freight=new WorkshopLedger();freight.bindMap();freight.enableSewer();freight.enableBioFood();freight.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.DAY+7200;i++)freight.advance(true,false);
+        for(int i=0;i<8;i++)freight.serveNeighborhood();freight.serveResident(WorkerNpc.Role.SIMA);
+        h.assertTrue(freight.community.depot()>0&&freight.ingredients()==12&&freight.feedCulture(0,null)&&freight.feedCulture(1,a),"Raw imports are paid but stay at depot");
+        for(int i=0;i<WorkshopLedger.CULTURE_GROW;i++)freight.advance(true,false);
+        h.assertTrue(freight.harvestCulture(0,null,null,0)&&freight.feedCulture(0,null)&&freight.ingredients()==6,"Production consumes substrate before logistics");
+        int depot=freight.community.depot();h.assertTrue(freight.loadCommunityCargo()&&freight.community.cargo()==6&&freight.community.depot()==depot-6&&freight.ingredients()==6,"Loading does not teleport raw stock to kitchen");
+        freight=WorkshopLedger.load(freight.save(new CompoundTag(),reg),reg);
+        h.assertTrue(freight.community.cargo()==6&&freight.deliverCommunityCargo()&&freight.ingredients()==12&&!freight.deliverCommunityCargo(),"Persistent cargo settles once");
         var farmer=new WorkshopLedger();farmer.bindMap();farmer.enableSewer();farmer.enableBioFood();farmer.enableAgriculture();
         var beetBag=new SimpleContainer(5);beetBag.setItem(0,new ItemStack(Items.BEETROOT_SEEDS));beetBag.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));
         h.assertTrue(farmer.agriculture.plant(farmer,a,0,beetBag,5,true)==DistrictAgriculture.Result.OK,"Vanilla beetroot seed selects second species");

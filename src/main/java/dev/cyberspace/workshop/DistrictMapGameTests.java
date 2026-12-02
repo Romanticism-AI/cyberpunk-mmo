@@ -164,6 +164,8 @@ public final class DistrictMapGameTests {
         checkRoute(h,g.inspection(),g.food().south(),"Vera lunch route");
         checkRoute(h,g.food().south(),g.inspection(),"Vera lunch return");
         checkRoute(h,g.dispatch(),g.food().south(),"Ada lunch route");
+        checkRoute(h,g.market(),g.food().south(),"Rook food supply route");
+        checkRoute(h,g.food().south(),g.market(),"Rook returns to merchant");
         checkRoute(h,g.food().south(),g.dispatch(),"Ada lunch return");
         checkRoute(h,g.homes().get(WorkerNpc.Role.ADA),g.assistant(),"Ada workshop");
         checkRoute(h,g.assistant(),g.dispatch(),"Ada dispatch");

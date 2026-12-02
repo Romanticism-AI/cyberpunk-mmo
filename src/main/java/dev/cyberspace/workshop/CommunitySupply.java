@@ -9,6 +9,9 @@ final class CommunitySupply {
         Order{if(id==null||owner==null||deadline<0)throw new IllegalArgumentException("Invalid food order");}
     }
     private int depot,cargo;
+    private final java.util.Set<UUID> interested=new java.util.HashSet<>();
+    boolean interested(UUID id){return interested.contains(id);}
+    boolean interest(UUID id,boolean yes){return yes?interested.add(id):interested.remove(id);}
     private long shortage=-1,completedDay=-1;
     private Order order;
     int depot(){return depot;}int cargo(){return cargo;}long shortage(){return shortage;}Order order(){return order;}
@@ -36,8 +39,9 @@ final class CommunitySupply {
         depot-=n;cargo=n;return true;
     }
     int unloadCargo(WorkshopLedger l){if(cargo==0||!l.workHours())return 0;int n=Math.min(cargo,WorkshopLedger.INGREDIENT_CAP-l.ingredients());cargo-=n;return n;}
-    CompoundTag save(){var t=new CompoundTag();t.putInt("Depot",depot);t.putInt("Cargo",cargo);t.putLong("Shortage",shortage);t.putLong("CompletedDay",completedDay);if(order!=null){var j=new CompoundTag();j.putUUID("Id",order.id());j.putUUID("Owner",order.owner());j.putLong("Deadline",order.deadline());j.putBoolean("Emergency",order.emergency());t.put("Order",j);}return t;}
+    CompoundTag save(){var t=new CompoundTag();var list=new CompoundTag();for(var id:interested)list.putBoolean(id.toString(),true);t.put("Interested",list);t.putInt("Depot",depot);t.putInt("Cargo",cargo);t.putLong("Shortage",shortage);t.putLong("CompletedDay",completedDay);if(order!=null){var j=new CompoundTag();j.putUUID("Id",order.id());j.putUUID("Owner",order.owner());j.putLong("Deadline",order.deadline());j.putBoolean("Emergency",order.emergency());t.put("Order",j);}return t;}
     void load(CompoundTag t,long now){
+        interested.clear();var list=t.getCompound("Interested");for(String key:list.getAllKeys())try{if(list.getBoolean(key))interested.add(UUID.fromString(key));}catch(IllegalArgumentException ignored){}
         depot=t.getInt("Depot");cargo=t.getInt("Cargo");shortage=t.contains("Shortage")?t.getLong("Shortage"):-1;completedDay=t.contains("CompletedDay")?t.getLong("CompletedDay"):-1;
         if(depot<0||cargo<0||cargo>CARGO_CAP||depot+cargo>DEPOT_CAP||shortage< -1||shortage>now||completedDay< -1||completedDay>now/WorkshopLedger.DAY)throw new IllegalStateException("Invalid community supply");
         if(t.contains("Order")){var j=t.getCompound("Order");order=new Order(j.getUUID("Id"),j.getUUID("Owner"),j.getLong("Deadline"),j.getBoolean("Emergency"));if(order.deadline()>now+WorkshopLedger.DAY)throw new IllegalStateException("Invalid food order deadline");}
