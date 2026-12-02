@@ -36,7 +36,11 @@ public final class WorkerNpc extends PathfinderMob {
         if(!working||target==null){releaseRecovery();return false;}
         if(!target.equals(recoveryTarget)){releaseRecovery();recoveryTarget=target.immutable();}
         if(level() instanceof net.minecraft.server.level.ServerLevel l&&!RecoveryWork.reserveNpc(getUUID(),l,target,l.getGameTime())){releaseRecovery();return false;}
-        recoveryTicks+=20;if(recoveryTicks<recoveryDuration())return false;
+        int duration=recoveryDuration();
+        if(level() instanceof net.minecraft.server.level.ServerLevel sl&&RecoveryWork.professionalNode(sl,target)
+            &&sl.getBlockState(target).getBlock() instanceof RecoveryNodeBlock node)
+            duration=dev.cyberspace.cyberware.NpcCyberware.workTicks(implantProfile(),RecoveryTiers.node(target,node).ticks());
+        recoveryTicks+=20;if(recoveryTicks<duration)return false;
         releaseRecovery();return true;
     }
     private void releaseRecovery(){
