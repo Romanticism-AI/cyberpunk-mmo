@@ -206,7 +206,7 @@ final class WorkshopLedger extends SavedData {
         for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(Math.min(ProfessionalProgress.MAX_XP,row.getInt("XP")),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
     }
     // Starter subsidy and finite physical housing. Rent renewal and eviction share the ledger.
-    static final int RENT=45, RENEWAL=120, RENT_PERIOD=3*DAY, GRACE=2*DAY;
+    static final int RENT=45, RENEWAL=120, RENT_PERIOD=3*WorkshopLedger.DAY, GRACE=2*WorkshopLedger.DAY;
     private boolean inventoryLimited;
     boolean inventoryLimited(){return inventoryLimited;}
     void enableInventory(){if(mapBound&&!inventoryLimited){inventoryLimited=true;setDirty();}}
@@ -215,6 +215,15 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound||!inventoryLimited||!workHours()||credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE||merchantScrap<2||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return false;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1);if(plan==null)return false;
         InventoryOps.apply(inv,plan);balances.put(id,credits(id)-BACKPACK_PRICE);merchantBudget+=BACKPACK_PRICE;merchantScrap-=2;setDirty();return true;
+    }
+    String progression(UUID id){
+        int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
+        if(jobs==0)return "Primer encargo: habla con Mara, Nela o Ivo. Completa un trabajo real para ganar créditos y experiencia.";
+        if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 120 cr para la renta al llegar a nivel 6; mochila 85 cr si habilitada.";
+        if(level<10||trust(id)<15)return "Frontera: nivel "+level+"/10 · confianza Mara "+trust(id)+"/15. Abastece el taller y utiliza el banco de Taro para obtener armamento compatible.";
+        if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";
+        if(affinity.member(id)==null)return "Explora S03 y Q03 según permisos. Elige colaborar o afiliarte: 60 afinidad y nivel 8. Los depósitos T3 requieren Recolector N3 y herramienta T3.";
+        return "Trayectoria "+affinity.member(id).label+": obtén equipo de organización, prepara incursiones y atiende necesidades del distrito. La sucesión está pendiente.";
     }
     int entryPrice(UUID id){return DistrictTalents.level(this,id)>5?RENT+RENEWAL:RENT;}
     private final Map<UUID,Long> rentDue=new HashMap<>();
