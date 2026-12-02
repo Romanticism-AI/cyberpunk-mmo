@@ -67,7 +67,7 @@ public final class RecoveryWork {
     }
     static void begin(ServerPlayer p,BlockPos pos,RecoveryNodeBlock block){
         var level=p.serverLevel();var state=level.getBlockState(pos);
-        var advanced=DangerZones.deposit(pos);if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(key.level()),id)<DistrictBalance.FRONTIER_LEVEL)){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
+        var advanced=DangerZones.deposit(pos);if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(level),p.getUUID())<DistrictBalance.FRONTIER_LEVEL)){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
         var existing=jobs.get(p.getUUID());
         if(existing!=null&&existing.node().level()==level&&existing.node().pos().equals(pos)){precision(p,existing);return;}
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
@@ -119,7 +119,7 @@ public final class RecoveryWork {
             if(p==null||p.serverLevel()!=key.level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,key.pos(),4.5)){
                 release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
             }
-            var advanced=DangerZones.deposit(key.pos());if(advanced!=null&&!DangerZones.insideAllowed(p,DangerZones.zone(advanced))){release(id);continue;}
+            var advanced=DangerZones.deposit(key.pos());if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(key.level()),id)<DistrictBalance.FRONTIER_LEVEL)){release(id);continue;}
             var locked=toolLocks.get(id);if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowed(RecoveryTiers.node(key.pos(),job.block()),WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level(),locked))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
             var state=key.level().getBlockState(key.pos());
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
@@ -133,8 +133,8 @@ public final class RecoveryWork {
                     if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
                     if(professionalNode(key.level(),key.pos())){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        var node=RecoveryTiers.node(key.pos(),job.block());int tier=node.tier();int gain=DistrictBalance.adjusted(node.xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id),DistrictBalance.professionTier(old.level()),tier);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
+                        var node=RecoveryTiers.node(key.pos(),job.block());int tier=node.tier();int gain=node.xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id);
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain,tier);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
