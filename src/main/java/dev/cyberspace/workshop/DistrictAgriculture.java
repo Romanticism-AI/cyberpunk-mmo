@@ -87,6 +87,7 @@ final class DistrictAgriculture {
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet){return plant(l,owner,index,inv,slots,beet,null);}
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,Item fertilizer){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
+        if(index==CivicGarden.PLOT)return Result.LOCKED;
         if(plots[index]!=null)return Result.BUSY;
         boolean secure=secured(index);
         int rank=l.profession(owner,WorkshopLedger.Profession.CHEMIST).level();
@@ -107,17 +108,20 @@ final class DistrictAgriculture {
     }
     Result recoverDung(WorkshopLedger l,Container inv,int slots){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.sewerEcology.dung()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),1,ResourceQuality.STANDARD,1),1);if(plan==null)return Result.FULL;if(!l.sewerEcology.takeDung())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
     Result recoverGuano(WorkshopLedger l,net.minecraft.core.BlockPos pos,Container inv,int slots,int grade){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.batColony.guano(pos)==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,grade,2),1);if(plan==null)return Result.FULL;if(!l.batColony.take(pos))return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
-    boolean plantCivic(WorkshopLedger l,UUID id){
+    boolean plantCivic(WorkshopLedger l,UUID id){return plantCivic(l,id,false);}
+    boolean plantCivic(WorkshopLedger l,UUID id,boolean enriched){
         if(!enabled||id==null||plots[CivicGarden.PLOT]!=null||supplies==0||drinkingStock<=1)return false;
-        supplies--;drinkingStock--;plots[CivicGarden.PLOT]=new Plot(id,Crop.BEET,l.activeTicks(),l.activeTicks()+Crop.BEET.ticks,2,false,ResourceQuality.STANDARD);l.setDirty();return true;
+        supplies--;drinkingStock--;plots[CivicGarden.PLOT]=new Plot(id,Crop.BEET,l.activeTicks(),l.activeTicks()+CivicProcurement.growth(Crop.BEET.ticks,enriched),CivicProcurement.yield(enriched),false,ResourceQuality.STANDARD);l.setDirty();return true;
     }
     int harvestCivic(WorkshopLedger l,UUID id){
-        var p=plots[CivicGarden.PLOT];if(p==null||!p.owner().equals(id)||p.crop()!=Crop.BEET||p.ready()>l.activeTicks()||p.grade()!=ResourceQuality.STANDARD||p.yield()>2)return 0;
+        var p=plots[CivicGarden.PLOT];if(p==null||!p.owner().equals(id)||p.crop()!=Crop.BEET||p.ready()>l.activeTicks()||p.grade()!=ResourceQuality.STANDARD||(p.yield()!=2&&p.yield()!=4))return 0;
         plots[CivicGarden.PLOT]=null;l.setDirty();return p.yield();
     }
     Result harvest(WorkshopLedger l,UUID owner,int index,Container inv,int slots){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
         var p=plots[index];if(p==null)return Result.EMPTY;
+        // Legacy player-owned civic plots may be harvested by their own planter only.
+        if(index==CivicGarden.PLOT&&!p.owner().equals(owner))return Result.LOCKED;
         if(p.ready()>l.activeTicks())return Result.EARLY;
         if(secured(index)&&(!l.alchemistTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{ResourceQuality.stack(p.grade()==0?(p.crop().beet?WorkshopContent.TAINTED_BEET.get():WorkshopContent.TAINTED_WHEAT.get()):p.crop().item(),p.yield(),p.grade()),new ItemStack(p.crop().seed())}))return Result.FULL;

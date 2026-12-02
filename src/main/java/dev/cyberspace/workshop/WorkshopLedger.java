@@ -1147,11 +1147,19 @@ final class WorkshopLedger extends SavedData {
     int substratePay(Container inv,int slots){return ResourceQuality.quote(inv,slots,WorkshopContent.RAT_DUNG.get(),1,3);}
     Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;if(InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Trade.NO_STOCK;int pay=substratePay(inv,slots);return foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;}
     Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;int pay=substratePay(inv,slots);boolean original=ResourceQuality.harvestedUnits(inv,slots,WorkshopContent.RAT_DUNG.get(),1)>0;InventoryOps.take(inv,slots,WorkshopContent.RAT_DUNG.get(),1);inv.setChanged();ingredients++;foodBudget-=pay;balances.put(id,credits(id)+pay);if(original)awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato T1 para biocultivo");setDirty();return Trade.SOLD;}
+    int civicFertilizerKey(){int key=materialLots.civicKey(foodBudget);return key>=0&&merchantBudget<=Integer.MAX_VALUE-MaterialLots.price(key)?key:-1;}
+    boolean purchaseCivicFertilizer(){
+        if(!mapBound||!civicGarden.wantsFertilizer(this))return false;
+        int key=civicFertilizerKey();if(key<0)return false;int cost=MaterialLots.price(key);
+        materialLots.take(key);foodBudget-=cost;merchantBudget+=cost;civicGarden.receiveNutrient();setDirty();return true;
+    }
+    String fertilizerDemand(){return civicGarden.needsNutrient(this)?(civicFertilizerKey()>=0?"Huerto vecinal: compra de emergencia disponible.":"Huerto vecinal: faltan insumos limpios o presupuesto."):"Sin pedido vecinal; existencias para cultivadores y distribución externa.";}
     Item fertilizerItem(boolean condensed){return condensed?WorkshopContent.SUBSTRATE.get():WorkshopContent.BAT_GUANO.get();}
     int fertilizerPay(Container inv,int slots,boolean condensed){return ResourceQuality.quote(inv,slots,fertilizerItem(condensed),1,condensed?40:20);}
     Trade fertilizerCheck(UUID id,Container inv,int slots,boolean condensed){
         if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         var item=fertilizerItem(condensed);if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
+        if(ResourceQuality.firstTier(inv,slots,item)!=(condensed?3:2))return Trade.INVALID;
         var lots=MaterialLots.select(inv,slots,item,1);if(!materialLots.canReceive(lots,MaterialLots.base(item),0))return Trade.FULL;
         int pay=fertilizerPay(inv,slots,condensed);return merchantBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;
     }
@@ -1272,15 +1280,16 @@ final class WorkshopLedger extends SavedData {
     }
     private void dailyTrade(){
         // Export only surplus and cap external income to 120 credits per active day.
-        int limit=120;
+        int allowance=Math.min(120,Integer.MAX_VALUE-merchantBudget),limit=allowance;
         int k=Math.min(4,Math.min(Math.max(0,merchantKits-1),limit/32));
         merchantKits-=k;limit-=32*k;
         int e=Math.min(4,Math.min(Math.max(0,merchantElectronics-2),limit/18));
         merchantElectronics-=e;limit-=18*e;
         int s=Math.min(8,Math.min(Math.max(0,merchantScrap-reservedMerchantScrap()-4),limit/6));
         merchantScrap-=s;limit-=6*s;
-        int export=materialLots.exportOne(limit);limit-=export;
-        merchantBudget+=120-limit;
+        int reserve=civicGarden.needsNutrient(this)?civicFertilizerKey():-1;
+        int export=materialLots.exportOne(limit,reserve);limit-=export;
+        merchantBudget+=allowance-limit;
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
         if(budget<600)budget+=Math.min(120,600-budget);
         if(foodBudget<100)foodBudget+=Math.min(30,100-foodBudget);

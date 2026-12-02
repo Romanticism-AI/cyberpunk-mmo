@@ -66,6 +66,7 @@ public final class AgricultureService {
         var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
         if(index>=0){
             var plot=a.plot(index);
+            if(index==CivicGarden.PLOT&&(plot==null||!plot.owner().equals(owner))){p.sendSystemMessage(Component.literal("Huerto comunitario de Ada · reserva vecinal; usa las parcelas públicas de U02."));return;}
             if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
             var held=p.getMainHandItem();var fertilizer=held.is(WorkshopContent.RAT_DUNG.get())||held.is(WorkshopContent.BAT_GUANO.get())||held.is(WorkshopContent.SUBSTRATE.get())?held.getItem():null;
             boolean beet=held.is(Items.BEETROOT_SEEDS)||fertilizer!=null&&InventoryOps.count(inv,36,Items.WHEAT_SEEDS)==0&&InventoryOps.count(inv,36,Items.BEETROOT_SEEDS)>0;

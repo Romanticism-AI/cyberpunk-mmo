@@ -133,10 +133,11 @@ public final class RecoveryWork {
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
                     p.displayClientMessage(Component.literal("Recuperado ×"+quantity+" · "+nodeCheck.label()+" · "+switch(grade){case 0->"Contaminado";case 2->"Seleccionado";case 3->"Superior";default->"Estándar";}),true);
+                    boolean manual=RecoveryTiers.manualGuano(nodeCheck,p.getMainHandItem());
                     if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
                     if(mapped){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        var node=RecoveryTiers.node(key.pos(),job.block());boolean manual=RecoveryTiers.manualGuano(node,p.getMainHandItem());int tier=manual?1:node.tier();int gain=(manual?3:node.xp())+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id);
+                        var node=RecoveryTiers.node(key.pos(),job.block());int tier=manual?1:node.tier();int gain=(manual?3:node.xp())+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id);
                         ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain,tier);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));

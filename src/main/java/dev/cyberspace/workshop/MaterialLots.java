@@ -27,7 +27,9 @@ final class MaterialLots {
     }
     void receive(int[] lots){for(int k=0;k<SIZE;k++)if(valid(k))stock[k]+=lots[k];}
     void take(int key){if(count(key)<1)throw new IllegalStateException("Missing material lot");stock[key]--;}
-    int exportOne(int budget){for(int k=SIZE-1;k>=0;k--)if(count(k)>0){int pay=price(k);if(pay<=budget){take(k);return pay;}}return 0;}
+    int civicKey(int foodBudget){for(int k=29;k<=31;k++)if(count(k)>0&&CivicProcurement.affordable(price(k),foodBudget))return k;return -1;}
+    int exportOne(int budget){return exportOne(budget,-1);}
+    int exportOne(int budget,int reserve){for(int k=SIZE-1;k>=0;k--)if(count(k)>(k==reserve?1:0)){int pay=price(k);if(pay<=budget){take(k);return pay;}}return 0;}
     int[] save(){return stock.clone();}
     void load(int[] data){if(data.length==0)return;if(data.length==24)data=java.util.Arrays.copyOf(data,SIZE);if(data.length!=SIZE)throw new IllegalStateException("Invalid material lots");int sum=0;for(int k=0;k<SIZE;k++){if(data[k]<0||data[k]>PER_LOT||!valid(k)&&data[k]!=0)throw new IllegalStateException("Invalid lot");sum+=data[k];}if(sum>CAP||java.util.Arrays.stream(data,28,32).sum()>4||java.util.Arrays.stream(data,32,36).sum()>2)throw new IllegalStateException("Material stock overflow");System.arraycopy(data,0,stock,0,SIZE);}
 }
