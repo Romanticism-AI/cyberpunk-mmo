@@ -212,6 +212,9 @@ final class WorkshopLedger extends SavedData {
     static final int RENT=45, RENEWAL=420;
     static final long REAL_DAY=86_400_000L, RENT_PERIOD=15*REAL_DAY, GRACE=3*REAL_DAY;
     private static long wallNow(){return System.currentTimeMillis();}
+    private boolean housingExpansion;
+    boolean housingExpansion(){return housingExpansion;}
+    void enableHousingExpansion(){if(mapBound){housingExpansion=true;setDirty();}}
     private boolean inventoryLimited;
     boolean inventoryLimited(){return inventoryLimited;}
     void enableInventory(){if(mapBound&&!inventoryLimited){inventoryLimited=true;setDirty();}}
@@ -241,7 +244,7 @@ final class WorkshopLedger extends SavedData {
     ResidentialStash stash(UUID id){return stashes.computeIfAbsent(id,k->new ResidentialStash(this,k));}
     long rentDue(UUID id){return rentDue.getOrDefault(id,0L);}
     boolean starterEligible(UUID id){return mapBound&&home(id)==0&&!starterHousingUsed.contains(id)&&DistrictTalents.level(this,id)<=5;}
-    boolean starterHome(UUID id,int unit){if(!starterEligible(id)||unit<5||unit>8||occupant(unit)!=null)return false;occupants.put(unit,id);starterHousingUsed.add(id);setDirty();return true;}
+    boolean starterHome(UUID id,int unit){if(!starterEligible(id)||!HousingService.available(this,unit)||occupant(unit)!=null)return false;occupants.put(unit,id);starterHousingUsed.add(id);setDirty();return true;}
     void updateLease(UUID id){updateLease(id,wallNow());}
     void updateLease(UUID id,long now){if(home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)==0){rentDue.put(id,now);setDirty();}}
     boolean overdue(UUID id){return overdue(id,wallNow());}
@@ -261,12 +264,12 @@ final class WorkshopLedger extends SavedData {
     Housing rent(UUID id,int unit){
         if(!mapBound)return Housing.NOT_BOUND;
         if(!workHours())return Housing.CLOSED;
-        if(unit<5||unit>8)return Housing.INVALID;
+        if(!HousingService.available(this,unit))return Housing.INVALID;
         if(home(id)!=0)return Housing.ALREADY_HOUSED;
         if(occupants.containsKey(unit))return Housing.OCCUPIED;
         int fee=entryPrice(id);if(credits(id)<fee||housingFunds>Integer.MAX_VALUE-fee)return Housing.NO_FUNDS;
         int next=housingFunds+fee;
-        balances.put(id,credits(id)-fee);occupants.put(unit,id);starterHousingUsed.add(id);if(DistrictTalents.level(this,id)>5)rentDue.put(id,wallNow()+RENT_PERIOD);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,fee,"Unidad H01-0"+unit);setDirty();
+        balances.put(id,credits(id)-fee);occupants.put(unit,id);starterHousingUsed.add(id);if(DistrictTalents.level(this,id)>5)rentDue.put(id,wallNow()+RENT_PERIOD);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,fee,"Unidad "+HousingService.label(unit));setDirty();
         return Housing.RENTED;
     }
     // Clinical stock, credits and installed state share a single SavedData snapshot.
@@ -1335,7 +1338,7 @@ final class WorkshopLedger extends SavedData {
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
-        tag.putBoolean("InventoryLimited",inventoryLimited);tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
+        tag.putBoolean("HousingExpansion",housingExpansion);tag.putBoolean("InventoryLimited",inventoryLimited);tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
         var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDueEpochMs",due);
         var subsidy=new CompoundTag();starterHousingUsed.forEach(id->subsidy.putBoolean(id.toString(),true));tag.put("StarterHousing",subsidy);
         var stashTag=new CompoundTag();stashes.forEach((id,stash)->stashTag.put(id.toString(),stash.save(registries)));tag.put("ResidentialStashes",stashTag);
@@ -1400,10 +1403,10 @@ final class WorkshopLedger extends SavedData {
         ledger.expireSupply();
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
-        var homes=tag.getCompound("HousingOccupants");
+        ledger.housingExpansion=tag.getBoolean("HousingExpansion");var homes=tag.getCompound("HousingOccupants");
         for(String key:homes.getAllKeys()){
             int unit=Integer.parseInt(key);
-            if(unit<5||unit>8||!homes.hasUUID(key)||ledger.home(homes.getUUID(key))!=0)
+            if(!HousingService.available(ledger,unit)||!homes.hasUUID(key)||ledger.home(homes.getUUID(key))!=0)
                 throw new IllegalStateException("Invalid housing record "+key);
             ledger.occupants.put(unit,homes.getUUID(key));
         }
