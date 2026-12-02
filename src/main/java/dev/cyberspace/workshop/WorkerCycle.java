@@ -144,7 +144,7 @@ final class WorkerCycle {
         if(l.mapBound()){
             if(l.workHours()){
                 boolean arrived=go(mara,g.fixer(),"Oficina de encargos");
-                if(arrived&&l.activeTicks()%600==0&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 published supply contract");
+                if(arrived&&l.activeTicks()%600==0&&l.prioritySupplyReady()&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 escalated industrial shortage");
             }else {l.closeOffer();home(mara,g);}
         }
         if(l.mapBound()){
@@ -194,6 +194,7 @@ final class WorkerCycle {
         if(l.workHours()){
             boolean serving=l.mapBound()&&(MechanicService.busy(level)||EquipmentCommission.busy(level));
             boolean ready=go(taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos");
+            if(ready&&l.mapBound()&&l.activeTicks()%600==0&&!l.prioritySupplyReady())l.publishOffer();
             if(taro!=null&&taro.readyAtBench(ready&&!serving&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
         }else {if(taro!=null)taro.readyAtBench(false);home(taro,g);}
         // Carrying goods takes precedence over the schedule. Cargo is persisted in the ledger.
