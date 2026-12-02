@@ -298,7 +298,13 @@ public final class WorkshopGameTests {
         h.assertTrue(RecoveryTiers.make(garden,novice,tools,6,wrench)&&!RecoveryTiers.make(garden,novice,tools,6,cutter),"Starter tool accessible, higher rank gated");
         var compact=RecoveryTiers.node(new BlockPos(72,58,112),WorkshopContent.SCRAP_NODE.get());
         h.assertTrue(!RecoveryTiers.allowed(compact,1,new ItemStack(wrench.item()))&&!RecoveryTiers.allowed(compact,2,new ItemStack(wrench.item()))&&RecoveryTiers.allowed(compact,2,new ItemStack(cutter.item())),"Rank and tool power both required");
-        h.assertTrue(RecoveryTiers.grade(compact,new ItemStack(cutter.item()),false,2,99)==ResourceQuality.SELECT,"Scarce industrial lot guarantees selected minimum");
+        var basic=RecoveryTiers.node(new BlockPos(78,65,114),WorkshopContent.ELECTRONICS_NODE.get());
+        var advanced=RecoveryTiers.node(new BlockPos(88,58,112),WorkshopContent.ELECTRONICS_NODE.get());
+        h.assertTrue(basic.tier()==1&&advanced.tier()==2&&compact.tier()==2&&basic.ticks()>=120&&advanced.ticks()>basic.ticks(),"Consistent component and scrap progression");
+        h.assertTrue(RecoveryTiers.allowed(basic,1,new ItemStack(wrench.item()))&&!RecoveryTiers.allowed(advanced,1,new ItemStack(wrench.item()))&&RecoveryTiers.allowed(advanced,2,new ItemStack(cutter.item())),"Component access gates");
+        h.assertTrue(RecoveryTiers.duration(advanced,new ItemStack(drill.item()),-20)<RecoveryTiers.duration(advanced,new ItemStack(cutter.item()),0)&&RecoveryTiers.duration(advanced,new ItemStack(drill.item()),-999)>=advanced.ticks()/2,"Tool speed scales and floor holds");
+        var sameProfile=new RecoveryTiers.Node("Same quality inputs",1,1,1,120,1);
+        h.assertTrue(RecoveryTiers.grade(compact,new ItemStack(cutter.item()),false,2,99)==RecoveryTiers.grade(sameProfile,new ItemStack(cutter.item()),false,2,99),"Access tier does not force quality");
         var repair=new SimpleContainer(4);var damaged=new ItemStack(wrench.item());damaged.setDamageValue(60);repair.setItem(0,damaged);repair.setItem(1,new ItemStack(WorkshopContent.SCRAP.get()));
         h.assertTrue(RecoveryTiers.repair(garden,novice,repair,4,wrench)&&repair.getItem(0).getDamageValue()==20&&InventoryOps.count(repair,4,WorkshopContent.SCRAP.get())==0&&!RecoveryTiers.repair(garden,novice,repair,4,wrench),"Repair consumes material and does not duplicate tool");
         var worn=new ItemStack(drill.item());worn.setDamageValue(worn.getMaxDamage()-1);RecoveryTiers.wear(worn);h.assertTrue(worn.isEmpty(),"Tool wears on successful extraction");
@@ -307,6 +313,10 @@ public final class WorkshopGameTests {
         var dungBag=new SimpleContainer(2);h.assertTrue(garden.agriculture.recoverDung(garden,dungBag,2)==DistrictAgriculture.Result.OK&&InventoryOps.count(dungBag,2,WorkshopContent.RAT_DUNG.get())==1,"Real manure item");
         garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);h.assertTrue(garden.sewerEcology.dung()==1,"Dung stock persists");
         var security=garden.security;long now=garden.activeTicks();var trouble=UUID.randomUUID();
+        h.assertTrue(MilitechSecurity.POSTS.size()==6&&MilitechSecurity.ENDS.size()==6,"Six bounded security slots");
+        var oldSecurity=new CompoundTag();var oldGuard=UUID.randomUUID();oldSecurity.putUUID("Guard0",oldGuard);
+        security.load(oldSecurity,now);
+        h.assertTrue(security.owns(oldGuard)&&security.save().getUUID("Guard0").equals(oldGuard),"Two-slot saves migrate without losing identity");
         h.assertTrue(security.record(trouble,now)&&!security.record(trouble,now)&&security.strikes(trouble,now)==1,"Security warning debounced");
         for(int i=0;i<200;i++)garden.advance(true,false);h.assertTrue(security.record(trouble,garden.activeTicks()),"Second warning");
         for(int i=0;i<200;i++)garden.advance(true,false);h.assertTrue(security.record(trouble,garden.activeTicks())&&security.flagged(trouble,garden.activeTicks())&&!security.flagged(a,garden.activeTicks()),"Individual repeated aggression alert");
