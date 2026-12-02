@@ -7,6 +7,7 @@ on:
         type: boolean
         default: true
   pull_request:
+    branches: [main]
     paths:
       - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
       - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
@@ -27,6 +28,7 @@ on:
       - 'modpack/profiles/tacz-evaluation.json'
       - '.github/workflows/tacz-evaluation.yml'
   push:
+    branches: [main]
     paths:
       - 'modpack/profiles/tacz-evaluation.json'
       - 'tools/inspect_tacz_api.py'
@@ -47,6 +49,9 @@ on:
       - '.github/workflows/tacz-evaluation.yml'
 permissions:
   contents: read
+concurrency:
+  group: tacz-validation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   inspect:
     runs-on: ubuntu-latest
@@ -69,42 +74,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS tacz_operator_probe" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS tacz_installation_config" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS tacz_preview_equipment" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS tacz_managed_arsenal" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS tacz_external_asset_mapping" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_combat_ledger" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_equipment_commission" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_equipment_protocol" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_equipment_refit" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_equipment_supply" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_fixer_desk" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_link_economy_journal" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_retail_batches" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_food_production" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_professional_talents" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_chemist_career" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_clinical_apprenticeship" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_sewer_geometry" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_sewer_waste" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_sewer_ecology" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_bioculture" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_bioculture_physical" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_food_menu" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_resident_meals" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_kitchen_contracts" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_custody_lifecycle" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_civil_deadlines" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_clinical_treatment" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_combat_geometry" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_faction_day" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_quimiobarones_site" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_salvage_exchange" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_chemical_exchange" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_salvage_operator" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_chemical_operator" build/tacz-api-audit/gametest.log
-          grep -F "CV_GT_PASS district_staffed_production" build/tacz-api-audit/gametest.log
+          python3 tools/verify_gametest_markers.py build/tacz-api-audit/gametest.log --profile tacz
       - name: Validate real client assets in disposable world
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         env:

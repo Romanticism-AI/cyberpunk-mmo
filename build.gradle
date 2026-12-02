@@ -59,11 +59,15 @@ neoForge {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // The deterministic tests are plain Java, not JUnit. Gradle check runs them explicitly.
 tasks.named('test') { enabled = false }
-tasks.register('coreCheck', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.cyberspace.core.RulesTest'
+def coreManifest = new groovy.json.JsonSlurper().parse(file('tools/core-test-manifest.json'))
+def coreSuiteTasks = coreManifest.suites.collect { suite ->
+    tasks.register('coreSuite' + suite.tokenize('.').last(), JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = suite
+    }
 }
+tasks.register('coreCheck') { dependsOn coreSuiteTasks }
 tasks.named('check') { dependsOn tasks.named('coreCheck') }
 
 apply from: 'gradle/public-food-artwork.gradle'

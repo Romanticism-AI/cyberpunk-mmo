@@ -1,0 +1,17 @@
+name: CI runner diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/runner-smoke.yml']
+permissions: {}
+jobs:
+  runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm runner was provisioned (no checkout, dependencies or Gradle)
+        run: |
+          echo "ND_RUNNER_READY"
+          uname -s
+          python3 --version

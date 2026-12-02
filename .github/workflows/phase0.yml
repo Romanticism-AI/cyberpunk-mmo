@@ -1,12 +1,16 @@
-name: MMO modpack - NeoForge validation
+name: NEON DISTRICT - canonical NeoForge validation
 on:
   push:
+    branches: [main]
+    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
   pull_request:
+    branches: [main]
+    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: phase0-${{ github.ref }}
+  group: canonical-validation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   validate:
@@ -18,19 +22,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.2.1'
       - name: Independent Java policy tests
         run: |
           set -o pipefail
           mkdir -p ci-evidence
           python3 -m unittest discover -s tools -p 'test_*playtest_server.py' -v 2>&1 | tee ci-evidence/server-preflight.log
           python3 -m unittest discover -s tools -p 'test_check_mod_parity.py' -v 2>&1 | tee ci-evidence/mod-parity.log
+          python3 -m unittest discover -s tools -p 'test_verify_gametest_markers.py' -v 2>&1 | tee ci-evidence/marker-policy.log
           bash test-core.sh | tee ci-evidence/core.log
           python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
           python3 tools/audit_external_gunpack.py --self-test | tee ci-evidence/external-pack-audit.log
           python3 tools/build_tacz_preview.py | tee ci-evidence/tacz-preview-assets.log
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
       - name: Compile and build the actual mod
         run: |
           set -o pipefail
@@ -42,10 +47,8 @@ jobs:
       - name: Reject a false green if required tests were not executed
         run: |
           set -e
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded workshop_loop workshop_restock workshop_market workshop_crafting workshop_production workshop_contract_expiry workshop_worker_cycle workshop_worker_absence workshop_scrap_supply district_map_geometry workshop_fixer_offers workshop_retail workshop_combined_cargo district_physical_day district_faction_day district_faction_support_restart district_faction_safety district_civil_recovery district_identity_quarantine district_joint_day cyberware_persistence_attributes district_recovery_reservation district_shared_recovery_lease district_environmental_protection district_gear_separate_slots cyberware_catalog_repair district_worker_wardrobe npc_cyberware_occupations district_clinic_economy district_clinical_treatment district_clinic_quotes district_civil_services workshop_service_advice district_housing_ledger workshop_delivery_reservation workshop_delivery_pickup workshop_delivery_settlement workshop_delivery_stations workshop_delivery_expiry_demand district_custody_lifecycle district_civil_deadlines district_habitable_interiors district_clinical_sites district_install_preflight district_vertical_walk district_vertical_walk_70 district_vertical_walk_75 district_vertical_walk_80 district_unified_ledger district_professional_progress district_professional_talents district_professional_rewards district_chemist_career district_clinical_apprenticeship district_sewer_geometry district_sewer_waste district_sewer_ecology district_fauna_tier_integration district_civic_procurement district_fresh_produce district_industrial_economy district_cleanup_jobs district_cleanup_sites district_mechanic_orders district_sorting_counter district_salvage_exchange district_chemical_exchange district_salvage_operator district_chemical_operator district_staffed_production district_quimiobarones_site district_link_inbox district_link_personal district_link_reputation district_link_replies district_link_economy_journal district_retail_batches district_food_production district_bioculture district_bioculture_physical district_food_menu district_resident_meals district_kitchen_contracts district_link_phone district_fixer_desk district_link_tracking district_link_bulletin district_link_conversations district_link_referral district_link_contact_guide district_talents district_combat_ledger district_combat_geometry district_equipment_commission district_equipment_protocol district_equipment_refit district_equipment_supply tacz_installation_config; do
-            grep -F "CV_GT_PASS $test" ci-evidence/gametest.log >/dev/null
-          done
-      - name: Resolve and inspect experimental profile
+          python3 tools/verify_gametest_markers.py ci-evidence/gametest.log --profile baseline
+      - name: Resolve and inspect FramedBlocks compatibility profile
         run: |
           set -o pipefail
           python3 -m py_compile tools/prepare_modpack.py
@@ -55,10 +58,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon --console=plain -PpackProfile=experimental runGameTestServer --stacktrace 2>&1 | tee ci-evidence/pack-gametest.log
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded workshop_loop workshop_restock workshop_market workshop_crafting workshop_production workshop_contract_expiry workshop_worker_cycle workshop_worker_absence workshop_scrap_supply district_map_geometry workshop_fixer_offers workshop_retail workshop_combined_cargo district_physical_day district_faction_day district_faction_support_restart district_faction_safety district_civil_recovery district_identity_quarantine district_joint_day cyberware_persistence_attributes district_recovery_reservation district_shared_recovery_lease district_environmental_protection district_gear_separate_slots cyberware_catalog_repair district_worker_wardrobe npc_cyberware_occupations district_clinic_economy district_clinical_treatment district_clinic_quotes district_civil_services workshop_service_advice district_housing_ledger workshop_delivery_reservation workshop_delivery_pickup workshop_delivery_settlement workshop_delivery_stations workshop_delivery_expiry_demand district_custody_lifecycle district_civil_deadlines district_habitable_interiors district_clinical_sites district_install_preflight district_vertical_walk district_vertical_walk_70 district_vertical_walk_75 district_vertical_walk_80 district_unified_ledger district_professional_progress district_professional_talents district_professional_rewards district_chemist_career district_clinical_apprenticeship district_sewer_geometry district_sewer_waste district_sewer_ecology district_fauna_tier_integration district_civic_procurement district_fresh_produce district_industrial_economy district_cleanup_jobs district_cleanup_sites district_mechanic_orders district_sorting_counter district_salvage_exchange district_chemical_exchange district_salvage_operator district_chemical_operator district_staffed_production district_quimiobarones_site district_link_inbox district_link_personal district_link_reputation district_link_replies district_link_economy_journal district_retail_batches district_food_production district_bioculture district_bioculture_physical district_food_menu district_resident_meals district_kitchen_contracts district_link_phone district_fixer_desk district_link_tracking district_link_bulletin district_link_conversations district_link_referral district_link_contact_guide district_talents district_combat_ledger district_combat_geometry district_equipment_commission district_equipment_protocol district_equipment_refit district_equipment_supply tacz_installation_config; do
-            grep -F "CV_GT_PASS $test" ci-evidence/pack-gametest.log >/dev/null
-          done
-          grep -F "CV_GT_PASS runtime_pack_loaded expected=framedblocks" ci-evidence/pack-gametest.log
+          python3 tools/verify_gametest_markers.py ci-evidence/pack-gametest.log --profile framedblocks
       - name: Export private launcher packs
         run: |
           python3 tools/prepare_modpack.py baseline --export-jar build/libs/cyberspace-0.1.0-spike.jar
@@ -71,7 +71,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase0-evidence-${{ github.run_id }}
+          name: canonical-evidence-${{ github.run_id }}
           path: |
             ci-evidence/
             runs/gametest/logs/
