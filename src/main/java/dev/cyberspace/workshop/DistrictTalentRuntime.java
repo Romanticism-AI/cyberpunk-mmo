@@ -34,7 +34,7 @@ public final class DistrictTalentRuntime {
         if(eligible(p))return active(p);
         var level=p.serverLevel();
         if(p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&level==level.getServer().overworld()
-            &&SewerZone.contains(p.position())&&level.hasChunkAt(DistrictMap.TERMINAL)
+            &&(SewerZone.contains(p.position())||DangerZones.contains(WorkshopLedger.get(level),p.position()))&&level.hasChunkAt(DistrictMap.TERMINAL)
             &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).sewerEnabled())
             return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
         return EnumSet.noneOf(Talent.class);
