@@ -27,23 +27,9 @@ final class FixerDesk {
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite){
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
-        rows.add(row("progression_info","progression","Tu próximo objetivo",l.progression(id),"Guía",false));
-        if(id.equals(l.owner())){
-            String key="supply:"+l.supplyContractId();
-            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr. Plazo: "+l.supplyRemaining()/20+" s.","Entregar",true));
-            rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera el encargo sin cobrar ni entregar materiales.","Cancelar",true));
-        }else rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),"Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
-        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Mara solicita 4 unidades proteicas (biomasa, carne o cuerpos de rata) para Ivo. Pago 10 cr. No requiere profesión ni contacto anterior.","Aceptar",true));
-        var lot=l.activeDelivery(id);
-        if(lot!=null){
-            String key=lot.id()+":"+lot.state();
-            boolean reserved=lot.state()==DeliveryLot.State.RESERVED;
-            rows.add(row("transport_cancel",key,"Transporte · "+lot.quantity()+" CH",reserved?"Recoge la carga con Nela; puedes liberar la reserva aquí.":"Entrega la carga a Taro o devuélvela íntegra a Nela.","Cancelar reserva",reserved));
-        }else{
-            int max=Math.min(8,l.deliveryOffer(id));
-            if(max==0)rows.add(row("transport_1","transport_offer","Transporte","Sin demanda disponible para tu rango.","Aceptar",false));
-            for(int n=1;n<=max;n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela en un día activo; entrega o devuelve dentro de dos días activos de custodia. Pago: "+(2*n)+" cr.","Reservar",true));
-        }
+        rows.add(quotaRow(l,id));
+        rows.addAll(supplyRows(l,id,true));
+        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Cupo extraordinario independiente.","Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
         boolean qualified=l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.INCIDENT.rank;
         if(incident!=null&&id.equals(incident.owner())){
@@ -51,11 +37,11 @@ final class FixerDesk {
             rows.add(row("incident_finish",key,"Limpieza de incidente","Residuos pendientes: "+incident.remaining()+". Regresa tras completar la recogida.","Finalizar",cleanupSite&&incident.remaining()==0));
             rows.add(row("incident_cancel",key,"Limpieza · cancelar","Liquida sólo el trabajo realmente realizado según el contrato existente.","Cancelar",cleanupSite));
         }else rows.add(row("incident_accept",incident==null?"none":Long.toString(incident.source()),"Limpieza de incidente",
-            !qualified?"Requiere Recolector de rango "+CleanupJob.Kind.INCIDENT.rank+".":incident==null||incident.owner()!=null?"Sin encargo libre.":"Residuos: "+incident.remaining()+". Consulta el contenedor señalado en District Link.","Aceptar",qualified&&cleanupSite&&incident!=null&&incident.owner()==null&&incident.remaining()>0));
+            !qualified?"Requiere Recolector de rango "+CleanupJob.Kind.INCIDENT.rank+".":incident==null||incident.owner()!=null?"Sin encargo libre.":"Residuos: "+incident.remaining()+". Consulta el contenedor señalado en District Link.","Aceptar",qualified&&cleanupSite&&incident!=null&&incident.owner()==null&&incident.remaining()>0&&l.canAcceptJob(id,true)));
         var contract=l.combat.contract(id,now);
         if(contract!=null)rows.add(row("intervention_cancel",Long.toString(contract.expires()),"Intervención · "+DistrictCombat.label(contract.sponsor()),"Contrato voluntario activo. Consulta su estado en District Link.","Cancelar",combatEnabled));
         else {
-            boolean ready=combatEnabled&&l.combat.restRemaining(id,now)==0;
+            boolean ready=combatEnabled&&l.canAcceptJob(id,true)&&l.combat.restRemaining(id,now)==0;
             String detail=!combatEnabled?"Intervenciones no disponibles en este distrito.":!ready?"Debes terminar el descanso entre intervenciones.":"Encargo voluntario; requiere equipo disponible. No implica afiliación permanente.";
             rows.add(row("intervention_a","intervention_a","Apoyar a Chatarreros",detail,"Aceptar",ready));
             rows.add(row("intervention_b","intervention_b","Apoyar a Quimiobarones",detail,"Aceptar",ready));
@@ -75,12 +61,30 @@ final class FixerDesk {
         }
         return List.copyOf(rows);
     }
+    static List<FixerNet.Row> supplyRows(WorkshopLedger l,UUID id,boolean urgent){
+        if(l.supplyPriority()!=urgent)return List.of();var rows=new ArrayList<FixerNet.Row>();
+        String issuer=urgent?"Mara":"Taro";
+        if(id.equals(l.owner())){String key="supply:"+l.supplyContractId();
+            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 componente a "+issuer+". Pago "+l.supplyPay()+" cr. Plazo "+l.supplyRemaining()/20+" s.","Entregar",true));
+            rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera reserva sin cobrar.","Cancelar",true));
+        }else if(l.published())rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),urgent?"Emergencia industrial":"Abastecimiento del taller","Entrega 3 CH y 1 componente. Pago "+l.supplyPay()+" cr.","Aceptar",l.canAcceptJob(id,urgent)));
+        return rows;
+    }
+    static List<FixerNet.Row> transportRows(WorkshopLedger l,UUID id){
+        var rows=new ArrayList<FixerNet.Row>();var lot=l.activeDelivery(id);
+        if(lot!=null){if(lot.state()==DeliveryLot.State.RESERVED)rows.add(row("transport_cancel",lot.id()+":"+lot.state(),"Cancelar transporte","Libera la reserva sin cobro.","Cancelar",true));}
+        else for(int n=1;n<=Math.min(8,l.deliveryOffer(id));n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela, entrega a Taro. Salario "+l.deliveryWage(n)+" cr.","Reservar",l.canAcceptJob(id,false)));
+        return rows;
+    }
+    static FixerNet.Row quotaRow(WorkshopLedger l,UUID id){
+        var day=l.daily(id);return row("progression_info","quota","Cupo real diario","Ordinarios "+day.ordinary()+"/3 · Emergencias "+day.priority()+"/1. Una reserva activa por categoría; mismo oficio permitido.","Consultar",false);
+    }
     static FixerNet.Row resolve(List<FixerNet.Row> rows,String id,String key){
         return rows.stream().filter(r->r.enabled()&&r.id().equals(id)&&r.key().equals(key)).findFirst().orElse(null);
     }
     static List<FixerNet.Row> rows(ServerPlayer p,WorkerNpc.Role role){
         var l=WorkshopLedger.get(p.serverLevel());
-        if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
+        if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p)&&DistrictFactions.emergency(p.serverLevel()),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
         return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
             CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
             role==WorkerNpc.Role.IVO?KitchenService.busy(p.serverLevel()):MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
