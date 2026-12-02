@@ -26,6 +26,7 @@ final class RecoveryNodeBlock extends Block {
         super(p);this.electronic=electronic;this.organicKind=organicKind;
         registerDefaultState(stateDefinition.any().setValue(DEPLETED,false));
     }
+    @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,net.minecraft.world.level.BlockGetter level,BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext context){return organicKind==1||organicKind==3?Block.box(2,0,2,14,3,14):super.getShape(state,level,pos,context);}
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(DEPLETED);}
     enum Result { EXTRACTED, DEPLETED, FULL, INVALID, BUSY }
     int cooldown(){return electronic?3600:1800;}
@@ -34,7 +35,7 @@ final class RecoveryNodeBlock extends Block {
     }
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){
         if(DangerZones.deposit(pos)!=null&&level==level.getServer().overworld())return WorkshopLedger.get(level).danger.extract(WorkshopLedger.get(level),level,pos,this,inv,slots,grade);
-        if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);var result=organicKind==1?l.agriculture.recoverDung(l,inv,slots):l.agriculture.recoverSubstrate(l,inv,slots);return switch(result){case OK->Result.EXTRACTED;case FULL->Result.FULL;case EMPTY->Result.DEPLETED;default->Result.INVALID;};}
+        if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);var result=organicKind==1?l.agriculture.recoverDung(l,inv,slots):organicKind==3?l.agriculture.recoverGuano(l,inv,slots,grade):DistrictAgriculture.Result.INVALID;return switch(result){case OK->Result.EXTRACTED;case FULL->Result.FULL;case EMPTY->Result.DEPLETED;default->Result.INVALID;};}
         return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
         if(!electronic||DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos))return Result.INVALID;
