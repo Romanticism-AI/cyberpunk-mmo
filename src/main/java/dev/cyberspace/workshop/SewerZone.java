@@ -15,7 +15,20 @@ final class SewerZone {
     private static final AABB RAT_HABITAT=new AABB(70,57,110,92,64,125);
     static boolean ratHabitat(Vec3 p){return RAT_HABITAT.contains(p);}
     static final BlockPos DUNG=new BlockPos(87,58,113);
-    static List<DistrictMap.Marker> organicMarkers(){return List.of(new DistrictMap.Marker(DUNG,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.DUNG_NODE.get()),new DistrictMap.Marker(AgricultureService.ORGANIC_PROCESSOR,Blocks.SMOKER,WorkshopContent.SUBSTRATE_NODE.get()));}
+    static List<DistrictMap.Marker> organicMarkers(){var out=new java.util.ArrayList<DistrictMap.Marker>();out.add(new DistrictMap.Marker(DUNG,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.DUNG_NODE.get()));for(var p:BatColony.GUANO)out.add(new DistrictMap.Marker(p,Blocks.AIR,WorkshopContent.GUANO_NODE.get()));return List.copyOf(out);}
+    static boolean faunaReady(ServerLevel l){return BatColony.GUANO.stream().allMatch(p->l.hasChunkAt(p)&&l.getBlockState(p).is(WorkshopContent.GUANO_NODE.get()));}
+    static int bindFauna(net.minecraft.commands.CommandSourceStack source){
+        var l=source.getLevel();var w=WorkshopLedger.get(l);
+        if(l!=source.getServer().overworld()||!w.sewerEnabled()||!w.agriculture.enabled()){source.sendFailure(net.minecraft.network.chat.Component.literal("Vincula U01/U02 antes."));return 0;}
+        for(var p:BatColony.GUANO)if(!l.hasChunkAt(p)||!l.getBlockState(p).is(WorkshopContent.GUANO_NODE.get())&&!DistrictMap.walkable(l,p)){source.sendFailure(net.minecraft.network.chat.Component.literal("Suelo de guano ocupado: "+p.toShortString()));return 0;}
+        if(BatColony.ROOSTS.stream().anyMatch(p->!BatColony.safeRoost(l,p))){source.sendFailure(net.minecraft.network.chat.Component.literal("Refugios aéreos no libres."));return 0;}
+        var changed=new java.util.ArrayList<BlockPos>();
+        for(var p:BatColony.GUANO)if(!l.getBlockState(p).is(WorkshopContent.GUANO_NODE.get())){if(!l.setBlockAndUpdate(p,WorkshopContent.GUANO_NODE.get().defaultBlockState().setValue(RecoveryNodeBlock.DEPLETED,true))){for(var q:changed)l.setBlockAndUpdate(q,Blocks.AIR.defaultBlockState());return 0;}changed.add(p);}
+        var old=AgricultureService.ORGANIC_PROCESSOR;
+        if(l.hasChunkAt(old)&&l.getBlockState(old).is(WorkshopContent.SUBSTRATE_NODE.get()))l.setBlockAndUpdate(old,Blocks.SMOKER.defaultBlockState());
+        if(w.danger.installed()&&l.hasChunkAt(DangerZones.SUBSTRATE)&&l.getBlockState(DangerZones.SUBSTRATE).is(WorkshopContent.DUNG_NODE.get()))l.setBlockAndUpdate(DangerZones.SUBSTRATE,WorkshopContent.CONDENSED_NODE.get().defaultBlockState().setValue(RecoveryNodeBlock.DEPLETED,w.danger.stock(DangerZones.Deposit.SUBSTRATE)==0));
+        source.sendSuccess(()->net.minecraft.network.chat.Component.literal("Fauna U01: dos depósitos de guano, seis refugios. Q03 actualizado si vinculado."),false);return 1;
+    }
     static boolean organicNode(ServerLevel l,BlockPos p){return l==l.getServer().overworld()&&WorkshopLedger.get(l).agriculture.enabled()&&organicMarkers().stream().anyMatch(m->m.pos().equals(p)&&l.getBlockState(p).is(m.replacement()));}
     private SewerZone(){}
     static boolean present(ServerLevel l){
@@ -29,9 +42,9 @@ final class SewerZone {
     }
     static void step(ServerLevel level,WorkshopLedger l){
         if(!l.sewerEnabled()||l.activeTicks()%20!=0)return;
-        if(l.bioFood()&&l.activeTicks()%200==0)stepEcology(level,l);
+        if(l.bioFood()&&l.activeTicks()%200==0){stepEcology(level,l);if(faunaReady(level))l.batColony.step(level,l);}
         AgricultureService.tick(level,l);
-        for(var m:organicMarkers()){if(!level.hasChunkAt(m.pos()))continue;var s=level.getBlockState(m.pos());if(!s.is(m.replacement()))continue;boolean depleted=m.pos().equals(DUNG)?l.sewerEcology.dung()==0:l.sewerEcology.organic()<4;if(s.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),s.setValue(RecoveryNodeBlock.DEPLETED,depleted));}
+        for(var m:organicMarkers()){if(!level.hasChunkAt(m.pos()))continue;var s=level.getBlockState(m.pos());if(!s.is(m.replacement()))continue;boolean depleted=m.pos().equals(DUNG)?l.sewerEcology.dung()==0:l.batColony.guano()==0;if(s.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),s.setValue(RecoveryNodeBlock.DEPLETED,depleted));}
         for(var m:markers()){
             if(!level.hasChunkAt(m.pos()))continue;
             var state=level.getBlockState(m.pos());
