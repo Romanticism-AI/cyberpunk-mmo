@@ -7,7 +7,7 @@ final class SewerEcology {
     static final int ORGANIC_CAP=12, POPULATION_CAP=3, BREED_COST=2, RAW_CAP=6;
     private int organic,raw,carcasses,dung;
     private long nextArrival;
-    static final int NORMAL_LIMIT=6,MUTANT_LIMIT=8;
+    static final int NORMAL_LIMIT=10,MUTANT_LIMIT=8;
     boolean canArrive(long now,boolean mutant){return now>=nextArrival&&count()<(mutant?MUTANT_LIMIT:NORMAL_LIMIT);}
     boolean arrive(UUID id,long now,boolean mutant){if(id==null||owns(id)||!canArrive(now,mutant))return false;population.put(id,now);nextArrival=now+200;return true;}
     boolean lost(UUID id,long now,boolean mutant){if(!remove(id))return false;nextArrival=Math.max(nextArrival,now+(mutant?1800:1200));return true;}
@@ -45,7 +45,7 @@ final class SewerEcology {
         nextArrival=Math.clamp(tag.getLong("NextArrival"),0,now+1800);organic=tag.getInt("Organic");dung=tag.getInt("Dung");lastDung=tag.contains("LastDung")?tag.getLong("LastDung"):-1;if(dung<0||dung>6||lastDung< -1||lastDung>now)throw new IllegalStateException("Invalid dung stock");raw=tag.getInt("Raw");carcasses=tag.getInt("Carcasses");population.clear();
         if(organic<0||organic>ORGANIC_CAP||raw<0||carcasses<0||raw>RAW_CAP||carcasses>RAW_CAP||stored()>RAW_CAP)throw new IllegalStateException("Invalid organic stocks");
         var rats=tag.getCompound("Rats");
-        if(rats.getAllKeys().size()>MUTANT_LIMIT)throw new IllegalStateException("Invalid sewer population");
+        if(rats.getAllKeys().size()>Math.max(NORMAL_LIMIT,MUTANT_LIMIT))throw new IllegalStateException("Invalid sewer population");
         for(String key:rats.getAllKeys()){long tick=rats.getLong(key);if(tick<0||tick>now)throw new IllegalStateException("Invalid sewer sighting");population.put(UUID.fromString(key),tick);}
     }
 }
