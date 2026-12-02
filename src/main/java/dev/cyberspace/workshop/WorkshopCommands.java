@@ -21,6 +21,7 @@ public final class WorkshopCommands {
                 .then(Commands.literal("bind_frontier").requires(s->s.hasPermission(2)).executes(c->DangerZones.bind(c.getSource())))
                 .then(Commands.literal("factions").requires(s->s.hasPermission(2)).then(Commands.literal("enable").executes(c->DistrictFactions.enable(c.getSource()))).then(Commands.literal("status").executes(c->DistrictFactions.status(c.getSource()))))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
+                .then(Commands.literal("affinities").executes(c->{var player=c.getSource().getPlayerOrException();var ledger=WorkshopLedger.get(player.serverLevel());var id=player.getUUID();for(var f:FactionAffinity.Faction.values())player.sendSystemMessage(Component.literal(f.label+" · "+ledger.affinity.score(id,f)+"/100 · "+ledger.affinity.standing(id,f)));player.sendSystemMessage(Component.literal("S03: "+(DangerZones.permitted(player,DangerZones.Zone.YARD)?"acceso":"cerrado")+" · Q03: "+(DangerZones.permitted(player,DangerZones.Zone.DEEP)?"acceso":"cerrado")));return 1;}))
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
                 .then(Commands.literal("profession").executes(c->skills(c.getSource()))
                     .then(Commands.literal("uniform").then(Commands.argument("job",com.mojang.brigadier.arguments.StringArgumentType.word())
