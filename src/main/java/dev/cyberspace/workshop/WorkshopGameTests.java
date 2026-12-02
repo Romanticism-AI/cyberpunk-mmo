@@ -248,6 +248,7 @@ public final class WorkshopGameTests {
         var farmer=new WorkshopLedger();farmer.bindMap();farmer.enableSewer();farmer.enableBioFood();farmer.enableAgriculture();
         var beetBag=new SimpleContainer(5);beetBag.setItem(0,new ItemStack(Items.BEETROOT_SEEDS));beetBag.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));
         h.assertTrue(farmer.agriculture.plant(farmer,a,0,beetBag,5,true)==DistrictAgriculture.Result.OK,"Vanilla beetroot seed selects second species");
+        var planted=farmer.agriculture.plot(0);h.assertTrue(DistrictAgriculture.visualAge(planted,0)==0&&DistrictAgriculture.visualAge(planted,2400)==4&&DistrictAgriculture.visualAge(planted,4800)==7,"Visual growth stages follow persisted start and maturity");
         for(int i=0;i<4800;i++)farmer.advance(true,false);
         h.assertTrue(farmer.agriculture.harvest(farmer,a,0,beetBag,5)==DistrictAgriculture.Result.OK&&InventoryOps.count(beetBag,5,Items.BEETROOT)==3&&InventoryOps.count(beetBag,5,Items.BEETROOT_SEEDS)==1,"Edible beetroot plus seed, no invented crops");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();

@@ -29,6 +29,15 @@ public final class AgricultureService {
     static boolean present(ServerLevel l){
         return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&(l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get()))&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
     }
+    static boolean display(net.minecraft.world.level.block.state.BlockState state){return state.is(WorkshopContent.WHEAT_DISPLAY.get())||state.is(WorkshopContent.BEET_DISPLAY.get());}
+    private static void renderPlot(ServerLevel level,BlockPos pos,DistrictAgriculture.Plot p,long now){
+        var top=pos.above();var old=level.getBlockState(top);
+        if(p==null){if(display(old))level.removeBlock(top,false);return;}
+        if(!old.isAir()&&!display(old))return;
+        int age=DistrictAgriculture.visualAge(p,now);
+        var next=(p.crop().beet?WorkshopContent.BEET_DISPLAY.get():WorkshopContent.WHEAT_DISPLAY.get()).defaultBlockState().setValue(CropDisplayBlock.AGE,age);
+        if(!old.equals(next))level.setBlockAndUpdate(top,next);
+    }
     static void tick(ServerLevel level,WorkshopLedger l){
         if(!l.agriculture.enabled()||l.activeTicks()%100!=0||!present(level))return;
         for(int i=0;i<PLOTS.size();i++){
@@ -37,11 +46,13 @@ public final class AgricultureService {
             var state=level.getBlockState(pos);
             int age=plot==null?0:plot.ready()<=l.activeTicks()?8:Math.max(1,Math.min(7,8-(int)((plot.ready()-l.activeTicks()+999)/1000)));
             if(state.getValue(ComposterBlock.LEVEL)!=age)level.setBlockAndUpdate(pos,state.setValue(ComposterBlock.LEVEL,age));
+            renderPlot(level,pos,plot,l.activeTicks());
         }
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
         var pos=event.getPos();if(pos.equals(FILTER.above())&&level.getBlockState(pos).is(WorkshopContent.PURIFIER_DISPLAY.get()))pos=FILTER;
+        if(display(level.getBlockState(pos))&&PLOTS.contains(pos.below()))pos=pos.below();
         int index=PLOTS.indexOf(pos);
         if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL))return;
         var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled())return;
@@ -57,6 +68,7 @@ public final class AgricultureService {
         else if(pos.equals(FILTER)){label="Purificadora U02 · agua estancada + 1 cr";result=a.filter(l,owner,inv,36);}
         else if(pos.equals(LAB)){label="Suero · agua tratada + bioproteína · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
         else{label="Molino · 2 trigos (granos antiguos compatibles)";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
+        if(index>=0&&result==DistrictAgriculture.Result.OK)renderPlot(level,pos,a.plot(index),l.activeTicks());
         p.sendSystemMessage(Component.literal(label+" · "+result));
     }
 }

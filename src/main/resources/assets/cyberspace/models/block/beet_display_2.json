@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:block/beetroots_stage2",
+  "render_type": "minecraft:cutout"
+}

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "age=0": {
+      "model": "cyberspace:block/wheat_display_0"
+    },
+    "age=1": {
+      "model": "cyberspace:block/wheat_display_1"
+    },
+    "age=2": {
+      "model": "cyberspace:block/wheat_display_2"
+    },
+    "age=3": {
+      "model": "cyberspace:block/wheat_display_3"
+    },
+    "age=4": {
+      "model": "cyberspace:block/wheat_display_4"
+    },
+    "age=5": {
+      "model": "cyberspace:block/wheat_display_5"
+    },
+    "age=6": {
+      "model": "cyberspace:block/wheat_display_6"
+    },
+    "age=7": {
+      "model": "cyberspace:block/wheat_display_7"
+    }
+  }
+}

@@ -34,6 +34,8 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> RATION=ITEMS.register("ration",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(2).saturationModifier(.2f).build())));
     // Administrative fixture blocks only, intentionally no BlockItem or loot.
     private static BlockBehaviour.Properties fixture(){return BlockBehaviour.Properties.of().strength(-1,3600000).noLootTable();}
+    public static final DeferredHolder<Block,CropDisplayBlock> WHEAT_DISPLAY=BLOCKS.register("wheat_display",()->new CropDisplayBlock(fixture().noCollission().noOcclusion()));
+    public static final DeferredHolder<Block,CropDisplayBlock> BEET_DISPLAY=BLOCKS.register("beet_display",()->new CropDisplayBlock(fixture().noCollission().noOcclusion()));
     public static final DeferredHolder<Block,Block> PURIFIER_CONTROL=BLOCKS.register("purifier_control",()->new Block(fixture()));
     public static final DeferredHolder<Block,Block> PURIFIER_DISPLAY=BLOCKS.register("purifier_display",()->new Block(fixture()));
     public static final DeferredHolder<Block,Block> PURIFIER_TANK=BLOCKS.register("purifier_tank",()->new Block(fixture().noOcclusion()));
