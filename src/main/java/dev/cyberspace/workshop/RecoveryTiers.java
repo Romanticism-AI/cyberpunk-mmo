@@ -18,6 +18,12 @@ final class RecoveryTiers {
     }
     record Node(String label,int tier,int rank,int power,int ticks,int xp){}
     static Node node(BlockPos pos,RecoveryNodeBlock block){
+        var advanced=DangerZones.deposit(pos);
+        if(advanced!=null)return switch(advanced){
+            case SCRAP->new Node("Chatarra",3,3,3,380,14);
+            case COMPONENTS->new Node("Componentes",3,3,3,440,16);
+            case SUBSTRATE->new Node("Sustrato",3,3,3,360,12);
+        };
         // Explicit mapped deposits: elevation does not determine access difficulty.
         if(block.organicKind()==1)return new Node("Heces de rata",1,1,0,120,3);
         if(block.organicKind()==2)return new Node("Sustrato",2,2,2,220,8);
