@@ -25,7 +25,7 @@ public final class WorkshopClock {
         if(!active&&ledger.mapBound()&&ledger.agriculture.enabled()){
             var workers=WorkerCycle.inhabitants(level,ledger);
             var roles=workers.stream().map(WorkerNpc::role).distinct().count();
-            active=roles==WorkerNpc.Role.values().length&&workers.size()==roles&&workers.stream().allMatch(w->level.hasChunkAt(w.blockPosition()));
+            active=roles==WorkerNpc.Role.values().length&&workers.size()==roles&&workers.stream().allMatch(w->level.isPositionEntityTicking(w.blockPosition()));
         }
         if(!active){
             MechanicService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);ChemicalService.pause(level);ClinicService.pause(level);

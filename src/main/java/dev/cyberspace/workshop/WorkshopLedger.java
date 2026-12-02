@@ -1021,6 +1021,7 @@ final class WorkshopLedger extends SavedData {
         huntCompletedDay=row.contains("HuntCompletedDay")?row.getLong("HuntCompletedDay"):-1;
         if(row.contains("HuntOrder")){var h=row.getCompound("HuntOrder");huntOrder=new HuntOrder(h.getUUID("Id"),h.getUUID("Owner"),h.getLong("Deadline"));}
         if(huntCompletedDay< -1||huntCompletedDay>activeTicks/DAY||huntOrder!=null&&(!sewerEnabled||!bioFood||huntOrder.deadline()>activeTicks+DAY||sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP))throw new IllegalStateException("Invalid hunt reservation");
+        if(community.order()!=null&&(!agriculture.enabled()||protein+CommunitySupply.ORDER_QTY>PROTEIN_CAP))throw new IllegalStateException("Invalid community reservation");
         if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&!canMenu(kitchenJob.recipe(),kitchenJob.quantity())||foodBudget>Integer.MAX_VALUE-foodEscrow())throw new IllegalStateException("Invalid kitchen reservation");
         if(ingredients<0||ingredients>INGREDIENT_CAP||foodPreparedPhase<0||foodPreparedPhase>FOOD_PHASE_CAP||mealDemand<0||mealServed<0||mealDemand+mealServed>8||residentMeals<0||residentMeals>(agriculture.enabled()?511:3)||missedResidentMeals<0||missedResidentMeals>511||mealDay< -1||mealDay>activeTicks/DAY||rations<0||rations>FOOD_CAP||foodBudget<0)throw new IllegalStateException("Invalid kitchen record");
     }

@@ -1539,6 +1539,23 @@ setblock 26 65 116 minecraft:purple_concrete keep
 setblock 26 66 116 minecraft:lantern keep
 setblock 26 65 117 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"Q01"}','{"text":"QUIMIOBARONES"}','{"text":"PREPARACION"}','{"text":""}']}} keep
 
+# N02 communal dining hall furnishings. Preserve the original fixtures and medical approaches.
+setblock 52 65 74 minecraft:smoker[facing=south] keep
+setblock 53 65 74 minecraft:cauldron keep
+setblock 56 65 74 minecraft:barrel[facing=south] keep
+setblock 57 65 74 minecraft:smoker[facing=south] keep
+setblock 52 65 77 minecraft:dark_oak_stairs[facing=east] keep
+setblock 53 65 77 minecraft:polished_andesite_slab[type=top] keep
+setblock 52 65 78 minecraft:dark_oak_stairs[facing=east] keep
+setblock 53 65 78 minecraft:polished_andesite_slab[type=top] keep
+setblock 58 65 77 minecraft:dark_oak_stairs[facing=west] keep
+setblock 57 65 77 minecraft:polished_andesite_slab[type=top] keep
+setblock 58 65 78 minecraft:dark_oak_stairs[facing=west] keep
+setblock 57 65 78 minecraft:polished_andesite_slab[type=top] keep
+setblock 54 66 72 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"N02"}','{"text":"COMEDOR"}','{"text":"COMUNITARIO"}','{"text":"AGUA Y RACIONES"}']}} keep
+setblock 56 66 72 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"RED VECINAL"}','{"text":"NADIE SIN COMER"}','{"text":"AYUDA MUTUA"}','{"text":""}']}} keep
+setblock 52 67 74 minecraft:lantern[hanging=false] keep
+setblock 58 67 74 minecraft:lantern[hanging=false] keep
 # U01: guarded underground waste gallery. Surface shaft included in native tiles.
 setblock 90 64 121 minecraft:ladder[facing=west] replace
 setblock 90 65 121 minecraft:ladder[facing=west] keep

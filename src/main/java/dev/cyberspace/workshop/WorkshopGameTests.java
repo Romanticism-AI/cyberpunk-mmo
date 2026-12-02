@@ -222,6 +222,34 @@ public final class WorkshopGameTests {
         h.assertTrue(city.community.depot()>0&&city.residentMissed()>0,"Paid import depot and missed meal persistence");
         var cityReload=WorkshopLedger.load(city.save(new CompoundTag(),reg),reg);
         h.assertTrue(cityReload.community.depot()==city.community.depot()&&cityReload.residentMissed()==city.residentMissed(),"Community balances survive reload");
+        var crisis=new WorkshopLedger();crisis.bindMap();crisis.enableSewer();crisis.enableBioFood();crisis.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)crisis.advance(true,false);
+        for(int i=0;i<8;i++)crisis.serveNeighborhood();
+        var schedule=java.util.List.of(WorkerNpc.Role.SIMA,WorkerNpc.Role.LIO,WorkerNpc.Role.NELA,WorkerNpc.Role.TARO,WorkerNpc.Role.ROOK,WorkerNpc.Role.VERA,WorkerNpc.Role.ADA,WorkerNpc.Role.MARA);
+        int[] mealStarts={7200,8400,9600,10800,12000,12900,14500,15900};
+        for(int k=0;k<schedule.size();k++){
+            while(crisis.activeTicks()<mealStarts[k])crisis.advance(true,false);
+            h.assertTrue(crisis.serveResident(schedule.get(k)),"Each named resident consumes actual ration");
+            crisis.advance(true,false);
+            if(k==4){
+                h.assertTrue(crisis.community.offer(crisis)&&!crisis.community.emergency(crisis),"First local shortage offer");
+                h.assertTrue(crisis.acceptCommunity(a,false)==WorkshopLedger.CommunityResult.OK&&crisis.cancelCommunity(b)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.cancelCommunity(a)==WorkshopLedger.CommunityResult.OK,"Exclusive local reservation and refund");
+            }
+        }
+        h.assertTrue(crisis.rations()==4&&crisis.community.emergency(crisis),"Prolonged critical shortage escalates");
+        var strangers=new LinkPersonalData();
+        h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Mara alert reaches unknown players");
+        int crisisFunds=crisis.foodBudget();
+        h.assertTrue(crisis.acceptCommunity(b,true)==WorkshopLedger.CommunityResult.OK&&crisis.foodBudget()==crisisFunds-10,"Emergency offer reserves real budget");
+        var parcel=new SimpleContainer(2);parcel.setItem(0,new ItemStack(WorkshopContent.BIOPROTEIN.get(),4));
+        crisis=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
+        h.assertTrue(crisis.deliverCommunity(a,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.OK&&crisis.credits(b)==10&&crisis.protein()==8&&parcel.isEmpty(),"Persistent emergency settlement, owner and inventory");
+        h.assertTrue(crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER,"No repeated payment");
+        var farmer=new WorkshopLedger();farmer.bindMap();farmer.enableSewer();farmer.enableBioFood();farmer.enableAgriculture();
+        var beetBag=new SimpleContainer(5);beetBag.setItem(0,new ItemStack(Items.BEETROOT_SEEDS));beetBag.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));
+        h.assertTrue(farmer.agriculture.plant(farmer,a,0,beetBag,5,true)==DistrictAgriculture.Result.OK,"Vanilla beetroot seed selects second species");
+        for(int i=0;i<4800;i++)farmer.advance(true,false);
+        h.assertTrue(farmer.agriculture.harvest(farmer,a,0,beetBag,5)==DistrictAgriculture.Result.OK&&InventoryOps.count(beetBag,5,Items.BEETROOT)==3&&InventoryOps.count(beetBag,5,Items.BEETROOT_SEEDS)==1,"Edible beetroot plus seed, no invented crops");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

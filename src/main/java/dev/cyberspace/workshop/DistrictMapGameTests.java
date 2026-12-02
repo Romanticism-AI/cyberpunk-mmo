@@ -78,6 +78,7 @@ public final class DistrictMapGameTests {
         h.assertTrue(WorkshopLedger.load(sewerLedger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess()).sewerEnabled(),"U01 flag persists");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_geometry reachable={}",underground.size());
         h.assertTrue(BioFoodService.present(level)&&visited.contains(BioFoodService.APPROACH),"B01 culture tanks are constructed and reachable");
+        h.assertTrue(visited.contains(WorkerCycle.Layout.district().food().south())&&level.getBlockState(new BlockPos(53,65,77)).is(Blocks.POLISHED_ANDESITE_SLAB)&&level.getBlockEntity(new BlockPos(54,66,72)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Community dining furniture and serving approach");
         h.assertTrue(level.getBlockState(new BlockPos(4,84,66)).is(Blocks.POLISHED_BLACKSTONE_BRICKS),"Residential corner support");
         h.assertTrue(level.getBlockState(new BlockPos(6,84,68)).is(Blocks.DEEPSLATE_TILES),"Residential roof interior");
         // Actual vanilla furnishings, storage block entities and unobstructed entrances.
