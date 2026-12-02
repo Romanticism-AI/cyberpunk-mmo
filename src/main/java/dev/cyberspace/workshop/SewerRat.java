@@ -15,6 +15,7 @@ public final class SewerRat extends PathfinderMob {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> MUTANT=net.minecraft.network.syncher.SynchedEntityData.defineId(SewerRat.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(MUTANT,false);}
     private net.minecraft.core.BlockPos habitatHome;
+    net.minecraft.core.BlockPos assignedHabitat(){return habitatHome;}
     void assignHabitat(net.minecraft.core.BlockPos pos){habitatHome=pos.immutable();restrictTo(habitatHome,mutant()?6:4);}
     public boolean mutant(){return entityData.get(MUTANT);}
     void makeMutant(){entityData.set(MUTANT,true);getAttribute(Attributes.MAX_HEALTH).setBaseValue(14);getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.32);setHealth(14);setCustomName(net.minecraft.network.chat.Component.literal("Rata mutante"));setCustomNameVisible(true);}
