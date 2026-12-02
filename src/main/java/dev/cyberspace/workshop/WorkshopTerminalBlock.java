@@ -17,7 +17,7 @@ final class WorkshopTerminalBlock extends Block {
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         WorkshopLedger ledger=WorkshopLedger.get((ServerLevel)level);
-        if(ledger.mapBound()&&!p.isShiftKeyDown()&&!p.getUUID().equals(ledger.owner())){
+        if(ledger.mapBound()&&(!ledger.supplyPriority()||!p.getUUID().equals(ledger.owner())&&!p.isShiftKeyDown())){
             p.sendSystemMessage(Component.translatable("workshop.cyberspace.fixer.visit"));return InteractionResult.CONSUME;
         }
         settle(p,ledger);
@@ -25,7 +25,7 @@ final class WorkshopTerminalBlock extends Block {
     }
     static void interactFixer(ServerPlayer p){
         ServerLevel level=(ServerLevel)p.level();WorkshopLedger ledger=WorkshopLedger.get(level);
-        if(ledger.mapBound()&&!ledger.supplyPriority()){p.sendSystemMessage(Component.literal("Suministro ordinario: consulta a Taro en el taller."));return InteractionResult.CONSUME;}
+        if(ledger.mapBound()&&!ledger.supplyPriority()){p.sendSystemMessage(Component.literal("Suministro ordinario: consulta a Taro en el taller."));return;}
         if(!WorkerCycle.serviceOpen(level,ledger,WorkerNpc.Role.MARA)){
             p.sendSystemMessage(Component.translatable("workshop.cyberspace.market.closed"));return;
         }
