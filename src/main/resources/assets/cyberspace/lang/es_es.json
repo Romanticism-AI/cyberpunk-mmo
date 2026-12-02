@@ -98,5 +98,6 @@
   "item.cyberspace.rat_dung": "Heces de rata",
   "block.cyberspace.dung_node": "Depósito de heces T1",
   "block.cyberspace.substrate_node": "Sustrato concentrado T3",
-  "item.cyberspace.mutant_meat": "Carne mutante"
+  "item.cyberspace.mutant_meat": "Carne mutante",
+  "item.cyberspace.backpack": "Mochila"
 }
