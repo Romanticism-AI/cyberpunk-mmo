@@ -1083,7 +1083,7 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             int n=Math.min(12,Math.min(agriculture.enabled()?community.room():INGREDIENT_CAP-ingredients,foodBudget/2));
             if(agriculture.enabled())community.importRaw(n);else ingredients+=n;foodBudget-=2*n;
-            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;int drinks=Math.min(8,Math.min(agriculture.drinkRoom(),foodBudget));agriculture.importDrinks(drinks);foodBudget-=drinks;}
+            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;int drinks=Math.min(4,Math.min(agriculture.drinkRoom(),foodBudget/3));agriculture.importDrinks(drinks);foodBudget-=3*drinks;}
             // Rare real food arrives as a paid raw parcel, never as a finished dish.
             if(bioFood&&freshIngredients<2&&foodBudget>=40){freshIngredients++;foodBudget-=12;}
             int reagent=Math.min(6,Math.min(CHEM_RAW_CAP-chemicalRaw,chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
@@ -1109,17 +1109,23 @@ final class WorkshopLedger extends SavedData {
         if(!EquipmentRefit.apply(this,id,inv,slots,stack,action))return false;
         balances.put(id,credits(id)-q.fee());workshopFunds+=q.fee();receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,q.fee());setDirty();return true;
     }
+    static final int WATER_PRICE=7, RELIEF_MAX_CREDITS=12, RELIEF_MAX_LEVEL=4;
     Trade drinkingCheck(UUID id,Container inv,int slots,boolean relief){
         if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(agriculture.drinkingStock()==0)return Trade.NO_STOCK;
-        if(relief)return hydration.canRelief(id,activeTicks/DAY)?Trade.BOUGHT:Trade.INVALID;
-        if(credits(id)<2||foodBudget>Integer.MAX_VALUE-2-foodEscrow())return Trade.NO_FUNDS;
+        if(relief){
+            if(credits(id)>=RELIEF_MAX_CREDITS||DistrictTalents.level(this,id)>RELIEF_MAX_LEVEL||!hydration.canRelief(id,activeTicks/DAY))return Trade.INVALID;
+            if(rations<1)return Trade.NO_STOCK;
+            var copy=new net.minecraft.world.SimpleContainer(slots);for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
+            return InventoryOps.exchange(copy,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.RATION.get())})?Trade.BOUGHT:Trade.FULL;
+        }
+        if(credits(id)<WATER_PRICE||foodBudget>Integer.MAX_VALUE-WATER_PRICE-foodEscrow())return Trade.NO_FUNDS;
         return InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1)==null?Trade.FULL:Trade.BOUGHT;
     }
     Trade drinkingTrade(UUID id,Container inv,int slots,boolean relief){
         var check=drinkingCheck(id,inv,slots,relief);if(check!=Trade.BOUGHT)return check;
-        if(relief){if(!hydration.relief(id,activeTicks/DAY))return Trade.INVALID;}
-        else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-2);foodBudget+=2;receipt(id,LinkReceipts.Kind.FOOD_BUY,2,"Agua potable");}
+        if(relief){if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.RATION.get())}))return Trade.FULL;if(!hydration.relief(id,activeTicks/DAY))throw new IllegalStateException("Relief changed");rations--;}
+        else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-WATER_PRICE);foodBudget+=WATER_PRICE;receipt(id,LinkReceipts.Kind.FOOD_BUY,WATER_PRICE,"Agua potable");}
         if(!agriculture.takeDrink())throw new IllegalStateException("Water stock changed");setDirty();return Trade.BOUGHT;
     }
     void payWaterTreatment(UUID id,int fee){if(fee<=0||credits(id)<fee)throw new IllegalStateException("Water charge invalid");balances.put(id,credits(id)-fee);receipt(id,LinkReceipts.Kind.WATER_TREATMENT,fee,"Tratamiento U02");setDirty();}

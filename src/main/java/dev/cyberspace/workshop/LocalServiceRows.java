@@ -89,8 +89,8 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("community_cancel",order.id().toString(),"Cancelar abastecimiento","Devuelve reserva al comedor. Sin pago.","Cancelar",true));
                 }else if(l.community.offer(l)&&!l.community.emergency(l))rows.add(FixerDesk.row("community_accept","food:local:"+l.community.shortage(),"Ivo solicita provisiones","Entrega 4 bioproteínas; 10 cr. Abierto a principiantes.","Aceptar",true));
                 var drink=l.drinkingCheck(id,inv,slots,false);var relief=l.drinkingCheck(id,inv,slots,true);
-                rows.add(FixerDesk.row("water_buy","water:buy","Agua potable","2 cr · agua sellada +8 sed. Reserva del comedor: "+l.agriculture.drinkingStock()+"/12.","Comprar",drink==WorkshopLedger.Trade.BOUGHT));
-                rows.add(FixerDesk.row("water_relief","water:relief","Vaso de asistencia","Sin coste · +6 sed si tienes 6 o menos, una vez por día activo. No entrega botella.","Beber",relief==WorkshopLedger.Trade.BOUGHT));
+                rows.add(FixerDesk.row("water_buy","water:buy","Agua potable","7 cr · agua sellada +8 hidratación. Reserva del comedor: "+l.agriculture.drinkingStock()+"/12.","Comprar",drink==WorkshopLedger.Trade.BOUGHT));
+                rows.add(FixerDesk.row("water_relief","water:relief","Asistencia comunitaria","1 botella y 1 ración · saldo inferior a 12 cr, personaje N1–4, una vez por día y con existencias.","Recoger",relief==WorkshopLedger.Trade.BOUGHT));
                 var buy=l.agricultureCheck(id,inv,slots,true);var sell=l.agricultureCheck(id,inv,slots,false);
                 rows.add(FixerDesk.row("farm_kit","farm:kit","Kit de cultivo U02","2 cr · semillas de trigo y remolacha, botella y 2 varas. Kits: "+l.agriculture.supplies()+"/6. "+buy,"Comprar",buy==WorkshopLedger.Trade.BOUGHT));
                 var refill=l.agricultureCheck(id,inv,slots,true,true);

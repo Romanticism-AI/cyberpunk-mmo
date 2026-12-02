@@ -168,8 +168,8 @@ public final class WorkshopGameTests {
         bag.setItem(0,new ItemStack(Items.GLASS_BOTTLE));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
         h.assertTrue(ag.draw(farm,bag,8)==DistrictAgriculture.Result.OK&&ag.waterLeft(0)==31&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.NO_FUNDS,"Water draw and no free purification");
         for(int i=0;i<WorkshopLedger.PHASE;i++)farm.advance(true,false);
-        bag.setItem(1,new ItemStack(WorkshopContent.BIOPROTEIN.get()));
-        h.assertTrue(farm.sellProtein(a,bag,8,1)==WorkshopLedger.Trade.SOLD&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.OK&&farm.credits(a)==1&&ag.utilityFunds()==1,"Paid purification conserves credits");
+        bag.setItem(1,new ItemStack(WorkshopContent.BIOPROTEIN.get(),4));
+        h.assertTrue(farm.sellProtein(a,bag,8,4)==WorkshopLedger.Trade.SOLD&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.OK&&farm.credits(a)==4&&ag.utilityFunds()==4,"Paid purification conserves credits");
         h.assertTrue(ag.plant(farm,a,2,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.plant(farm,a,0,bag,8)==DistrictAgriculture.Result.OK&&ag.plant(farm,b,0,bag,8)==DistrictAgriculture.Result.BUSY,"Public plot and professional gate");
         h.assertTrue(ag.harvest(farm,b,0,bag,8)==DistrictAgriculture.Result.EARLY,"No early harvest");
         for(int i=0;i<6000;i++)farm.advance(true,false);
@@ -208,10 +208,12 @@ public final class WorkshopGameTests {
         for(int i=0;i<13*45;i++)thirst.hydration.tick(a,false);
         for(int i=0;i<WorkshopLedger.PHASE;i++)thirst.advance(true,false);
         int stockBefore=thirst.agriculture.drinkingStock();
-        h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.BOUGHT&&thirst.hydration.water(a)==12&&thirst.agriculture.drinkingStock()==stockBefore-1,"Finite relief only for thirsty residents");
+        int mealsBefore=thirst.rations();
+        h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.BOUGHT&&thirst.hydration.water(a)==6&&thirst.agriculture.drinkingStock()==stockBefore-1&&thirst.rations()==mealsBefore-1&&InventoryOps.count(goods,6,WorkshopContent.FILTERED_WATER.get())==1&&InventoryOps.count(goods,6,WorkshopContent.RATION.get())==1,"Relief is physical daily food and water");
         h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.INVALID&&thirst.drinkingTrade(b,goods,6,false)==WorkshopLedger.Trade.NO_FUNDS,"No replay or unbacked water purchase");
         thirst=WorkshopLedger.load(thirst.save(new CompoundTag(),reg),reg);
-        h.assertTrue(thirst.hydration.water(a)==12&&thirst.hydration.water(b)==19&&thirst.hydration.drink(a,8)&&!thirst.hydration.drink(a,8),"Hydration persists and cannot drink above cap");
+        h.assertTrue(thirst.hydration.water(a)==6&&thirst.hydration.water(b)==19&&thirst.hydration.drink(a,8)&&thirst.hydration.drink(a,8)&&!thirst.hydration.drink(a,8),"Hydration persists and cannot drink above cap");
+        thirst.hydration.dirtyDrink(b,true);h.assertTrue(thirst.hydration.water(b)==18,"Dirty water illness can worsen hydration");thirst.hydration.dirtyDrink(b,false);h.assertTrue(thirst.hydration.water(b)==20,"Dirty water restores less, capped");
         var city=new WorkshopLedger();city.bindMap();city.enableSewer();city.enableBioFood();city.enableAgriculture();
         for(int i=0;i<WorkshopLedger.PHASE;i++)city.advance(true,false);
         h.assertTrue(city.residentMealTarget()==9&&city.residentMealDue(WorkerNpc.Role.SIMA)==false,"Expanded residents have staggered breaks");

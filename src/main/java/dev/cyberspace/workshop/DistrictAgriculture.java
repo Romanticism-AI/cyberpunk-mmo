@@ -36,7 +36,7 @@ final class DistrictAgriculture {
     boolean takeDrink(){if(drinkingStock==0)return false;drinkingStock--;return true;}
     int drinkRoom(){return 12-drinkingStock;}
     void importDrinks(int n){if(n<0||n>drinkRoom())throw new IllegalArgumentException("Water import");drinkingStock+=n;}
-    static final int FILTER_PRICE=1;
+    static final int FILTER_PRICE=4;
     int utilityFunds(){return utilityFunds;}
     boolean enabled(){return enabled;}
     void enable(){if(!enabled){enabled=true;supplies=4;drinkingStock=6;}}

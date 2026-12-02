@@ -18,14 +18,15 @@ final class HydrationLedger {
         if(x>=LIMIT){x-=LIMIT;w=Math.max(0,w-1);}
         var next=new State(w,x,s.reliefDay());states.put(id,next);return w!=s.water();
     }
+    void dirtyDrink(UUID id,boolean sick){var s=state(id);states.put(id,new State(Math.max(0,Math.min(MAX,s.water()+(sick?-1:3))),0,s.reliefDay()));}
     boolean drink(UUID id,int amount){
         var s=state(id);if(amount<=0||s.water()==MAX)return false;
         states.put(id,new State(Math.min(MAX,s.water()+amount),0,s.reliefDay()));return true;
     }
-    boolean canRelief(UUID id,long day){var s=state(id);return s.water()<=6&&s.reliefDay()!=day;}
+    boolean canRelief(UUID id,long day){return state(id).reliefDay()!=day;}
     boolean relief(UUID id,long day){
         if(!canRelief(id,day))return false;var s=state(id);
-        states.put(id,new State(Math.min(MAX,s.water()+RELIEF),0,day));return true;
+        states.put(id,new State(s.water(),s.exertion(),day));return true;
     }
     CompoundTag save(){
         var root=new CompoundTag();states.forEach((id,s)->{var r=new CompoundTag();r.putInt("Water",s.water());r.putInt("Exertion",s.exertion());r.putLong("ReliefDay",s.reliefDay());root.put(id.toString(),r);});return root;

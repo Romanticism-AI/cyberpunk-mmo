@@ -12,7 +12,10 @@ import net.minecraft.world.level.Level;
 
 /** Real drinking animation and a returned bottle; only server can settle. */
 final class FilteredWaterItem extends Item {
-    FilteredWaterItem(){super(new Item.Properties().stacksTo(16));}
+    private final boolean dirty;
+    FilteredWaterItem(){this(false);}
+    FilteredWaterItem(boolean dirty){super(new Item.Properties().stacksTo(16));this.dirty=dirty;}
+    @Override public void appendHoverText(ItemStack s,Item.TooltipContext c,java.util.List<net.minecraft.network.chat.Component> lines,net.minecraft.world.item.TooltipFlag f){lines.add(net.minecraft.network.chat.Component.literal(dirty?"Agua contaminada · +3 sed o -1; riesgo de hambre, náuseas y veneno.":"Agua potable · +8 hidratación; devuelve la botella."));}
     @Override public UseAnim getUseAnimation(ItemStack s){return UseAnim.DRINK;}
     @Override public int getUseDuration(ItemStack s,LivingEntity e){return 24;}
     @Override public InteractionResultHolder<ItemStack> use(Level l,Player p,InteractionHand hand){
@@ -25,7 +28,7 @@ final class FilteredWaterItem extends Item {
         var ledger=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(ledger.hydration.water(id)==HydrationLedger.MAX)return s;
         if(!InventoryOps.exchange(p.getInventory(),36,new ItemStack[]{new ItemStack(this)},new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE)}))return s;
-        ledger.hydration.drink(id,HydrationLedger.WATER);ledger.setDirty();DistrictHydration.update(p);
+        if(dirty){boolean sick=p.getRandom().nextInt(100)<65;ledger.hydration.dirtyDrink(id,sick);if(sick){p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HUNGER,400,0));p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.CONFUSION,200,0));}if(p.getRandom().nextInt(100)<25)p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON,120,0));}else ledger.hydration.drink(id,HydrationLedger.WATER);ledger.setDirty();DistrictHydration.update(p);
         return p.getMainHandItem();
     }
 }
