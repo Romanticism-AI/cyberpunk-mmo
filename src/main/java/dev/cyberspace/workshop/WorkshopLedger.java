@@ -34,6 +34,7 @@ final class WorkshopLedger extends SavedData {
     }
     final CombatRecords combat=new CombatRecords();
     final FactionAffinity affinity=new FactionAffinity();
+    final DangerZones danger=new DangerZones();
     void factionAward(UUID id,FactionAffinity.Faction f,int points){if(mapBound&&affinity.award(id,f,points,activeTicks/DAY))setDirty();}
     void factionPenalty(UUID id,FactionAffinity.Faction f,int points){if(mapBound&&affinity.penalize(id,f,points))setDirty();}
     boolean canJoinFaction(UUID id,FactionAffinity.Faction f){
@@ -356,9 +357,9 @@ final class WorkshopLedger extends SavedData {
     private void workshopWaste(int kits){
         if(!sewerEnabled)return;
         // Offcuts from the two scrap units and damaged electronics already consumed per kit.
-        sewerScrap=Math.min(12,sewerScrap+kits);
+        for(int i=0;i<kits;i++)if(!danger.divert(false))sewerScrap=Math.min(12,sewerScrap+1);
         int residue=sewerElectronicResidue+kits;
-        sewerElectronics=Math.min(6,sewerElectronics+residue/4);
+        for(int i=0;i<residue/4;i++)if(!danger.divert(true))sewerElectronics=Math.min(6,sewerElectronics+1);
         sewerElectronicResidue=residue%4;
     }
     boolean takeSewerWaste(boolean electronic,int quantity){
@@ -544,6 +545,12 @@ final class WorkshopLedger extends SavedData {
     private int salvageFunds=60,salvageRaw,salvageElectronics,salvageProcessed;
     private final Map<UUID,Integer> salvageStanding=new HashMap<>();
     static final int SALVAGE_RAW_CAP=12,SALVAGE_OUTPUT_CAP=4,SALVAGE_BUY_RAW=7,SALVAGE_SELL_EL=24;
+    boolean receiveYardCargo(boolean electronic,int count){
+        if(!danger.installed()||count<=0)return false;
+        if(electronic){if(salvageElectronics+count>SALVAGE_OUTPUT_CAP)return false;salvageElectronics+=count;}
+        else{if(salvageRaw+count>SALVAGE_RAW_CAP)return false;salvageRaw+=count;}
+        setDirty();return true;
+    }
     int salvageFunds(){return salvageFunds;}
     int salvageRaw(){return salvageRaw;}
     int salvageElectronics(){return salvageElectronics;}
@@ -1263,7 +1270,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
-        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());tag.put("FactionAffinity",affinity.save());
+        var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());tag.put("FactionAffinity",affinity.save());tag.put("DangerZones",danger.save());
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
@@ -1395,7 +1402,7 @@ final class WorkshopLedger extends SavedData {
         var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&(7|(1<<Profession.TRADER.ordinal())));
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
         ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);ledger.loadProgress(tag.getCompound("ChemistProgress"),Profession.CHEMIST);ledger.loadProgress(tag.getCompound("TraderProgress"),Profession.TRADER);ledger.professionalTalents.load(ledger,tag.getCompound("ProfessionalTalents"));
-        ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.expireHunt();ledger.expireChemical();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);ledger.affinity.load(tag.getCompound("FactionAffinity"),ledger.activeTicks/DAY);
+        ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.expireHunt();ledger.expireChemical();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);ledger.affinity.load(tag.getCompound("FactionAffinity"),ledger.activeTicks/DAY);ledger.danger.load(tag.getCompound("DangerZones"),ledger.activeTicks);
         return ledger;
     }
 }
