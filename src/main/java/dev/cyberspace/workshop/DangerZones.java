@@ -207,7 +207,7 @@ public final class DangerZones {
         if(w.sewerEcology.organic()>=6&&mutants.organic()<=10&&w.sewerEcology.withdrawOrganic(2)){mutants.waste(2);w.setDirty();}
         int living=0;
         for(var id:mutants.identities()){if(l.getEntity(id) instanceof SewerRat n&&n.isAlive()){mutants.seen(id,now);living++;}else if(mutants.missing(id,now)&&mutants.lost(id,now,true)){w.setDirty();}}
-        if(mutants.produceDung(now,living))w.setDirty();
+        if(mutants.produceCondensed(now,living))w.setDirty();
         if(!mutants.canArrive(now,true))return;
         for(var p:RAT_HOMES){
             if(mutants.identities().stream().anyMatch(id->l.getEntity(id) instanceof SewerRat n&&p.equals(n.assignedHabitat())))continue;
