@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 final class InventoryOps {
     private InventoryOps(){}
     static int count(Container inv,int slots,Item item){
-        int n=0;
+        slots=DistrictInventory.usable(inv,slots);int n=0;
         for(int i=0;i<slots;i++)if(inv.getItem(i).is(item))n+=inv.getItem(i).getCount();
         return n;
     }
@@ -16,7 +16,7 @@ final class InventoryOps {
         return planAdd(inv,slots,new ItemStack(item),quantity);
     }
     static ItemStack[] planAdd(Container inv,int slots,ItemStack sample,int quantity){
-        if(sample.isEmpty()||quantity<0)return null;
+        slots=DistrictInventory.usable(inv,slots);if(sample.isEmpty()||quantity<0)return null;
         ItemStack[] plan=new ItemStack[slots];
         for(int i=0;i<slots;i++)plan[i]=inv.getItem(i).copy();
         int left=quantity;
@@ -39,6 +39,7 @@ final class InventoryOps {
     }
     static boolean exchange(Container inv,int slots,ItemStack[] inputs,ItemStack[] outputs){
         if(inv==null||slots<1||slots>inv.getContainerSize())return false;
+        slots=DistrictInventory.usable(inv,slots);
         var copy=new net.minecraft.world.SimpleContainer(slots);
         for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
         for(var s:inputs){
@@ -55,6 +56,7 @@ final class InventoryOps {
         take(inv,slots,ch,3);take(inv,slots,el,1);inv.setChanged();return true;
     }
     static void take(Container inv,int slots,Item item,int remaining){
+        slots=DistrictInventory.usable(inv,slots);
         for(int i=0;i<slots&&remaining>0;i++)if(inv.getItem(i).is(item)){
             ItemStack s=inv.getItem(i).copy();
             int n=Math.min(remaining,s.getCount());s.shrink(n);
