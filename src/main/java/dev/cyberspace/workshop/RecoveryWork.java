@@ -67,7 +67,7 @@ public final class RecoveryWork {
     }
     static void begin(ServerPlayer p,BlockPos pos,RecoveryNodeBlock block){
         var level=p.serverLevel();var state=level.getBlockState(pos);
-        var advanced=DangerZones.deposit(pos);if(advanced!=null&&!DangerZones.insideAllowed(p,DangerZones.zone(advanced))){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
+        var advanced=DangerZones.deposit(pos);if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(key.level()),id)<DistrictBalance.FRONTIER_LEVEL)){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
         var existing=jobs.get(p.getUUID());
         if(existing!=null&&existing.node().level()==level&&existing.node().pos().equals(pos)){precision(p,existing);return;}
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
@@ -79,7 +79,7 @@ public final class RecoveryWork {
             ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
         boolean mapped=professionalNode(level,pos);var held=p.getMainHandItem();
-        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowed(node,rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
+        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowed(node,rank,held)||node.tier()==3&&DistrictTalents.level(WorkshopLedger.get(level),p.getUUID())<DistrictBalance.FRONTIER_LEVEL){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()+(node.tier()==3?" · personaje N15":"")),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         if(mapped)toolLocks.put(p.getUUID(),held);
         p.displayClientMessage(Component.literal((mapped?RecoveryTiers.node(pos,block).label()+" · T"+RecoveryTiers.node(pos,block).tier():"Clasificando residuos")+" · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
@@ -133,7 +133,8 @@ public final class RecoveryWork {
                     if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
                     if(professionalNode(key.level(),key.pos())){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,RecoveryTiers.node(key.pos(),job.block()).xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id));
+                        var node=RecoveryTiers.node(key.pos(),job.block());int tier=node.tier();int gain=DistrictBalance.adjusted(node.xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id),DistrictBalance.professionTier(old.level()),tier);
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
