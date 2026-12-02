@@ -47,7 +47,7 @@ final class RecoveryTiers {
         return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+talentTicks));
     }
     static boolean make(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank)return false;
+        if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank||t.power==3&&DistrictTalents.level(l,id)<DistrictBalance.FRONTIER_LEVEL)return false;
         var inputs=t.electronics==0?new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap)}:new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap),new ItemStack(WorkshopContent.ELECTRONICS.get(),t.electronics)};
         return InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(t.item())});
     }
