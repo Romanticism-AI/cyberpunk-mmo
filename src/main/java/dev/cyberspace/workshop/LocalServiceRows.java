@@ -134,7 +134,7 @@ final class LocalServiceRows {
             }else for(int n=5;n<=8;n++){
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
                 rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · H01-0"+n,
-                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/3 días.")+" Planta "+unit.entrance().getY()+".",
+                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.")+" Planta "+unit.entrance().getY()+".",
                     "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=l.entryPrice(id))));
             }
         }
