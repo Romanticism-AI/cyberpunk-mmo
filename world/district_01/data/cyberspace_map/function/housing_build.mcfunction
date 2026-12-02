@@ -1,0 +1,1 @@
+execute if function cyberspace_map:housing_preflight run function cyberspace_map:housing_geometry
