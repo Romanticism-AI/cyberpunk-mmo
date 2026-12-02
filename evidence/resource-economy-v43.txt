@@ -1,0 +1,18 @@
+NEON DISTRICT / V4.3 industrial policy verification
+Source commit e2faf9bea6ed33125c6cff4b34eb1be9800b875f
+Java: OpenJDK 21.0.12.1
+Method: source files retrieved via GitHub, copied to local workspace, compared using git hash-object, compiled with javac --release 21 -encoding UTF-8 and executed via java -cp classes dev.cyberspace.workshop.IndustrialEconomyTest.
+
+Verified SHA-1:
+DistrictBalance.java 545459a68c61de6d82cbbe020845e7fa53111592
+FilterMedia.java 31c0a812aa65749cd99cade4335b5775c736c23b
+IndustrialEconomyTest.java e1a176abbdaffbb054edd89263a8234d805ac9d7
+IndustrialInputs.java d905c1cefbc61eb296151c56c0c3e4d9a93c546a
+ResourceAccess.java fd2258b01a0a83abb0b8c2fa7b8f4d756a35cae0
+SerumBatch.java cb745b4414d85da9883f51d5fbd3312006f09154
+
+Observed stdout after exact SHA verification:
+PASS 202248 assertions
+
+Scope: finite purchasing and charges; grade/tier gates; exhaustive small-inventory minimum-cost allocation; no input mutation; dose/bottle conservation and opportunity-cost arithmetic. No Minecraft or NeoForge classes included in this independent compile. Headless integration tests authored, not executed.
+GitHub latest checked prior run 46936595646 failed; logs for job 143659778219 returned BlobNotFound. No current push run for 5c7fbae available.

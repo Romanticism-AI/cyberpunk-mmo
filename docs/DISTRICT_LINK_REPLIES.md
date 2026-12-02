@@ -1,0 +1,7 @@
+# District Link v4 — respuestas y comprobantes
+- Cada oferta vigente muestra dos opciones clicables en el chat: Me interesa / Ahora no. El servidor verifica UUID del jugador, contacto, canal, clave y disponibilidad actual. Interés no equivale a aceptación; no reserva recursos ni concede recompensas.
+- /districtlink interests muestra únicamente oportunidades vigentes marcadas como interesantes. Las preferencias sobreviven reinicio, se pueden cambiar y no se arrastran a una oferta con identidad distinta.
+- /districtlink receipts muestra hasta 16 comprobantes reales por jugador: suministros, transporte, fabricación y limpieza comercial o de incidentes. Cada comprobante se crea únicamente tras liquidación exitosa, en el mismo SavedData de economía. Cancelar, reservar o recoger carga no crea comprobantes. Se registra el pago realmente abonado, no XP teórica.
+- El último comprobante aparece en la bandeja y genera notificación. Si se completan varios trabajos entre dos ciclos de notificación, los comprobantes anteriores siguen disponibles en receipts. No se reconstruyen comprobantes históricos sin evidencia.
+- Las respuestas de NPC son deterministas y contextuales; no hay IA generativa, reserva remota ni interfaz gráfica nueva. El intercambio inmediato se muestra en chat; se conserva la última elección por canal, no un historial completo de diálogo.
+- GameTest districtLinkReplies comprueba aislamiento, clave obsoleta, idempotencia, ausencia de mutación económica, persistencia y comprobante real.

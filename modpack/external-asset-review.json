@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "policy": "Review only; never auto-install; no original weapon art; each selected asset must be inspected in both perspectives.",
+  "candidates": [
+    {
+      "name": "Cyber Armorer",
+      "source": "https://www.curseforge.com/minecraft/customization/tacz-cyber-armorer",
+      "status": "BLOCKED_DEPENDENCY",
+      "reason": "TaCZ:FCE and 1.20.1 provenance; no validated official 1.21.1 combination",
+      "purpose": "Cyberpunk visual direction"
+    },
+    {
+      "name": "EMX-Arms",
+      "source": "https://www.curseforge.com/minecraft/customization/tacz-emx-arms-gunpack",
+      "status": "BLOCKED_VERSION",
+      "reason": "1.20.1 provenance; verify official pack format and license",
+      "purpose": "Fictional energy technology"
+    },
+    {
+      "name": "DuYu's Weapon Workshop",
+      "source": "https://modrinth.com/resourcepack/taczexpeditionary-force-duyus-weapon-workshop/version/9We64gBT",
+      "version": "9We64gBT",
+      "license": "CC-BY-NC-SA-4.0",
+      "status": "BLOCKED_METADATA",
+      "reason": "Version title 1.21.1 conflicts with page compatibility 1.16.2–1.16.5; mesh loader 0.2.1 D98XSwcs is client-side; verify dependency graph before loading",
+      "purpose": "Fictional industrial/corporate visual direction"
+    },
+    {
+      "name": "Destiny Gun Pack v1.6.0",
+      "source": "https://www.curseforge.com/minecraft/customization/tacz-destiny-gun-pack/files/9240427",
+      "license": "All Rights Reserved",
+      "status": "BLOCKED_LICENSE_AND_STYLE",
+      "reason": "1.21.1 declared; models from Destiny, redistribution rights and third-party perk integration not established",
+      "purpose": "Review only; no dependency or copied content"
+    }
+  ]
+}

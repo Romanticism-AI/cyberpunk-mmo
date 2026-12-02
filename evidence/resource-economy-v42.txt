@@ -1,0 +1,44 @@
+NEON DISTRICT / V4.2 resource economy verification
+Source commit: 2efb434fd6f0b6636721f27911b93d8398cad375
+Java: OpenJDK 21.0.12.1
+Method: retrieved UTF-8 source via GitHub, copied to local workspace, compared git hash-object values with fetched blob SHA, compiled with javac --release 21 -encoding UTF-8 and executed each test main.
+
+Blob hashes (match):
+DistrictBalance.java 545459a68c61de6d82cbbe020845e7fa53111592
+ProfessionalProgress.java ec9c156c2877489b6c72ff832d2f15e4e5e16131
+ResourceAccess.java fd2258b01a0a83abb0b8c2fa7b8f4d756a35cae0
+ResourceYield.java 28a6b492ded00eda39bb1fa2d90046004f344bd2
+FaunaCycle.java e9e859b3e4108e81efdc201bf5311c59b5c125ae
+BatArrivals.java c58968e327115d030907caf9acdb19acac660ee2
+FertilizerBalance.java 671ed04cf3abab5db65ec63f7e5f79eeb07641ec
+CivicProcurement.java f357ba1c3500d8d6a35e0ed1e9810c107228601a
+FreshProduceBalance.java d9d14cb732377a5df7dc93020dcf898a195caa5b
+DistrictBalanceTest.java 7db629f6276d10436ff8e92adba2f2f0f0872bae
+ResourceAccessTest.java b1a1e763537ae241c7a9b66aa18cc3b88ca0c271
+ResourceEconomyTest.java ccdf9fb0b6dfa3f13ec2f51e8ed05ec4e4ae73d0
+CivicProcurementTest.java 055fe718b2bc542ad4a2c006116c8f6609894fbb
+FreshProduceBalanceTest.java 69b5db58f20139238669da95a14bbe409b2ab657
+
+Observed stdout:
+DistrictBalanceTest
+PASS 150 assertions
+ResourceAccessTest
+PASS 1123 assertions
+ResourceEconomyTest
+SCRAP T1 1/2/3=[58, 37, 5] mean=1.47 gross=8.82 cr
+SCRAP T2 1/2/3=[58, 36, 6] mean=1.48 gross=32.56 cr
+SCRAP T3 1/2/3=[69, 27, 4] mean=1.35 gross=59.40 cr
+COMPONENT T1 1/2/3=[69, 28, 3] mean=1.34 gross=24.12 cr
+COMPONENT T2 1/2/3=[77, 20, 3] mean=1.26 gross=45.36 cr
+COMPONENT T3 1/2/3=[85, 15, 0] mean=1.15 gross=87.40 cr
+ORGANIC T1 1/2/3=[100, 0, 0] mean=1.00 gross=3.00 cr
+ORGANIC T2 1/2/3=[100, 0, 0] mean=1.00 gross=20.00 cr
+ORGANIC T3 1/2/3=[100, 0, 0] mean=1.00 gross=40.00 cr
+PASS 289840 assertions
+CivicProcurementTest
+PASS 25609 assertions
+FreshProduceBalanceTest
+PASS 31333 assertions
+
+Total: 348055 assertions. No Gradle/NeoForge/client/server execution certified.
+GitHub historical CI run 46928773952: failure; steps empty; log unavailable (BlobNotFound). No new push run returned for 2efb434. New GameTests authored, not executed.

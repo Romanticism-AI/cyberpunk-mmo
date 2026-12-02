@@ -1,0 +1,67 @@
+package dev.cyberspace.client;
+
+import dev.cyberspace.Cyberspace;
+import dev.cyberspace.workshop.UiFixtureViews;
+import dev.cyberspace.workshop.FixerNet;
+import dev.cyberspace.workshop.EquipmentNet;
+import dev.cyberspace.workshop.LinkPhoneView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import java.nio.file.Files;
+
+/** Captures actual rendered native screens using detached, read-only fixtures. */
+@EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
+public final class LocalUiSmoke {
+    private LocalUiSmoke(){}
+    private static final String[] FILES={"nd-ui-mara.png","nd-ui-nela.png","nd-ui-taro.png","nd-ui-ivo.png","nd-ui-vera.png","nd-ui-supplies.png","nd-ui-directory.png","nd-ui-careers.png","nd-ui-clinic.png","nd-ui-rpg.png","nd-ui-clinical-team.png","nd-ui-salvage.png","nd-ui-chemical.png","nd-ui-profession-tree.png"};
+    private static boolean active,capturing;
+    private static int index,frames;
+    private static Screen expected;
+    static boolean active(){return active&&Boolean.getBoolean("cyberspace.tacz.clientSmoke");}
+    static void start(Minecraft mc){
+        if(!Boolean.getBoolean("cyberspace.tacz.clientSmoke")||mc.getSingleplayerServer()==null){TaczClientSmoke.finish(mc,false,"UI probe requires disposable integrated world");return;}
+        active=true;index=0;open(mc);
+    }
+    private static void open(Minecraft mc){
+        try{
+            frames=0;capturing=false;
+            var gson=new com.google.gson.Gson();
+            expected=switch(index){
+                case 0,1,2,3,4->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk(new String[]{"MARA","NELA","TARO","IVO","VERA"}[index]))));
+                case 5->EquipmentScreen.fixture(EquipmentNet.View.decode(gson.toJson(UiFixtureViews.equipment())));
+                case 6->new LinkPhoneScreen(LinkPhoneView.decode(UiFixtureViews.phone().encode()));
+                case 7->LinkPhoneScreen.careerFixture(LinkPhoneView.decode(UiFixtureViews.careers().encode()));
+                case 8->CyberwareScreen.clinicFixture();
+                case 9->new RpgScreen(UiFixtureViews.rpg());
+                case 10->ClinicCollaborationScreen.fixture();
+                case 11->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk("S02"))));
+                case 12->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk("Q01"))));
+                case 13->new ProfessionalTreeScreen(LinkPhoneView.decode(UiFixtureViews.cookTree().encode()),"COOK",null);
+                default->throw new IllegalStateException("Unexpected UI stage");
+            };
+            mc.setScreen(expected);
+        }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI fixture failed: "+ex);}
+    }
+    @SubscribeEvent public static void render(ScreenEvent.Render.Post event){
+        if(!active()||capturing||event.getScreen()!=expected||++frames<3)return;
+        var mc=Minecraft.getInstance();capturing=true;String file=FILES[index];
+        try{
+            event.getGuiGraphics().flush();
+            Screenshot.grab(mc.gameDirectory,file,mc.getMainRenderTarget(),message->mc.execute(()->{
+                try{
+                    var path=mc.gameDirectory.toPath().resolve("screenshots/"+file);
+                    if(!Files.isRegularFile(path)||Files.size(path)<=1024)throw new java.io.IOException("Missing "+file);
+                    if(++index==FILES.length){
+                        active=false;mc.setScreen(null);
+                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; fixture screenshots saved");
+                    }else open(mc);
+                }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed: "+ex);}
+            }));
+        }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI render capture failed: "+ex);}
+    }
+}

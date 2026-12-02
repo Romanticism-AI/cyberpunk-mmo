@@ -2,29 +2,72 @@ plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-group = 'dev.calleviva'
+group = 'dev.cyberspace'
 version = '0.1.0-spike'
-base { archivesName = 'calleviva' }
+base { archivesName = 'cyberspace' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// Optional, pinned external modpack runtime. Baseline remains dependency-free.
+def packProfile = providers.gradleProperty('packProfile').orElse('baseline').get()
+if (!(packProfile ==~ /[a-z][a-z0-9-]*/)) throw new GradleException('Invalid pack profile')
+def packManifest = new groovy.json.JsonSlurper().parse(file("modpack/profiles/${packProfile}.json"))
+def packIds = packManifest.mods.collect { it.modId }.join(',')
+def packDir = file("build/modpack/${packProfile}")
+if (packManifest.mods) {
+    def resolvedFile = new File(packDir, 'resolved.json')
+    if (!resolvedFile.isFile()) throw new GradleException("Run python tools/prepare_modpack.py ${packProfile} first")
+    def resolved = new groovy.json.JsonSlurper().parse(resolvedFile)
+    if (resolved.files.collect { it.mod } != packManifest.mods) throw new GradleException('Resolved pack differs from manifest')
+    dependencies {
+        runtimeOnly files(resolved.files.collect { new File(packDir, it.path) })
+    }
+}
+def runRoot = packProfile == 'baseline' ? 'runs' : "runs/pack-${packProfile}"
+def taczPresentation = packProfile == 'tacz-evaluation'
+// Explicit opt-in selection of existing presentation assets. Supply the same bindings to client/server.
+def assetBindings = ['sidearm','precision','repeater','compact','scatter','tech_lance','ion_driver','smart_link'].collectEntries { id -> [(id):providers.gradleProperty("taczAsset.${id}").orElse('').get()] }.findAll { k,v -> !v.isBlank() }
+if (assetBindings && !taczPresentation) throw new GradleException('External asset bindings are evaluation-only')
+def taczClientSmoke = providers.gradleProperty('taczClientSmoke').orElse('false').get() == 'true'
+if (taczClientSmoke && !taczPresentation) throw new GradleException('Client smoke requires the isolated TaCZ profile')
+
 neoForge {
     version = '21.1.267'
     runs {
-        client { client(); gameDirectory = project.file('runs/client') }
-        server { server(); gameDirectory = project.file('runs/server'); programArgument '--nogui' }
+        client {
+            client(); gameDirectory = project.file("${runRoot}/client")
+            if (!taczClientSmoke) systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
+            assetBindings.each { id,asset -> systemProperty "cyberspace.tacz.asset.${id}", asset }
+            if (taczClientSmoke) {
+                systemProperty 'cyberspace.tacz.clientSmoke', 'true'
+                programArgument '--quickPlaySingleplayer'; programArgument 'nd-tacz-smoke'
+                programArgument '--width'; programArgument '1000'; programArgument '--height'; programArgument '700'
+            }
+        }
+        server { server(); gameDirectory = project.file("${runRoot}/server"); programArgument '--nogui'; systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString(); assetBindings.each { id,asset -> systemProperty "cyberspace.tacz.asset.${id}", asset } }
         gameTestServer {
             type = 'gameTestServer'
-            gameDirectory = project.file('runs/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'calleviva'
+            gameDirectory = project.file("${runRoot}/gametest")
+            systemProperty 'cyberspace.arsenal.lab', 'true'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'cyberspace'
+            systemProperty 'cyberspace.pack.expected', packIds
+            systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
+            systemProperty 'cyberspace.map.geometry', project.file('world/district_01/data/cyberspace_map/function/geometry.mcfunction').absolutePath
+            systemProperty 'cyberspace.map.export', project.file("build/world/native-${packProfile}").absolutePath
         }
     }
-    mods { calleviva { sourceSet sourceSets.main } }
+    mods { cyberspace { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // The deterministic tests are plain Java, not JUnit. Gradle check runs them explicitly.
 tasks.named('test') { enabled = false }
-tasks.register('coreCheck', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.calleviva.core.RulesTest'
+def coreManifest = new groovy.json.JsonSlurper().parse(file('tools/core-test-manifest.json'))
+def coreSuiteTasks = coreManifest.suites.collect { suite ->
+    tasks.register('coreSuite' + suite.tokenize('.').last(), JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = suite
+    }
 }
+tasks.register('coreCheck') { dependsOn coreSuiteTasks }
 tasks.named('check') { dependsOn tasks.named('coreCheck') }
+
+apply from: 'gradle/public-food-artwork.gradle'

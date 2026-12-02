@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p build/core-test
-javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/calleviva/core/Rules.java src/main/java/dev/calleviva/core/LabLayout.java src/test/java/dev/calleviva/core/RulesTest.java
-java -cp build/core-test dev.calleviva.core.RulesTest
+exec python3 tools/run_core_tests.py

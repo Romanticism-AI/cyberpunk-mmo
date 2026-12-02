@@ -1,3 +1,3 @@
 # Validación técnica del modpack
 
-Minecraft Java 1.21.1, NeoForge 21.1.267 y Java 21. Las pruebas de servidor verifican reglas, entidades, navegación y persistencia; no equivalen a una sesión multijugador ni a una inspección visual. Consultar la CI del commit exacto y sus artefactos. Conservar la suite de regresión y distinguir pruebas independientes, compilación, GameTests y pruebas de cliente. Ejecutar localmente `bash test-core.sh` y `bash gradle-local.sh build runGameTestServer --stacktrace` (en Windows, los scripts PowerShell equivalentes). Mantener versiones y licencias verificadas, mundos desechables y credenciales fuera del repositorio. No introducir gastos ni publicar una versión sin aprobación. El GDD conserva las decisiones de diseño.
+La guía oficial se mantiene en [docs/AUTOMATIZACION.md](docs/AUTOMATIZACION.md). La única rama de desarrollo es main. Ver también [recuperación de CI](docs/CI_RECOVERY.md).

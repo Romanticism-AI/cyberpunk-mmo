@@ -1,0 +1,2 @@
+# Unified medical infrastructure and logistics
+Integrate A b513cd7 and B f1180f8 onto green runtime 9331723, preserving the canonical clinic ledger, environmental protection and shared recovery. New map binding automatically registers C01 surgery table (40,65,84) only if present and operator position is walkable. Existing maps remain compatible; operator still fabricates and no autonomous medical NPC is spawned. Both source regressions mandatory. Joint day and both profiles must pass before promotion.

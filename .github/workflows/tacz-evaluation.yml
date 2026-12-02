@@ -1,0 +1,153 @@
+name: TaCZ isolated API evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      client_smoke:
+        description: "Boot disposable integrated client and verify models and animations"
+        type: boolean
+        default: true
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
+      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
+      - 'tools/check_tacz_export.py'
+      - 'tools/stage_playtest_server.py'
+      - 'tools/check_mod_parity.py'
+      - 'tools/package_tacz_playtest.py'
+      - 'build.gradle'
+      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
+      - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
+      - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
+      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
+      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
+      - 'src/main/java/dev/cyberspace/client/Tacz*.java'
+      - 'tools/build_tacz_preview.py'
+      - 'tools/inspect_tacz_api.py'
+      - 'modpack/profiles/tacz-evaluation.json'
+      - '.github/workflows/tacz-evaluation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'modpack/profiles/tacz-evaluation.json'
+      - 'tools/inspect_tacz_api.py'
+      - 'tools/build_tacz_preview.py'
+      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
+      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
+      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
+      - 'tools/check_tacz_export.py'
+      - 'tools/stage_playtest_server.py'
+      - 'tools/check_mod_parity.py'
+      - 'tools/package_tacz_playtest.py'
+      - 'build.gradle'
+      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
+      - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
+      - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
+      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
+      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
+      - '.github/workflows/tacz-evaluation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: tacz-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Resolve official pinned dependency and inspect source API
+        run: |
+          python3 tools/inspect_tacz_api.py
+          python3 tools/prepare_modpack.py tacz-evaluation
+          python3 tools/build_tacz_preview.py --stage
+      - name: Boot isolated NeoForge profile and run regressions
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation runGameTestServer --stacktrace 2>&1 | tee build/tacz-api-audit/gametest.log
+          python3 tools/verify_gametest_markers.py build/tacz-api-audit/gametest.log --profile tacz
+      - name: Validate real client assets in disposable world
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          set -euo pipefail
+          test -f runs/pack-tacz-evaluation/gametest/world/level.dat
+          mkdir -p runs/pack-tacz-evaluation/client/saves runs/pack-tacz-evaluation/client/config
+          cp modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json runs/pack-tacz-evaluation/client/config/
+          printf 'onboardAccessibility:false\n' > runs/pack-tacz-evaluation/client/options.txt
+          cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
+          rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
+          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+          xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PtaczClientSmoke=true runClient 2>&1 | tee build/tacz-api-audit/client.log
+          grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+          test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
+          grep -F "CV_UI_PASS local_screens count=14" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage chemical profession-tree; do
+            test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
+          done
+      - name: Export a playable private evaluation pack after validation
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
+        run: |
+          gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation build
+          python3 tools/prepare_modpack.py tacz-evaluation --export-jar build/libs/cyberspace-0.1.0-spike.jar
+          python3 tools/check_tacz_export.py build/modpack/tacz-evaluation/cyberspace-tacz-evaluation.mrpack
+          python3 world/district_01/export_pack.py --profile tacz-evaluation
+          python3 tools/package_tacz_playtest.py
+      - name: Stage and verify dedicated server with actual resolved mod files
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d)
+          trap 'rm -rf "$staging"' EXIT
+          mkdir -p "$staging/client/mods" "$staging/client/config"
+          cp build/libs/cyberspace-0.1.0-spike.jar "$staging/client/mods/"
+          cp build/modpack/tacz-evaluation/mods/*.jar "$staging/client/mods/"
+          cp modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json "$staging/client/config/"
+          bundle=build/modpack/tacz-evaluation/neon-district-private-playtest.zip
+          python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" | tee build/tacz-api-audit/server-preflight.log
+          python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" --verify-only | tee -a build/tacz-api-audit/server-preflight.log
+          grep -F "ND_SERVER_PREFLIGHT_PASS" build/tacz-api-audit/server-preflight.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tacz-api-evaluation
+          path: |
+            build/tacz-api-audit/api-report.json
+            build/tacz-api-audit/nd_preview/
+            build/tacz-api-audit/nd_arsenal/
+            build/tacz-api-audit/gametest.log
+            build/tacz-api-audit/client.log
+            build/tacz-api-audit/server-preflight.log
+            runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+            runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-mara.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-nela.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-taro.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-ivo.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-vera.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-supplies.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-directory.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-careers.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-clinic.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-rpg.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-clinical-team.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-salvage.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-chemical.png
+            runs/pack-tacz-evaluation/client/screenshots/nd-ui-profession-tree.png
+            build/modpack/tacz-evaluation/resolved.json
+            build/modpack/tacz-evaluation/*.mrpack
+            build/modpack/tacz-evaluation/neon-district-private-playtest.zip
+          if-no-files-found: warn

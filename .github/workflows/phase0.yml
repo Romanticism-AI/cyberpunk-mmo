@@ -1,0 +1,87 @@
+name: NEON DISTRICT - canonical NeoForge validation
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: canonical-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Independent Java policy tests
+        run: |
+          set -o pipefail
+          mkdir -p ci-evidence
+          python3 -m unittest discover -s tools -p 'test_*playtest_server.py' -v 2>&1 | tee ci-evidence/server-preflight.log
+          python3 -m unittest discover -s tools -p 'test_check_mod_parity.py' -v 2>&1 | tee ci-evidence/mod-parity.log
+          python3 -m unittest discover -s tools -p 'test_verify_gametest_markers.py' -v 2>&1 | tee ci-evidence/marker-policy.log
+          bash test-core.sh | tee ci-evidence/core.log
+          python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
+          python3 tools/audit_external_gunpack.py --self-test | tee ci-evidence/external-pack-audit.log
+          python3 tools/build_tacz_preview.py | tee ci-evidence/tacz-preview-assets.log
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile and build the actual mod
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain build --stacktrace 2>&1 | tee ci-evidence/build.log
+      - name: Run Minecraft GameTest server (headless)
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain runGameTestServer --stacktrace 2>&1 | tee ci-evidence/gametest.log
+      - name: Reject a false green if required tests were not executed
+        run: |
+          set -e
+          python3 tools/verify_gametest_markers.py ci-evidence/gametest.log --profile baseline
+      - name: Resolve and inspect FramedBlocks compatibility profile
+        run: |
+          set -o pipefail
+          python3 -m py_compile tools/prepare_modpack.py
+          python3 tools/prepare_modpack.py baseline
+          python3 tools/prepare_modpack.py experimental | tee ci-evidence/pack-resolution.log
+      - name: Run the same Minecraft regressions with external mods
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain -PpackProfile=experimental runGameTestServer --stacktrace 2>&1 | tee ci-evidence/pack-gametest.log
+          python3 tools/verify_gametest_markers.py ci-evidence/pack-gametest.log --profile framedblocks
+      - name: Export private launcher packs
+        run: |
+          python3 tools/prepare_modpack.py baseline --export-jar build/libs/cyberspace-0.1.0-spike.jar
+          python3 tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
+      - name: Export standalone vanilla district datapack
+        run: |
+          python3 world/district_01/export_pack.py
+          test -f build/world/district-01-vanilla.zip
+      - name: Upload evidence, even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-evidence-${{ github.run_id }}
+          path: |
+            ci-evidence/
+            runs/gametest/logs/
+            runs/gametest/crash-reports/
+            runs/pack-experimental/gametest/logs/
+            runs/pack-experimental/gametest/crash-reports/
+            build/modpack/*/resolved.json
+            build/modpack/*/*.mrpack
+            build/libs/*.jar
+            build/world/*.zip
+            world/district_01/layout.json
+          if-no-files-found: warn
+          retention-days: 7

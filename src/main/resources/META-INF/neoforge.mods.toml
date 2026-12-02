@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="cyberspace"
+version="0.1.0-spike"
+displayName="NEON DISTRICT"
+description='''MMO cyberpunk experimental: profesiones, facciones, economía urbana y cyberware. No instalar en mundos de producción.'''
+[[dependencies.cyberspace]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.267,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.cyberspace]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="neon_district.mixins.json"

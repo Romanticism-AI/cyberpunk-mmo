@@ -1,0 +1,26 @@
+CI TOOLING LOCAL VERIFICATION, 2026-12-02
+Source commit bb7df015616ddc24dd85c22d3d516af28583a7bf.
+Exact Git blob SHA-1 verified using git hash-object:
+1429e3bf7626f4c4c4b9d3ea46627f6a8c869e8b tools/run_core_tests.py
+93f57286229cc1fbacefcb2dea58099d61a6f556 tools/test_verify_gametest_markers.py
+c99c742a51d8e4b615e01e25edf3657114dbc895 tools/verify_gametest_markers.py
+
+python3 -m unittest discover -s tools -v:
+test_empty_and_duplicate_manifest ... ok
+test_full_profile ... ok
+test_no_steps ... ok
+test_prefix_is_not_evidence ... ok
+test_wrong_mod ... ok
+Ran 5 tests: OK.
+
+Synthetic Java driver checks (not project tests):
+CORE_SUITE demo.ExampleTest
+TEST_FIXTURE_PASS
+ND_CORE_PASS suites=1
+Standalone test manifest drift: missing={'src/test/java/demo/UnlistedTest.java'}, stale=set()
+EXPECTED: unlisted test rejected
+java.lang.AssertionError: expected fixture failure
+EXPECTED: failing Java suite rejected
+
+Remote manifest inspection: 30 source paths, 10 suite names, no missing paths, no unlisted test source.
+This session did NOT execute complete mod compilation or all actual project Java suites. No NeoForge/CI success asserted. 

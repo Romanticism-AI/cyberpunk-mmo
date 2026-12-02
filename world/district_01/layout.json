@@ -1,0 +1,544 @@
+{
+  "version": 1,
+  "game": "1.21.1",
+  "origin": [
+    0,
+    64,
+    64
+  ],
+  "size": [
+    96,
+    23,
+    64
+  ],
+  "markers": [
+    {
+      "pos": [
+        74,
+        65,
+        114
+      ],
+      "vanilla": "minecraft:raw_iron_block",
+      "mod": "cyberspace:scrap_node"
+    },
+    {
+      "pos": [
+        74,
+        65,
+        118
+      ],
+      "vanilla": "minecraft:raw_iron_block",
+      "mod": "cyberspace:scrap_node"
+    },
+    {
+      "pos": [
+        78,
+        65,
+        114
+      ],
+      "vanilla": "minecraft:redstone_block",
+      "mod": "cyberspace:electronics_node"
+    },
+    {
+      "pos": [
+        48,
+        65,
+        69
+      ],
+      "vanilla": "minecraft:lodestone",
+      "mod": "cyberspace:workshop_terminal"
+    },
+    {
+      "pos": [
+        42,
+        65,
+        75
+      ],
+      "vanilla": "minecraft:waxed_cut_copper",
+      "mod": "cyberspace:market_terminal"
+    },
+    {
+      "pos": [
+        54,
+        65,
+        75
+      ],
+      "vanilla": "minecraft:hay_block",
+      "mod": "cyberspace:food_stall"
+    }
+  ],
+  "stations": {
+    "SIMA": [
+      78,
+      49
+    ],
+    "LIO": [
+      74,
+      49
+    ],
+    "depot": [
+      70,
+      47
+    ],
+    "collectorDrop": [
+      69,
+      47
+    ],
+    "mechanic": [
+      43,
+      47
+    ],
+    "workshop": [
+      48,
+      45
+    ],
+    "merchant": [
+      42,
+      12
+    ],
+    "market": [
+      43,
+      13
+    ],
+    "food": [
+      54,
+      12
+    ],
+    "homes": [
+      [
+        7,
+        9
+      ],
+      [
+        11,
+        9
+      ],
+      [
+        15,
+        9
+      ],
+      [
+        19,
+        9
+      ],
+      [
+        23,
+        9
+      ],
+      [
+        7,
+        7
+      ],
+      [
+        11,
+        7
+      ]
+    ],
+    "spawn": [
+      48,
+      32
+    ],
+    "fixer": [
+      48,
+      6
+    ]
+  },
+  "residentialUpperUnits": [
+    {
+      "id": "H01-03",
+      "bed": [
+        7,
+        70,
+        69
+      ],
+      "storage": [
+        9,
+        70,
+        68
+      ],
+      "entry": [
+        10,
+        70,
+        77
+      ]
+    },
+    {
+      "id": "H01-04",
+      "bed": [
+        19,
+        70,
+        69
+      ],
+      "storage": [
+        21,
+        70,
+        68
+      ],
+      "entry": [
+        20,
+        70,
+        77
+      ]
+    },
+    {
+      "id": "H01-05",
+      "bed": [
+        7,
+        75,
+        69
+      ],
+      "storage": [
+        9,
+        75,
+        68
+      ],
+      "entry": [
+        10,
+        75,
+        77
+      ]
+    },
+    {
+      "id": "H01-06",
+      "bed": [
+        19,
+        75,
+        69
+      ],
+      "storage": [
+        21,
+        75,
+        68
+      ],
+      "entry": [
+        20,
+        75,
+        77
+      ]
+    },
+    {
+      "id": "H01-07",
+      "bed": [
+        7,
+        80,
+        69
+      ],
+      "storage": [
+        9,
+        80,
+        68
+      ],
+      "entry": [
+        10,
+        80,
+        77
+      ]
+    },
+    {
+      "id": "H01-08",
+      "bed": [
+        19,
+        80,
+        69
+      ],
+      "storage": [
+        21,
+        80,
+        68
+      ],
+      "entry": [
+        20,
+        80,
+        77
+      ]
+    }
+  ],
+  "residentialStairLandings": [
+    [
+      26,
+      70,
+      73
+    ],
+    [
+      26,
+      75,
+      79
+    ],
+    [
+      26,
+      80,
+      85
+    ]
+  ],
+  "serviceSites": [
+    {
+      "id": "C01",
+      "kind": "matasanos",
+      "area": {
+        "min": [
+          38,
+          65,
+          81
+        ],
+        "max": [
+          44,
+          68,
+          85
+        ]
+      },
+      "entry": [
+        40,
+        65,
+        81
+      ],
+      "customer": [
+        41,
+        65,
+        83
+      ],
+      "operator": [
+        40,
+        65,
+        83
+      ],
+      "surgery": [
+        40,
+        65,
+        84
+      ],
+      "storage": [
+        39,
+        65,
+        83
+      ],
+      "sign": [
+        39,
+        68,
+        81
+      ]
+    },
+    {
+      "id": "T01",
+      "kind": "trauma_team",
+      "area": {
+        "min": [
+          52,
+          65,
+          81
+        ],
+        "max": [
+          58,
+          68,
+          85
+        ]
+      },
+      "entry": [
+        54,
+        65,
+        81
+      ],
+      "customer": [
+        55,
+        65,
+        82
+      ],
+      "operator": [
+        54,
+        65,
+        83
+      ],
+      "triage": [
+        54,
+        65,
+        84
+      ],
+      "storage": [
+        53,
+        65,
+        83
+      ],
+      "bed": [
+        57,
+        65,
+        83
+      ],
+      "sign": [
+        53,
+        68,
+        81
+      ]
+    },
+    {
+      "id": "S02",
+      "kind": "chatarreros",
+      "entry": [
+        80,
+        65,
+        104
+      ],
+      "operator": [
+        82,
+        65,
+        109
+      ],
+      "workstation": [
+        82,
+        65,
+        108
+      ],
+      "storage": [
+        83,
+        65,
+        109
+      ],
+      "sign": [
+        84,
+        65,
+        108
+      ]
+    },
+    {
+      "id": "Q01",
+      "kind": "quimiobarones",
+      "entry": [
+        16,
+        65,
+        104
+      ],
+      "operator": [
+        24,
+        65,
+        117
+      ],
+      "workstation": [
+        24,
+        65,
+        116
+      ],
+      "instrument": [
+        25,
+        65,
+        116
+      ],
+      "storage": [
+        25,
+        65,
+        117
+      ],
+      "sign": [
+        26,
+        65,
+        117
+      ]
+    },
+    {
+      "id": "B01",
+      "kind": "bioculture",
+      "operator": [
+        54,
+        65,
+        76
+      ],
+      "vessels": [
+        [
+          55,
+          65,
+          75
+        ],
+        [
+          58,
+          65,
+          75
+        ]
+      ],
+      "publicApproach": [
+        58,
+        65,
+        76
+      ]
+    }
+  ],
+  "cleanupSites": [
+    {
+      "kind": "MARKET",
+      "bin": [
+        36,
+        65,
+        80
+      ],
+      "approach": [
+        37,
+        65,
+        80
+      ],
+      "issuer": "NELA",
+      "rank": 1
+    },
+    {
+      "kind": "INCIDENT",
+      "bin": [
+        33,
+        65,
+        102
+      ],
+      "approach": [
+        34,
+        65,
+        102
+      ],
+      "issuer": "MARA",
+      "rank": 3
+    }
+  ],
+  "underground": {
+    "id": "U01",
+    "area": {
+      "min": [
+        70,
+        57,
+        110
+      ],
+      "max": [
+        91,
+        64,
+        124
+      ]
+    },
+    "entry": [
+      90,
+      65,
+      121
+    ],
+    "approach": [
+      89,
+      65,
+      121
+    ],
+    "landing": [
+      90,
+      58,
+      120
+    ],
+    "nodes": [
+      {
+        "pos": [
+          72,
+          58,
+          112
+        ],
+        "vanilla": "minecraft:raw_iron_block",
+        "mod": "cyberspace:scrap_node"
+      },
+      {
+        "pos": [
+          88,
+          58,
+          112
+        ],
+        "vanilla": "minecraft:redstone_block",
+        "mod": "cyberspace:electronics_node"
+      }
+    ],
+    "purpose": "Drainage waste gallery; no wildlife yet"
+  }
+}
