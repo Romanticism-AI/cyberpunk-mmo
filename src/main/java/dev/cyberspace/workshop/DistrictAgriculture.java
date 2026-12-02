@@ -20,8 +20,8 @@ final class DistrictAgriculture {
         Item item(){return beet?Items.BEETROOT:Items.WHEAT;}
         Item seed(){return beet?Items.BEETROOT_SEEDS:Items.WHEAT_SEEDS;}
     }
-    record Plot(UUID owner,Crop crop,long started,long ready,int yield,boolean raided){
-        Plot{if(owner==null||crop==null||started<0||ready<=started||ready-started>crop.ticks||yield<1||yield>7)throw new IllegalArgumentException("Invalid plot");}
+    record Plot(UUID owner,Crop crop,long started,long ready,int yield,boolean raided,int grade){
+        Plot{if(owner==null||crop==null||started<0||ready<=started||ready-started>crop.ticks||yield<1||yield>7||grade<0||grade>3)throw new IllegalArgumentException("Invalid plot");}
     }
     static int visualAge(Plot p,long now){if(p==null)return 0;return (int)Math.max(0,Math.min(7,(now-p.started())*8/(p.ready()-p.started())));}
     enum Result { OK, LOCKED, BUSY, EARLY, NO_INPUT, NO_FUNDS, FULL, EMPTY, INVALID }
@@ -91,19 +91,21 @@ final class DistrictAgriculture {
         int rank=l.profession(owner,WorkshopLedger.Profession.CHEMIST).level();
         if(secure&&(!l.alchemistTrained(owner)||rank<2))return Result.LOCKED;
         var crop=beet?(secure?Crop.BEET_FORTIFIED:Crop.BEET):(secure?Crop.FORTIFIED:Crop.GRAIN);
-        var seed=stack(crop.seed());var water=stack(WorkshopContent.FILTERED_WATER.get());
+        var seed=stack(crop.seed());boolean clean=secure||InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())>0;var water=stack(clean?WorkshopContent.FILTERED_WATER.get():WorkshopContent.RAW_WATER.get());
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
-        var inputs=secure?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}:new ItemStack[]{seed,water};
-        if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
+        boolean nutrient=!secure&&clean&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())>0;
+        var inputs=secure||nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}:new ItemStack[]{seed,water};
+        if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure||nutrient?2:1)}))return Result.FULL;
         int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0);
-        plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false);l.setDirty();return Result.OK;
+        int grade=ResourceQuality.roll(clean,secure,secure||nutrient,l.alchemistTrained(owner)?rank:1,java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
+        plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
     }
     Result harvest(WorkshopLedger l,UUID owner,int index,Container inv,int slots){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
         var p=plots[index];if(p==null)return Result.EMPTY;
         if(p.ready()>l.activeTicks())return Result.EARLY;
         if(secured(index)&&(!l.alchemistTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(p.crop().item(),p.yield()),new ItemStack(p.crop().seed())}))return Result.FULL;
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{ResourceQuality.stack(p.grade()==0?(p.crop().beet?WorkshopContent.TAINTED_BEET.get():WorkshopContent.TAINTED_WHEAT.get()):p.crop().item(),p.yield(),p.grade()),new ItemStack(p.crop().seed())}))return Result.FULL;
         plots[index]=null;
         if(owner.equals(p.owner())&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,p.crop().secure?8:4);
         l.setDirty();return Result.OK;
@@ -111,24 +113,24 @@ final class DistrictAgriculture {
     boolean raid(WorkshopLedger l,int index){
         if(!enabled||index<0||index>=2)return false;
         var p=plots[index];if(p==null||p.ready()>l.activeTicks()||p.raided()||p.yield()<=1)return false;
-        plots[index]=new Plot(p.owner(),p.crop(),p.started(),p.ready(),p.yield()-1,true);l.setDirty();return true;
+        plots[index]=new Plot(p.owner(),p.crop(),p.started(),p.ready(),p.yield()-1,true,p.grade());l.setDirty();return true;
     }
     Result mill(WorkshopLedger l,Container inv,int slots,boolean fortified){
         if(!enabled||!valid(inv,slots))return Result.INVALID;
         // Keep old saved inventory convertible, but all new harvests are vanilla wheat.
         var input=fortified?WorkshopContent.FORTIFIED_GRAIN.get():InventoryOps.count(inv,slots,Items.WHEAT)>=2?Items.WHEAT:WorkshopContent.MUTANT_GRAIN.get();int qty=fortified?1:2;
         if(InventoryOps.count(inv,slots,input)<qty)return Result.NO_INPUT;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(input,qty)},new ItemStack[]{new ItemStack(WorkshopContent.FLOUR.get(),fortified?2:1)}))return Result.FULL;
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(input,qty)},new ItemStack[]{ResourceQuality.stack(WorkshopContent.FLOUR.get(),fortified?2:1,ResourceQuality.millGrade(inv,slots,input,qty))}))return Result.FULL;
         l.setDirty();return Result.OK;
     }
     CompoundTag save(){
         var tag=new CompoundTag();tag.putBoolean("Enabled",enabled);tag.putLong("WaterDay",waterDay);tag.putInt("WaterUsed",waterUsed);tag.putInt("Flour",flour);tag.putInt("Supplies",supplies);tag.putInt("UtilityFunds",utilityFunds);tag.putInt("DrinkingStock",drinkingStock);var ptag=new CompoundTag();practices.forEach((id,bits)->ptag.putInt(id.toString(),bits));tag.put("Practices",ptag);
-        for(int i=0;i<PLOTS;i++){var p=plots[i];if(p==null)continue;var row=new CompoundTag();row.putUUID("Owner",p.owner());row.putString("Crop",p.crop().name());row.putLong("Started",p.started());row.putLong("Ready",p.ready());row.putInt("Yield",p.yield());row.putBoolean("Raided",p.raided());tag.put("Plot"+i,row);}
+        for(int i=0;i<PLOTS;i++){var p=plots[i];if(p==null)continue;var row=new CompoundTag();row.putUUID("Owner",p.owner());row.putString("Crop",p.crop().name());row.putLong("Started",p.started());row.putLong("Ready",p.ready());row.putInt("Yield",p.yield());row.putBoolean("Raided",p.raided());row.putInt("Grade",p.grade());tag.put("Plot"+i,row);}
         return tag;
     }
     void load(CompoundTag tag,long now){
         enabled=tag.getBoolean("Enabled");waterDay=tag.contains("WaterDay")?tag.getLong("WaterDay"):-1;waterUsed=tag.getInt("WaterUsed");flour=tag.getInt("Flour");supplies=tag.getInt("Supplies");utilityFunds=tag.getInt("UtilityFunds");drinkingStock=tag.contains("DrinkingStock")?tag.getInt("DrinkingStock"):enabled?6:0;practices.clear();var ptag=tag.getCompound("Practices");for(String key:ptag.getAllKeys())try{int bits=ptag.getInt(key);if(bits==1||bits==3)practices.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
         if(waterDay< -1||waterDay>now/WorkshopLedger.DAY||waterUsed<0||waterUsed>WATER_PER_DAY||flour<0||flour>FLOUR_CAP||supplies<0||supplies>SUPPLY_CAP||utilityFunds<0||drinkingStock<0||drinkingStock>12)throw new IllegalStateException("Invalid agriculture stock");
-        for(int i=0;i<PLOTS;i++){plots[i]=null;if(!tag.contains("Plot"+i))continue;var row=tag.getCompound("Plot"+i);var crop=Crop.valueOf(row.getString("Crop"));long ready=row.getLong("Ready");long started=row.contains("Started")?row.getLong("Started"):Math.max(0,ready-crop.ticks);var p=new Plot(row.getUUID("Owner"),crop,started,ready,row.getInt("Yield"),row.getBoolean("Raided"));if(!enabled||p.started()>now||p.ready()>now+9600||secured(i)!=p.crop().secure||secured(i)&&p.raided())throw new IllegalStateException("Invalid cultivation plot");plots[i]=p;}
+        for(int i=0;i<PLOTS;i++){plots[i]=null;if(!tag.contains("Plot"+i))continue;var row=tag.getCompound("Plot"+i);var crop=Crop.valueOf(row.getString("Crop"));long ready=row.getLong("Ready");long started=row.contains("Started")?row.getLong("Started"):Math.max(0,ready-crop.ticks);var p=new Plot(row.getUUID("Owner"),crop,started,ready,row.getInt("Yield"),row.getBoolean("Raided"),row.contains("Grade")?row.getInt("Grade"):ResourceQuality.STANDARD);if(!enabled||p.started()>now||p.ready()>now+9600||secured(i)!=p.crop().secure||secured(i)&&p.raided())throw new IllegalStateException("Invalid cultivation plot");plots[i]=p;}
     }
 }

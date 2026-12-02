@@ -44,6 +44,7 @@ public final class DistrictHydration {
         }
     }
     public static void eaten(LivingEntityUseItemEvent.Finish e){
+        if(e.getEntity() instanceof ServerPlayer p&&eligible(p)&&e.getItem().is(WorkshopContent.TAINTED_BEET.get())){p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HUNGER,300,0));if(p.getRandom().nextInt(100)<35)p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON,100,0));}
         if(e.getEntity() instanceof ServerPlayer p&&eligible(p)&&e.getItem().is(Items.BEETROOT)){
             var l=WorkshopLedger.get(p.serverLevel());if(l.hydration.drink(p.getUUID(),1)){l.setDirty();update(p);}
         }

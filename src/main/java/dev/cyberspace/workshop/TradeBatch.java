@@ -36,9 +36,10 @@ record TradeBatch(Product product,boolean buy,int quantity){
             case FULL->buy?"No cabe el lote completo.":"No hay capacidad para el lote completo.";
             default->"Operación no disponible.";
         };
-        String info=quantity+" u. · "+price()+" cr en total. "+(buy?"Stock libre: "+l.tradeStock(item)+". ":"Espacio comercial: "+l.tradeRoom(item)+". ")+
+        int total=price()+(!buy&&(product==Product.SCRAP||product==Product.ELECTRONICS)?ResourceQuality.bonus(inv,slots,item,quantity):0);
+        String info=quantity+" u. · "+total+" cr en total. "+(buy?"Stock libre: "+l.tradeStock(item)+". ":"Espacio comercial: "+l.tradeRoom(item)+". ")+
             "En inventario: "+InventoryOps.count(inv,slots,item)+". "+reason;
-        return FixerDesk.row(id(),key(),(buy?"Comprar · ":"Vender · ")+product.label+" ×"+quantity,info,buy?"Comprar lote":"Vender lote",ok);
+        return FixerDesk.row(id(),(buy?"buy:":"sell:")+total,(buy?"Comprar · ":"Vender · ")+product.label+" ×"+quantity,info,buy?"Comprar lote":"Vender lote",ok);
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots,boolean food){
         var out=new ArrayList<FixerNet.Row>();

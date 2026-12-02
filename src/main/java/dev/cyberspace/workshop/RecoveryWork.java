@@ -118,7 +118,9 @@ public final class RecoveryWork {
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
             long elapsed=key.level().getGameTime()-job.start();
             if(elapsed>=job.duration()){
-                release(id);var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36);
+                release(id);int grade=ResourceQuality.STANDARD;
+                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();boolean tool=p.getMainHandItem().is(net.minecraft.world.item.Items.SHEARS)||p.getMainHandItem().is(net.minecraft.world.item.Items.IRON_PICKAXE);grade=ResourceQuality.roll(true,tool,job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
+                var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade);
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
                     if(professionalNode(key.level(),key.pos())){

@@ -27,18 +27,19 @@ final class RecoveryNodeBlock extends Block {
     enum Result { EXTRACTED, DEPLETED, FULL, INVALID, BUSY }
     int cooldown(){return electronic?3600:1800;}
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots){
-        return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2);
+        return extract(level,pos,inv,slots,ResourceQuality.STANDARD);
     }
+    Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
         if(!electronic||SewerZone.wasteNode(level,pos))return Result.INVALID;
-        return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1);
+        return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1,ResourceQuality.STANDARD);
     }
-    private Result extractProduct(ServerLevel level,BlockPos pos,Container inv,int slots,net.minecraft.world.item.Item output,int quantity){
+    private Result extractProduct(ServerLevel level,BlockPos pos,Container inv,int slots,net.minecraft.world.item.Item output,int quantity,int grade){
         BlockState state=level.getBlockState(pos);
         if(!state.is(this))return Result.INVALID;
         if(state.getValue(DEPLETED))return Result.DEPLETED;
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
-        var plan=InventoryOps.planAdd(inv,slots,output,quantity);
+        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.stack(output,quantity,grade),quantity);
         if(plan==null)return Result.FULL;
         if(SewerZone.wasteNode(level,pos)){
             var l=WorkshopLedger.get(level);

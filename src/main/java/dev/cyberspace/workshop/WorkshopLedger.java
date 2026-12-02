@@ -872,17 +872,18 @@ final class WorkshopLedger extends SavedData {
         return check;
     }
     int flourPay(UUID id,int quantity){return 2*quantity+professionalTalents.traderMargin(id,quantity);}
+    int flourPay(UUID id,Container inv,int slots,int quantity){return flourPay(id,quantity)+ResourceQuality.bonus(inv,slots,WorkshopContent.FLOUR.get(),quantity);}
     Trade flourCheck(UUID id,Container inv,int slots,int quantity){
         if(!agriculture.enabled()||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;
         if(agriculture.flour()+quantity>DistrictAgriculture.FLOUR_CAP)return Trade.FULL;
-        int pay=flourPay(id,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        int pay=flourPay(id,inv,slots,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,WorkshopContent.FLOUR.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
     Trade sellFlour(UUID id,Container inv,int slots,int quantity){
         var check=flourCheck(id,inv,slots,quantity);if(check!=Trade.SOLD)return check;
         for(int i=0;i<quantity;i++)if(!agriculture.addFlour())throw new IllegalStateException("Flour capacity changed");
-        InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),quantity);inv.setChanged();
-        int pay=flourPay(id,quantity);foodBudget-=pay;balances.put(id,credits(id)+pay);
+        int pay=flourPay(id,inv,slots,quantity);
+        InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),quantity);inv.setChanged();foodBudget-=pay;balances.put(id,credits(id)+pay);
         awardProfession(id,Profession.COOK,quantity);awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Harina ×"+quantity);setDirty();return Trade.SOLD;
     }
@@ -1180,7 +1181,7 @@ final class WorkshopLedger extends SavedData {
         boolean food=item==WorkshopContent.RATION.get();
         int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));
         if(unit<=0)return Trade.INVALID;
-        int amount=unit*quantity,treasury=food?foodBudget:merchantBudget;
+        int amount=unit*quantity+(!buy&&(item==WorkshopContent.SCRAP.get()||item==WorkshopContent.ELECTRONICS.get())?ResourceQuality.bonus(inv,slots,item,quantity):0),treasury=food?foodBudget:merchantBudget;
         if(buy){
             if(tradeStock(item)<quantity)return Trade.NO_STOCK;
             if(credits(player)<amount||treasury>Integer.MAX_VALUE-amount-(food?foodEscrow():0))return Trade.NO_FUNDS;
@@ -1196,7 +1197,7 @@ final class WorkshopLedger extends SavedData {
         Trade check=tradeCheck(player,inv,slots,item,buy,quantity);
         if(check!=Trade.BOUGHT&&check!=Trade.SOLD)return check;
         boolean food=item==WorkshopContent.RATION.get();
-        int amount=(food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item)))*quantity;
+        int amount=(food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item)))*quantity+(!buy&&(item==WorkshopContent.SCRAP.get()||item==WorkshopContent.ELECTRONICS.get())?ResourceQuality.bonus(inv,slots,item,quantity):0);
         if(buy){
             var plan=InventoryOps.planAdd(inv,slots,item,quantity);
             if(plan==null)return Trade.FULL;

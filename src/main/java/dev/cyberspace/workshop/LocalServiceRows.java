@@ -95,9 +95,9 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("farm_kit","farm:kit","Kit de cultivo U02","2 cr · semillas de trigo y remolacha, botella y 2 varas. Kits: "+l.agriculture.supplies()+"/6. "+buy,"Comprar",buy==WorkshopLedger.Trade.BOUGHT));
                 var refill=l.agricultureCheck(id,inv,slots,true,true);
                 rows.add(FixerDesk.row("farm_refill","farm:refill","Recarga de cultivo","1 cr · semillas de trigo y remolacha; reutiliza tu botella. "+refill,"Comprar",refill==WorkshopLedger.Trade.BOUGHT));
-                rows.add(FixerDesk.row("flour_sell","farm:flour","Vender harina","2 cr · 1 XP de cocina · stock de harina "+l.agriculture.flour()+"/12. "+sell,"Vender",sell==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("flour_sell","farm:flour","Vender harina","2 cr base + calidad · 1 XP de cocina · stock de harina "+l.agriculture.flour()+"/12. "+sell,"Vender",sell==WorkshopLedger.Trade.SOLD));
                 if(l.professionalTalents.traderBulk(id)){
-                    var batch=l.flourCheck(id,inv,slots,3);rows.add(FixerDesk.row("flour_sell_3","farm:lot:"+l.flourPay(id,3),"Lote · 3 harinas",l.flourPay(id,3)+" cr · abastecimiento comercial. "+batch,"Vender lote",batch==WorkshopLedger.Trade.SOLD));
+                    var batch=l.flourCheck(id,inv,slots,3);rows.add(FixerDesk.row("flour_sell_3","farm:lot:"+l.flourPay(id,inv,slots,3),"Lote · 3 harinas",l.flourPay(id,inv,slots,3)+" cr · abastecimiento comercial. "+batch,"Vender lote",batch==WorkshopLedger.Trade.SOLD));
                 }
             }
             if(l.bioFood()){

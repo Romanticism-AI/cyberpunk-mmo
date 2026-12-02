@@ -87,5 +87,7 @@
   "item.cyberspace.growth_serum": "Growth serum",
   "item.cyberspace.mutant_grain": "Mutant grain",
   "item.cyberspace.fortified_grain": "Fortified grain",
-  "item.cyberspace.flour": "Flour"
+  "item.cyberspace.flour": "Flour",
+  "item.cyberspace.tainted_wheat": "Contaminated wheat",
+  "item.cyberspace.tainted_beet": "Contaminated beetroot"
 }

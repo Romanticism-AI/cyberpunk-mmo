@@ -264,6 +264,14 @@ public final class WorkshopGameTests {
         var planted=farmer.agriculture.plot(0);h.assertTrue(DistrictAgriculture.visualAge(planted,0)==0&&DistrictAgriculture.visualAge(planted,2400)==4&&DistrictAgriculture.visualAge(planted,4800)==7,"Visual growth stages follow persisted start and maturity");
         for(int i=0;i<4800;i++)farmer.advance(true,false);
         h.assertTrue(farmer.agriculture.harvest(farmer,a,0,beetBag,5)==DistrictAgriculture.Result.OK&&InventoryOps.count(beetBag,5,Items.BEETROOT)==3&&InventoryOps.count(beetBag,5,Items.BEETROOT_SEEDS)==1,"Edible beetroot plus seed, no invented crops");
+        var tainted=new SimpleContainer(6);tainted.setItem(0,new ItemStack(Items.WHEAT_SEEDS));tainted.setItem(1,new ItemStack(WorkshopContent.RAW_WATER.get()));
+        h.assertTrue(farmer.agriculture.plant(farmer,a,0,tainted,6,false)==DistrictAgriculture.Result.OK&&farmer.agriculture.plot(0).grade()==0,"Dirty irrigation forces contaminated crop");
+        for(int i=0;i<6000;i++)farmer.advance(true,false);
+        farmer=WorkshopLedger.load(farmer.save(new CompoundTag(),reg),reg);
+        h.assertTrue(farmer.agriculture.harvest(farmer,a,0,tainted,6)==DistrictAgriculture.Result.OK&&InventoryOps.count(tainted,6,WorkshopContent.TAINTED_WHEAT.get())==3&&farmer.agriculture.mill(farmer,tainted,6,false)==DistrictAgriculture.Result.NO_INPUT,"Contamination persists and cannot become safe flour");
+        h.assertTrue(ResourceQuality.roll(false,true,true,5,0)==0&&ResourceQuality.roll(true,true,true,5,0)==3&&ResourceQuality.roll(true,false,false,1,99)==1,"Bounded quality roll");
+        tainted.setItem(0,ResourceQuality.stack(Items.WHEAT,2,ResourceQuality.PREMIUM));
+        h.assertTrue(farmer.agriculture.mill(farmer,tainted,6,false)==DistrictAgriculture.Result.OK&&ResourceQuality.millGrade(tainted,6,WorkshopContent.FLOUR.get(),1)==3,"Mill preserves minimum input grade");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

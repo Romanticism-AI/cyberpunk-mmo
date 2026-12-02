@@ -87,5 +87,7 @@
   "item.cyberspace.growth_serum": "Suero de crecimiento",
   "item.cyberspace.mutant_grain": "Grano mutante",
   "item.cyberspace.fortified_grain": "Grano reforzado",
-  "item.cyberspace.flour": "Harina"
+  "item.cyberspace.flour": "Harina",
+  "item.cyberspace.tainted_wheat": "Trigo contaminado",
+  "item.cyberspace.tainted_beet": "Remolacha contaminada"
 }
