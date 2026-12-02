@@ -75,6 +75,19 @@ final class LocalServiceRows {
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
+            if(l.agriculture.enabled()){
+                var buy=l.agricultureCheck(id,inv,slots,true);var sell=l.agricultureCheck(id,inv,slots,false);
+                rows.add(FixerDesk.row("farm_kit","farm:kit","Kit de cultivo U02","4 cr · semilla, botella, carbón vegetal y 2 varas. Kits: "+l.agriculture.supplies()+"/6. "+buy,"Comprar",buy==WorkshopLedger.Trade.BOUGHT));
+                rows.add(FixerDesk.row("flour_sell","farm:flour","Vender harina","2 cr · 1 XP de cocina · stock de harina "+l.agriculture.flour()+"/12. "+sell,"Vender",sell==WorkshopLedger.Trade.SOLD));
+            }
+            if(l.bioFood()){
+                boolean rank=l.profession(id,WorkshopLedger.Profession.COOK).level()>=2;
+                var stick=net.minecraft.world.item.Items.STICK;
+                boolean wood=InventoryOps.count(inv,slots,stick)>0;
+                rows.add(FixerDesk.row("knife_make","food:knife","Montar cuchillo de cocina","1 chatarra + 1 vara. Reutilizable.","Montar",wood&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>0));
+                rows.add(FixerDesk.row("rat_butcher","food:butcher","Despiece · cuerpo de rata","Cocinero N2, cuchillo y cuerpo. Obtienes carne sin procesar; el cuchillo no se consume.","Procesar",rank&&InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())>0&&InventoryOps.count(inv,slots,WorkshopContent.RAT_CARCASS.get())>0));
+                rows.add(FixerDesk.row("rat_skewer","food:skewer","Cocinar brocheta de rata","Cocinero N2 · 1 carne + 1 vara. Alimento comestible.","Cocinar",rank&&wood&&InventoryOps.count(inv,slots,WorkshopContent.SEWER_MEAT.get())>0));
+            }
             var j=l.kitchenJob();
             if(j!=null&&j.owner().equals(id)){
                 rows.add(FixerDesk.row("cook_work",j.id().toString(),"Preparar "+j.label(),"Ingredientes del comedor. Pago "+j.pay()+" cr · plazo "+(j.deadline()-l.activeTicks())/20+" s activos. Permanece junto a Ivo.","Preparar",!busy));
@@ -82,7 +95,7 @@ final class LocalServiceRows {
             }else{
                 if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                     String key=food==MenuFood.PIZZA?"pizza":"fresh";boolean ready=l.specialOffer(id,food);
-                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?"2 proteína + 1 sustrato · requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
+                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 sustrato + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína + 1 sustrato · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
                 }
                 int offer=l.kitchenOffer(id);
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));

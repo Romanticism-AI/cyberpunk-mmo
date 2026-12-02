@@ -17,7 +17,7 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
+                 "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","farm_kit","flour_sell","knife_make","rat_butcher","rat_skewer","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC"->true;
             default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null;
         };
     }
@@ -106,6 +106,11 @@ final class FixerDesk {
                     default->h==null?WorkshopLedger.HuntResult.STALE:l.deliverHunt(h.id(),player,p.getInventory(),36);
                 };
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Abastecimiento U01 · "+result));
+            }
+            case "farm_kit","flour_sell"->{var result=l.agricultureTrade(player,p.getInventory(),36,id.equals("farm_kit"));p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Cultivo · "+result));}
+            case "knife_make","rat_butcher","rat_skewer"->{
+                boolean ok=switch(id){case "knife_make"->l.knifePlayer(player,p.getInventory(),36);case "rat_butcher"->l.butcherPlayer(player,p.getInventory(),36);default->l.skewerPlayer(player,p.getInventory(),36);};
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Preparación completada":"Faltan materiales, rango o espacio"));
             }
             case "rat_carcass_sell"->{var result=l.sellSewerSupply(player,p.getInventory(),36,true);p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Cuerpo de rata · "+result));}
             case "sewer_meat_sell"->{var result=l.sellSewerMeat(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Carne U01 · "+result));}

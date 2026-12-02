@@ -32,11 +32,13 @@ public final class AgricultureService {
         }
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
-        if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||event.getHand()!=InteractionHand.MAIN_HAND||level!=level.getServer().overworld())return;
+        if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
         var pos=event.getPos();int index=PLOTS.indexOf(pos);
         if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL))return;
-        var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled()||!present(level)||!SewerRat.hunter(p,level)||!RecoveryWork.visible(p,pos,4.5))return;
+        var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled())return;
+        if(p.isCreative()&&p.hasPermissions(2))return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
+        if(event.getHand()!=InteractionHand.MAIN_HAND||!present(level)||!SewerRat.hunter(p,level)||!RecoveryWork.visible(p,pos,4.5))return;
         var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
         if(index>=0){
             var plot=a.plot(index);

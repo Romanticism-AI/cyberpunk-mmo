@@ -1569,7 +1569,8 @@ setblock 86 58 116 minecraft:composter keep
 setblock 88 58 116 minecraft:composter keep
 setblock 76 58 121 minecraft:composter keep
 setblock 78 58 121 minecraft:composter keep
-fill 75 59 120 79 60 120 minecraft:green_stained_glass keep
+fill 75 59 120 76 60 120 minecraft:green_stained_glass keep
+fill 78 59 120 79 60 120 minecraft:green_stained_glass keep
 fill 75 59 122 79 60 122 minecraft:green_stained_glass keep
 fill 75 61 120 79 61 122 minecraft:green_stained_glass keep
 setblock 75 58 120 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"U02"}','{"text":"INVERNADERO"}','{"text":"ALQUIMISTAS"}','{"text":"N2+"}']}} keep
