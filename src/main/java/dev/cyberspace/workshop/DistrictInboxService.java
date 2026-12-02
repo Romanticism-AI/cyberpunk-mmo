@@ -85,7 +85,7 @@ public final class DistrictInboxService {
             }
         }
         var foodOrder=ledger.community.order();
-        if(foodOrder!=null&&player.equals(foodOrder.owner()))result.add(new Notice(Channel.FOOD_ACTIVE,foodOrder.id().toString(),"Ivo","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata) al comedor comunitario. Pago reservado: 10 cr."));
+        if(foodOrder!=null&&player.equals(foodOrder.owner()))result.add(new Notice(Channel.FOOD_ACTIVE,foodOrder.id().toString(),"Ivo","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata) al comedor comunitario. Pago reservado: "+foodOrder.pay()+" cr."));
         else if(ledger.community.offer(ledger)&&(ledger.community.emergency(ledger)||ledger.community.interested(player))){
             boolean urgent=ledger.community.emergency(ledger);
             result.add(new Notice(urgent?Channel.FOOD_EMERGENCY:Channel.FOOD_REQUEST,Long.toString(ledger.community.shortage()),urgent?"Mara":"Ivo",urgent?"Emergencia: el comedor casi no tiene raciones. Cualquier residente puede aceptar el abastecimiento de 4 unidades proteicas (biomasa, carne o cuerpos de rata) en mi oficina; entrega a Ivo.":"Necesito provisiones para el comedor comunitario: 4 unidades proteicas (biomasa, carne o cuerpos de rata). Pásate por mi puesto si te interesa."));
