@@ -155,6 +155,7 @@ public final class DistrictFactions {
     private Person east,west;private Vec3 origin=Vec3.ZERO;private long now,lastNoise=-10000;
     private Vec3 noise=Vec3.ZERO;int starts,hits,shots,ends;private int pathBudget,startShots,startHits;
     DistrictFactions(ServerLevel level,State state){this.level=level;this.state=state;incident.ended=state.lastEnd;incident.id=state.incidentId;}
+    static boolean emergency(ServerLevel level){var runtime=LIVE.get(level);return runtime!=null&&runtime.active();}
     public static boolean enabled(ServerLevel level){return State.get(level).enabled;}
     static boolean inside(Vec3 p){return AREA.contains(p);}
     private static boolean rect(Vec3 p,int x,int X,int z,int Z){return p.x>=x&&p.x<X+1&&p.z>=z+64&&p.z<Z+65;}
