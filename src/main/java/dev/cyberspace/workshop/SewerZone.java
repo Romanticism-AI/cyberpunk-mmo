@@ -11,7 +11,7 @@ final class SewerZone {
     static final BlockPos ENTRY=new BlockPos(90,65,121),APPROACH=new BlockPos(89,65,121),LANDING=new BlockPos(90,58,120);
     static final AABB AREA=new AABB(70,57,110,92,65,125);
     static final BlockPos RAT_HOME=new BlockPos(86,58,114);
-    static List<BlockPos> ratSpawnPositions(){return List.of(RAT_HOME,new BlockPos(88,58,115),new BlockPos(86,58,117));}
+    static List<BlockPos> ratSpawnPositions(){return List.of(RAT_HOME,new BlockPos(88,58,115),new BlockPos(86,58,117),new BlockPos(89,58,113),new BlockPos(87,58,119),new BlockPos(89,58,117));}
     private static final AABB RAT_HABITAT=new AABB(70,57,110,92,64,125);
     static boolean ratHabitat(Vec3 p){return RAT_HABITAT.contains(p);}
     static final BlockPos DUNG=new BlockPos(87,58,113);
@@ -43,22 +43,22 @@ final class SewerZone {
     }
     private static void stepEcology(ServerLevel level,WorkshopLedger l){
         // Both possible habitat chunks must be loaded before reconciling persisted identities.
-        if(!level.hasChunkAt(RAT_HOME)||!level.hasChunkAt(new BlockPos(72,58,114))||!present(level)||level.players().stream().noneMatch(p->SewerRat.hunter(p,level)))return;
+        if(!level.hasChunkAt(RAT_HOME)||!level.hasChunkAt(new BlockPos(72,58,114))||!present(level)||level.players().stream().noneMatch(p->SewerRat.hunter(p,level)&&contains(p.position())))return;
         var e=l.sewerEcology;long now=l.activeTicks();
         int living=0;
         for(var id:e.identities()){
             if(level.getEntity(id) instanceof SewerRat rat&&rat.isAlive()){e.seen(id,now);living++;}
-            else if(e.missing(id,now))e.remove(id);
+            else if(e.missing(id,now)&&e.lost(id,now,false))l.setDirty();
         }
         if(e.produceDung(now,living))l.setDirty();
-        if(!e.canBreed())return;
+        if(!e.canArrive(now,false))return;
         for(var pos:ratSpawnPositions()){
-            if(!DistrictMap.walkable(level,pos)||!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(1)).isEmpty())continue;
+            if(!DistrictMap.walkable(level,pos)||!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(.75)).isEmpty()||level.players().stream().anyMatch(p->p.isAlive()&&p.distanceToSqr(Vec3.atBottomCenterOf(pos))<9))continue;
             var rat=dev.cyberspace.Cyberspace.SEWER_RAT.get().create(level);if(rat==null)return;
             rat.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,level.getRandom().nextFloat()*360,0);
             rat.restrictTo(RAT_HOME,4);
             if(level.addFreshEntity(rat)){
-                if(!e.register(rat.getUUID(),now))rat.discard();else l.setDirty();
+                if(!e.arrive(rat.getUUID(),now,false))rat.discard();else l.setDirty();
             }
             return;
         }
