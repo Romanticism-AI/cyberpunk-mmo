@@ -1,0 +1,16 @@
+Public food artwork, source and licenses:
+
+Farmer's Delight (vectorwing, MIT): dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259
+https://github.com/vectorwing/FarmersDelight/tree/dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259/src/main/resources/assets/farmersdelight/textures/item
+Original PNGs: iron_knife, barbecue_stick, chicken_cuts, rice_panicle, rice.
+apple_cider.png is recolored for water/serum. All other selected textures are unmodified.
+
+Rats port (Vladeezyy and original Rats authors, LGPL-3.0-only): fb229b1ffd71d51c4f82f75b275afd1bca3b664b
+https://github.com/Vladeezyy/rats-1.21/blob/fb229b1ffd71d51c4f82f75b275afd1bca3b664b/common/src/main/resources/assets/rats/textures/item/raw_rat.png
+Unmodified raw_rat.png is distributed as rat_carcass.png. This artwork retains its LGPL license; original PNG is available at the source URL. No Rats code or model copied.
+
+The Mana World flour.png (Micksha, MIT): fe76a0ca87ba41034c4aba4faa3e13650d57c540
+https://github.com/themanaworld/tmwa-client-data/blob/fe76a0ca87ba41034c4aba4faa3e13650d57c540/graphics/items/generic/flour.png
+Asset-specific license: https://github.com/themanaworld/tmwa-client-data/blob/fe76a0ca87ba41034c4aba4faa3e13650d57c540/license.md
+
+Source hashes are pinned in assets/public-food-artwork.json. Original assets may be replaced independently in a resource pack.

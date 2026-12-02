@@ -1,1 +1,6 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/rabbit"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "cyberspace:item/sewer_meat"
+  }
+}

@@ -7,9 +7,9 @@ Six independent, neutral careers use server-owned XP and separate talent points.
 | Recolector | Official recovery nodes, cleanup, finite industrial waste in U01 | Extraction speed and XP |
 | Repartidor | Settled cargo and fixer material contracts | Cargo capacity and delivery XP |
 | Mecánico | Material-backed kit fabrication | Work duration and XP |
-| Cocinero | Paid meal orders and physical protein deliveries (1 XP/unit, 2 with Selection talent) | Work duration, pizza/fresh recipes and XP |
+| Cocinero | Paid meals, protein, flour, butchery and skewers | Work duration, pizza/fresh recipes and XP |
 | Matasanos | Two material-backed clinical practices, consent-based treatment | Authorized treatment, operator fee and XP |
-| Químico | Distinct Q01 maintenance supplies and paid cell orders | Work duration, maintenance XP and double batch |
+| Alquimista | Q01 maintenance, serum and U02 cultivation | Growth time, cultivation yield, work duration and double batch |
 
 N2 uniform claims and N4 professional implant gates currently apply to recovery, logistics and mechanic; do not infer rewards for the other three. Q01 requires two distinct maintenance favors; C01 requires both practices and rank/consent for treating others. Trader, fixer and security are design candidates, not playable careers. No profession implies compulsory affiliation. No XP from cancellations, acceptance, creative or repeated retail cycling. Headless tests cover settlement, replay, persistence, caps, effects and owner isolation. Native client and simultaneous two-client acceptance remain separate tests.
 

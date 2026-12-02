@@ -77,6 +77,15 @@
   "item.cyberspace.bioprotein": "Cultured bioprotein",
   "item.cyberspace.bio_pizza": "Cultured protein pizza",
   "item.cyberspace.fresh_meal": "Fresh meal",
-  "item.cyberspace.sewer_meat": "Unprocessed sewer meat",
-  "entity.cyberspace.sewer_rat": "Sewer rat"
+  "item.cyberspace.sewer_meat": "Raw rat meat",
+  "entity.cyberspace.sewer_rat": "Sewer rat",
+  "item.cyberspace.rat_carcass": "Rat carcass",
+  "item.cyberspace.butcher_knife": "Kitchen knife",
+  "item.cyberspace.rat_skewer": "Rat skewer",
+  "item.cyberspace.raw_water": "Stagnant water",
+  "item.cyberspace.filtered_water": "Treated water",
+  "item.cyberspace.growth_serum": "Growth serum",
+  "item.cyberspace.mutant_grain": "Mutant grain",
+  "item.cyberspace.fortified_grain": "Fortified grain",
+  "item.cyberspace.flour": "Flour"
 }

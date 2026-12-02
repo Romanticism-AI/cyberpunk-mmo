@@ -77,6 +77,15 @@
   "item.cyberspace.bioprotein": "Bioproteína de cultivo",
   "item.cyberspace.bio_pizza": "Pizza de bioproteína",
   "item.cyberspace.fresh_meal": "Plato fresco",
-  "item.cyberspace.sewer_meat": "Carne de alcantarilla sin procesar",
-  "entity.cyberspace.sewer_rat": "Rata de alcantarilla"
+  "item.cyberspace.sewer_meat": "Carne cruda de rata",
+  "entity.cyberspace.sewer_rat": "Rata de alcantarilla",
+  "item.cyberspace.rat_carcass": "Cuerpo de rata",
+  "item.cyberspace.butcher_knife": "Cuchillo de cocina",
+  "item.cyberspace.rat_skewer": "Brocheta de rata",
+  "item.cyberspace.raw_water": "Agua estancada",
+  "item.cyberspace.filtered_water": "Agua tratada",
+  "item.cyberspace.growth_serum": "Suero de crecimiento",
+  "item.cyberspace.mutant_grain": "Grano mutante",
+  "item.cyberspace.fortified_grain": "Grano reforzado",
+  "item.cyberspace.flour": "Harina"
 }

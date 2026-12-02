@@ -65,3 +65,5 @@ tasks.register('coreCheck', JavaExec) {
     mainClass = 'dev.cyberspace.core.RulesTest'
 }
 tasks.named('check') { dependsOn tasks.named('coreCheck') }
+
+apply from: 'gradle/public-food-artwork.gradle'

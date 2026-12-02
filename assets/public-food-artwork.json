@@ -1,0 +1,75 @@
+[
+  {
+    "name": "butcher_knife",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/iron_knife.png",
+    "sha": "fc214894bd40f8f8cb242bc4f33386a833a51aa8"
+  },
+  {
+    "name": "rat_skewer",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/barbecue_stick.png",
+    "sha": "6991a89dbd8bf418a2e03f344378702d841ae4ae"
+  },
+  {
+    "name": "sewer_meat",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/chicken_cuts.png",
+    "sha": "49a0b65b599169cbb386c1caf0ad9b3e8d9517b0"
+  },
+  {
+    "name": "mutant_grain",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/rice_panicle.png",
+    "sha": "764c78eaf60a8d34303dacbcc7ab48a46cd28e15"
+  },
+  {
+    "name": "fortified_grain",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/rice.png",
+    "sha": "d481cd371fc9452a614523425504d8e3729df0f0"
+  },
+  {
+    "name": "rat_carcass",
+    "repo": "Vladeezyy/rats-1.21",
+    "ref": "fb229b1ffd71d51c4f82f75b275afd1bca3b664b",
+    "path": "common/src/main/resources/assets/rats/textures/item/raw_rat.png",
+    "sha": "50796cae426d8dbf4b249967d71ed5270b1efd5d"
+  },
+  {
+    "name": "flour",
+    "repo": "themanaworld/tmwa-client-data",
+    "ref": "fe76a0ca87ba41034c4aba4faa3e13650d57c540",
+    "path": "graphics/items/generic/flour.png",
+    "sha": "4b19f5e87031b966461b170dbf461ecd231f185e"
+  },
+  {
+    "name": "raw_water",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/apple_cider.png",
+    "sha": "3753b919d71463fbb3c6ea3fe5f5b2f88dfb6b36",
+    "hue": 0.1
+  },
+  {
+    "name": "filtered_water",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/apple_cider.png",
+    "sha": "3753b919d71463fbb3c6ea3fe5f5b2f88dfb6b36",
+    "hue": 0.58
+  },
+  {
+    "name": "growth_serum",
+    "repo": "vectorwing/FarmersDelight",
+    "ref": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+    "path": "src/main/resources/assets/farmersdelight/textures/item/apple_cider.png",
+    "sha": "3753b919d71463fbb3c6ea3fe5f5b2f88dfb6b36",
+    "hue": 0.29
+  }
+]

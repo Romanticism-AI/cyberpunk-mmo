@@ -1,0 +1,48 @@
+// Source-pinned artwork only. Never executes upstream code.
+def artManifest = rootProject.file('assets/public-food-artwork.json')
+def artOutput = layout.buildDirectory.dir('generated/public-food-artwork')
+def artCache = layout.buildDirectory.dir('cache/public-food-artwork')
+def importArtwork = tasks.register('importPublicFoodArtwork') {
+    inputs.file(artManifest)
+    outputs.dir(artOutput)
+    doLast {
+        def entries = new groovy.json.JsonSlurper().parse(artManifest)
+        def gitHash = { byte[] bytes ->
+            def md = java.security.MessageDigest.getInstance('SHA-1')
+            md.update(("blob " + bytes.length).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            md.update((byte)0)
+            md.digest(bytes).encodeHex().toString()
+        }
+        entries.each { a ->
+            if (!(a.name ==~ /[a-z_]+/) || !(a.ref ==~ /[0-9a-f]{40}/) || !(a.sha ==~ /[0-9a-f]{40}/)) throw new GradleException("Invalid pinned artwork entry")
+            def cached = new File(artCache.get().asFile, a.sha + '.png')
+            cached.parentFile.mkdirs()
+            if (!cached.isFile() || gitHash(cached.bytes) != a.sha) {
+                if (gradle.startParameter.offline) throw new GradleException("Missing cached public artwork " + a.name + "; run once online")
+                def uri = new URI("https://raw.githubusercontent.com/" + a.repo + "/" + a.ref + "/" + a.path)
+                def connection = uri.toURL().openConnection()
+                connection.connectTimeout = 15000; connection.readTimeout = 15000
+                byte[] bytes = connection.inputStream.withCloseable { it.readNBytes(131073) }
+                if (bytes.length > 131072 || gitHash(bytes) != a.sha) throw new GradleException("Artwork hash mismatch: " + a.name)
+                cached.bytes = bytes
+            }
+            def image = javax.imageio.ImageIO.read(cached)
+            if (image == null || image.width > 128 || image.height > 128) throw new GradleException("Invalid icon: " + a.name)
+            def out = new File(artOutput.get().asFile, 'assets/cyberspace/textures/item/' + a.name + '.png')
+            out.parentFile.mkdirs()
+            if (a.containsKey('hue')) {
+                def tinted = new java.awt.image.BufferedImage(image.width,image.height,java.awt.image.BufferedImage.TYPE_INT_ARGB)
+                for(int y=0;y<image.height;y++) for(int x=0;x<image.width;x++){
+                    int pixel=image.getRGB(x,y); int alpha=(pixel >>> 24) & 255
+                    float[] hsv=java.awt.Color.RGBtoHSB((pixel>>>16)&255,(pixel>>>8)&255,pixel&255,null)
+                    if(alpha>0&&hsv[1]>.28f) pixel=(alpha<<24)|(java.awt.Color.HSBtoRGB(a.hue.floatValue(),hsv[1],hsv[2])&0xffffff)
+                    tinted.setRGB(x,y,pixel)
+                }
+                javax.imageio.ImageIO.write(tinted,'png',out)
+            } else { out.bytes = cached.bytes }
+            logger.lifecycle("ND_ARTWORK " + a.name + " source=" + a.sha)
+        }
+    }
+}
+sourceSets.main.resources.srcDir(artOutput)
+tasks.named('processResources') { dependsOn(importArtwork) }
