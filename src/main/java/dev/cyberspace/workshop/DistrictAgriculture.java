@@ -93,12 +93,19 @@ final class DistrictAgriculture {
         var crop=beet?(secure?Crop.BEET_FORTIFIED:Crop.BEET):(secure?Crop.FORTIFIED:Crop.GRAIN);
         var seed=stack(crop.seed());boolean clean=secure||InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())>0;var water=stack(clean?WorkshopContent.FILTERED_WATER.get():WorkshopContent.RAW_WATER.get());
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
-        boolean nutrient=!secure&&clean&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())>0;
-        var inputs=secure||nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}:new ItemStack[]{seed,water};
-        if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure||nutrient?2:1)}))return Result.FULL;
+        boolean nutrient=clean&&InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0;
+        var inputs=secure?(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get()),stack(WorkshopContent.SUBSTRATE.get())}:new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}):(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.SUBSTRATE.get())}:new ItemStack[]{seed,water});
+        if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
         int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0);
-        int grade=ResourceQuality.roll(clean,secure,secure||nutrient,l.alchemistTrained(owner)?rank:1,java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
+        int grade=ResourceQuality.roll(clean,secure,nutrient,l.alchemistTrained(owner)?rank:1,java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
+    }
+    Result recoverSubstrate(WorkshopLedger l,Container inv,int slots){
+        if(!enabled||!l.sewerEnabled()||!valid(inv,slots))return Result.INVALID;
+        if(l.sewerEcology.organic()<4)return Result.EMPTY;
+        var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.SUBSTRATE.get(),1);if(plan==null)return Result.FULL;
+        if(!l.sewerEcology.withdrawOrganic(2))return Result.EMPTY;
+        InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;
     }
     boolean plantCivic(WorkshopLedger l,UUID id){
         if(!enabled||id==null||plots[CivicGarden.PLOT]!=null||supplies==0||drinkingStock<=1)return false;

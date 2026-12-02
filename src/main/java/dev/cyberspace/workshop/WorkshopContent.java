@@ -18,6 +18,7 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> REPAIR_KIT=ITEMS.register("repair_kit",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,EffortCellItem> EFFORT_CELL=ITEMS.register("effort_cell",EffortCellItem::new);
+    public static final DeferredHolder<Item,Item> SUBSTRATE=ITEMS.register("nutrient_substrate",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_WHEAT=ITEMS.register("tainted_wheat",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_BEET=ITEMS.register("tainted_beet",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(1).saturationModifier(.1f).build())));
     public static final DeferredHolder<Item,Item> RAW_WATER=ITEMS.register("raw_water",()->new FilteredWaterItem(true));

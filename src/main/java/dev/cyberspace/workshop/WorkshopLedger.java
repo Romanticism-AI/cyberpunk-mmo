@@ -973,6 +973,8 @@ final class WorkshopLedger extends SavedData {
     boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
+    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;if(foodBudget<2||credits(id)>Integer.MAX_VALUE-2)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>=1?Trade.SOLD:Trade.NO_STOCK;}
+    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;InventoryOps.take(inv,slots,WorkshopContent.SUBSTRATE.get(),1);inv.setChanged();ingredients++;foodBudget-=2;balances.put(id,credits(id)+2);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,2,"Sustrato recuperado");setDirty();return Trade.SOLD;}
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}
     int foodPreparedPhase(){return foodPreparedPhase;}

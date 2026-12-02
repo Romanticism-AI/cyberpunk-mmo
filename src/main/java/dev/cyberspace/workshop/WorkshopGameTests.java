@@ -283,6 +283,9 @@ public final class WorkshopGameTests {
         h.assertTrue(!garden.civicGarden.harvest(garden,b)&&garden.civicGarden.harvest(garden,a)&&garden.civicGarden.cargo()==2&&garden.civicGarden.stock()==0,"Resident harvest belongs to actual plot owner, no teleport");
         garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);
         h.assertTrue(garden.civicGarden.deliver(garden)&&garden.civicGarden.stock()==2&&!garden.civicGarden.deliver(garden),"Finite civic delivery persists");
+        var compost=new SimpleContainer(4);garden.sewerEcology.waste(4);int organic=garden.sewerEcology.organic();
+        h.assertTrue(garden.agriculture.recoverSubstrate(garden,compost,4)==DistrictAgriculture.Result.OK&&garden.sewerEcology.organic()==organic-2&&InventoryOps.count(compost,4,WorkshopContent.SUBSTRATE.get())==1,"Organic waste is a conserved physical input");
+        int ing=garden.ingredients();h.assertTrue(garden.sellSubstrate(a,compost,4)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing+1&&garden.credits(a)==2&&compost.isEmpty(),"Recovered substrate enters kitchen inventory for real payment");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

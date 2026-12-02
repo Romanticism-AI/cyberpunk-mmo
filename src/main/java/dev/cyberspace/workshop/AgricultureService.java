@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 public final class AgricultureService {
     static final BlockPos WATER=new BlockPos(72,58,119), FILTER=new BlockPos(74,58,121), LAB=new BlockPos(76,58,119), MILL=new BlockPos(80,58,121);
     static final List<BlockPos> PLOTS=List.of(new BlockPos(86,58,116),new BlockPos(88,58,116),new BlockPos(76,58,121),new BlockPos(78,58,121),new BlockPos(59,65,78));
+    static final BlockPos ORGANIC_PROCESSOR=new BlockPos(71,58,118);
     static final BlockPos CIVIC_APPROACH=new BlockPos(59,65,77);
     static boolean civicPresent(ServerLevel l){var p=PLOTS.get(CivicGarden.PLOT);return l.hasChunkAt(p)&&l.getBlockState(p).is(Blocks.COMPOSTER);}
     private AgricultureService(){}
@@ -57,7 +58,7 @@ public final class AgricultureService {
         var pos=event.getPos();if(pos.equals(FILTER.above())&&level.getBlockState(pos).is(WorkshopContent.PURIFIER_DISPLAY.get()))pos=FILTER;
         if(display(level.getBlockState(pos))&&PLOTS.contains(pos.below()))pos=pos.below();
         int index=PLOTS.indexOf(pos);
-        if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL))return;
+        if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL)&&!pos.equals(ORGANIC_PROCESSOR))return;
         var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled())return;
         if(p.isCreative()&&p.hasPermissions(2))return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
@@ -66,7 +67,8 @@ public final class AgricultureService {
         if(index>=0){
             var plot=a.plot(index);
             if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
-            label=plot==null?"Sembrar (agua tratada preferente; suero opcional en parcela pública)":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plant(l,owner,index,inv,36,p.getMainHandItem().is(Items.BEETROOT_SEEDS)):a.harvest(l,owner,index,inv,36);
+            label=plot==null?"Sembrar (agua tratada preferente; sustrato opcional para calidad)":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plant(l,owner,index,inv,36,p.getMainHandItem().is(Items.BEETROOT_SEEDS)):a.harvest(l,owner,index,inv,36);
+        }else if(pos.equals(ORGANIC_PROCESSOR)){if(!level.getBlockState(pos).is(Blocks.SMOKER))return;label="Reciclador orgánico · 2 residuos → 1 sustrato";result=a.recoverSubstrate(l,inv,36);
         }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
         else if(pos.equals(FILTER)){label="Purificadora U02 · agua estancada + 4 cr";result=a.filter(l,owner,inv,36);}
         else if(pos.equals(LAB)){label="Suero · agua tratada + bioproteína · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}

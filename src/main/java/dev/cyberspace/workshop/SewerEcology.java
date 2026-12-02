@@ -15,6 +15,7 @@ final class SewerEcology {
     boolean owns(UUID id){return population.containsKey(id);}
     Set<UUID> identities(){return Set.copyOf(population.keySet());}
     void waste(int n){if(n>0)organic=Math.min(ORGANIC_CAP,organic+Math.min(ORGANIC_CAP,n));}
+    boolean withdrawOrganic(int n){if(n<=0||organic<n)return false;organic-=n;return true;}
     boolean canBreed(){return organic>=BREED_COST&&count()<POPULATION_CAP;}
     boolean register(UUID id,long now){
         if(id==null||now<0||owns(id)||!canBreed())return false;

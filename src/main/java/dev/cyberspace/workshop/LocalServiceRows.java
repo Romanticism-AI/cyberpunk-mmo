@@ -80,6 +80,7 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
+                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:2","Vender sustrato recuperado","2 cr · obtenlo del reciclador U02 con residuos de la cocina; sirve como nutriente de cultivo.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
                 boolean interested=l.community.interested(id);
                 rows.add(FixerDesk.row(interested?"community_unsubscribe":"community_subscribe","food:interest:"+interested,"Avisos de abastecimiento",interested?"Recibes solicitudes de Ivo cuando faltan insumos. Puedes dejar de recibirlas.":"Activa avisos voluntarios de Ivo para ayudar al comedor cuando falten insumos.",interested?"Desactivar":"Activar",true));
                 var order=l.community.order();
