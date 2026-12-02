@@ -49,7 +49,7 @@ public final class RecoveryWork {
     }
     static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
         var key=new Node(level,pos.immutable());
-        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>100)return false;
+        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>RecoveryTiers.MAX_DURATION)return false;
         jobs.put(player,new Job(key,block,start,duration,false,0));owners.put(key,player);return true;
     }
     static boolean reserveBreach(UUID player,ServerLevel level,BlockPos pos){
@@ -101,7 +101,7 @@ public final class RecoveryWork {
         long elapsed=p.serverLevel().getGameTime()-job.start();
         if(elapsed<0||elapsed>=job.duration())return;
         boolean hit=precisionWindow((int)elapsed,job.duration(),perks);
-        int duration=hit?precisionDuration(job.duration(),(int)elapsed,perks):job.duration();
+        int duration=hit?Math.max((RecoveryTiers.node(job.node().pos(),job.block()).ticks()+1)/2,precisionDuration(job.duration(),(int)elapsed,perks)):job.duration();
         jobs.put(id,new Job(job.node(),job.block(),job.start(),duration,true,hit?precisionXp(perks):0));
         p.displayClientMessage(Component.literal(hit?"TEMPLE · corte preciso":"TEMPLE · ventana perdida; extracción normal"),true);
     }
@@ -153,6 +153,7 @@ public final class RecoveryWork {
         long elapsed=p.serverLevel().getGameTime()-job.start();
         if(elapsed<0||elapsed>=job.duration())return false;
         int next=acceleratedDuration(job.duration(),elapsed);
+        if(professionalNode(job.node().level(),job.node().pos()))next=Math.max(next,(RecoveryTiers.node(job.node().pos(),job.block()).ticks()+1)/2);
         if(next>=job.duration())return false;
         jobs.put(id,new Job(job.node(),job.block(),job.start(),next,job.attempted(),job.precisionBonus()));return true;
     }
