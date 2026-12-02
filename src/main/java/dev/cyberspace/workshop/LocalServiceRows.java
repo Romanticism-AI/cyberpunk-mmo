@@ -37,6 +37,7 @@ final class LocalServiceRows {
             }else rows.add(FixerDesk.row("market_accept",job==null?"none":Long.toString(job.source()),"Limpieza comercial",
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
+            for(int k=0;k<MaterialLots.SIZE;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
         }else if(role==WorkerNpc.Role.TARO){
             rows.addAll(FixerDesk.supplyRows(l,id,false));rows.addAll(FixerDesk.transportRows(l,id));
             if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+l.deliveryWage(lot.quantity())+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
