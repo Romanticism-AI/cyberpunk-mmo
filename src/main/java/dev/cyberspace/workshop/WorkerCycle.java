@@ -108,12 +108,12 @@ final class WorkerCycle {
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");
-            boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza());
+            boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat());
             boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
-                if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza())){if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");}
+                if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat())){if(l.processSewerMeat())LogUtils.getLogger().info("CV_WORK N02 processed U01 protein");else if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");}
             }else if(ivo!=null)ivo.readyAtBench(false);
         }else{home(nela,g);home(ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
         WorkerNpc mara=byRole.get(Role.MARA);

@@ -334,7 +334,8 @@ final class WorkshopLedger extends SavedData {
     private boolean mapBound,sewerEnabled;
     boolean sewerEnabled(){return sewerEnabled;}
     private int sewerScrap,sewerElectronics,sewerElectronicResidue;
-    void enableSewer(){if(mapBound&&!sewerEnabled){sewerEnabled=true;sewerScrap=2;sewerElectronics=1;setDirty();}}
+    final SewerEcology sewerEcology=new SewerEcology();
+    void enableSewer(){if(mapBound&&!sewerEnabled){sewerEnabled=true;sewerScrap=2;sewerElectronics=1;sewerEcology.waste(2);setDirty();}}
     int sewerWaste(boolean electronic){return electronic?sewerElectronics:sewerScrap;}
     private void workshopWaste(int kits){
         if(!sewerEnabled)return;
@@ -699,7 +700,7 @@ final class WorkshopLedger extends SavedData {
     int menuStock(MenuFood food){return switch(food){case HOTDOG->rations;case PIZZA->pizzaStock;case FRESH->freshStock;};}
     private void addMenu(MenuFood food,int amount){switch(food){case HOTDOG->rations+=amount;case PIZZA->pizzaStock+=amount;case FRESH->freshStock+=amount;}}
     private boolean recipeInputs(MenuFood food,int quantity){return (food==MenuFood.HOTDOG?cookingStock()>=quantity:bioFood&&protein>=food.protein*quantity&&ingredients>=food.substrate*quantity&&freshIngredients>=food.fresh*quantity);}
-    private void consumeRecipe(MenuFood food,int quantity){if(food==MenuFood.HOTDOG)consumeCookingStock(quantity);else{protein-=food.protein*quantity;ingredients-=food.substrate*quantity;freshIngredients-=food.fresh*quantity;}}
+    private void consumeRecipe(MenuFood food,int quantity){if(food==MenuFood.HOTDOG)consumeCookingStock(quantity);else{protein-=food.protein*quantity;ingredients-=food.substrate*quantity;freshIngredients-=food.fresh*quantity;}if(sewerEnabled&&bioFood)sewerEcology.waste(food==MenuFood.HOTDOG?quantity/2:quantity);}
     private boolean canMenu(MenuFood food,int n){return recipeInputs(food,n)&&menuStock(food)+n<=food.cap&&foodPreparedPhase+n<=FOOD_PHASE_CAP;}
     boolean canPreparePizza(){return bioFood&&workHours()&&kitchenJob==null&&rations>=16&&protein>=6&&ingredients>=6&&pizzaStock<2&&canMenu(MenuFood.PIZZA,1);}
     boolean preparePizza(){if(!canPreparePizza())return false;consumeRecipe(MenuFood.PIZZA,1);addMenu(MenuFood.PIZZA,1);foodPreparedPhase++;setDirty();return true;}
@@ -767,6 +768,27 @@ final class WorkshopLedger extends SavedData {
         awardProfession(id,Profession.COOK,proteinXp(id,quantity));
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
+    static final int SEWER_MEAT_PRICE=1;
+    Trade sewerMeatCheck(UUID id,Container inv,int slots){
+        if(!sewerEnabled||!bioFood||!workHours()||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(sewerEcology.raw()>=SewerEcology.RAW_CAP)return Trade.FULL;
+        if(foodBudget<SEWER_MEAT_PRICE||credits(id)>Integer.MAX_VALUE-SEWER_MEAT_PRICE)return Trade.NO_FUNDS;
+        return InventoryOps.count(inv,slots,WorkshopContent.SEWER_MEAT.get())>=1?Trade.SOLD:Trade.NO_STOCK;
+    }
+    Trade sellSewerMeat(UUID id,Container inv,int slots){
+        var result=sewerMeatCheck(id,inv,slots);if(result!=Trade.SOLD)return result;
+        if(!sewerEcology.acceptRaw())return Trade.FULL;
+        InventoryOps.take(inv,slots,WorkshopContent.SEWER_MEAT.get(),1);inv.setChanged();
+        foodBudget-=SEWER_MEAT_PRICE;balances.put(id,credits(id)+SEWER_MEAT_PRICE);
+        awardProfession(id,Profession.COOK,2);receipt(id,LinkReceipts.Kind.FOOD_SELL,SEWER_MEAT_PRICE,"Carne de U01 sin procesar");setDirty();return Trade.SOLD;
+    }
+    boolean canProcessSewerMeat(){
+        return sewerEnabled&&bioFood&&workHours()&&kitchenJob==null&&sewerEcology.raw()>0&&protein<PROTEIN_CAP&&ingredients>=1&&foodPreparedPhase<FOOD_PHASE_CAP;
+    }
+    boolean processSewerMeat(){
+        if(!canProcessSewerMeat()||!sewerEcology.process())return false;
+        ingredients--;protein++;foodPreparedPhase++;setDirty();return true;
+    }
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
 
     private long mealDay=-1,kitchenCompletedPhase=-1;
@@ -807,7 +829,7 @@ final class WorkshopLedger extends SavedData {
     boolean canPrepareFood(){return mapBound&&workHours()&&kitchenJob==null&&cookingStock()>=2&&rations+2<=16&&foodPreparedPhase+2<=FOOD_PHASE_CAP;}
     boolean prepareFood(){
         if(!canPrepareFood())return false;
-        consumeCookingStock(2);rations+=2;foodPreparedPhase+=2;setDirty();return true;
+        consumeRecipe(MenuFood.HOTDOG,2);rations+=2;foodPreparedPhase+=2;setDirty();return true;
     }
     /** Explicit aggregate outside purchase; not a fabricated visit by an individual NPC. */
     boolean serveNeighborhood(){
@@ -1029,7 +1051,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);tag.putLong("OfferUntil",offerUntil);
+        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled)tag.put("SewerEcology",sewerEcology.save());tag.putLong("OfferUntil",offerUntil);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
         tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
@@ -1082,7 +1104,7 @@ final class WorkshopLedger extends SavedData {
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
         if(ledger.sewerEnabled){ledger.sewerScrap=tag.contains("SewerScrap")?tag.getInt("SewerScrap"):2;ledger.sewerElectronics=tag.contains("SewerElectronics")?tag.getInt("SewerElectronics"):1;ledger.sewerElectronicResidue=tag.getInt("SewerElectronicResidue");
-            if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");}ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
+            if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");if(tag.contains("SewerEcology"))ledger.sewerEcology.load(tag.getCompound("SewerEcology"),ledger.activeTicks);}ledger.offerUntil=tag.getLong("OfferUntil");ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

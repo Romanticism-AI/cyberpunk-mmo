@@ -112,6 +112,27 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_custody_lifecycle");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtSewerEcology(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.enableSewer();l.enableBioFood();
+        var e=l.sewerEcology;var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();var d=UUID.randomUUID();
+        h.assertTrue(e.organic()==2&&e.count()==0&&e.register(a,0)&&!e.register(b,0)&&e.organic()==0,"Finite initial colony");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
+        h.assertTrue(e.organic()==0&&!e.canBreed(),"Time alone creates no organic stock");
+        for(int i=0;i<6;i++)l.serveNeighborhood();
+        h.assertTrue(l.prepareFood()&&e.organic()==1,"Actual cooking creates organic offcuts");
+        h.assertTrue(!e.canBreed(),"One offcut does not produce an animal");
+        h.assertTrue(e.remove(a)&&!e.remove(a),"Canonical death settles once");
+        e.waste(12);
+        h.assertTrue(e.register(b,l.activeTicks())&&e.register(c,l.activeTicks())&&e.register(d,l.activeTicks())&&!e.register(a,l.activeTicks()),"Bounded colony regardless of waste");
+        var inv=new SimpleContainer(2);inv.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),1));int budget=l.foodBudget(),protein=l.protein(),substrate=l.ingredients();
+        h.assertTrue(l.sellSewerMeat(a,inv,2)==WorkshopLedger.Trade.SOLD&&e.raw()==1&&inv.isEmpty()&&l.credits(a)==1&&l.foodBudget()==budget-1&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==2,"Real meat delivery and settlement");
+        h.assertTrue(l.sellSewerMeat(a,inv,2)==WorkshopLedger.Trade.NO_STOCK&&e.raw()==1,"No duplicate payment");
+        h.assertTrue(l.processSewerMeat()&&e.raw()==0&&l.protein()==protein+1&&l.ingredients()==substrate-1&&!l.processSewerMeat(),"Staff conversion uses finite substrate and raw stock");
+        var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(l.sewerEcology.count()==3&&l.sewerEcology.owns(b)&&l.sewerEcology.organic()==6&&l.sewerEcology.raw()==0,"Persistent bounded population and inventories");
+        LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtSewerWaste(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();l.enableSewer();var a=UUID.randomUUID();
         h.assertTrue(l.sewerWaste(false)==2&&l.sewerWaste(true)==1,"Initial finite site deposits");

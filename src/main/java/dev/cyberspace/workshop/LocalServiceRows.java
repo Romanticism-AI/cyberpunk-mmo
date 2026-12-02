@@ -56,6 +56,10 @@ final class LocalServiceRows {
                 var result=l.proteinCheck(id,inv,slots,n);
                 rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr; hasta "+l.proteinXp(id,n)+" XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
+            if(l.sewerEnabled()&&l.bioFood()){
+                var result=l.sewerMeatCheck(id,inv,slots);
+                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01","1 cr y hasta 2 XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+            }
             if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));

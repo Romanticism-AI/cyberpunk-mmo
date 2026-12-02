@@ -18,6 +18,7 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> REPAIR_KIT=ITEMS.register("repair_kit",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,EffortCellItem> EFFORT_CELL=ITEMS.register("effort_cell",EffortCellItem::new);
+    public static final DeferredHolder<Item,Item> SEWER_MEAT=ITEMS.register("sewer_meat",()->new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredHolder<Item,Item> BIOPROTEIN=ITEMS.register("bioprotein",()->new Item(new Item.Properties().stacksTo(32)));
     public static final DeferredHolder<Item,Item> BIO_PIZZA=ITEMS.register("bio_pizza",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(5).saturationModifier(.4f).build())));
     public static final DeferredHolder<Item,Item> FRESH_MEAL=ITEMS.register("fresh_meal",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(8).saturationModifier(.8f).build())));
