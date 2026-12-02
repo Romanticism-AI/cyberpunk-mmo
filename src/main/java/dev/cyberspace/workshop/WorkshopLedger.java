@@ -51,6 +51,9 @@ final class WorkshopLedger extends SavedData {
         if(mapBound&&amount>0)linkReceipts.add(player,kind,amount,activeTicks,detail);
     }
     int completedDistrictJobs(UUID id){return completedDistrictJobs.getOrDefault(id,0);}
+    private final Map<UUID,Integer> maraCompletions=new HashMap<>();
+    int maraJobs(UUID id){return maraCompletions.getOrDefault(id,0);}
+    void recordMaraJob(UUID id){if(mapBound){maraCompletions.put(id,Math.min(10000,maraJobs(id)+1));setDirty();}}
     private void recordDistrictJob(UUID id){
         if(mapBound)completedDistrictJobs.put(id,Math.min(10000,completedDistrictJobs(id)+1));
     }
@@ -145,7 +148,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);recordDistrictJob(player);if(kind==CleanupJob.Kind.INCIDENT)recordMaraJob(player);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
         if(cancel){
             if(wage>0)receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET_PARTIAL:LinkReceipts.Kind.INCIDENT_PARTIAL,wage,"Residuos retirados: "+(job.assigned()-job.remaining()));
@@ -220,7 +223,7 @@ final class WorkshopLedger extends SavedData {
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
         if(jobs==0)return "Primer encargo: habla con Mara, Nela o Ivo. Completa un trabajo real para ganar créditos y experiencia.";
         if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 120 cr para la renta al llegar a nivel 6; mochila 85 cr si habilitada.";
-        if(level<10||trust(id)<15)return "Frontera: nivel "+level+"/10 · confianza Mara "+trust(id)+"/15. Abastece el taller y utiliza el banco de Taro para obtener armamento compatible.";
+        if(!DangerZones.entryAllowed(this,id,DangerZones.Zone.YARD)&&!DangerZones.entryAllowed(this,id,DangerZones.Zone.DEEP))return "Frontera: N"+level+"/10 · Mara "+maraJobs(id)+"/12 encargos o aliado de la banda local. Usa suministros, transporte e incidentes; Taro prepara armamento compatible.";
         if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";
         if(affinity.member(id)==null)return "Explora S03 y Q03 según permisos. Elige colaborar o afiliarte: 60 afinidad y nivel 8. Los depósitos T3 requieren Recolector N3 y herramienta T3.";
         return "Trayectoria "+affinity.member(id).label+": obtén equipo de organización, prepara incursiones y atiende necesidades del distrito. La sucesión está pendiente.";
@@ -571,7 +574,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player));recordDistrictJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player));recordDistrictJob(player);recordMaraJob(player);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -1226,7 +1229,7 @@ final class WorkshopLedger extends SavedData {
         int nextTrust=Math.addExact(trust(player),5);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12);recordDistrictJob(player);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12);recordDistrictJob(player);recordMaraJob(player);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -1309,6 +1312,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag reputation=new CompoundTag();
         trust.forEach((id,n)->reputation.putInt(id.toString(),n));
         tag.put("Trust",reputation);
+        var mara=new CompoundTag();maraCompletions.forEach((id,n)->mara.putInt(id.toString(),n));tag.put("MaraCompletions",mara);
         var completed=new CompoundTag();completedDistrictJobs.forEach((id,n)->completed.putInt(id.toString(),n));tag.put("CompletedDistrictJobs",completed);tag.put("LinkReceipts",linkReceipts.save());tag.put("Combat",combat.save());tag.put("FactionAffinity",affinity.save());tag.put("DangerZones",danger.save());
         if(owner!=null)tag.putUUID("Owner",owner);
         CompoundTag credits=new CompoundTag();
@@ -1364,6 +1368,8 @@ final class WorkshopLedger extends SavedData {
         ledger.deliveredPhase=tag.getInt("DeliveredPhase");ledger.loadedPhase=tag.getInt("LoadedPhase");
         CompoundTag reputation=tag.getCompound("Trust");
         for(String id:reputation.getAllKeys())ledger.trust.put(UUID.fromString(id),reputation.getInt(id));
+        if(tag.contains("MaraCompletions")){var mara=tag.getCompound("MaraCompletions");for(String key:mara.getAllKeys())try{ledger.maraCompletions.put(UUID.fromString(key),Math.clamp(mara.getInt(key),0,10000));}catch(IllegalArgumentException ignored){}}
+        else ledger.trust.forEach((id,n)->ledger.maraCompletions.put(id,Math.clamp(n/5,0,10000)));
         if(tag.contains("CompletedDistrictJobs")){
             var completed=tag.getCompound("CompletedDistrictJobs");
             for(String id:completed.getAllKeys()){
