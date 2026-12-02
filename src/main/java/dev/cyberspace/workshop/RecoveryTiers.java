@@ -20,13 +20,13 @@ final class RecoveryTiers {
     static Node node(BlockPos pos,RecoveryNodeBlock block){
         // Explicit mapped deposits: elevation does not determine access difficulty.
         if(block.organicKind()==1)return new Node("Heces de rata",1,1,0,120,3);
-        if(block.organicKind()==2)return new Node("Sustrato del reciclador",2,2,2,220,8);
+        if(block.organicKind()==2)return new Node("Sustrato",2,2,2,220,8);
         if(block.electronic())return pos.equals(new BlockPos(88,58,112))
-            ?new Node("Componentes de aparatos averiados",2,2,2,260,10)
-            :new Node("Componentes descartados",1,1,1,180,6);
+            ?new Node("Componentes",2,2,2,260,10)
+            :new Node("Componentes",1,1,1,180,6);
         return pos.equals(new BlockPos(72,58,112))
-            ?new Node("Chatarra compactada",2,2,2,220,8)
-            :new Node("Chatarra suelta",1,1,0,140,5);
+            ?new Node("Chatarra",2,2,2,220,8)
+            :new Node("Chatarra",1,1,0,140,5);
     }
     static boolean allowed(Node node,int rank,ItemStack held){
         Tool tool=Tool.of(held);
