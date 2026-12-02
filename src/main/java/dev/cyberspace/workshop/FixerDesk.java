@@ -17,17 +17,18 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","progression_info","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
+                 "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","npc_profile","progression_info","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
             default->id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|1[0-9]|2[0-3])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
+    static FixerNet.Row profile(WorkerNpc.Role role){return row("npc_profile",role.name(),role.label,role.biography(),"Perfil",false);}
     static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
         return new FixerNet.Row(id,key,title,detail,button,enabled);
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite){
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
-        rows.add(quotaRow(l,id));
+        rows.add(quotaRow(l,id));rows.add(profile(WorkerNpc.Role.MARA));
         rows.addAll(supplyRows(l,id,true));
         if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente.","Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
