@@ -1,0 +1,209 @@
+package dev.cyberspace.workshop;
+
+import java.util.*;
+import dev.cyberspace.Cyberspace;
+import dev.cyberspace.core.Rules;
+import dev.cyberspace.game.StreetNpc;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import static dev.cyberspace.workshop.FactionAffinity.Faction.*;
+
+/** Optional, explicitly installed territory. All gates, stock and NPC ownership are server-side. */
+public final class DangerZones {
+    enum Zone { YARD, DEEP }
+    enum Deposit { SCRAP, COMPONENTS, SUBSTRATE }
+    static final AABB YARD=new AABB(105,64,87,128,80,112), DEEP=new AABB(70,48,110,92,57,125);
+    static final BlockPos YARD_EXIT=new BlockPos(102,65,97), DEEP_EXIT=new BlockPos(89,58,120);
+    static final BlockPos YARD_GUARD=new BlockPos(104,65,95), DEEP_GUARD=new BlockPos(88,50,120);
+    static final BlockPos SCRAP=new BlockPos(114,65,93), COMPONENTS=new BlockPos(121,65,105), SUBSTRATE=new BlockPos(75,50,113);
+    static final BlockPos[] RAT_HOMES={new BlockPos(76,50,114),new BlockPos(79,50,116),new BlockPos(74,50,119)};
+    private static final BlockPos[] CREW_HOME={new BlockPos(111,65,96),new BlockPos(123,65,101),DEEP_GUARD};
+    private final UUID[] crew=new UUID[3];
+    private UUID gate;
+    private boolean installed;
+    private int scrap,components,splitScrap,splitComponents;
+    final SewerEcology mutants=new SewerEcology();
+    private final long[] workStarted={-1,-1};
+    private final int[] cargo=new int[2];
+    private final long[] withdrawnUntil={0,0};
+    boolean installed(){return installed;}
+    static Zone zone(Vec3 p){return YARD.contains(p)?Zone.YARD:DEEP.contains(p)?Zone.DEEP:null;}
+    static Deposit deposit(BlockPos p){return p.equals(SCRAP)?Deposit.SCRAP:p.equals(COMPONENTS)?Deposit.COMPONENTS:p.equals(SUBSTRATE)?Deposit.SUBSTRATE:null;}
+    static Zone zone(Deposit d){return d==Deposit.SUBSTRATE?Zone.DEEP:Zone.YARD;}
+    static boolean contains(WorkshopLedger l,Vec3 p){return l.danger.installed&&zone(p)!=null;}
+    static boolean entryAllowed(WorkshopLedger l,UUID id,Zone zone){
+        if(zone==null||!l.mapBound())return false;
+        int level=DistrictTalents.level(l,id);var c=l.combat.contract(id,l.activeTicks());
+        if(zone==Zone.YARD)return !l.security.flagged(id,l.activeTicks())&&l.affinity.score(id,MILITECH)>-12
+            &&(level>=6||l.trust(id)>=10||l.affinity.friendly(id,MILITECH,c)||l.affinity.friendly(id,CHATARREROS,c));
+        return l.affinity.score(id,QUIMIOBARONES)>-12&&!l.affinity.rivalContract(id,QUIMIOBARONES,c)
+            &&(l.affinity.friendly(id,QUIMIOBARONES,c)||level>=10&&l.completedDistrictJobs(id)>=5);
+    }
+    static boolean permitted(ServerPlayer p,Zone zone){
+        var l=WorkshopLedger.get(p.serverLevel());
+        return p.serverLevel()==p.getServer().overworld()&&l.danger.installed&&entryAllowed(l,p.getUUID(),zone);
+    }
+    static boolean insideAllowed(ServerPlayer p,Zone zone){return zone!=null&&zone(p.position())==zone&&permitted(p,zone);}
+    static boolean hostile(WorkshopLedger l,UUID id){
+        return !l.affinity.friendly(id,CHATARREROS,l.combat.contract(id,l.activeTicks()));
+    }
+    static boolean zoneIdentity(String id){return id.equals("S03-1")||id.equals("S03-2")||id.equals("Q03-1");}
+    static int crewIndex(String id){return switch(id){case "S03-1"->0;case "S03-2"->1;case "Q03-1"->2;default->-1;};}
+    public static boolean canonical(StreetNpc npc){
+        if(!(npc.level() instanceof ServerLevel l))return false;
+        var d=WorkshopLedger.get(l).danger;int i=crewIndex(npc.districtIdentity());
+        return d.installed&&i>=0&&npc.getUUID().equals(d.crew[i]);
+    }
+    boolean ownsGate(UUID id){return installed&&id!=null&&id.equals(gate);}
+    static boolean yardTarget(ServerPlayer p,StreetNpc npc){
+        return canonical(npc)&&crewIndex(npc.districtIdentity())<2&&npc.isAlive()&&zone(npc.position())==Zone.YARD
+            &&insideAllowed(p,Zone.YARD)&&p.level()==npc.level()&&hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())
+            &&!WorkshopLedger.get(p.serverLevel()).danger.withdrawn(npc);
+    }
+    private boolean withdrawn(StreetNpc n){int i=crewIndex(n.districtIdentity());return i<0||i>=2||((ServerLevel)n.level()).getGameTime()<withdrawnUntil[i];}
+    public static boolean canDefend(ServerPlayer p,StreetNpc n){return yardTarget(p,n)&&p.distanceToSqr(n)<=40*40;}
+    static boolean strike(ServerPlayer p,StreetNpc n,float amount){
+        if(!canDefend(p,n)||!Float.isFinite(amount)||amount<=0)return false;
+        boolean hit=n.zoneHit(p,amount);
+        if(hit&&n.getHealth()<=n.getMaxHealth()*.31f){
+            var d=WorkshopLedger.get(p.serverLevel()).danger;int i=crewIndex(n.districtIdentity());
+            d.withdrawnUntil[i]=p.serverLevel().getGameTime()+600;d.workStarted[i]=-1;n.getNavigation().stop();
+            RecoveryWork.releaseNpc(n.getUUID(),p.serverLevel(),i==0?SCRAP:COMPONENTS);
+        }
+        return hit;
+    }
+    public static boolean interact(StreetNpc n,ServerPlayer p){
+        if(!zoneIdentity(n.districtIdentity()))return false;
+        if(canonical(n))p.sendSystemMessage(Component.literal(crewIndex(n.districtIdentity())==2?
+            (permitted(p,Zone.DEEP)?"Quimiobarones · Baja. No confundas confianza con inmunidad.":"Quimiobarones · Todavía no tienes nombre aquí."):
+            (hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())?"Chatarreros · Este desguace tiene dueño.":"Chatarreros · Tienes permiso, pero la chatarra no se reserva para ti.")));
+        return true;
+    }
+    static List<DistrictMap.Marker> markers(){return List.of(
+        new DistrictMap.Marker(SCRAP,Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
+        new DistrictMap.Marker(COMPONENTS,Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()),
+        new DistrictMap.Marker(SUBSTRATE,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.DUNG_NODE.get()));}
+    static int bind(CommandSourceStack source){
+        var l=source.getLevel();var w=WorkshopLedger.get(l);var d=w.danger;
+        if(l!=source.getServer().overworld()||!w.mapBound()||!w.agriculture.enabled()||!DistrictFactions.enabled(l)||d.installed)return fail(source,"Vincula distrito, U02 y organizaciones antes de instalar S03/Q03; una sola vez.");
+        for(var m:markers())if(!l.hasChunkAt(m.pos())||!l.getBlockState(m.pos()).is(m.vanilla()))return fail(source,"Marcador ausente: "+m.pos().toShortString());
+        for(var p:List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,CREW_HOME[0],CREW_HOME[1],SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99),RAT_HOMES[0],RAT_HOMES[1],RAT_HOMES[2]))
+            if(!DistrictMap.walkable(l,p))return fail(source,"Acceso bloqueado: "+p.toShortString());
+        if(!l.getBlockState(new BlockPos(90,57,121)).is(Blocks.LADDER)||!l.getBlockState(new BlockPos(90,50,121)).is(Blocks.LADDER))return fail(source,"Falta escalera profunda.");
+        var changed=new ArrayList<DistrictMap.Marker>();
+        for(var m:markers())if(l.setBlock(m.pos(),m.replacement().defaultBlockState(),Block.UPDATE_ALL))changed.add(m);else{
+            for(var old:changed)l.setBlockAndUpdate(old.pos(),old.vanilla().defaultBlockState());return fail(source,"No se pudo vincular el marcador.");
+        }
+        d.installed=true;d.scrap=8;d.components=4;d.mutants.waste(6);w.setDirty();
+        source.sendSuccess(()->Component.literal("S03/Q03 vinculados. Nodos T3, acceso individual y fauna profunda activos."),false);return 1;
+    }
+    private static int fail(CommandSourceStack s,String text){s.sendFailure(Component.literal(text));return 0;}
+    int stock(Deposit d){return switch(d){case SCRAP->scrap;case COMPONENTS->components;case SUBSTRATE->mutants.dung();};}
+    static int quantity(Deposit d){return d==Deposit.SCRAP?3:d==Deposit.COMPONENTS?2:1;}
+    /** One unit of actual workshop residue, routed rather than duplicated. */
+    boolean divert(boolean electronic){
+        if(!installed)return false;
+        if(electronic){splitComponents=(splitComponents+1)%2;if(splitComponents==0&&components<8){components++;return true;}}
+        else{splitScrap=(splitScrap+1)%2;if(splitScrap==0&&scrap<18){scrap++;return true;}}
+        return false;
+    }
+    RecoveryNodeBlock.Result extract(WorkshopLedger w,ServerLevel level,BlockPos p,RecoveryNodeBlock block,Container inv,int slots,int grade){
+        var d=deposit(p);if(!installed||d==null||!level.getBlockState(p).is(block)||!markers().stream().anyMatch(m->m.pos().equals(p)&&m.replacement()==block))return RecoveryNodeBlock.Result.INVALID;
+        if(RecoveryWork.reserved(level,p))return RecoveryNodeBlock.Result.BUSY;
+        int n=quantity(d);if(stock(d)<n)return RecoveryNodeBlock.Result.DEPLETED;
+        var item=switch(d){case SCRAP->WorkshopContent.SCRAP.get();case COMPONENTS->WorkshopContent.ELECTRONICS.get();case SUBSTRATE->WorkshopContent.SUBSTRATE.get();};
+        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.stack(item,n,d==Deposit.SUBSTRATE?ResourceQuality.STANDARD:grade),n);
+        if(plan==null)return RecoveryNodeBlock.Result.FULL;
+        if(d==Deposit.SCRAP)scrap-=n;else if(d==Deposit.COMPONENTS)components-=n;else if(!mutants.takeDung())return RecoveryNodeBlock.Result.DEPLETED;
+        InventoryOps.apply(inv,plan);w.setDirty();syncNode(level,p);return RecoveryNodeBlock.Result.EXTRACTED;
+    }
+    private void syncNode(ServerLevel l,BlockPos p){
+        if(!l.hasChunkAt(p))return;var s=l.getBlockState(p);
+        if(s.getBlock() instanceof RecoveryNodeBlock&&s.getValue(RecoveryNodeBlock.DEPLETED)!=(stock(deposit(p))<quantity(deposit(p))))
+            l.setBlockAndUpdate(p,s.setValue(RecoveryNodeBlock.DEPLETED,stock(deposit(p))<quantity(deposit(p))));
+    }
+    static void enforce(ServerPlayer p){
+        var l=p.serverLevel();if(l!=l.getServer().overworld()||p.isCreative()&&p.hasPermissions(2)||p.isSpectator()||!p.isAlive())return;
+        var w=WorkshopLedger.get(l);var z=zone(p.position());
+        if(!w.danger.installed||z==null||entryAllowed(w,p.getUUID(),z))return;
+        var exit=z==Zone.YARD?YARD_EXIT:DEEP_EXIT;
+        RecoveryWork.release(p.getUUID());
+        if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
+        p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
+        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Nivel 6, confianza de Mara 10 o aliado.":"QUIMIOBARONES · No tienes nombre aquí. Gana afinidad o completa encargos."),true);
+    }
+    void step(ServerLevel l,WorkshopLedger w){
+        if(!installed)return;long now=w.activeTicks();if(now%20!=0)return;
+        for(var m:markers())syncNode(l,m.pos());
+        if(gate==null&&l.isPositionEntityTicking(YARD_GUARD)&&DistrictMap.walkable(l,YARD_GUARD)){
+            var g=Cyberspace.MILITECH_GUARD.get().create(l);if(g!=null){g.assignGate();g.moveTo(YARD_GUARD.getX()+.5,YARD_GUARD.getY(),YARD_GUARD.getZ()+.5,0,0);if(l.addFreshEntity(g)){gate=g.getUUID();w.setDirty();}}
+        }
+        for(int i=0;i<3;i++){
+            var home=CREW_HOME[i];
+            if(crew[i]==null&&l.isPositionEntityTicking(home)&&DistrictMap.walkable(l,home)){
+                var n=Cyberspace.NPC.get().create(l);if(n==null)continue;
+                n.assignDistrict(i==2?Rules.Role.B:Rules.Role.A,i==2?"Q03-1":"S03-"+(i+1),i==2?"Vigía":"Recolector");
+                n.moveTo(home.getX()+.5,home.getY(),home.getZ()+.5,0,0);if(l.addFreshEntity(n)){crew[i]=n.getUUID();w.setDirty();}
+            }
+            if(crew[i]==null||!(l.getEntity(crew[i]) instanceof StreetNpc n)||!n.isAlive())continue;
+            if(i==2){go(n,home);continue;}
+            var pos=i==0?SCRAP:COMPONENTS;var approach=i==0?pos.south():pos.north();var drop=new BlockPos(i==0?112:122,65,99);
+            if(l.getGameTime()<withdrawnUntil[i]){n.getNavigation().stop();go(n,home);continue;}
+            if(n.getHealth()<n.getMaxHealth()*.5f)n.setHealth(n.getMaxHealth());
+            var enemy=l.players().stream().filter(p->insideAllowed(p,Zone.YARD)&&hostile(w,p.getUUID())&&p.distanceToSqr(n)<8*8&&n.hasLineOfSight(p))
+                .min(Comparator.comparingDouble(p->p.distanceToSqr(n))).orElse(null);
+            if(enemy!=null){workStarted[i]=-1;RecoveryWork.releaseNpc(n.getUUID(),l,pos);if(n.distanceToSqr(enemy)<3){n.getNavigation().stop();enemy.hurt(l.damageSources().mobAttack(n),3f);}else n.getNavigation().moveTo(enemy,1.05);continue;}
+            if(cargo[i]>0){if(go(n,drop)&&w.receiveYardCargo(i==1,cargo[i])){cargo[i]=0;w.setDirty();}continue;}
+            if(!l.hasChunkAt(pos)||stock(deposit(pos))<quantity(deposit(pos))||!go(n,approach)){workStarted[i]=-1;RecoveryWork.releaseNpc(n.getUUID(),l,pos);continue;}
+            if(!RecoveryWork.reserveNpc(n.getUUID(),l,pos,l.getGameTime())){workStarted[i]=-1;continue;}
+            if(workStarted[i]<0)workStarted[i]=now;
+            if(now-workStarted[i]>=400){RecoveryWork.releaseNpc(n.getUUID(),l,pos);workStarted[i]=-1;
+                if(l.getBlockState(pos).getBlock() instanceof RecoveryNodeBlock b&&extract(w,l,pos,b,new SimpleContainer(2),2,ResourceQuality.STANDARD)==RecoveryNodeBlock.Result.EXTRACTED){cargo[i]=quantity(deposit(pos));w.setDirty();}}
+        }
+        for(var p:l.players())if(insideAllowed(p,Zone.DEEP)&&p.isInWater())
+            p.addEffect(new MobEffectInstance(MobEffects.POISON,80,0,false,true));
+        if(now%200==0)ecology(l,w,now);
+    }
+    private static boolean go(StreetNpc n,BlockPos p){
+        if(n.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0){n.getNavigation().stop();return true;}
+        if(DistrictMap.walkable((ServerLevel)n.level(),p))n.getNavigation().moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,1.0);
+        return false;
+    }
+    private void ecology(ServerLevel l,WorkshopLedger w,long now){
+        if(!l.players().stream().anyMatch(p->insideAllowed(p,Zone.DEEP))||Arrays.stream(RAT_HOMES).anyMatch(p->!l.isPositionEntityTicking(p)))return;
+        if(w.sewerEcology.organic()>=6&&mutants.organic()<=10&&w.sewerEcology.withdrawOrganic(2)){mutants.waste(2);w.setDirty();}
+        int living=0;
+        for(var id:mutants.identities()){if(l.getEntity(id) instanceof SewerRat n&&n.isAlive()){mutants.seen(id,now);living++;}else if(mutants.missing(id,now)){mutants.remove(id);w.setDirty();}}
+        if(mutants.produceDung(now,living))w.setDirty();
+        if(!mutants.canBreed())return;
+        for(var p:RAT_HOMES){
+            if(!DistrictMap.walkable(l,p)||!l.getEntitiesOfClass(SewerRat.class,new AABB(p).inflate(1)).isEmpty())continue;
+            var n=Cyberspace.SEWER_RAT.get().create(l);if(n==null)return;n.makeMutant();
+            n.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+            if(l.addFreshEntity(n)){if(!mutants.register(n.getUUID(),now))n.discard();else w.setDirty();}return;
+        }
+    }
+    CompoundTag save(){
+        var t=new CompoundTag();t.putBoolean("Installed",installed);t.putInt("Scrap",scrap);t.putInt("Components",components);t.putInt("SplitScrap",splitScrap);t.putInt("SplitComponents",splitComponents);
+        if(gate!=null)t.putUUID("Gate",gate);for(int i=0;i<crew.length;i++)if(crew[i]!=null)t.putUUID("Crew"+i,crew[i]);t.putIntArray("Cargo",cargo);t.put("Mutants",mutants.save());return t;
+    }
+    void load(CompoundTag t,long now){
+        installed=t.getBoolean("Installed");scrap=Math.clamp(t.getInt("Scrap"),0,18);components=Math.clamp(t.getInt("Components"),0,8);splitScrap=Math.clamp(t.getInt("SplitScrap"),0,1);splitComponents=Math.clamp(t.getInt("SplitComponents"),0,1);
+        gate=t.hasUUID("Gate")?t.getUUID("Gate"):null;var ids=new HashSet<UUID>();if(gate!=null)ids.add(gate);
+        for(int i=0;i<crew.length;i++){crew[i]=t.hasUUID("Crew"+i)?t.getUUID("Crew"+i):null;if(crew[i]!=null&&!ids.add(crew[i]))throw new IllegalStateException("Duplicate S03/Q03 actor");}
+        var c=t.getIntArray("Cargo");if(c.length==2)for(int i=0;i<2;i++)cargo[i]=Math.clamp(c[i],0,i==0?3:2);
+        if(t.contains("Mutants"))mutants.load(t.getCompound("Mutants"),now);
+    }
+}
