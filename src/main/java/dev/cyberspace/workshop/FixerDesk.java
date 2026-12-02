@@ -155,7 +155,7 @@ final class FixerDesk {
                 var result=l.claimUniform(player,skill,p.getInventory(),36);
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Uniforme profesional: "+result));
             }
-            case "backpack_buy"->{boolean ok=l.buyBackpack(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mochila comprada. Llévala en la barra rápida para ampliar 6 espacios.":"Mochila no disponible, sin materiales, saldo o espacio."));}
+            case "backpack_buy"->{boolean ok=l.buyBackpack(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mochila comprada. Clic derecho para equipar; /district backpack para abrir sus 9 espacios.":"Mochila no disponible, sin materiales, saldo o espacio."));}
             case "rent_renew"->HousingService.renew(p);
             case "rent_5","rent_6","rent_7","rent_8"->HousingService.rent(p,Integer.parseInt(id.substring(5)));
             case "intervention_a"->DistrictCombat.contract(p,Rules.Role.A);
