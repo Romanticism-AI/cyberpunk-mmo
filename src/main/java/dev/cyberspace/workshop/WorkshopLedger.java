@@ -203,8 +203,20 @@ final class WorkshopLedger extends SavedData {
     private void loadProgress(CompoundTag tag,Profession skill){
         for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(Math.min(ProfessionalProgress.MAX_XP,row.getInt("XP")),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
     }
-    // One prepaid occupancy per UUID. No automatic eviction or transfer of private contents.
-    static final int RENT=45;
+    // Starter subsidy and finite physical housing. Rent renewal and eviction share the ledger.
+    static final int RENT=45, RENEWAL=120, RENT_PERIOD=3*DAY, GRACE=2*DAY;
+    private final Map<UUID,Long> rentDue=new HashMap<>();
+    private final Set<UUID> starterHousingUsed=new HashSet<>();
+    private final Map<UUID,ResidentialStash> stashes=new HashMap<>();
+    ResidentialStash stash(UUID id){return stashes.computeIfAbsent(id,k->new ResidentialStash(this,k));}
+    long rentDue(UUID id){return rentDue.getOrDefault(id,0L);}
+    boolean starterEligible(UUID id){return mapBound&&home(id)==0&&!starterHousingUsed.contains(id)&&DistrictTalents.level(this,id)<=5;}
+    boolean starterHome(UUID id,int unit){if(!starterEligible(id)||unit<5||unit>8||occupant(unit)!=null)return false;occupants.put(unit,id);starterHousingUsed.add(id);setDirty();return true;}
+    void updateLease(UUID id){if(home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)==0){rentDue.put(id,activeTicks+GRACE);setDirty();}}
+    boolean overdue(UUID id){return rentDue(id)>0&&activeTicks>=rentDue(id);}
+    boolean canRenew(UUID id){return home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)>0&&activeTicks<rentDue(id)&&rentDue(id)-activeTicks<=GRACE&&credits(id)>=RENEWAL&&housingFunds<=Integer.MAX_VALUE-RENEWAL;}
+    boolean renew(UUID id){if(!canRenew(id))return false;balances.put(id,credits(id)-RENEWAL);housingFunds+=RENEWAL;rentDue.put(id,Math.max(activeTicks,rentDue(id))+RENT_PERIOD);receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENEWAL,"Renovación H01-0"+home(id));setDirty();return true;}
+    boolean evict(UUID id,int unit){if(!id.equals(occupant(unit))||!overdue(id))return false;occupants.remove(unit);rentDue.remove(id);starterHousingUsed.add(id);setDirty();return true;}
     private final Map<Integer,UUID> occupants=new HashMap<>();
     private int housingFunds;
     enum Housing { RENTED, NOT_BOUND, CLOSED, INVALID, OCCUPIED, ALREADY_HOUSED, NO_FUNDS }
@@ -219,7 +231,7 @@ final class WorkshopLedger extends SavedData {
         if(occupants.containsKey(unit))return Housing.OCCUPIED;
         if(credits(id)<RENT)return Housing.NO_FUNDS;
         int next=Math.addExact(housingFunds,RENT);
-        balances.put(id,credits(id)-RENT);occupants.put(unit,id);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENT,"Unidad H01-0"+unit);setDirty();
+        balances.put(id,credits(id)-RENT);occupants.put(unit,id);starterHousingUsed.add(id);if(DistrictTalents.level(this,id)>5)rentDue.put(id,activeTicks+GRACE);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENT,"Unidad H01-0"+unit);setDirty();
         return Housing.RENTED;
     }
     // Clinical stock, credits and installed state share a single SavedData snapshot.
@@ -1288,6 +1300,9 @@ final class WorkshopLedger extends SavedData {
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
+        var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDue",due);
+        var subsidy=new CompoundTag();starterHousingUsed.forEach(id->subsidy.putBoolean(id.toString(),true));tag.put("StarterHousing",subsidy);
+        var stashTag=new CompoundTag();stashes.forEach((id,stash)->stashTag.put(id.toString(),stash.save(registries)));tag.put("ResidentialStashes",stashTag);
         CompoundTag lots=new CompoundTag();
         var savedLots=new java.util.LinkedHashMap<UUID,DeliveryLot>(recentDeliveries);savedLots.putAll(deliveryReservations);
         savedLots.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
@@ -1353,6 +1368,9 @@ final class WorkshopLedger extends SavedData {
                 throw new IllegalStateException("Invalid housing record "+key);
             ledger.occupants.put(unit,homes.getUUID(key));
         }
+        var due=tag.getCompound("RentDue");for(String key:due.getAllKeys()){var id=UUID.fromString(key);long t=due.getLong(key);if(ledger.home(id)!=0&&t>0)ledger.rentDue.put(id,Math.min(t,ledger.activeTicks+RENT_PERIOD+GRACE));}
+        var subsidy=tag.getCompound("StarterHousing");for(String key:subsidy.getAllKeys())if(subsidy.getBoolean(key))ledger.starterHousingUsed.add(UUID.fromString(key));ledger.starterHousingUsed.addAll(ledger.occupants.values());
+        var stashTag=tag.getCompound("ResidentialStashes");for(String key:stashTag.getAllKeys())ledger.stash(UUID.fromString(key)).load(stashTag.getCompound(key),registries);
         ledger.housingFunds=tag.getInt("HousingFunds");
         if(ledger.housingFunds<0)throw new IllegalStateException("Invalid housing funds");
         var retired=tag.getList("RetiredDeliveryIds",8);
