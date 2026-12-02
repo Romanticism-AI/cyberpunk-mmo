@@ -60,7 +60,7 @@ public final class RecoveryWork {
     static void releaseBreach(UUID player,ServerLevel level,BlockPos pos){breachOwners.remove(new Node(level,pos),player);}
     static void release(UUID player){toolLocks.remove(player);var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
     static boolean visible(ServerPlayer p,BlockPos pos,double distance){
-        if(!p.serverLevel().hasChunkAt(pos))return false;var eye=p.getEyePosition();var state=p.serverLevel().getBlockState(pos);var target=state.getBlock() instanceof RecoveryNodeBlock b&&(b.organicKind()==1||b.organicKind()==3)&&DangerZones.deposit(pos)==null?Vec3.atLowerCornerOf(pos).add(.5,.12,.5):Vec3.atCenterOf(pos);
+        if(!p.serverLevel().hasChunkAt(pos))return false;var eye=p.getEyePosition();var state=p.serverLevel().getBlockState(pos);var target=(state.getBlock() instanceof FaunaCarcassBlock||state.getBlock() instanceof RecoveryNodeBlock b&&(b.organicKind()==1||b.organicKind()==3)&&DangerZones.deposit(pos)==null)?Vec3.atLowerCornerOf(pos).add(.5,.12,.5):Vec3.atCenterOf(pos);
         if(eye.distanceToSqr(target)>distance*distance||!p.serverLevel().hasChunkAt(pos))return false;
         var hit=p.serverLevel().clip(new ClipContext(eye,target,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
         return hit instanceof BlockHitResult&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
@@ -125,13 +125,13 @@ public final class RecoveryWork {
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
             long elapsed=key.level().getGameTime()-job.start();
             if(elapsed>=job.duration()){
-                release(id);int grade=ResourceQuality.STANDARD;
-                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.grade(RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
+                boolean mapped=professionalNode(key.level(),key.pos());release(id);int grade=ResourceQuality.STANDARD;
+                if(mapped){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.grade(RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
                 var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade);
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
                     if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
-                    if(professionalNode(key.level(),key.pos())){
+                    if(mapped){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         var node=RecoveryTiers.node(key.pos(),job.block());int tier=node.tier();int gain=node.xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id);
                         ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain,tier);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);

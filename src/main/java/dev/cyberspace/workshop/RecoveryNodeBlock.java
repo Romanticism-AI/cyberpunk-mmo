@@ -35,7 +35,7 @@ final class RecoveryNodeBlock extends Block {
     }
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){
         if(DangerZones.deposit(pos)!=null&&level==level.getServer().overworld())return WorkshopLedger.get(level).danger.extract(WorkshopLedger.get(level),level,pos,this,inv,slots,grade);
-        if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);var result=organicKind==1?l.agriculture.recoverDung(l,inv,slots):organicKind==3?l.agriculture.recoverGuano(l,pos,inv,slots,grade):DistrictAgriculture.Result.INVALID;return switch(result){case OK->Result.EXTRACTED;case FULL->Result.FULL;case EMPTY->Result.DEPLETED;default->Result.INVALID;};}
+        if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);return l.wild.extract(level,l,pos,this,inv,slots,grade);}
         return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
         if(!electronic||DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos))return Result.INVALID;

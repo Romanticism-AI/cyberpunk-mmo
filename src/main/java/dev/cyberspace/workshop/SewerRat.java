@@ -18,12 +18,12 @@ public final class SewerRat extends PathfinderMob {
     net.minecraft.core.BlockPos assignedHabitat(){return habitatHome;}
     void assignHabitat(net.minecraft.core.BlockPos pos){habitatHome=pos.immutable();restrictTo(habitatHome,mutant()?6:4);}
     public boolean mutant(){return entityData.get(MUTANT);}
-    void makeMutant(){entityData.set(MUTANT,true);getAttribute(Attributes.MAX_HEALTH).setBaseValue(14);getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.32);setHealth(14);setCustomName(net.minecraft.network.chat.Component.literal("Rata mutante"));setCustomNameVisible(true);}
+    void makeMutant(){entityData.set(MUTANT,true);getAttribute(Attributes.MAX_HEALTH).setBaseValue(28);getAttribute(Attributes.ARMOR).setBaseValue(3);getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.32);setHealth(28);setCustomName(net.minecraft.network.chat.Component.literal("Rata mutante"));setCustomNameVisible(true);}
     @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.addAdditionalSaveData(t);t.putBoolean("Mutant",mutant());if(habitatHome!=null)t.putLong("HabitatHome",habitatHome.asLong());}
-    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.readAdditionalSaveData(t);if(t.getBoolean("Mutant")){float health=getHealth();makeMutant();setHealth(Math.min(14,health));}if(t.contains("HabitatHome")){var pos=net.minecraft.core.BlockPos.of(t.getLong("HabitatHome"));if(mutant()?DangerZones.zone(net.minecraft.world.phys.Vec3.atCenterOf(pos))==DangerZones.Zone.DEEP:SewerZone.ratHabitat(net.minecraft.world.phys.Vec3.atCenterOf(pos)))assignHabitat(pos);}}
+    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.readAdditionalSaveData(t);if(t.getBoolean("Mutant")){float health=getHealth();makeMutant();setHealth(Math.min(28,health));}if(t.contains("HabitatHome")){var pos=net.minecraft.core.BlockPos.of(t.getLong("HabitatHome"));if(mutant()?DangerZones.zone(net.minecraft.world.phys.Vec3.atCenterOf(pos))==DangerZones.Zone.DEEP:SewerZone.ratHabitat(net.minecraft.world.phys.Vec3.atCenterOf(pos)))assignHabitat(pos);}}
     public SewerRat(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();xpReward=0;}
     public static AttributeSupplier.Builder attributes(){
-        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,5).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,12);
+        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,5).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,12).add(Attributes.ARMOR,0);
     }
     @Override protected void registerGoals(){
         goalSelector.addGoal(0,new FloatGoal(this));
@@ -42,7 +42,7 @@ public final class SewerRat extends PathfinderMob {
     private boolean habitat(){return mutant()?DangerZones.zone(position())==DangerZones.Zone.DEEP:SewerZone.ratHabitat(position());}
     private boolean sameHunt(ServerPlayer p,ServerLevel l){return hunter(p,l)&&(mutant()?DangerZones.insideAllowed(p,DangerZones.Zone.DEEP):SewerZone.contains(p.position()));}
     boolean canHunt(ServerPlayer p){
-        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&habitat()&&sameHunt(p,l)&&DistrictCombat.hunting(p)&&ResourceAccess.hunt(DistrictTalents.level(WorkshopLedger.get(l),p.getUUID()),mutant()?3:1);
+        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&habitat()&&sameHunt(p,l)&&DistrictCombat.hunting(p);
     }
     boolean huntHit(ServerPlayer p,float amount){
         return canHunt(p)&&Float.isFinite(amount)&&amount>0&&hurt(damageSources().playerAttack(p),Math.min(20,amount));
@@ -58,7 +58,7 @@ public final class SewerRat extends PathfinderMob {
             if(colony.lost(getUUID(),ledger.activeTicks(),mutant())){
                 ledger.setDirty();
                 if(habitat()&&source.getEntity() instanceof ServerPlayer p&&sameHunt(p,l)){
-                    if(!mutant()||DistrictTalents.level(ledger,p.getUUID())>=DistrictBalance.FRONTIER_LEVEL){spawnAtLocation(ResourceQuality.harvested(mutant()?WorkshopContent.MUTANT_MEAT.get():WorkshopContent.RAT_CARCASS.get(),1,ResourceQuality.STANDARD,mutant()?3:1));ledger.practiceXP(p.getUUID(),mutant()?8:2,mutant()?3:1);}
+                    if(mutant())ledger.wild.corpse(l,ledger,this,p,3);else{spawnAtLocation(ResourceQuality.harvested(WorkshopContent.RAT_CARCASS.get(),1,ResourceQuality.STANDARD,1));ledger.practiceXP(p.getUUID(),2,1);}
                 }
             }
         }

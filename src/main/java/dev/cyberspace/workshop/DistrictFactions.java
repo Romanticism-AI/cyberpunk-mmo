@@ -170,6 +170,7 @@ public final class DistrictFactions {
         if(!(event.getEntity().level() instanceof ServerLevel l))return;
         if(l==l.getServer().overworld()&&WorkshopLedger.get(l).sewerEnabled()&&SewerZone.contains(event.getEntity().position())&&event.getEntity() instanceof net.minecraft.world.entity.player.Player&&event.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}
         if(l==l.getServer().overworld()&&DangerZones.contains(WorkshopLedger.get(l),event.getEntity().position())&&event.getEntity() instanceof net.minecraft.world.entity.player.Player&&event.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}
+        if(event.getEntity() instanceof SewerRat||event.getEntity() instanceof SewerBat)return; // Fauna validates its own habitat and attacker.
         if(!inside(event.getEntity().position())||!enabled(l))return;
         var attacker=event.getSource().getEntity();
         if(attacker instanceof net.minecraft.server.level.ServerPlayer&&event.getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}

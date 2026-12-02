@@ -27,6 +27,9 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> BAT_CARCASS=ITEMS.register("bat_carcass",()->new Item(new Item.Properties().stacksTo(8)));
     public static final DeferredHolder<Item,Item> BAT_SKEWER=ITEMS.register("bat_skewer",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(.55f).build())));
     public static final DeferredHolder<Item,Item> BAT_MEAT=ITEMS.register("bat_meat",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> RECOVERY_SAMPLER=ITEMS.register("recovery_sampler",()->new RecoveryToolItem(RecoveryTiers.Tool.SAMPLER));
+    public static final DeferredHolder<Block,FaunaCarcassBlock> BAT_BODY_NODE=BLOCKS.register("bat_body_node",()->new FaunaCarcassBlock(fixture().noOcclusion().noCollission()));
+    public static final DeferredHolder<Block,FaunaCarcassBlock> MUTANT_BODY_NODE=BLOCKS.register("mutant_body_node",()->new FaunaCarcassBlock(fixture().noOcclusion().noCollission()));
     public static final DeferredHolder<Item,Item> RECOVERY_SCOOP=ITEMS.register("recovery_scoop",()->new RecoveryToolItem(RecoveryTiers.Tool.SCOOP));
     public static final DeferredHolder<Item,Item> SUBSTRATE=ITEMS.register("nutrient_substrate",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_WHEAT=ITEMS.register("tainted_wheat",()->new Item(new Item.Properties()));
