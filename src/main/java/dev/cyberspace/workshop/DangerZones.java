@@ -138,7 +138,7 @@ public final class DangerZones {
         if(RecoveryWork.reserved(level,p))return RecoveryNodeBlock.Result.BUSY;
         int n=quantity(d);if(stock(d)<n)return RecoveryNodeBlock.Result.DEPLETED;
         var item=switch(d){case SCRAP->WorkshopContent.SCRAP.get();case COMPONENTS->WorkshopContent.ELECTRONICS.get();case SUBSTRATE->WorkshopContent.SUBSTRATE.get();};
-        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.stack(item,n,d==Deposit.SUBSTRATE?ResourceQuality.STANDARD:grade),n);
+        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(item,n,grade,3),n);
         if(plan==null)return RecoveryNodeBlock.Result.FULL;
         if(d==Deposit.SCRAP)scrap-=n;else if(d==Deposit.COMPONENTS)components-=n;else if(!mutants.takeDung())return RecoveryNodeBlock.Result.DEPLETED;
         InventoryOps.apply(inv,plan);w.setDirty();syncNode(level,p);return RecoveryNodeBlock.Result.EXTRACTED;
