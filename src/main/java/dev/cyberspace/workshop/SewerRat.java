@@ -52,7 +52,7 @@ public final class SewerRat extends PathfinderMob {
         if(level() instanceof ServerLevel l&&canonical(l)){
             var ledger=WorkshopLedger.get(l);
             var colony=mutant()?ledger.danger.mutants:ledger.sewerEcology;
-            if(colony.remove(getUUID())){
+            if(colony.lost(getUUID(),ledger.activeTicks(),mutant())){
                 ledger.setDirty();
                 if(habitat()&&source.getEntity() instanceof ServerPlayer p&&sameHunt(p,l))
                     spawnAtLocation(mutant()?WorkshopContent.MUTANT_MEAT.get():WorkshopContent.RAT_CARCASS.get());
@@ -65,10 +65,10 @@ public final class SewerRat extends PathfinderMob {
         if(level() instanceof ServerLevel l&&isAlive()){
             if(!canonical(l)){discard();return;}
             if(!habitat()){
-                var ledger=WorkshopLedger.get(l);(mutant()?ledger.danger.mutants:ledger.sewerEcology).remove(getUUID());ledger.setDirty();discard();return;
+                var ledger=WorkshopLedger.get(l);(mutant()?ledger.danger.mutants:ledger.sewerEcology).lost(getUUID(),ledger.activeTicks(),mutant());ledger.setDirty();discard();return;
             }
             if(tickCount%20==0){
-                restrictTo(mutant()?DangerZones.RAT_HOMES[1]:SewerZone.RAT_HOME,mutant()?8:4);
+                restrictTo(mutant()?DangerZones.RAT_HOMES[1]:SewerZone.RAT_HOME,mutant()?9:7);
                 boolean active=l.players().stream().anyMatch(p->sameHunt(p,l));
                 if(isNoAi()==active)setNoAi(!active);
                 if(!active)getNavigation().stop();
