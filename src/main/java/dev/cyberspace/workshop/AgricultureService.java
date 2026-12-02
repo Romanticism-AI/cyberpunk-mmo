@@ -43,11 +43,11 @@ public final class AgricultureService {
         if(index>=0){
             var plot=a.plot(index);
             if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
-            label=plot==null?"Sembrar":"Cosechar";result=plot==null?a.plant(l,owner,index,inv,36):a.harvest(l,owner,index,inv,36);
+            label=plot==null?"Sembrar":"Cosechar";result=plot==null?a.plant(l,owner,index,inv,36,p.getMainHandItem().is(Items.BEETROOT_SEEDS)):a.harvest(l,owner,index,inv,36);
         }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
-        else if(pos.equals(FILTER)){label="Filtrar · agua estancada + carbón vegetal";result=a.filter(l,owner,inv,36);}
+        else if(pos.equals(FILTER)){label="Purificadora U02 · agua estancada + 1 cr";result=a.filter(l,owner,inv,36);}
         else if(pos.equals(LAB)){label="Suero · agua tratada + bioproteína · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
-        else{label="Molino · 2 granos normales o 1 reforzado";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
+        else{label="Molino · 2 trigos (granos antiguos compatibles)";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
         p.sendSystemMessage(Component.literal(label+" · "+result));
     }
 }

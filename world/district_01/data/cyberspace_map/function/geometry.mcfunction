@@ -1562,7 +1562,19 @@ setblock 88 61 114 minecraft:sea_lantern keep
 setblock 88 61 121 minecraft:sea_lantern keep
 # U02: fixed stagnant-water treatment, two exposed beds and two controlled greenhouse beds.
 setblock 72 58 119 minecraft:water_cauldron[level=3] keep
+# U02 treatment skid: control cabinet, pressure tanks, gauge and pipes, vanilla-safe geometry.
 setblock 74 58 121 minecraft:blast_furnace keep
+setblock 74 59 121 minecraft:observer[facing=north] keep
+setblock 73 58 121 minecraft:smooth_quartz keep
+setblock 73 59 121 minecraft:smooth_quartz keep
+setblock 73 60 121 minecraft:light_gray_stained_glass keep
+setblock 72 58 121 minecraft:smooth_quartz keep
+setblock 72 59 121 minecraft:smooth_quartz keep
+setblock 72 60 121 minecraft:light_gray_stained_glass keep
+setblock 73 61 121 minecraft:lightning_rod[facing=up] keep
+setblock 72 61 121 minecraft:lightning_rod[facing=up] keep
+setblock 74 60 121 minecraft:iron_block keep
+setblock 74 58 122 minecraft:iron_trapdoor[facing=north,half=top,open=true] keep
 setblock 76 58 119 minecraft:brewing_stand keep
 setblock 80 58 121 minecraft:stonecutter keep
 setblock 86 58 116 minecraft:composter keep

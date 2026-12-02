@@ -165,8 +165,11 @@ public final class WorkshopGameTests {
         h.assertTrue(cancelled.acceptHunt(a,stock,2)==WorkshopLedger.HuntResult.OK&&cancelled.cancelHunt(b)==WorkshopLedger.HuntResult.NOT_OWNER&&cancelled.cancelHunt(a)==WorkshopLedger.HuntResult.OK&&cancelled.foodBudget()==cancelFunds&&cancelled.credits(a)==0,"Cancellation refunds budget only");
         var farm=new WorkshopLedger();farm.bindMap();farm.enableSewer();farm.enableBioFood();farm.enableAgriculture();
         var ag=farm.agriculture;var bag=new SimpleContainer(8);
-        bag.setItem(0,new ItemStack(Items.GLASS_BOTTLE));bag.setItem(1,new ItemStack(Items.CHARCOAL));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
-        h.assertTrue(ag.draw(farm,bag,8)==DistrictAgriculture.Result.OK&&ag.waterLeft(0)==7&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.OK,"Water draw and real treatment materials");
+        bag.setItem(0,new ItemStack(Items.GLASS_BOTTLE));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
+        h.assertTrue(ag.draw(farm,bag,8)==DistrictAgriculture.Result.OK&&ag.waterLeft(0)==31&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.NO_FUNDS,"Water draw and no free purification");
+        for(int i=0;i<WorkshopLedger.PHASE;i++)farm.advance(true,false);
+        bag.setItem(1,new ItemStack(WorkshopContent.BIOPROTEIN.get()));
+        h.assertTrue(farm.sellProtein(a,bag,8,1)==WorkshopLedger.Trade.SOLD&&ag.filter(farm,a,bag,8)==DistrictAgriculture.Result.OK&&farm.credits(a)==1&&ag.utilityFunds()==1,"Paid purification conserves credits");
         h.assertTrue(ag.plant(farm,a,2,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.plant(farm,a,0,bag,8)==DistrictAgriculture.Result.OK&&ag.plant(farm,b,0,bag,8)==DistrictAgriculture.Result.BUSY,"Public plot and professional gate");
         h.assertTrue(ag.harvest(farm,b,0,bag,8)==DistrictAgriculture.Result.EARLY,"No early harvest");
         for(int i=0;i<6000;i++)farm.advance(true,false);
@@ -184,7 +187,7 @@ public final class WorkshopGameTests {
         long remaining=ag.plot(2).ready()-farm.activeTicks();
         for(int i=0;i<remaining;i++)farm.advance(true,false);
         farm=WorkshopLedger.load(farm.save(new CompoundTag(),reg),reg);ag=farm.agriculture;
-        h.assertTrue(farm.alchemistTrained(a)&&ag.harvest(farm,b,2,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.harvest(farm,a,2,bag,8)==DistrictAgriculture.Result.OK&&InventoryOps.count(bag,8,WorkshopContent.FORTIFIED_GRAIN.get())==5,"Protected owner harvest and neutral credential survive reload");
+        h.assertTrue(farm.alchemistTrained(a)&&ag.harvest(farm,b,2,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.harvest(farm,a,2,bag,8)==DistrictAgriculture.Result.OK&&InventoryOps.count(bag,8,Items.WHEAT)==5,"Protected owner harvest and neutral credential survive reload");
         var trader=new WorkshopLedger();trader.bindMap();trader.enableSewer();trader.enableBioFood();trader.enableAgriculture();
         for(int i=0;i<WorkshopLedger.PHASE;i++)trader.advance(true,false);
         var goods=new SimpleContainer(6);goods.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),3));goods.setItem(1,new ItemStack(WorkshopContent.FLOUR.get(),4));

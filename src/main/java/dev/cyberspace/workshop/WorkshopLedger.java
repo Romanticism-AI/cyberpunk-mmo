@@ -853,7 +853,7 @@ final class WorkshopLedger extends SavedData {
         if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(buy){
             if(agriculture.supplies()==0)return Trade.NO_STOCK;
-            int price=refill?2:4;if(credits(id)<price||foodBudget>Integer.MAX_VALUE-price-foodEscrow())return Trade.NO_FUNDS;
+            int price=refill?1:2;if(credits(id)<price||foodBudget>Integer.MAX_VALUE-price-foodEscrow())return Trade.NO_FUNDS;
             return Trade.BOUGHT;
         }
         return flourCheck(id,inv,slots,1);
@@ -862,10 +862,10 @@ final class WorkshopLedger extends SavedData {
     Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy,boolean refill){
         var check=agricultureCheck(id,inv,slots,buy,refill);
         if(buy&&check==Trade.BOUGHT){
-            var items=refill?new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.CHARCOAL)}:new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new ItemStack(net.minecraft.world.item.Items.CHARCOAL),new ItemStack(net.minecraft.world.item.Items.STICK,2)};
+            var items=refill?new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS)}:new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS),new ItemStack(net.minecraft.world.item.Items.STICK,2)};
             if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},items))return Trade.FULL;
             if(!agriculture.takeSupply())throw new IllegalStateException("Supply quote changed");
-            int price=refill?2:4;foodBudget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.FOOD_BUY,price,refill?"Recarga de cultivo":"Kit de cultivo");setDirty();
+            int price=refill?1:2;foodBudget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.FOOD_BUY,price,refill?"Recarga de cultivo":"Kit de cultivo");setDirty();
         }else if(!buy&&check==Trade.SOLD)return sellFlour(id,inv,slots,1);
         return check;
     }
@@ -1044,7 +1044,7 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             int n=Math.min(12,Math.min(INGREDIENT_CAP-ingredients,foodBudget/2));
             ingredients+=n;foodBudget-=2*n;
-            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget/3));agriculture.restock(packs);foodBudget-=3*packs;}
+            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;}
             // Rare real food arrives as a paid raw parcel, never as a finished dish.
             if(bioFood&&freshIngredients<2&&foodBudget>=40){freshIngredients++;foodBudget-=12;}
             int reagent=Math.min(6,Math.min(CHEM_RAW_CAP-chemicalRaw,chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
@@ -1070,6 +1070,7 @@ final class WorkshopLedger extends SavedData {
         if(!EquipmentRefit.apply(this,id,inv,slots,stack,action))return false;
         balances.put(id,credits(id)-q.fee());workshopFunds+=q.fee();receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,q.fee());setDirty();return true;
     }
+    void payWaterTreatment(UUID id,int fee){if(fee<=0||credits(id)<fee)throw new IllegalStateException("Water charge invalid");balances.put(id,credits(id)-fee);receipt(id,LinkReceipts.Kind.WATER_TREATMENT,fee,"Tratamiento U02");setDirty();}
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
     UUID owner(){return owner;}
