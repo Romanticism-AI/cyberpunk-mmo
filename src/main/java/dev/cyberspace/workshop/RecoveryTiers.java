@@ -25,7 +25,7 @@ final class RecoveryTiers {
             case SUBSTRATE->new Node("Sustrato",3,3,3,360,12);
         };
         // Explicit mapped deposits: elevation does not determine access difficulty.
-        if(block.organicKind()==1)return new Node("Heces de rata",1,1,0,120,3);
+        if(block.organicKind()==1)return new Node("Heces de rata · Sustrato T1",1,1,0,120,3);
         if(block.organicKind()==2)return new Node("Sustrato",2,2,2,220,8);
         if(block.electronic())return pos.equals(new BlockPos(88,58,112))
             ?new Node("Componentes",2,2,2,260,10)
