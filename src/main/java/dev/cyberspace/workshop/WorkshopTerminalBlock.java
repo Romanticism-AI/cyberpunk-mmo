@@ -25,6 +25,7 @@ final class WorkshopTerminalBlock extends Block {
     }
     static void interactFixer(ServerPlayer p){
         ServerLevel level=(ServerLevel)p.level();WorkshopLedger ledger=WorkshopLedger.get(level);
+        if(ledger.mapBound()&&!ledger.supplyPriority()){p.sendSystemMessage(Component.literal("Suministro ordinario: consulta a Taro en el taller."));return InteractionResult.CONSUME;}
         if(!WorkerCycle.serviceOpen(level,ledger,WorkerNpc.Role.MARA)){
             p.sendSystemMessage(Component.translatable("workshop.cyberspace.market.closed"));return;
         }
