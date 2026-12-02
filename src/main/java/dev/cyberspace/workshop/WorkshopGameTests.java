@@ -201,6 +201,17 @@ public final class WorkshopGameTests {
         h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.NO_STOCK&&trader.credits(a)==coins+7,"No partial sale or replay");
         trader=WorkshopLedger.load(trader.save(new CompoundTag(),reg),reg);
         h.assertTrue(trader.professionalTalents.traderBulk(a)&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.OK&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.CLAIMED,"Commercial progression and one-time outfit");
+        var thirst=new WorkshopLedger();thirst.bindMap();thirst.enableSewer();thirst.enableBioFood();thirst.enableAgriculture();
+        for(int i=0;i<45;i++)thirst.hydration.tick(a,false);
+        for(int i=0;i<15;i++)thirst.hydration.tick(b,true);
+        h.assertTrue(thirst.hydration.water(a)==19&&thirst.hydration.water(b)==19,"Sprinting increases depletion; private state");
+        for(int i=0;i<13*45;i++)thirst.hydration.tick(a,false);
+        for(int i=0;i<WorkshopLedger.PHASE;i++)thirst.advance(true,false);
+        int stockBefore=thirst.agriculture.drinkingStock();
+        h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.BOUGHT&&thirst.hydration.water(a)==12&&thirst.agriculture.drinkingStock()==stockBefore-1,"Finite relief only for thirsty residents");
+        h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.INVALID&&thirst.drinkingTrade(b,goods,6,false)==WorkshopLedger.Trade.NO_FUNDS,"No replay or unbacked water purchase");
+        thirst=WorkshopLedger.load(thirst.save(new CompoundTag(),reg),reg);
+        h.assertTrue(thirst.hydration.water(a)==12&&thirst.hydration.water(b)==19&&thirst.hydration.drink(a,8)&&!thirst.hydration.drink(a,8),"Hydration persists and cannot drink above cap");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

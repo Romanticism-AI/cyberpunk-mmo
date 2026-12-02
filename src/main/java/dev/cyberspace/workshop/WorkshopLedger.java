@@ -19,6 +19,7 @@ final class WorkshopLedger extends SavedData {
     static final int PAYMENT=70;
     private static final Factory<WorkshopLedger> FACTORY=new Factory<>(WorkshopLedger::new,WorkshopLedger::load,null);
     private final Map<UUID,Integer> balances=new HashMap<>();
+    final HydrationLedger hydration=new HydrationLedger();
     private final Map<UUID,Integer> trust=new HashMap<>();
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
     private final Map<UUID,Integer> completedDistrictJobs=new HashMap<>();
@@ -964,6 +965,7 @@ final class WorkshopLedger extends SavedData {
     }
     private void saveFood(CompoundTag tag){
         if(agriculture.enabled())tag.put("Agriculture",agriculture.save());
+        tag.put("Hydration",hydration.save());
         var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
         if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());row.put("HuntOrder",hunt);}
@@ -971,6 +973,7 @@ final class WorkshopLedger extends SavedData {
     }
     private void loadFood(CompoundTag tag){
         if(tag.contains("Agriculture"))agriculture.load(tag.getCompound("Agriculture"),activeTicks);
+        if(tag.contains("Hydration"))hydration.load(tag.getCompound("Hydration"),activeTicks/DAY);
         if(!tag.contains("FoodProduction"))return;
         var row=tag.getCompound("FoodProduction");
         bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");
@@ -1044,7 +1047,7 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             int n=Math.min(12,Math.min(INGREDIENT_CAP-ingredients,foodBudget/2));
             ingredients+=n;foodBudget-=2*n;
-            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;}
+            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;int drinks=Math.min(8,Math.min(agriculture.drinkRoom(),foodBudget));agriculture.importDrinks(drinks);foodBudget-=drinks;}
             // Rare real food arrives as a paid raw parcel, never as a finished dish.
             if(bioFood&&freshIngredients<2&&foodBudget>=40){freshIngredients++;foodBudget-=12;}
             int reagent=Math.min(6,Math.min(CHEM_RAW_CAP-chemicalRaw,chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
@@ -1069,6 +1072,19 @@ final class WorkshopLedger extends SavedData {
         if(q==null||!q.blocked().isEmpty()||workshopFunds>Integer.MAX_VALUE-q.fee())return false;
         if(!EquipmentRefit.apply(this,id,inv,slots,stack,action))return false;
         balances.put(id,credits(id)-q.fee());workshopFunds+=q.fee();receipt(id,LinkReceipts.Kind.EQUIPMENT_SERVICE,q.fee());setDirty();return true;
+    }
+    Trade drinkingCheck(UUID id,Container inv,int slots,boolean relief){
+        if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(agriculture.drinkingStock()==0)return Trade.NO_STOCK;
+        if(relief)return hydration.canRelief(id,activeTicks/DAY)?Trade.BOUGHT:Trade.INVALID;
+        if(credits(id)<2||foodBudget>Integer.MAX_VALUE-2-foodEscrow())return Trade.NO_FUNDS;
+        return InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1)==null?Trade.FULL:Trade.BOUGHT;
+    }
+    Trade drinkingTrade(UUID id,Container inv,int slots,boolean relief){
+        var check=drinkingCheck(id,inv,slots,relief);if(check!=Trade.BOUGHT)return check;
+        if(relief){if(!hydration.relief(id,activeTicks/DAY))return Trade.INVALID;}
+        else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-2);foodBudget+=2;receipt(id,LinkReceipts.Kind.FOOD_BUY,2,"Agua potable");}
+        if(!agriculture.takeDrink())throw new IllegalStateException("Water stock changed");setDirty();return Trade.BOUGHT;
     }
     void payWaterTreatment(UUID id,int fee){if(fee<=0||credits(id)<fee)throw new IllegalStateException("Water charge invalid");balances.put(id,credits(id)-fee);receipt(id,LinkReceipts.Kind.WATER_TREATMENT,fee,"Tratamiento U02");setDirty();}
     int credits(UUID id){return balances.getOrDefault(id,0);}
