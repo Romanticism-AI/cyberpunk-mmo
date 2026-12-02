@@ -18,17 +18,26 @@ final class RecoveryTiers {
     }
     record Node(String label,int tier,int rank,int power,int ticks,int xp){}
     static Node node(BlockPos pos,RecoveryNodeBlock block){
-        if(block.organicKind()==1)return new Node("Heces de rata",1,1,0,40,3);
-        if(block.organicKind()==2)return new Node("Sustrato concentrado",3,2,2,80,8);
-        boolean underground=pos.getY()<65;
-        if(block.electronic())return underground?new Node("Electrónica industrial",4,3,3,100,12):new Node("Electrónica descartada",2,1,1,60,8);
-        return underground?new Node("Chatarra compactada",3,2,2,80,8):new Node("Chatarra suelta",1,1,0,40,5);
+        // Explicit mapped deposits: elevation does not determine access difficulty.
+        if(block.organicKind()==1)return new Node("Heces de rata",1,1,0,120,3);
+        if(block.organicKind()==2)return new Node("Sustrato del reciclador",2,2,2,220,8);
+        if(block.electronic())return pos.equals(new BlockPos(88,58,112))
+            ?new Node("Componentes de aparatos averiados",2,2,2,260,10)
+            :new Node("Componentes descartados",1,1,1,180,6);
+        return pos.equals(new BlockPos(72,58,112))
+            ?new Node("Chatarra compactada",2,2,2,220,8)
+            :new Node("Chatarra suelta",1,1,0,140,5);
     }
     static boolean allowed(Node node,int rank,ItemStack held){
         Tool tool=Tool.of(held);
         return rank>=node.rank()&&(tool==null?node.power()==0:rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage());
     }
-    static int duration(Node node,ItemStack held,int modifiers){var tool=Tool.of(held);return Math.max(20,node.ticks()+modifiers-(tool==null?0:tool.power*8));}
+    static final int MAX_DURATION=600;
+    static int duration(Node node,ItemStack held,int modifiers){
+        var tool=Tool.of(held);
+        int reduction=tool==null?0:tool.power*10;
+        return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+Math.min(0,modifiers)));
+    }
     static boolean make(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
         if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank)return false;
         var inputs=t.electronics==0?new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap)}:new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap),new ItemStack(WorkshopContent.ELECTRONICS.get(),t.electronics)};
@@ -36,9 +45,8 @@ final class RecoveryTiers {
     }
     static int grade(Node node,ItemStack held,boolean precise,int rank,int roll){
         var t=Tool.of(held);
-        int result=ResourceQuality.roll(true,t!=null,precise,rank,Math.max(0,roll-(t==null?0:5*(t.power-1))));
-        // Dangerous and scarce industrial deposits always contain usable selected material.
-        return node.power()>=2&&t!=null?Math.max(ResourceQuality.SELECT,result):result;
+        // Deposit access is independent of the quality roll.
+        return ResourceQuality.roll(true,t!=null,precise,rank,Math.max(0,roll-(t==null?0:5*(t.power-1))));
     }
     static int repairSlot(Container inv,int slots,Tool t){
         if(inv==null||slots<1||slots>inv.getContainerSize()||t==null)return -1;
