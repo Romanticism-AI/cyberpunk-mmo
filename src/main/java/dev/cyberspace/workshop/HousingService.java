@@ -27,7 +27,7 @@ public final class HousingService {
     static int status(ServerPlayer p){
         var ledger=WorkshopLedger.get(p.serverLevel());
         if(!ledger.mapBound()){p.sendSystemMessage(Component.literal("Viviendas solo en Distrito 01."));return 0;}
-        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · entrada desde "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 3 días activos; subsidio hasta N5."));
+        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · entrada desde "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 15 días reales; subsidio hasta N5."));
         int home=ledger.home(p.getUUID());
         if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: H01-0"+home+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
         for(int i=5;i<=8;i++){
@@ -49,15 +49,19 @@ public final class HousingService {
         return result==WorkshopLedger.Housing.RENTED?1:0;
     }
     static String leaseText(WorkshopLedger l,java.util.UUID id){
-        long due=l.rentDue(id);return due==0?"Subsidio hasta N5":l.overdue(id)?"Vencida · reconciliación pendiente":"Renta: "+WorkshopLedger.RENEWAL+" cr · vence en "+Math.max(1,(due-l.activeTicks()+WorkshopLedger.DAY-1)/WorkshopLedger.DAY)+" días activos";
+        long due=l.rentDue(id),now=System.currentTimeMillis();
+        if(due==0)return "Subsidio hasta N5";
+        if(l.overdue(id,now))return "Desalojo pendiente";
+        long remaining=(due>now?due:due+WorkshopLedger.GRACE)-now;
+        return "Renta "+WorkshopLedger.RENEWAL+" cr · "+(due>now?"vence en ":"en mora; desalojo en ")+Math.max(1,(remaining+WorkshopLedger.REAL_DAY-1)/WorkshopLedger.REAL_DAY)+" días reales";
     }
     static int renew(ServerPlayer p){
         var l=p.serverLevel();var w=WorkshopLedger.get(l);
         if(p.isCreative()||p.isSpectator()||!WorkerCycle.serviceOpen(l,w,WorkerNpc.Role.VERA)||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16)return 0;
-        boolean ok=w.renew(p.getUUID());p.sendSystemMessage(Component.literal(ok?"Renta renovada por tres días activos":"Renta no disponible o saldo insuficiente"));return ok?1:0;
+        w.updateLease(p.getUUID());boolean ok=w.renew(p.getUUID());p.sendSystemMessage(Component.literal(ok?"Renta renovada por 15 días reales":"Renta no disponible o saldo insuficiente"));return ok?1:0;
     }
     static void tick(ServerLevel l,WorkshopLedger w){
-        if(!w.mapBound()||w.activeTicks()%20!=0)return;
+        if(!w.mapBound()||l.getServer().getTickCount()%20!=0)return;
         for(int i=5;i<=8;i++){
             var id=w.occupant(i);if(id==null)continue;
             w.updateLease(id);
