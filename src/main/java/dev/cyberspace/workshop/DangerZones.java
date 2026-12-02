@@ -28,7 +28,7 @@ public final class DangerZones {
     static final BlockPos YARD_EXIT=new BlockPos(102,65,97), DEEP_EXIT=new BlockPos(89,58,120);
     static final BlockPos YARD_GUARD=new BlockPos(104,65,95), DEEP_GUARD=new BlockPos(88,50,120);
     static final BlockPos SCRAP=new BlockPos(114,65,93), COMPONENTS=new BlockPos(121,65,105), SUBSTRATE=new BlockPos(75,50,113);
-    static final BlockPos[] RAT_HOMES={new BlockPos(76,50,114),new BlockPos(79,50,116),new BlockPos(74,50,119)};
+    static final BlockPos[] RAT_HOMES={new BlockPos(76,50,114),new BlockPos(79,50,116),new BlockPos(74,50,119),new BlockPos(72,50,115),new BlockPos(76,50,118),new BlockPos(78,50,121),new BlockPos(79,50,112),new BlockPos(73,50,122)};
     private static final BlockPos[] CREW_HOME={new BlockPos(111,65,96),new BlockPos(123,65,101),DEEP_GUARD,new BlockPos(109,65,95),new BlockPos(116,65,95),new BlockPos(124,65,97),new BlockPos(113,65,105),new BlockPos(120,65,99)};
     static final int CREW_COUNT=CREW_HOME.length, BOSS=7, GUARD=2, RESPAWN=2400;
     private static boolean regular(int i){return i>=0&&i<CREW_COUNT&&i!=GUARD&&i!=BOSS;}
@@ -202,14 +202,14 @@ public final class DangerZones {
         if(!l.players().stream().anyMatch(p->insideAllowed(p,Zone.DEEP))||Arrays.stream(RAT_HOMES).anyMatch(p->!l.isPositionEntityTicking(p)))return;
         if(w.sewerEcology.organic()>=6&&mutants.organic()<=10&&w.sewerEcology.withdrawOrganic(2)){mutants.waste(2);w.setDirty();}
         int living=0;
-        for(var id:mutants.identities()){if(l.getEntity(id) instanceof SewerRat n&&n.isAlive()){mutants.seen(id,now);living++;}else if(mutants.missing(id,now)){mutants.remove(id);w.setDirty();}}
+        for(var id:mutants.identities()){if(l.getEntity(id) instanceof SewerRat n&&n.isAlive()){mutants.seen(id,now);living++;}else if(mutants.missing(id,now)&&mutants.lost(id,now,true)){w.setDirty();}}
         if(mutants.produceDung(now,living))w.setDirty();
-        if(!mutants.canBreed())return;
+        if(!mutants.canArrive(now,true))return;
         for(var p:RAT_HOMES){
-            if(!DistrictMap.walkable(l,p)||!l.getEntitiesOfClass(SewerRat.class,new AABB(p).inflate(1)).isEmpty())continue;
+            if(!DistrictMap.walkable(l,p)||!l.getEntitiesOfClass(SewerRat.class,new AABB(p).inflate(.75)).isEmpty()||l.players().stream().anyMatch(player->player.isAlive()&&player.distanceToSqr(Vec3.atBottomCenterOf(p))<9))continue;
             var n=Cyberspace.SEWER_RAT.get().create(l);if(n==null)return;n.makeMutant();
             n.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
-            if(l.addFreshEntity(n)){if(!mutants.register(n.getUUID(),now))n.discard();else w.setDirty();}return;
+            if(l.addFreshEntity(n)){if(!mutants.arrive(n.getUUID(),now,true))n.discard();else w.setDirty();}return;
         }
     }
     CompoundTag save(){
