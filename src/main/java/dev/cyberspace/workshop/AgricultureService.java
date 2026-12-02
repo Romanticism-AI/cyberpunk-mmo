@@ -68,7 +68,7 @@ public final class AgricultureService {
             var plot=a.plot(index);
             if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
             label=plot==null?"Sembrar (agua tratada preferente; sustrato opcional para calidad)":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plant(l,owner,index,inv,36,p.getMainHandItem().is(Items.BEETROOT_SEEDS)):a.harvest(l,owner,index,inv,36);
-        }else if(pos.equals(ORGANIC_PROCESSOR)){if(level.getBlockState(pos).is(WorkshopContent.SUBSTRATE_NODE.get())){RecoveryWork.begin(p,pos,WorkshopContent.SUBSTRATE_NODE.get());return;}p.sendSystemMessage(Component.literal("Reciclador T2: actualiza el mapa para habilitar extracción profesional."));return;
+        }else if(pos.equals(ORGANIC_PROCESSOR)){p.sendSystemMessage(Component.literal("Reciclador U02: procesa residuos para el circuito ecológico. El sustrato T2 se recoge como guano bajo los refugios de murciélagos."));return;
         }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
         else if(pos.equals(FILTER)){label="Purificadora U02 · agua estancada + 4 cr";result=a.filter(l,owner,inv,36);}
         else if(pos.equals(LAB)){label="Suero · agua tratada + bioproteína · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
