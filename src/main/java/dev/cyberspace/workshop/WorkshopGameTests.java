@@ -1209,14 +1209,14 @@ public final class WorkshopGameTests {
             h.assertTrue(!l.affinity.award(a,scrap,1,day),"Daily gain cap");
         }
         h.assertTrue(l.affinity.score(a,scrap)==60&&l.affinity.score(b,scrap)==0&&l.affinity.score(a,chem)==0,"Per-player and per-faction isolation");
-        h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD)&&!DangerZones.hostile(l,a)&&DangerZones.hostile(l,b),"Allied access and individual hostility");
+        h.assertTrue(!DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD)&&!DangerZones.hostile(l,a)&&DangerZones.hostile(l,b),"Affinity removes hostility but does not bypass level and trust");
         h.assertTrue(!l.professionalImplantAllowed(a,"os_scrap"),"Affinity alone does not authorize member implant");
         h.assertTrue(l.affinity.join(a,scrap,4)&&!l.affinity.join(a,mil,4),"Exclusive affiliation");
         h.assertTrue(l.professionalImplantAllowed(a,"os_scrap")&&!l.professionalImplantAllowed(a,"os_mil"),"Faction implant eligibility");
         var copy=new FactionAffinity();copy.load(l.affinity.save(),4);
         h.assertTrue(copy.member(a)==scrap&&copy.score(a,scrap)==60&&copy.leave(a,4)&&!copy.canJoin(a,scrap,5)&&copy.canJoin(a,scrap,6),"Persistent membership and cooldown");
         for(int day=0;day<3;day++)l.affinity.award(a,chem,12,day);
-        h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.DEEP)&&!DangerZones.entryAllowed(l,b,DangerZones.Zone.DEEP),"Allied deep access is individual");
+        h.assertTrue(!DangerZones.entryAllowed(l,a,DangerZones.Zone.DEEP)&&!DangerZones.entryAllowed(l,b,DangerZones.Zone.DEEP),"Even allies need minimum progression");
         for(int i=0;i<4;i++)l.affinity.penalize(a,mil,4);
         h.assertTrue(!DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD),"Militech hostility overrides allied yard permit");
         h.assertTrue(DangerZones.quantity(DangerZones.Deposit.SCRAP)==3&&DangerZones.quantity(DangerZones.Deposit.COMPONENTS)==2&&DangerZones.quantity(DangerZones.Deposit.SUBSTRATE)==1,"Bounded T3 yields");
