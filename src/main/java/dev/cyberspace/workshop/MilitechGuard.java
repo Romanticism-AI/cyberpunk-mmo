@@ -23,15 +23,16 @@ public final class MilitechGuard extends PathfinderMob {
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,48);}
     @Override protected void registerGoals(){}
     void assign(int n){post=Math.max(0,Math.min(MilitechSecurity.POSTS.size()-1,n));activity="";activity("Patrulla");setCustomNameVisible(true);}
+    void assignGate(){post=MilitechSecurity.POSTS.size();activity="";activity("Control S03");setCustomNameVisible(true);}
     void activity(String text){if(!text.equals(activity)){activity=text;setCustomName(Component.literal("Militech · M0"+(post+1)+" · "+text));}}
     @Override public boolean hurt(DamageSource s,float amount){return false;}
     @Override protected InteractionResult mobInteract(Player p,InteractionHand h){
         if(h!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(level().isClientSide)return InteractionResult.SUCCESS;
-        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());sp.sendSystemMessage(Component.literal("Militech · civiles y comercios protegidos. Caza U01 y encargos autorizados de Mara permitidos. "+(w.security.flagged(sp.getUUID(),w.activeTicks())?"Estás bajo vigilancia temporal.":"Sin alerta activa.")));}
+        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());if(post==MilitechSecurity.POSTS.size()){sp.sendSystemMessage(Component.literal(DangerZones.permitted(sp,DangerZones.Zone.YARD)?"Militech · Adelante. El sitio no está bajo nuestra protección.":"Militech · Nivel 6, confianza de Mara 10 o aliado. No puedes pasar."));return InteractionResult.CONSUME;}sp.sendSystemMessage(Component.literal("Militech · civiles y comercios protegidos. Caza U01 y encargos autorizados de Mara permitidos. "+(w.security.flagged(sp.getUUID(),w.activeTicks())?"Estás bajo vigilancia temporal.":"Sin alerta activa.")));}
         return InteractionResult.CONSUME;
     }
-    @Override public void tick(){super.tick();if(level() instanceof ServerLevel l&&tickCount%20==0&&!WorkshopLedger.get(l).security.owns(getUUID()))discard();}
+    @Override public void tick(){super.tick();if(level() instanceof ServerLevel l&&tickCount%20==0&&!WorkshopLedger.get(l).security.owns(getUUID())&&!WorkshopLedger.get(l).danger.ownsGate(getUUID()))discard();}
     @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);t.putInt("Post",post);}
-    @Override public void readAdditionalSaveData(CompoundTag t){super.readAdditionalSaveData(t);assign(t.getInt("Post"));}
+    @Override public void readAdditionalSaveData(CompoundTag t){super.readAdditionalSaveData(t);if(t.getInt("Post")==MilitechSecurity.POSTS.size())assignGate();else assign(t.getInt("Post"));}
 }
