@@ -1,13 +1,14 @@
 package dev.cyberspace.workshop;
 /** Independent professional XP, real-day cap and increasing rank requirements. */
 record ProfessionalProgress(int xp,int earnedToday,long day) {
-    static final int DAILY_LIMIT=480,MAX_XP=7200;
+    static final int DAILY_LIMIT=18000,MAX_XP=18000;
     static final ProfessionalProgress EMPTY=new ProfessionalProgress(0,0,0);
     ProfessionalProgress{if(xp<0||xp>MAX_XP||earnedToday<0||earnedToday>DAILY_LIMIT||day<0)throw new IllegalArgumentException("Invalid skill progress");}
     ProfessionalProgress earn(int amount,long today){
         if(amount<=0||today<day)return this;
         int prior=today==day?earnedToday:0;
-        int granted=Math.min(amount,Math.min(DistrictBalance.professionDaily(level())-prior,MAX_XP-xp));
+        int full=Math.min(amount,Math.max(0,DistrictBalance.professionDaily(level())-prior));
+        int granted=Math.min(MAX_XP-xp,full+(amount-full)/4);
         return granted<=0?this:new ProfessionalProgress(xp+granted,prior+granted,today);
     }
     int level(){return DistrictBalance.professionRank(xp);}
