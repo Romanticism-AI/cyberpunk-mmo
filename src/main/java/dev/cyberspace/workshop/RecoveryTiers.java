@@ -9,24 +9,26 @@ final class RecoveryTiers {
     enum Tool {
         WRENCH("Llave de desmontaje",1,1,2,0,80),
         CUTTER("Martillo de precisión",2,2,3,1,140),
+        SCOOP("Espátula de guano",2,2,2,1,100),
         DRILL("Desmontador industrial",3,3,4,2,220);
         final String label;final int power,rank,scrap,electronics,durability;
         Tool(String label,int power,int rank,int scrap,int electronics,int durability){this.label=label;this.power=power;this.rank=rank;this.scrap=scrap;this.electronics=electronics;this.durability=durability;}
-        Item item(){return switch(this){case WRENCH->WorkshopContent.RECOVERY_WRENCH.get();case CUTTER->WorkshopContent.RECOVERY_CUTTER.get();case DRILL->WorkshopContent.RECOVERY_DRILL.get();};}
+        Item item(){return switch(this){case WRENCH->WorkshopContent.RECOVERY_WRENCH.get();case CUTTER->WorkshopContent.RECOVERY_CUTTER.get();case SCOOP->WorkshopContent.RECOVERY_SCOOP.get();case DRILL->WorkshopContent.RECOVERY_DRILL.get();};}
         static Tool of(ItemStack s){for(var t:values())if(s.is(t.item()))return t;return null;}
         static Tool parse(String id){try{return valueOf(id.toUpperCase(java.util.Locale.ROOT));}catch(RuntimeException ex){return null;}}
     }
-    record Node(String label,int tier,int rank,int power,int ticks,int xp){}
+    record Node(String label,int tier,int rank,int power,int ticks,int xp,Tool required){Node(String label,int tier,int rank,int power,int ticks,int xp){this(label,tier,rank,power,ticks,xp,null);}}
     static Node node(BlockPos pos,RecoveryNodeBlock block){
         var advanced=DangerZones.deposit(pos);
         if(advanced!=null)return switch(advanced){
             case SCRAP->new Node("Chatarra",3,3,3,380,14);
             case COMPONENTS->new Node("Componentes",3,3,3,440,16);
-            case SUBSTRATE->new Node("Sustrato",3,3,3,360,12);
+            case SUBSTRATE->new Node("Sustrato condensado · heces mutantes",3,3,3,360,12,Tool.DRILL);
         };
         // Explicit mapped deposits: elevation does not determine access difficulty.
         if(block.organicKind()==1)return new Node("Heces de rata · Sustrato T1",1,1,0,120,3);
-        if(block.organicKind()==2)return new Node("Sustrato",2,2,2,220,8);
+        if(block.organicKind()==3)return new Node("Guano de murciélago · Sustrato T2",2,2,2,220,8,Tool.SCOOP);
+        if(block.organicKind()==2)return new Node("Reciclador antiguo (sin extracción)",2,2,2,220,8,Tool.SCOOP);
         if(block.electronic())return pos.equals(new BlockPos(88,58,112))
             ?new Node("Componentes",2,2,2,260,10)
             :new Node("Componentes",1,1,1,180,6);
@@ -36,7 +38,10 @@ final class RecoveryTiers {
     }
     static boolean allowed(Node node,int rank,ItemStack held){
         Tool tool=Tool.of(held);
-        return rank>=node.rank()&&(tool==null?node.power()==0:rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage());
+        if(rank<node.rank()||node.required()!=null&&tool!=node.required())return false;
+        if(tool==null)return node.power()==0&&held.isEmpty();
+        if(tool==Tool.SCOOP&&node.required()!=Tool.SCOOP&&!node.label().startsWith("Heces de rata"))return false;
+        return rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage();
     }
     static final int MAX_DURATION=600;
     static int duration(Node node,ItemStack held,int modifiers){
@@ -47,7 +52,7 @@ final class RecoveryTiers {
         return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+talentTicks));
     }
     static boolean make(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank||t.power==3&&DistrictTalents.level(l,id)<DistrictBalance.FRONTIER_LEVEL)return false;
+        if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank||!ResourceAccess.hunt(DistrictTalents.level(l,id),t.rank))return false;
         var inputs=t.electronics==0?new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap)}:new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap),new ItemStack(WorkshopContent.ELECTRONICS.get(),t.electronics)};
         return InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(t.item())});
     }
@@ -62,7 +67,7 @@ final class RecoveryTiers {
         return -1;
     }
     static boolean canRepair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        return t!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&repairSlot(inv,slots,t)>=0&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=1&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=(t.power==3?1:0);
+        return t!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.hunt(DistrictTalents.level(l,id),t.rank)&&repairSlot(inv,slots,t)>=0&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=1&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=(t.power==3?1:0);
     }
     static boolean repair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
         if(!canRepair(l,id,inv,slots,t))return false;int slot=repairSlot(inv,slots,t);var s=inv.getItem(slot).copy();
