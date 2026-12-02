@@ -29,7 +29,7 @@ final class FixerDesk {
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         rows.add(quotaRow(l,id));
         rows.addAll(supplyRows(l,id,true));
-        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Cupo extraordinario independiente.","Aceptar",l.canAcceptJob(id,true)));
+        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente.","Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
         boolean qualified=l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.INCIDENT.rank;
         if(incident!=null&&id.equals(incident.owner())){
