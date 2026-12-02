@@ -34,7 +34,7 @@ final class LinkMissionGuide {
         var hunt=ledger.huntOrder();
         if(hunt!=null&&player.equals(hunt.owner()))result.add(new Objective("hunt","Abastecimiento U01","Recoge 2 cuerpos de rata o carnes en U01 y entrégalas a Ivo en el comedor",SewerZone.APPROACH,Math.max(0,(hunt.deadline()-ledger.activeTicks())/20),"s activos"));
         var chemical=ledger.chemicalJob();
-        if(chemical!=null&&player.equals(chemical.owner()))result.add(new Objective("chemist","Laboratorio Q01","Preparar "+chemical.quantity()+" celdas junto a Sable",ChemicalService.OPERATOR,Math.max(0,(chemical.deadline()-ledger.activeTicks())/20),"s activos"));
+        if(chemical!=null&&player.equals(chemical.owner()))result.add(new Objective("chemist","Laboratorio Q01","Preparar "+chemical.quantity()+" celdas junto a Dra. Selene Voss",ChemicalService.OPERATOR,Math.max(0,(chemical.deadline()-ledger.activeTicks())/20),"s activos"));
         for (var kind : CleanupJob.Kind.values()) {
             var job = ledger.cleanup(kind);
             if (job == null || !player.equals(job.owner())) continue;
