@@ -67,6 +67,7 @@ public final class RecoveryWork {
     }
     static void begin(ServerPlayer p,BlockPos pos,RecoveryNodeBlock block){
         var level=p.serverLevel();var state=level.getBlockState(pos);
+        var advanced=DangerZones.deposit(pos);if(advanced!=null&&!DangerZones.insideAllowed(p,DangerZones.zone(advanced))){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
         var existing=jobs.get(p.getUUID());
         if(existing!=null&&existing.node().level()==level&&existing.node().pos().equals(pos)){precision(p,existing);return;}
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
@@ -118,6 +119,7 @@ public final class RecoveryWork {
             if(p==null||p.serverLevel()!=key.level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,key.pos(),4.5)){
                 release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
             }
+            var advanced=DangerZones.deposit(key.pos());if(advanced!=null&&!DangerZones.insideAllowed(p,DangerZones.zone(advanced))){release(id);continue;}
             var locked=toolLocks.get(id);if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowed(RecoveryTiers.node(key.pos(),job.block()),WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level(),locked))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
             var state=key.level().getBlockState(key.pos());
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
