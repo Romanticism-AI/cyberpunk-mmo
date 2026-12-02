@@ -32,8 +32,10 @@ public final class DistrictTalentGameTests {
         var cancelled=UUID.randomUUID();h.assertTrue(l.reserveDelivery(cancelled,a,1)&&l.cancelDeliveryReservation(cancelled,a),"Cancelled delivery");
         h.assertTrue(DistrictTalents.xp(l,a)==0,"No XP for cancellation");
         var lot=UUID.randomUUID();h.assertTrue(l.reserveDelivery(lot,a,1)&&l.pickUpDelivery(lot,a,"merchant")&&l.completeDelivery(lot,a,"workshop"),"Real settlement");
-        h.assertTrue(DistrictTalents.xp(l,a)==29,"Real job plus practice");
+        h.assertTrue(DistrictTalents.xp(l,a)==60,"Real character XP from delivery");
         l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,30);
+        h.assertTrue(DistrictTalents.level(l,a)==1&&DistrictTalents.xp(l,a)==60,"Professional XP is independent");
+        l.practiceXP(a,20,1);
         h.assertTrue(DistrictTalents.level(l,a)==2&&t.perkPoints(l,a)==1&&DistrictTalents.xp(l,b)==0,"Level and isolated points");
         h.assertTrue(t.unlock(l,a,Talent.SALVAGE_PRO)==Result.OK&&t.perkPoints(l,a)==0,"Second earned perk");
         h.assertTrue(t.unlock(l,a,Talent.FIELD_TECH)==Result.ATTRIBUTE,"Rank 9 gate");
@@ -57,7 +59,7 @@ public final class DistrictTalentGameTests {
         h.assertTrue(Talent.values().length==66,"Sixty-six graph nodes");
         var view=RpgView.of(l,t,a);h.assertTrue(view.nodes().size()==66&&RpgView.decode(view.encode()).equals(view),"Private graph codec");
         h.assertTrue(!RpgView.of(new WorkshopLedger(),t,a).available(),"No graph outside district");
-        h.assertTrue(view.nextLevelXp()==41&&view.levelProgress()==18,"XP to next level from real earned total");
+        h.assertTrue(view.nextLevelXp()==DistrictBalance.nextXp(2)&&view.levelProgress()==0,"XP to next level from real earned total");
         var invalidNodes=new java.util.ArrayList<>(view.nodes());invalidNodes.add(invalidNodes.getFirst());
         boolean rejected=false;
         try{new RpgView(true,view.level(),view.xp(),view.attributePoints(),view.perkPoints(),view.attributes(),invalidNodes,view.bindings());}catch(IllegalArgumentException expected){rejected=true;}
@@ -104,7 +106,7 @@ public final class DistrictTalentGameTests {
             h.assertTrue(q.pick(16)==RpgCircuit.Result.INVALID&&q.progress==0,"Invalid selection cannot mutate puzzle");
         }
         for(int i=0;i<6;i++)h.assertTrue(t.raise(l,b,Attribute.COOL)==Result.OK,"Cool requirement");
-        l.awardProfession(b,WorkshopLedger.Profession.RECOVERY,60);
+        l.practiceXP(b,DistrictBalance.threshold(2),1);
         h.assertTrue(t.unlock(l,b,Talent.PRECISE_HANDS)==Result.OK&&t.unlock(l,b,Talent.MEASURED_CUT)==Result.OK,"Precision path");
         h.assertTrue(t.check(l,b,Talent.PATIENT_OPERATOR)==Result.EXCLUSIVE,"Exclusive path rejected by authority");
         h.assertTrue(t.refund(l,b,Talent.PRECISE_HANDS)==Result.PREREQUISITE,"Cannot sever live dependency");

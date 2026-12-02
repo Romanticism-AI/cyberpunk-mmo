@@ -107,7 +107,11 @@
     "district_equipment_protocol",
     "district_equipment_refit",
     "district_equipment_supply",
-    "tacz_installation_config"
+    "tacz_installation_config",
+    "district_territory_lifecycle",
+    "district_starter_lease",
+    "district_backpack_storage",
+    "district_faction_affinity"
   ],
   "framedblocks": [
     "runtime_pack_loaded expected=framedblocks"

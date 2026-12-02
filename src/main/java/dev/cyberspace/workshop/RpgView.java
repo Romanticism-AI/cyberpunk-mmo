@@ -37,8 +37,8 @@ public record RpgView(boolean available,int level,int xp,int attributePoints,int
         }
         return new RpgView(true,DistrictTalents.level(l,id),DistrictTalents.xp(l,id),t.attributePoints(l,id),t.perkPoints(l,id),attrs,nodes,java.util.List.of(t.binding(id,0),t.binding(id,1),t.binding(id,2)));
     }
-    public int nextLevelXp(){return level>=DistrictTalents.MAX_LEVEL?0:Math.max(0,level*DistrictTalents.XP_PER_LEVEL-xp);}
-    public int levelProgress(){return level>=DistrictTalents.MAX_LEVEL?100:Math.floorMod(xp,DistrictTalents.XP_PER_LEVEL)*100/DistrictTalents.XP_PER_LEVEL;}
+    public int nextLevelXp(){return !available||level>=DistrictTalents.MAX_LEVEL?0:Math.max(0,DistrictBalance.threshold(level+1)-xp);}
+    public int levelProgress(){return !available?0:level>=DistrictTalents.MAX_LEVEL?100:(int)Math.clamp(((long)xp-DistrictBalance.threshold(level))*100/DistrictBalance.nextXp(level),0,100);}
     String encode(){String json=GSON.toJson(this);if(json.length()>24000)throw new IllegalArgumentException("RPG packet too large");return json;}
     public static RpgView decode(String json){
         if(json==null||json.length()>24000)throw new IllegalArgumentException("RPG packet too large");

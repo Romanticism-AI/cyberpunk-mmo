@@ -320,7 +320,9 @@ final class WorkshopLedger extends SavedData {
     int clinicalPractice(UUID id){return Integer.bitCount(clinicalPractice.getOrDefault(id,0));}
     private static int clinicalPracticeBit(String part){return switch(part){case "arm_r1"->1;case "eye_scrap"->2;default->0;};}
     boolean clinicalQualified(UUID id,String part){
-        if(clinicalPractice(id)!=2||profession(id,Profession.RIPPERDOC).level()<2)return false;
+        // Two distinct donations grant basic accreditation. Basic treatment must be possible at R1
+        // or the only repeatable source of clinical XP is locked behind its own rank requirement.
+        if(clinicalPractice(id)!=2)return false;
         return java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil").contains(part)||
             CLINIC_PARTS.contains(part)&&profession(id,Profession.RIPPERDOC).level()>=4&&professionalTalents.has(id,ProfessionalTalents.Node.CLINIC_PRECISION);
     }

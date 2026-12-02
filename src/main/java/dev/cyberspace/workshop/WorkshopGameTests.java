@@ -183,7 +183,7 @@ public final class WorkshopGameTests {
         h.assertTrue(!farm.alchemistTrained(a)&&ag.practices(a)==1&&!farm.chemicalTrained(a),"Practical filtration persists without faction training");
         bag.setItem(0,new ItemStack(WorkshopContent.FILTERED_WATER.get(),2));bag.setItem(1,new ItemStack(WorkshopContent.RAT_DUNG.get()));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
         h.assertTrue(ag.serum(farm,b,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.serum(farm,a,bag,8)==DistrictAgriculture.Result.OK&&farm.alchemistTrained(a)&&!farm.chemicalTrained(a),"Neutral serum accreditation does not unlock Q01 contracts");
-        farm.awardProfession(a,WorkshopLedger.Profession.CHEMIST,30);
+        farm=rankFixture(h,farm,a,"Chemist",2);ag=farm.agriculture;
         h.assertTrue(farm.professionalTalents.unlock(farm,a,ProfessionalTalents.Node.CHEMIST_SPEED),"Agricultural alchemist earns real professional talents");
         h.assertTrue(ag.plant(farm,a,2,bag,8)==DistrictAgriculture.Result.OK&&ag.plot(2).ready()-farm.activeTicks()<9600&&!ag.raid(farm,2),"Protected enhanced growth");
         long remaining=ag.plot(2).ready()-farm.activeTicks();
@@ -195,11 +195,11 @@ public final class WorkshopGameTests {
         var goods=new SimpleContainer(6);goods.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),3));goods.setItem(1,new ItemStack(WorkshopContent.FLOUR.get(),4));
         h.assertTrue(trader.sellSewerSupply(a,goods,6,true,3)==WorkshopLedger.Trade.INVALID,"No bulk privilege before training");
         h.assertTrue(trader.sellSewerSupply(a,goods,6,true)==WorkshopLedger.Trade.SOLD&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==1&&trader.profession(b,WorkshopLedger.Profession.TRADER).xp()==0,"Original supply earns private trade XP");
-        for(int day=0;day<3;day++){for(int i=0;i<WorkshopLedger.DAY;i++)trader.advance(true,false);trader.awardProfession(a,WorkshopLedger.Profession.TRADER,60);}
+        trader=rankFixture(h,trader,a,"Trader",4);
         h.assertTrue(trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_STUDY)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_MARGIN)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_BULK),"Three rank-earned trade nodes");
         int coins=trader.credits(a),xp=trader.profession(a,WorkshopLedger.Profession.TRADER).xp();
         for(int i=0;i<WorkshopLedger.DAY;i++)trader.advance(true,false);
-        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.SOLD&&trader.credits(a)==coins+13&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==xp+6&&trader.agriculture.flour()==3,"Real paid bulk settlement and expertise");
+        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.SOLD&&trader.credits(a)==coins+13&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==xp+DistrictBalance.adjusted(6,3,1)&&trader.agriculture.flour()==3,"Real paid bulk settlement and expertise");
         h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.NO_STOCK&&trader.credits(a)==coins+13,"No partial sale or replay");
         trader=WorkshopLedger.load(trader.save(new CompoundTag(),reg),reg);
         h.assertTrue(trader.professionalTalents.traderBulk(a)&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.OK&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.CLAIMED,"Commercial progression and one-time outfit");
@@ -292,7 +292,7 @@ public final class WorkshopGameTests {
         premium.setItem(1,ResourceQuality.stack(WorkshopContent.FLOUR.get(),1,ResourceQuality.SELECT));
         h.assertTrue(garden.sellFlour(a,premium,4,1)==WorkshopLedger.Trade.SOLD&&garden.credits(a)==cash+33,"Selected flour price covers expensive irrigation");
         h.assertTrue(garden.drinkingCheck(a,premium,4,true)==WorkshopLedger.Trade.INVALID,"Wealth blocks community relief");
-        var veteran=UUID.randomUUID();for(var profession:WorkshopLedger.Profession.values())garden.awardProfession(veteran,profession,60);
+        var veteran=UUID.randomUUID();var veteranTag=garden.save(new CompoundTag(),reg);var veteranXp=veteranTag.getCompound("CharacterXP");veteranXp.putInt(veteran.toString(),DistrictBalance.threshold(5));veteranTag.put("CharacterXP",veteranXp);garden=WorkshopLedger.load(veteranTag,reg);
         h.assertTrue(DistrictTalents.level(garden,veteran)>4&&garden.drinkingCheck(veteran,premium,4,true)==WorkshopLedger.Trade.INVALID,"Experienced character cannot claim starter aid");
         var tools=new SimpleContainer(6);tools.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),6));tools.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),2));
         var novice=UUID.randomUUID();var wrench=RecoveryTiers.Tool.WRENCH;var cutter=RecoveryTiers.Tool.CUTTER;var drill=RecoveryTiers.Tool.DRILL;
@@ -825,7 +825,7 @@ public final class WorkshopGameTests {
         bag.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),4));bag.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),2));
         h.assertTrue(l.completeClinicalPractice(a,"arm_r1",bag,4)==WorkshopLedger.Clinic.OK&&l.clinicStock("arm_r1")==1&&l.clinicalPractice(a)==1&&!l.clinicalQualified(a,"arm_r1"),"One real donated implant");
         h.assertTrue(l.completeClinicalPractice(a,"arm_r1",bag,4)==WorkshopLedger.Clinic.OCCUPIED&&l.completeClinicalPractice(a,"os_deck",bag,4)==WorkshopLedger.Clinic.UNKNOWN,"No repeat or advanced fabrication");
-        h.assertTrue(l.completeClinicalPractice(a,"eye_scrap",bag,4)==WorkshopLedger.Clinic.OK&&l.clinicStock("eye_scrap")==1&&l.clinicalQualified(a,"leg_r1")&&!l.clinicalQualified(a,"os_deck")&&!l.clinicalQualified(b,"arm_r1"),"Distinct training, rank and privacy");
+        h.assertTrue(l.completeClinicalPractice(a,"eye_scrap",bag,4)==WorkshopLedger.Clinic.OK&&l.clinicStock("eye_scrap")==1&&l.clinicalQualified(a,"leg_r1")&&l.profession(a,WorkshopLedger.Profession.RIPPERDOC).level()==1&&!l.clinicalQualified(a,"os_deck")&&!l.clinicalQualified(b,"arm_r1"),"Distinct training, rank and privacy");
         h.assertTrue(InventoryOps.count(bag,4,WorkshopContent.SCRAP.get())==0&&InventoryOps.count(bag,4,WorkshopContent.ELECTRONICS.get())==0&&l.profession(a,WorkshopLedger.Profession.RIPPERDOC).xp()==30&&l.credits(a)==0,"Stock and XP not free credits");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.clinicalPractice(a)==2&&l.clinicalQualified(a,"arm_r1")&&!l.clinicalQualified(b,"arm_r1"),"Persistent accreditation");
@@ -862,8 +862,8 @@ public final class WorkshopGameTests {
         h.assertTrue(l.linkReceipts(b).size()==1&&l.linkReceipts(b).getFirst().kind()==LinkReceipts.Kind.CLINIC_SERVICE&&l.linkReceipts(b).getFirst().credits()==18,"Operator receipt");
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.profession(b,skill).xp()==12&&l.credits(b)==18&&l.linkReceipts(b).size()==1,"Ledger persists");
-        l.awardProfession(b,skill,100);
-        h.assertTrue(l.profession(b,skill).xp()==60&&l.profession(b,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.claimUniform(b,skill,new SimpleContainer(1),1)==WorkshopLedger.UniformResult.LOCKED,"Daily cap and no premature rewards");
+        l.awardProfession(b,skill,228);l.awardProfession(b,skill,40);
+        h.assertTrue(l.profession(b,skill).xp()==250&&l.profession(b,WorkshopLedger.Profession.MECHANIC).xp()==0&&l.claimUniform(b,skill,new SimpleContainer(1),1)==WorkshopLedger.UniformResult.LOCKED,"Daily cap and no premature rewards");
         l.consent(other,b,"arm_r1",0,605);l.revokeParticipant(b);
         h.assertTrue(l.clinicalConsent(other,605)==null,"Operator logout invalidates patient authorization");
         var sample=new ClinicalCollaborationNet.View(true,true,"arm_r1","Brazo",90,"","",java.util.List.of(new ClinicalCollaborationNet.Row("grant",b.toString(),"Operador","arm_r1","Brazo",90,"0",30,true,"Disponible")));
@@ -1145,9 +1145,7 @@ public final class WorkshopGameTests {
         h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).is(WorkshopContent.SCRAP.get()),"Salvage survives reload");
         h.assertTrue(l.collectWaste(market,a,bag,1)==WorkshopLedger.CleanupResult.OK&&l.settleCleanup(market,a,false)==WorkshopLedger.CleanupResult.OK,"Finish actual work");
         h.assertTrue(l.credits(a)==12&&l.profession(a,WorkshopLedger.Profession.RECOVERY).xp()==12&&l.settleCleanup(market,a,false)==WorkshopLedger.CleanupResult.NO_JOB&&!l.publishCleanup(market,0),"No replay");
-        l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,60);
-        for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
-        l.awardProfession(a,WorkshopLedger.Profession.RECOVERY,60);
+        l=rankFixture(h,l,a,"Recovery",3);
         h.assertTrue(l.profession(a,WorkshopLedger.Profession.RECOVERY).level()>=3&&l.acceptCleanup(incident,a)==WorkshopLedger.CleanupResult.OK,"Experienced collector authorized");
         bag.setItem(0,ItemStack.EMPTY);
         h.assertTrue(l.collectWaste(incident,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).is(WorkshopContent.ELECTRONICS.get()),"Incident yields limited electronics");
@@ -1169,9 +1167,11 @@ public final class WorkshopGameTests {
         h.assertTrue(l.completeMechanic(order,a)==WorkshopLedger.MechanicResult.OK&&l.scrap()==ch-4&&l.electronics()==el-2&&l.workshopKits()==2&&l.credits(a)==14&&l.profession(a,skill).xp()==15,"Actual production and pay");
         h.assertTrue(l.completeMechanic(order,a)==WorkshopLedger.MechanicResult.STALE&&l.mechanicOffer(a)==0&&l.credits(a)==14,"One settlement per active day");
         l.awardProfession(a,skill,80);var bag=new SimpleContainer(1);
-        h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(b,skill).xp()==0&&l.claimUniform(a,skill,bag,1)==WorkshopLedger.UniformResult.OK&&bag.getItem(0).is(dev.cyberspace.gear.DistrictGear.MECHANIC.get()),"Independent XP and uniform");
+        h.assertTrue(l.profession(a,skill).xp()==95&&l.claimUniform(a,skill,bag,1)==WorkshopLedger.UniformResult.LOCKED,"Real practice does not bypass the new rank threshold");
+        l=rankFixture(h,l,a,"Mechanic",2);
+        h.assertTrue(l.profession(a,skill).xp()==DistrictBalance.professionThreshold(2)&&l.profession(b,skill).xp()==0&&l.claimUniform(a,skill,bag,1)==WorkshopLedger.UniformResult.OK&&bag.getItem(0).is(dev.cyberspace.gear.DistrictGear.MECHANIC.get()),"Independent XP and uniform");
         l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
-        h.assertTrue(l.uniformClaimed(a,skill)&&l.profession(a,skill).xp()==60&&l.mechanicOffer(a)==0,"Rewards and cooldown persist");
+        h.assertTrue(l.uniformClaimed(a,skill)&&l.profession(a,skill).xp()==DistrictBalance.professionThreshold(2)&&l.mechanicOffer(a)==0,"Rewards and cooldown persist");
         var other=new WorkshopLedger();other.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)other.advance(true,false);
         int funds=other.budget();h.assertTrue(other.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK&&other.cancelMechanic(a)==WorkshopLedger.MechanicResult.OK&&other.budget()==funds&&other.scrap()==4&&other.electronics()==2&&other.credits(a)==0,"Cancellation returns payment, no materials consumed");
         h.assertTrue(other.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK,"Reopen cancelled work");
@@ -1201,8 +1201,8 @@ public final class WorkshopGameTests {
         var stash=l.stash(a);var old=new SimpleContainer(27);old.setItem(0,new ItemStack(Items.STONE,9));
         h.assertTrue(stash.migrate(old)&&old.isEmpty()&&stash.getItem(0).getCount()==9&&l.stash(b).isEmpty(),"Owner storage and migration");
         var reg=h.getLevel().registryAccess();var saved=l.save(new CompoundTag(),reg);
-        // Seed settled-work counter in test fixture only, so XP-derived level crosses 5.
-        var completed=new CompoundTag();completed.putInt(a.toString(),10);saved.put("CompletedDistrictJobs",completed);
+        // Seed character XP in test fixture only, so the nonlinear level crosses 5.
+        var experience=saved.getCompound("CharacterXP");experience.putInt(a.toString(),DistrictBalance.threshold(6));saved.put("CharacterXP",experience);
         l=WorkshopLedger.load(saved,reg);
         h.assertTrue(DistrictTalents.level(l,a)==6&&l.stash(a).getItem(0).getCount()==9,"Level and stash round trip");
         long now=System.currentTimeMillis();l.updateLease(a,now);h.assertTrue(l.rentDue(a)==now&&!l.renew(a,now),"First rent due on N6");
@@ -1235,7 +1235,7 @@ public final class WorkshopGameTests {
         }
         h.assertTrue(l.affinity.score(a,scrap)==60&&l.affinity.score(b,scrap)==0&&l.affinity.score(a,chem)==0,"Per-player and per-faction isolation");
         h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD)&&!DangerZones.hostile(l,a)&&DangerZones.hostile(l,b),"Ally access independent of level and Mara");
-        h.assertTrue(!DangerZones.meritAllowed(9,12)&&!DangerZones.meritAllowed(10,11)&&DangerZones.meritAllowed(10,12),"Both merit thresholds required");
+        h.assertTrue(!DangerZones.meritAllowed(DangerZones.MERIT_LEVEL-1,12)&&!DangerZones.meritAllowed(DangerZones.MERIT_LEVEL,11)&&DangerZones.meritAllowed(DangerZones.MERIT_LEVEL,12),"Both merit thresholds required");
         for(int i=0;i<12;i++)l.recordMaraJob(b);
         h.assertTrue(l.maraJobs(b)==12&&l.maraJobs(a)==0&&!DangerZones.entryAllowed(l,b,DangerZones.Zone.YARD),"Mara contracts count independently; level still needed");
         h.assertTrue(!l.professionalImplantAllowed(a,"os_scrap"),"Affinity alone does not authorize member implant");
