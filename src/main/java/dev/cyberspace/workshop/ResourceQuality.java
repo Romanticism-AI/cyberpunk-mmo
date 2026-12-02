@@ -22,6 +22,12 @@ final class ResourceQuality {
         var data=s.get(DataComponents.CUSTOM_DATA);var tag=data==null?new CompoundTag():data.copyTag();
         return tag.contains("NdResourceGrade")?Math.max(0,Math.min(3,tag.getInt("NdResourceGrade"))):STANDARD;
     }
+    static int tier(ItemStack s){var data=s.get(DataComponents.CUSTOM_DATA);return data==null?1:Math.clamp(data.copyTag().getInt("NdHarvestTier"),1,3);}
+    static boolean harvested(ItemStack s){var data=s.get(DataComponents.CUSTOM_DATA);return data!=null&&data.copyTag().contains("NdHarvestTier");}
+    static ItemStack harvested(Item item,int count,int grade,int tier){var s=stack(item,count,grade);var d=s.get(DataComponents.CUSTOM_DATA);var tag=d==null?new CompoundTag():d.copyTag();tag.putInt("NdHarvestTier",Math.clamp(tier,1,3));s.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));s.set(DataComponents.LORE,new ItemLore(List.of(Component.literal("T"+tier+" · "+switch(grade){case 0->"Contaminado";case 2->"Seleccionado";case 3->"Superior";default->"Estándar";}))));return s;}
+    static int family(Item item){if(item==WorkshopContent.SCRAP.get())return 0;if(item==WorkshopContent.ELECTRONICS.get())return 1;if(item==WorkshopContent.SUBSTRATE.get()||item==WorkshopContent.RAT_DUNG.get())return 2;if(item==WorkshopContent.MUTANT_MEAT.get()||item==WorkshopContent.RAT_CARCASS.get()||item==WorkshopContent.SEWER_MEAT.get())return 3;return -1;}
+    static int quote(Container inv,int slots,Item item,int quantity,int fallback){int family=family(item),left=quantity,total=0;slots=DistrictInventory.usable(inv,slots);for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount()),t=item==WorkshopContent.MUTANT_MEAT.get()?3:item==WorkshopContent.RAT_DUNG.get()?1:tier(s);int v=family<0?fallback:DistrictBalance.resourceValue(family,t,grade(s));total+=n*v;left-=n;}return total+left*fallback;}
+    static int harvestedUnits(Container inv,int slots,Item item,int quantity){int left=quantity,total=0;slots=DistrictInventory.usable(inv,slots);for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount());if(harvested(s))total+=n;left-=n;}return total;}
     static ItemStack stack(Item item,int count,int grade){
         var s=new ItemStack(item,count);
         if(grade!=STANDARD){var data=s.get(DataComponents.CUSTOM_DATA);var tag=data==null?new CompoundTag():data.copyTag();tag.putInt("NdResourceGrade",grade);s.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
