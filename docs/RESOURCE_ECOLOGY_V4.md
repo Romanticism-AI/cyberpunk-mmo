@@ -49,3 +49,39 @@ Maintenance now consumes approximately one fifth of the manufacturing materials 
 ### Independent validation evidence
 
 Java 21 local verification at commit 2efb434: all 14 source copies (nine policy classes and five test classes) matched their repository Git blob SHA-1. Compiled together with javac --release 21, executed each main separately. 348,055 assertions passed. See evidence/resource-economy-v42.txt. This is policy arithmetic and deterministic rule validation, not NeoForge compilation, navigation or multiplayer evidence. No new push workflow run was returned by GitHub. Historical regression suites still include some old rank assumptions (e.g. 60 XP vs current rank-2 threshold of 600), which need targeted fixture migration when headless testing becomes available. Do not lower live progression to satisfy an obsolete fixture.
+
+## V4.3 — Industrial demand and specialized materials (2026-12-02)
+
+### U02 industrial demand
+
+- The existing purification station accepts clean T3 condensed substrate only on-site, through the selected inventory slot. Twelve paid ordinary treatments establish demand. Purchase requires an exhausted medium and a real utility treasury with at least 8 cr remaining. No automatic restocking, player meter or raw water creation.
+- Standard/selected/premium material pays 40/48/56 cr and activates 16/20/24 treatments at 3 cr instead of the normal 4 cr. The cycle recovers at least the purchase cost through treatment fees; actual demand and liquidity determine timing. Every successful discounted treatment uses one charge and one raw water item, and records the actual fee. Failed operations spend neither.
+- Both demand and charges persist. Old saves default to zero and must establish actual use. U02's own payment receipt is recorded; Nela remains a separate finite reseller. The UI exposes actual state, prices and treasury.
+
+### Advanced tools
+
+All T3 fabrication inputs must be clean. Existing total quantities remain unchanged. The minimum advanced share is included within the totals, not added:
+
+| Tool | CH T2+ | EL T2+ | Extra grade rule | Minimum opportunity cost |
+|---|---:|---:|---|---:|
+| DRILL | 4 | 3 | Standard+ | 418 |
+| CIRCUIT | 2 | 5 | One advanced EL selected+ | 453 |
+| CORER | 3 | 3 | Standard+ | 378 |
+| SAMPLER | 2 | 3 | Standard+ | 308 |
+
+Cost calculated from standard tier 1 and tier 2 sell values plus the minimum required selected EL; no additional fee is charged. T3 can substitute T2, but is not required. Industrial maintenance includes one advanced unit of each material family within existing repair totals. Selection is deterministic, most restrictive first, lowest tier/grade first. Server copies the usable inventory, validates full material allocation and output capacity before committing. Taro's menu shares the authoritative plan. Starter recipes are unchanged.
+
+### U02 concentration
+
+Clean T2 guano yields 4/5/6 doses with one treated water bottle; T3 condensed substrate yields 8/10/12 doses with two treated water bottles. Empty bottles supply the remaining containers. Grade affects batch output; each dose retains its tier and standard grade. Neutral chemistry accreditation, character N6/R2 or N15/R3 required. The selected slot is authoritative. Contaminated raw fertilizer remains eligible only for existing basic direct use, not industrial batches.
+
+One enriched dose gives existing T2/T3 crop effects: +2/+4 crop yield, 15%/30% shorter base growth (subject to existing floor and max yield), quality boost. Public plots can accept a serum dose; protected plots consume their required serum and do not spend redundant additional fertilizer. Bottle returns are conserved. Hold the intended nutrient; crouch to select beetroot when both seed types are available. Raw direct use remains an option but its high opportunity cost is usually better justified by concentration.
+
+At standard input opportunity value (4 cr purification), a T2/T3 dose costs 6 cr vs 7 cr for basic serum, excluding reusable containers, travel and labor. Purchased retail ingredients can cost more. Crop sale demand, lot sizes, pests, time and water costs still constrain realized profitability. These numbers are not playtest evidence.
+
+### Verification
+
+- Independent Java 21 IndustrialEconomyTest: 202,248 assertions passed. Six local source files verified against repository blob hashes; evidence in evidence/resource-economy-v43.txt.
+- New headless GameTest checks finite procurement, paid purification, persistent charges, T3 material allocation, repair, exact selected nutrients, full-inventory cancellation and cultivation dose conservation. Added mandatory CI marker for both profiles. Authored, not executed.
+- Four older professional GameTest scenarios (progress, rewards, talents, food menu) migrated to current rank thresholds and UTC quota behavior using save-state fixtures only. No live XP progression weakened. Other legacy tests still require review.
+- GitHub returned no push run for 5c7fbae; latest visible older run 46936595646 failed and job 143659778219 returned BlobNotFound on log retrieval. Full NeoForge compile, client behavior, physical routes and multiplayer remain unverified.

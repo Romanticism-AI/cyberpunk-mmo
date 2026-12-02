@@ -50,9 +50,17 @@ public final class IndustrialEconomyGameTests {
         materials.setItem(4,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,2,2));
         materials.setItem(5,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,3,3));
         h.assertTrue(RecoveryTiers.canMake(l,id,materials,8,t)&&RecoveryTiers.make(l,id,materials,8,t)&&materials.getItem(0).getCount()==10&&materials.getItem(1).getCount()==5&&materials.getItem(3).getCount()==1&&materials.getItem(5).getCount()==1,"consume exact T2 slots; preserve rare T3");
+        int toolSlot=DistrictAgriculture.firstSlot(materials,8,t.item());var used=materials.getItem(toolSlot).copy();used.setDamageValue(t.durability/2);materials.setItem(toolSlot,used);
+        // Use an isolated maintenance inventory to verify material and damage conservation.
+        var maintenance=new SimpleContainer(6);maintenance.setItem(0,used);maintenance.setItem(1,new ItemStack(WorkshopContent.SCRAP.get(),3));maintenance.setItem(2,new ItemStack(WorkshopContent.ELECTRONICS.get(),3));
+        h.assertTrue(!RecoveryTiers.repair(l,id,maintenance,6,t)&&maintenance.getItem(0).getDamageValue()==70&&maintenance.getItem(1).getCount()==3,"T1 alone cannot repair industrial electronics");
+        maintenance.setItem(3,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,1,2));maintenance.setItem(4,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,2));
+        h.assertTrue(RecoveryTiers.repair(l,id,maintenance,6,t)&&maintenance.getItem(0).getDamageValue()==0&&maintenance.getItem(1).getCount()==1&&maintenance.getItem(2).getCount()==1&&maintenance.getItem(3).isEmpty()&&maintenance.getItem(4).isEmpty(),"one atomic repair uses exact tiers");
         var serum=new SimpleContainer(8);serum.setItem(0,ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,0,2));serum.setItem(1,ResourceQuality.harvested(WorkshopContent.SUBSTRATE.get(),1,1,3));
         serum.setItem(2,new ItemStack(WorkshopContent.FILTERED_WATER.get(),3));serum.setItem(3,new ItemStack(Items.GLASS_BOTTLE,6));serum.setItem(4,new ItemStack(Items.BEETROOT_SEEDS));
         h.assertTrue(a.serumBatch(l,id,serum,8,0)==DistrictAgriculture.Result.NO_INPUT&&a.serumBatch(l,id,serum,8,1)==DistrictAgriculture.Result.OK,"exact selected clean fertilizer only");
+        var full=new SimpleContainer(4);full.setItem(0,ResourceQuality.harvested(WorkshopContent.SUBSTRATE.get(),2,1,3));full.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get(),3));full.setItem(2,new ItemStack(Items.GLASS_BOTTLE,7));full.setItem(3,new ItemStack(Items.STONE,64));
+        h.assertTrue(a.serumBatch(l,id,full,4,0)==DistrictAgriculture.Result.FULL&&full.getItem(0).getCount()==2&&full.getItem(1).getCount()==3&&full.getItem(2).getCount()==7,"full inventory cannot consume the batch");
         int serumSlot=DistrictAgriculture.firstSlot(serum,8,WorkshopContent.GROWTH_SERUM.get());
         h.assertTrue(serumSlot>=0&&serum.getItem(serumSlot).getCount()==8&&ResourceQuality.tier(serum.getItem(serumSlot))==3&&InventoryOps.count(serum,8,Items.GLASS_BOTTLE)==0&&InventoryOps.count(serum,8,WorkshopContent.FILTERED_WATER.get())==1,"bottles and water accounted; tier retained");
         h.assertTrue(a.plantSelected(l,id,2,serum,8,true,serumSlot)==DistrictAgriculture.Result.OK&&a.plot(2).yield()==10&&InventoryOps.count(serum,8,WorkshopContent.GROWTH_SERUM.get())==7&&InventoryOps.count(serum,8,Items.GLASS_BOTTLE)==2,"one dose, no stacking, protected yield bounded");
