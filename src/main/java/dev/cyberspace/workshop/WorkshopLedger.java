@@ -213,6 +213,8 @@ final class WorkshopLedger extends SavedData {
     static final long REAL_DAY=86_400_000L, RENT_PERIOD=15*REAL_DAY, GRACE=3*REAL_DAY;
     private static long wallNow(){return System.currentTimeMillis();}
     private boolean housingExpansion;
+    final UUID[] residentialNpc=new UUID[HousingExpansion.RESIDENTS];
+    final long[] residentSeen=new long[HousingExpansion.RESIDENTS];
     boolean housingExpansion(){return housingExpansion;}
     void enableHousingExpansion(){if(mapBound){housingExpansion=true;setDirty();}}
     private boolean inventoryLimited;
@@ -1338,7 +1340,7 @@ final class WorkshopLedger extends SavedData {
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
-        tag.putBoolean("HousingExpansion",housingExpansion);tag.putBoolean("InventoryLimited",inventoryLimited);tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
+        tag.putBoolean("HousingExpansion",housingExpansion);var residents=new CompoundTag();for(int i=0;i<residentialNpc.length;i++)if(residentialNpc[i]!=null)residents.putUUID(Integer.toString(i),residentialNpc[i]);tag.put("ResidentialNpc",residents);tag.putBoolean("InventoryLimited",inventoryLimited);tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
         var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDueEpochMs",due);
         var subsidy=new CompoundTag();starterHousingUsed.forEach(id->subsidy.putBoolean(id.toString(),true));tag.put("StarterHousing",subsidy);
         var stashTag=new CompoundTag();stashes.forEach((id,stash)->stashTag.put(id.toString(),stash.save(registries)));tag.put("ResidentialStashes",stashTag);
@@ -1403,7 +1405,7 @@ final class WorkshopLedger extends SavedData {
         ledger.expireSupply();
         CompoundTag credits=tag.getCompound("Balances");
         for(String id:credits.getAllKeys())ledger.balances.put(UUID.fromString(id),credits.getInt(id));
-        ledger.housingExpansion=tag.getBoolean("HousingExpansion");var homes=tag.getCompound("HousingOccupants");
+        ledger.housingExpansion=tag.getBoolean("HousingExpansion");var residents=tag.getCompound("ResidentialNpc");var residentIds=new HashSet<UUID>();for(int i=0;i<ledger.residentialNpc.length;i++){String key=Integer.toString(i);if(residents.hasUUID(key)&&residentIds.add(residents.getUUID(key)))ledger.residentialNpc[i]=residents.getUUID(key);ledger.residentSeen[i]=ledger.activeTicks;}var homes=tag.getCompound("HousingOccupants");
         for(String key:homes.getAllKeys()){
             int unit=Integer.parseInt(key);
             if(!HousingService.available(ledger,unit)||!homes.hasUUID(key)||ledger.home(homes.getUUID(key))!=0)
