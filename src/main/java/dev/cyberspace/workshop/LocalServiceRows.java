@@ -21,7 +21,7 @@ final class LocalServiceRows {
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots,boolean marketSite,boolean busy,java.util.function.IntPredicate readyUnit){
         if(!l.mapBound()||!l.workHours())return List.of();
-        var rows=new ArrayList<FixerNet.Row>();
+        var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));
         var lot=l.activeDelivery(id);
         if(role==WorkerNpc.Role.NELA){
             if(lot!=null){
@@ -38,7 +38,8 @@ final class LocalServiceRows {
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
         }else if(role==WorkerNpc.Role.TARO){
-            if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+(2*lot.quantity())+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
+            rows.addAll(FixerDesk.supplyRows(l,id,false));rows.addAll(FixerDesk.transportRows(l,id));
+            if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+l.deliveryWage(lot.quantity())+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
             var job=l.mechanicJob();
             if(job!=null&&id.equals(job.owner())){
                 rows.add(FixerDesk.row("mechanic_work",job.id().toString(),"Fabricar · "+job.quantity()+" kits","Pedido profesional. Permanece junto al banco durante la fabricación. Pago: "+job.pay()+" cr.","Trabajar",!busy));
@@ -56,7 +57,7 @@ final class LocalServiceRows {
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             if(l.bioFood())for(int n:new int[]{1,4}){
                 var result=l.proteinCheck(id,inv,slots,n);
-                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+l.proteinPay(id,n)+" cr; hasta "+l.proteinXp(id,n)+" XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+l.proteinPay(id,n)+" cr. Venta no concede XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.sewerEnabled()&&l.bioFood()){
                 var hunt=l.huntOrder();
@@ -82,7 +83,7 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
-                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:2","Vender sustrato recuperado","2 cr · obtenlo del reciclador U02 con residuos de la cocina; sirve como nutriente de cultivo.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
+                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender sustrato recuperado",l.substratePay(inv,slots)+" cr · heces T1, reciclador T2, profundidad T3. Precio según lote y calidad.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
                 boolean interested=l.community.interested(id);
                 rows.add(FixerDesk.row(interested?"community_unsubscribe":"community_subscribe","food:interest:"+interested,"Avisos de abastecimiento",interested?"Recibes solicitudes de Ivo cuando faltan insumos. Puedes dejar de recibirlas.":"Activa avisos voluntarios de Ivo para ayudar al comedor cuando falten insumos.",interested?"Desactivar":"Activar",true));
                 var order=l.community.order();
@@ -124,7 +125,7 @@ final class LocalServiceRows {
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
             }
         }else if(role==WorkerNpc.Role.VERA){
-            if(l.inventoryLimited())rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · 85 cr","Equipable en espalda; nueve espacios propios. No amplía el inventario normal.","Comprar",l.workHours()&&l.credits(id)>=WorkshopLedger.BACKPACK_PRICE&&l.back(id).isEmpty()&&InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())==0));
+            if(l.inventoryLimited())rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · "+WorkshopLedger.BACKPACK_PRICE+" cr","Equipable en espalda; nueve espacios propios. No amplía el inventario normal.","Comprar",l.workHours()&&l.credits(id)>=WorkshopLedger.BACKPACK_PRICE&&l.back(id).isEmpty()&&InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())==0));
             int home=l.home(id);
             if(home>0){
                 var unit=HousingService.unit(home);
