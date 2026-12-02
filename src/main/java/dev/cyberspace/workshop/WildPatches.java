@@ -74,7 +74,7 @@ final class WildPatches {
             if(due==null){next.put(id,now+delay(l,kind));w.setDirty();continue;}
             if(now<due)continue;
             // A rat consumes an actual organic offcut; bats migrate in from the wider sewer ecosystem.
-            boolean fed=kind!=Kind.DUNG||w.sewerEcology.organic()>2;
+            boolean fed=kind!=Kind.DUNG||w.sewerEcology.organic()>0;
             boolean placed=fed&&place(l,w,kind,entity.position(),null);
             if(placed&&kind==Kind.DUNG)w.sewerEcology.withdrawOrganic(1);
             next.put(id,now+(placed?delay(l,kind):200+l.getRandom().nextInt(201)));w.setDirty();

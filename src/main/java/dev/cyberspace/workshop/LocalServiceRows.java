@@ -36,8 +36,9 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("market_cancel",key,"Limpieza · cancelar","Liquida el trabajo ya realizado.","Cancelar",marketSite));
             }else rows.add(FixerDesk.row("market_accept",job==null?"none":Long.toString(job.source()),"Limpieza comercial",
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
+            for(boolean condensed:new boolean[]{false,true}){var check=l.fertilizerCheck(id,inv,slots,condensed);rows.add(FixerDesk.row(condensed?"fertilizer_sell_3":"fertilizer_sell_2","fertilizer:"+l.fertilizerPay(inv,slots,condensed),condensed?"Vender sustrato condensado":"Vender guano",l.fertilizerPay(inv,slots,condensed)+" cr · stock agrícola de calidad preservada. "+check,"Vender",check==WorkshopLedger.Trade.SOLD));}
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
-            for(int k=0;k<MaterialLots.SIZE&&rows.size()<48;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
+            for(int k=0;k<MaterialLots.SIZE&&rows.size()<64;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
         }else if(role==WorkerNpc.Role.TARO){
             rows.addAll(FixerDesk.supplyRows(l,id,false));rows.addAll(FixerDesk.transportRows(l,id));
             if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+l.deliveryWage(lot)+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
@@ -56,15 +57,15 @@ final class LocalServiceRows {
         }else if(role==WorkerNpc.Role.IVO){
             rows.add(FixerDesk.row("food_info","kitchen","Estado del comedor","Raciones: "+l.rations()+"/30. Sustrato/ingredientes: "+l.ingredients()+"/24. "+(l.bioFood()?"Bioproteína: "+l.protein()+"/24. ":"")+" Huerto: "+l.civicGarden.stock()+" verduras. Pedidos vecinales atendidos: "+l.mealServed()+"/8; pendientes: "+l.mealDemand()+". Residentes atendidos: "+l.residentMealsServed()+"/"+l.residentMealTarget()+". Producción depende del horario y presencia de Ivo.","Consultar",false));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
-            if(l.bioFood())for(int n:new int[]{1,4}){
+            if(l.bioFood())for(int n:new int[]{1,4}){if(InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())<n)continue;
                 var result=l.proteinCheck(id,inv,slots,n);
-                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+l.proteinPay(id,n)+" cr. Venta no concede XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Existencia anterior a la reforma B01. Pago "+l.proteinPay(id,n)+" cr. Venta no concede XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.sewerEnabled()&&l.bioFood()){
                 var hunt=l.huntOrder();
                 if(hunt!=null&&id.equals(hunt.owner())){
                     var check=l.huntDeliveryCheck(hunt.id(),id,inv,slots);
-                    rows.add(FixerDesk.row("hunt_deliver",hunt.id().toString(),"Abastecimiento U01 · entregar","Entrega 2 cuerpos de rata o carnes; 5 cr y hasta 8 XP. Plazo: "+Math.max(0,(hunt.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.HuntResult.OK));
+                    rows.add(FixerDesk.row("hunt_deliver",hunt.id().toString(),"Abastecimiento U01 · entregar","Entrega 2 cuerpos de rata o carnes; "+hunt.pay()+" cr reservados. Plazo: "+Math.max(0,(hunt.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.HuntResult.OK));
                     rows.add(FixerDesk.row("hunt_cancel",hunt.id().toString(),"Abastecimiento U01 · cancelar","Libera presupuesto y espacio reservado. Sin pago.","Cancelar",true));
                 }else{
                     boolean ready=l.huntOffer(id,inv,slots);
@@ -77,14 +78,14 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row(carcass?"rat_carcass_sell_3":"sewer_meat_sell_3","u01:lot:"+l.sewerSupplyPay(id,inv,slots,carcass,3),carcass?"Lote · 3 cuerpos":"Lote · 3 carnes",l.sewerSupplyPay(id,inv,slots,carcass,3)+" cr · suministro comercial. "+lotCheck,"Vender lote",lotCheck==WorkshopLedger.Trade.SOLD));
                 }
                 var result=l.sewerMeatCheck(id,inv,slots);
-                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01",l.sewerSupplyPay(id,inv,slots,false,1)+" cr · sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01",l.sewerSupplyPay(id,inv,slots,false,1)+" cr · sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con coste de higiene y energía antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
-                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender sustrato recuperado",l.substratePay(inv,slots)+" cr · heces de rata T1, guano de murciélago T2, sustrato condensado T3. Precio según lote y calidad.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
+                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender heces de rata · T1",l.substratePay(inv,slots)+" cr · Insumo del biocultivo de emergencia. Nela compra fertilizantes T2/T3.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
                 boolean interested=l.community.interested(id);
                 rows.add(FixerDesk.row(interested?"community_unsubscribe":"community_subscribe","food:interest:"+interested,"Avisos de abastecimiento",interested?"Recibes solicitudes de Ivo cuando faltan insumos. Puedes dejar de recibirlas.":"Activa avisos voluntarios de Ivo para ayudar al comedor cuando falten insumos.",interested?"Desactivar":"Activar",true));
                 var order=l.community.order();
@@ -126,7 +127,7 @@ final class LocalServiceRows {
             }else{
                 if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                     String key=food==MenuFood.PIZZA?"pizza":"fresh";boolean ready=l.specialOffer(id,food);
-                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 sustrato + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína + 1 sustrato · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
+                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
                 }
                 int offer=l.kitchenOffer(id);
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
@@ -147,6 +148,6 @@ final class LocalServiceRows {
                     "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=l.entryPrice(id))));
             }
         }
-        return List.copyOf(rows.subList(0,Math.min(rows.size(),48)));
+        return List.copyOf(rows.subList(0,Math.min(rows.size(),64)));
     }
 }

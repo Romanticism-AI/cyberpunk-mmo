@@ -27,9 +27,9 @@ public final class FixerNet {
     public record View(boolean accessible,int credits,List<Row> rows,String desk){
         View(boolean accessible,int credits,List<Row> rows){this(accessible,credits,rows,"MARA");}
         public static View decode(String json){
-            if(json==null||json.length()>22000)throw new IllegalArgumentException("Fixer view size");
+            if(json==null||json.length()>30000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>48||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
             return v;
         }
     }

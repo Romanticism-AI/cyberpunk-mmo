@@ -21,7 +21,7 @@ final class DistrictAgriculture {
         Item seed(){return beet?Items.BEETROOT_SEEDS:Items.WHEAT_SEEDS;}
     }
     record Plot(UUID owner,Crop crop,long started,long ready,int yield,boolean raided,int grade){
-        Plot{if(owner==null||crop==null||started<0||ready<=started||ready-started>crop.ticks||yield<1||yield>7||grade<0||grade>3)throw new IllegalArgumentException("Invalid plot");}
+        Plot{if(owner==null||crop==null||started<0||ready<=started||ready-started>crop.ticks||yield<1||yield>10||grade<0||grade>3)throw new IllegalArgumentException("Invalid plot");}
     }
     static int visualAge(Plot p,long now){if(p==null)return 0;return (int)Math.max(0,Math.min(7,(now-p.started())*8/(p.ready()-p.started())));}
     enum Result { OK, LOCKED, BUSY, EARLY, NO_INPUT, NO_FUNDS, FULL, EMPTY, INVALID }
@@ -71,8 +71,8 @@ final class DistrictAgriculture {
     Result serum(WorkshopLedger l,UUID owner,Container inv,int slots){
         if(!enabled||!valid(inv,slots))return Result.INVALID;
         if(owner==null||!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return Result.LOCKED;
-        if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())<1)return Result.NO_INPUT;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.BIOPROTEIN.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
+        if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Result.NO_INPUT;
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.RAT_DUNG.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
         if(!l.alchemistTrained(owner))practices.put(owner,3);
         l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.setDirty();return Result.OK;
     }
@@ -84,7 +84,8 @@ final class DistrictAgriculture {
         return Math.max(crop.ticks/2,l.professionalTalents.chemistTicks(owner,base));
     }
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots){return plant(l,owner,index,inv,slots,false);}
-    Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet){
+    Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet){return plant(l,owner,index,inv,slots,beet,null);}
+    Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,Item fertilizer){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
         if(plots[index]!=null)return Result.BUSY;
         boolean secure=secured(index);
@@ -93,13 +94,16 @@ final class DistrictAgriculture {
         var crop=beet?(secure?Crop.BEET_FORTIFIED:Crop.BEET):(secure?Crop.FORTIFIED:Crop.GRAIN);
         var seed=stack(crop.seed());boolean clean=secure||InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())>0;var water=stack(clean?WorkshopContent.FILTERED_WATER.get():WorkshopContent.RAW_WATER.get());
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
-        boolean condensed=clean&&InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0;boolean guano=clean&&!condensed&&InventoryOps.count(inv,slots,WorkshopContent.BAT_GUANO.get())>0;boolean enriched=condensed||guano;boolean manure=clean&&!enriched&&InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())>0;boolean nutrient=enriched||manure;var fertilizer=condensed?WorkshopContent.SUBSTRATE.get():guano?WorkshopContent.BAT_GUANO.get():WorkshopContent.RAT_DUNG.get();
+        boolean nutrient=fertilizer==WorkshopContent.RAT_DUNG.get()||fertilizer==WorkshopContent.BAT_GUANO.get()||fertilizer==WorkshopContent.SUBSTRATE.get();
+        if(nutrient&&(!clean||InventoryOps.count(inv,slots,fertilizer)<1))return Result.NO_INPUT;
         int nutrientTier=nutrient?ResourceQuality.firstTier(inv,slots,fertilizer):0;
+        if(nutrient&&!ResourceAccess.hunt(DistrictTalents.level(l,owner),nutrientTier))return Result.LOCKED;
+        boolean enriched=nutrientTier>=2,manure=nutrientTier==1;
         var inputs=secure?(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get()),stack(fertilizer)}:new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}):(nutrient?new ItemStack[]{seed,water,stack(fertilizer)}:new ItemStack[]{seed,water});
         if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
-        int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0)+(nutrientTier==3?1:0);
-        int grade=ResourceQuality.roll(clean,secure,enriched,l.alchemistTrained(owner)?rank:1,Math.max(0,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)-(manure?8:0)));
-        plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
+        int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0)+FertilizerBalance.extraYield(nutrientTier);yield=Math.min(10,yield);
+        int grade=ResourceQuality.roll(clean,secure,enriched,l.alchemistTrained(owner)?rank:1,Math.max(0,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)-FertilizerBalance.qualityBoost(nutrientTier)));
+        plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+FertilizerBalance.growth(growthTicks(l,owner,crop),crop.ticks,nutrientTier),yield,false,grade);l.setDirty();return Result.OK;
     }
     Result recoverDung(WorkshopLedger l,Container inv,int slots){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.sewerEcology.dung()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),1,ResourceQuality.STANDARD,1),1);if(plan==null)return Result.FULL;if(!l.sewerEcology.takeDung())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
     Result recoverGuano(WorkshopLedger l,net.minecraft.core.BlockPos pos,Container inv,int slots,int grade){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.batColony.guano(pos)==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,grade,2),1);if(plan==null)return Result.FULL;if(!l.batColony.take(pos))return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}

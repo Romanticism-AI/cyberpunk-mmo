@@ -127,7 +127,7 @@ public final class WorkshopGameTests {
         var inv=new SimpleContainer(2);inv.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),1));int budget=l.foodBudget(),protein=l.protein(),substrate=l.ingredients();
         h.assertTrue(l.sellSewerMeat(a,inv,2)==WorkshopLedger.Trade.SOLD&&e.raw()==1&&inv.isEmpty()&&l.credits(a)==6&&l.foodBudget()==budget-6&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==0,"Real meat delivery and settlement");
         h.assertTrue(l.sellSewerMeat(a,inv,2)==WorkshopLedger.Trade.NO_STOCK&&e.raw()==1,"No duplicate payment");
-        h.assertTrue(l.processSewerMeat()&&e.raw()==0&&l.protein()==protein+1&&l.ingredients()==substrate-1&&!l.processSewerMeat(),"Staff conversion uses finite substrate and raw stock");
+        h.assertTrue(l.processSewerMeat()&&e.raw()==0&&l.protein()==protein+1&&l.ingredients()==substrate&&!l.processSewerMeat(),"Staff conversion uses finite raw meat and sanitation budget");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.sewerEcology.count()==3&&l.sewerEcology.owns(b)&&l.sewerEcology.organic()==6&&l.sewerEcology.raw()==0,"Persistent bounded population and inventories");
         var rat=Cyberspace.SEWER_RAT.get().create(h.getLevel());
@@ -177,7 +177,7 @@ public final class WorkshopGameTests {
         h.assertTrue(ag.mill(farm,bag,8,false)==DistrictAgriculture.Result.OK&&InventoryOps.count(bag,8,WorkshopContent.FLOUR.get())==1,"Actual milling inputs");
         h.assertTrue(farm.agricultureTrade(a,bag,8,false)==WorkshopLedger.Trade.SOLD&&ag.flour()==1,"Flour enters kitchen stock");
         h.assertTrue(!farm.alchemistTrained(a)&&ag.practices(a)==1&&!farm.chemicalTrained(a),"Practical filtration persists without faction training");
-        bag.setItem(0,new ItemStack(WorkshopContent.FILTERED_WATER.get(),2));bag.setItem(1,new ItemStack(WorkshopContent.BIOPROTEIN.get()));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
+        bag.setItem(0,new ItemStack(WorkshopContent.FILTERED_WATER.get(),2));bag.setItem(1,new ItemStack(WorkshopContent.RAT_DUNG.get()));bag.setItem(2,new ItemStack(Items.WHEAT_SEEDS));
         h.assertTrue(ag.serum(farm,b,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.serum(farm,a,bag,8)==DistrictAgriculture.Result.OK&&farm.alchemistTrained(a)&&!farm.chemicalTrained(a),"Neutral serum accreditation does not unlock Q01 contracts");
         farm.awardProfession(a,WorkshopLedger.Profession.CHEMIST,30);
         h.assertTrue(farm.professionalTalents.unlock(farm,a,ProfessionalTalents.Node.CHEMIST_SPEED),"Agricultural alchemist earns real professional talents");
@@ -251,9 +251,8 @@ public final class WorkshopGameTests {
         var freight=new WorkshopLedger();freight.bindMap();freight.enableSewer();freight.enableBioFood();freight.enableAgriculture();
         for(int i=0;i<WorkshopLedger.DAY+7200;i++)freight.advance(true,false);
         for(int i=0;i<8;i++)freight.serveNeighborhood();freight.serveResident(WorkerNpc.Role.SIMA);
-        h.assertTrue(freight.community.depot()>0&&freight.ingredients()==12&&freight.feedCulture(0,null)&&freight.feedCulture(1,a),"Raw imports are paid but stay at depot");
-        for(int i=0;i<WorkshopLedger.CULTURE_GROW;i++)freight.advance(true,false);
-        h.assertTrue(freight.harvestCulture(0,null,null,0)&&freight.feedCulture(0,null)&&freight.ingredients()==6,"Production consumes substrate before logistics");
+        var freightState=freight.save(new CompoundTag(),reg);var freightFood=freightState.getCompound("FoodProduction");freightFood.putInt("Ingredients",6);freightFood.putInt("Protein",2);freightState.put("FoodProduction",freightFood);freightState.putInt("Rations",7);freight=WorkshopLedger.load(freightState,reg);
+        h.assertTrue(freight.community.depot()>0&&freight.ingredients()==6,"Raw imports remain physically at depot");
         int depot=freight.community.depot();h.assertTrue(freight.loadCommunityCargo()&&freight.community.cargo()==6&&freight.community.depot()==depot-6&&freight.ingredients()==6,"Loading does not teleport raw stock to kitchen");
         freight=WorkshopLedger.load(freight.save(new CompoundTag(),reg),reg);
         h.assertTrue(freight.community.cargo()==6&&freight.deliverCommunityCargo()&&freight.ingredients()==12&&!freight.deliverCommunityCargo(),"Persistent cargo settles once");
@@ -283,7 +282,7 @@ public final class WorkshopGameTests {
         h.assertTrue(garden.civicGarden.deliver(garden)&&garden.civicGarden.stock()==2&&!garden.civicGarden.deliver(garden),"Finite civic delivery persists");
         var compost=new SimpleContainer(4);var seedGuano=new CompoundTag();seedGuano.putIntArray("GuanoPatches",new int[]{1,0});garden.batColony.load(seedGuano,garden.activeTicks());
         h.assertTrue(garden.agriculture.recoverGuano(garden,BatColony.GUANO.getFirst(),compost,4,ResourceQuality.STANDARD)==DistrictAgriculture.Result.OK&&garden.batColony.guano()==0&&InventoryOps.count(compost,4,WorkshopContent.BAT_GUANO.get())==1,"Real guano replaces arbitrary recycler output");
-        int ing=garden.ingredients(),cash=garden.credits(a);h.assertTrue(garden.sellSubstrate(a,compost,4)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing+2&&garden.credits(a)==cash+20&&compost.isEmpty(),"T2 substrate enters kitchen at its own price");
+        int ing=garden.ingredients(),cash=garden.credits(a);h.assertTrue(garden.sellFertilizer(a,compost,4,false)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing&&garden.credits(a)==cash+20&&compost.isEmpty(),"T2 fertilizer retains its market value without entering the kitchen");
         var premium=new SimpleContainer(4);premium.setItem(0,ResourceQuality.stack(WorkshopContent.SCRAP.get(),2,ResourceQuality.PREMIUM));
         h.assertTrue(garden.sell(a,premium,4,WorkshopContent.SCRAP.get())==WorkshopLedger.Trade.SOLD&&garden.credits(a)==cash+28&&premium.getItem(0).getCount()==1,"Real quality premium over standard scrap");
         premium.setItem(1,ResourceQuality.stack(WorkshopContent.FLOUR.get(),1,ResourceQuality.SELECT));
@@ -455,7 +454,7 @@ public final class WorkshopGameTests {
         h.assertTrue(l.acceptSpecial(cook,MenuFood.PIZZA)==WorkshopLedger.KitchenResult.OK&&l.foodBudget()==budget-3&&!l.preparePizza(),"Escrow and exclusive bench");
         var job=l.kitchenJob();var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(job.equals(l.kitchenJob())&&l.completeKitchen(job.id(),customer)==WorkshopLedger.KitchenResult.NOT_OWNER,"Recipe and owner persistent");
-        h.assertTrue(l.completeKitchen(job.id(),cook)==WorkshopLedger.KitchenResult.OK&&l.protein()==protein-2&&l.ingredients()==base-1&&l.menuStock(MenuFood.PIZZA)==1&&l.credits(cook)==3,"Exact pizza conversion");
+        h.assertTrue(l.completeKitchen(job.id(),cook)==WorkshopLedger.KitchenResult.OK&&l.protein()==protein-2&&l.ingredients()==base&&l.menuStock(MenuFood.PIZZA)==1&&l.credits(cook)==3,"Exact pizza conversion");
         h.assertTrue(l.buyMenu(customer,inv,4,MenuFood.PIZZA)==WorkshopLedger.Trade.NO_FUNDS,"Luxury cannot be claimed free");
         inv.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),3));
         for(int i=0;i<3;i++)h.assertTrue(l.sell(customer,inv,4,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Actual earned credits");
@@ -472,51 +471,26 @@ public final class WorkshopGameTests {
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtBioculture(GameTestHelper h){
-        var l=new WorkshopLedger();l.bindMap();l.enableBioFood();
-        var a=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();
+        var l=new WorkshopLedger();l.bindMap();l.enableBioFood();l.enableSewer();l.enableAgriculture();
+        var id=UUID.randomUUID();var inv=new SimpleContainer(2);var reg=h.getLevel().registryAccess();
         h.assertTrue(!l.feedCulture(0,null),"Closed culture cannot start");
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
-        h.assertTrue(l.feedCulture(0,null)&&l.feedCulture(1,a)&&!l.feedCulture(1,a)&&l.ingredients()==8,"Two physical lots consume substrate once");
-        h.assertTrue(!l.harvestCulture(0,null,null,0)&&!l.harvestCulture(1,a,inv,2),"No immature harvest");
+        h.assertTrue(!l.feedCulture(1,id)&&!l.feedCulture(0,null),"No free public culture or needless industrial production");
+        var state=l.save(new CompoundTag(),reg);var food=state.getCompound("FoodProduction");food.putInt("Protein",2);state.put("FoodProduction",food);state.putInt("Rations",7);l=WorkshopLedger.load(state,reg);
+        int inputs=l.ingredients(),water=l.agriculture.drinkingStock(),cash=l.foodBudget();
+        h.assertTrue(l.feedCulture(0,null)&&l.ingredients()==inputs-2&&l.agriculture.drinkingStock()==water-1&&l.foodBudget()==cash-4&&!l.feedCulture(0,null),"Fallback uses actual inputs once");
         for(int i=0;i<600;i++)l.advance(true,false);
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
-        h.assertTrue(l.bioFood()&&l.cultureRemaining(0)==600&&l.cultureRemaining(1)==600,"Growth and source mode persist");
+        h.assertTrue(l.cultureRemaining(0)==WorkshopLedger.CULTURE_GROW-600,"Growth persists");
         for(int i=0;i<600;i++)l.advance(false,false);
-        h.assertTrue(l.cultureRemaining(1)==600,"Offline time does not grow culture");
-        for(int i=0;i<600;i++)l.advance(true,false);
-        inv.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));inv.setItem(1,new ItemStack(net.minecraft.world.item.Items.STONE,64));
-        h.assertTrue(!l.harvestCulture(1,a,inv,2)&&l.cultureRemaining(1)==0,"Full inventory preserves mature crop");
-        inv.clearContent();
-        var b=UUID.randomUUID();
-        h.assertTrue(l.cultureReservedFor(a)&&l.cultureReservedForOther(b)&&!l.harvestCulture(1,b,inv,2)&&inv.isEmpty(),"A different player cannot steal the mature crop after save and reload");
-        h.assertTrue(!l.harvestCulture(1,a,null,0)&&!l.harvestCulture(0,b,inv,2),"Staff and public harvest channels cannot be exchanged");
-        h.assertTrue(l.harvestCulture(0,null,null,0)&&l.localCulturesHarvested()==1&&l.protein()==8,"Staff harvest goes to kitchen");
-        h.assertTrue(l.harvestCulture(1,a,inv,2)&&!l.harvestCulture(1,a,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4,"Exclusive public yield");
-        int funds=l.foodBudget();
-        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.SOLD&&l.credits(a)==8&&l.foodBudget()==funds-8&&l.protein()==12&&inv.isEmpty()&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==4,"Physical supply, exact settlement and entry-level XP");
-        h.assertTrue(l.sellProtein(a,inv,2,4)==WorkshopLedger.Trade.NO_STOCK&&l.profession(a,WorkshopLedger.Profession.COOK).xp()==4,"No duplicate delivery or XP");
-        for(int i=0;i<6;i++)l.serveNeighborhood();
-        int before=l.protein(),substrate=l.ingredients();
-        h.assertTrue(l.prepareFood()&&l.protein()==before-2&&l.ingredients()==substrate&&l.rations()==16,"Recipe consumes biological stock, not unprocessed substrate");
-        var abandoned=new WorkshopLedger();abandoned.bindMap();abandoned.enableBioFood();
-        for(int i=0;i<WorkshopLedger.PHASE;i++)abandoned.advance(true,false);
-        h.assertTrue(abandoned.feedCulture(1,a),"Second public batch");
-        for(int i=0;i<WorkshopLedger.CULTURE_GROW+WorkshopLedger.CULTURE_CLAIM-1;i++)abandoned.advance(true,false);
-        h.assertTrue(abandoned.cultureReservedForOther(b)&&!abandoned.harvestCulture(1,b,inv,2),"Claim protected until exact deadline");
-        var legacyTag=abandoned.save(new CompoundTag(),reg);
-        var legacyFood=legacyTag.getCompound("FoodProduction");legacyFood.remove("CultureOwner");legacyTag.put("FoodProduction",legacyFood);
-        var legacy=WorkshopLedger.load(legacyTag,reg);var legacyInv=new SimpleContainer(2);
-        h.assertTrue(!legacy.cultureReservedForOther(b)&&legacy.harvestCulture(1,b,legacyInv,2)&&!legacy.harvestCulture(1,a,legacyInv,2),"Old saves keep unclaimed crops public without duplication");
-        abandoned=WorkshopLedger.load(abandoned.save(new CompoundTag(),reg),reg);
-        abandoned.advance(true,false);
-        h.assertTrue(!abandoned.cultureReservedForOther(b)&&abandoned.harvestCulture(1,b,inv,2)&&!abandoned.harvestCulture(1,a,inv,2),"Abandoned batch becomes public exactly once");
-        abandoned.awardProfession(b,WorkshopLedger.Profession.COOK,30);
-        h.assertTrue(abandoned.professionalTalents.unlock(abandoned,b,ProfessionalTalents.Node.COOK_SUPPLY)&&abandoned.proteinXp(b,4)==8,"Supply talent doubles entry-level XP, not credits");
-        h.assertTrue(abandoned.sellProtein(b,inv,2,4)==WorkshopLedger.Trade.SOLD&&abandoned.credits(b)==8&&abandoned.profession(b,WorkshopLedger.Profession.COOK).xp()==38,"Advanced supplier settles once");
-        h.assertTrue(abandoned.sellProtein(b,inv,2,4)==WorkshopLedger.Trade.NO_STOCK&&abandoned.profession(b,WorkshopLedger.Profession.COOK).xp()==38,"Failed repeat grants no XP");
-        long close=3L*WorkshopLedger.PHASE;
-        h.assertTrue(WorkshopLedger.cultureClaimDeadline(close-600)==close+WorkshopLedger.DAY-2L*WorkshopLedger.PHASE+600
-            &&WorkshopLedger.cultureClaimDeadline(close)==WorkshopLedger.DAY+WorkshopLedger.PHASE+WorkshopLedger.CULTURE_CLAIM,"Closed hours cannot consume the service-time claim");
+        h.assertTrue(l.cultureRemaining(0)==WorkshopLedger.CULTURE_GROW-600,"Offline time does not grow culture");
+        for(int i=600;i<WorkshopLedger.CULTURE_GROW;i++)l.advance(true,false);
+        h.assertTrue(!l.harvestCulture(0,id,inv,2)&&l.harvestCulture(0,null,null,0)&&l.protein()==6&&!l.harvestCulture(0,null,null,0),"Only NPC harvests industrial reserve");
+        h.assertTrue(!l.feedCulture(0,null)&&!l.feedCulture(1,id),"No repeat or public farming");
+        // Seed a historical public lot, and honor it without starting another.
+        var legacy=l.save(new CompoundTag(),reg);var legacyFood=legacy.getCompound("FoodProduction");legacyFood.putLongArray("CultureReady",new long[]{-1,l.activeTicks()});legacyFood.putUUID("CultureOwner",id);legacy.put("FoodProduction",legacyFood);l=WorkshopLedger.load(legacy,reg);
+        h.assertTrue(!l.harvestCulture(1,UUID.randomUUID(),inv,2)&&l.harvestCulture(1,id,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4&&!l.harvestCulture(1,id,inv,2),"Honor exactly one historical public batch");
+        h.assertTrue(!l.feedCulture(1,id),"Historical migration cannot mint more batches");
         LogUtils.getLogger().info("CV_GT_PASS district_bioculture");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

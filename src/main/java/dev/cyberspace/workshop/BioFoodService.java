@@ -22,7 +22,7 @@ public final class BioFoodService {
         if(!l.bioFood()||!tank(level,0)||!WorkerCycle.at(ivo,WorkerCycle.Layout.district().food())||ivo.panicked(l.activeTicks()))return;
         if(l.activeTicks()%100!=0)return;
         if(l.cultureRemaining(0)==0&&l.protein()<=WorkshopLedger.PROTEIN_CAP-WorkshopLedger.CULTURE_YIELD)l.harvestCulture(0,null,null,0);
-        if(l.protein()<12&&l.cultureRemaining(0)<0)l.feedCulture(0,null);
+        if(l.canStartIndustrialCulture())l.feedCulture(0,null);
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||event.getHand()!=InteractionHand.MAIN_HAND)return;
@@ -30,10 +30,10 @@ public final class BioFoodService {
         if(n<0||!DistrictTalentRuntime.eligible(p)||!tank(level,n)||!RecoveryWork.visible(p,event.getPos(),4.5))return;
         var l=WorkshopLedger.get(level);if(!l.bioFood())return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
-        if(n==0){p.sendSystemMessage(Component.literal("Cuba de servicio de Ivo. Usa la cuba pública B01."));return;}
+        if(n==0){p.sendSystemMessage(Component.literal("Reserva industrial de Ivo: solo opera si escasea carne y raciones. No es un recurso extraíble por jugadores."));return;}
         long left=l.cultureRemaining(n);String msg;
         var owner=p.getUUID();
-        if(left<0)msg=l.feedCulture(n,owner)?"Cultivo iniciado con 2 unidades de sustrato del comedor. Regresa en 60 s activos; tienes prioridad durante 60 s de atención tras madurar.":"Cultivo cerrado o sin excedente de sustrato (reserva de Ivo).";
+        if(left<0)msg="Cuba de reserva. No inicia lotes públicos; entrega carne a Ivo o cultiva alimentos en U02.";
         else if(left>0)msg="Cultivo en crecimiento · "+((left+19)/20)+" s activos."+(l.cultureReservedFor(owner)?" · Tu reserva.":"");
         else if(l.cultureReservedForOther(owner))msg="Cosecha reservada temporalmente al cultivador. Volverá a ser pública si no la recoge.";
         else msg=l.harvestCulture(n,owner,p.getInventory(),36)?"Cosecha: 4 bioproteínas. Entrégalas a Ivo.":"Sin espacio o fuera de horario.";

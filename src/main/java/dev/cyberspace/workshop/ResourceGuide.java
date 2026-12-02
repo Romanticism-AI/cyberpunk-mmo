@@ -20,7 +20,7 @@ final class ResourceGuide {
         say(p,"U01: puedes abatir murciélagos desde N1; recuperar su cuerpo requiere N6 y cuchillo; despiezar requiere Cocinero R2.");
         say(p,"Q03: mutantes dañables con permiso territorial; recuperar muestra requiere N15 y muestreador sellado.");
         if(w.agriculture.enabled()){say(p,"U02 agua estancada: botella vacía, "+AgricultureService.WATER.toShortString()+" · 32 extracciones por día activo; purificación: "+AgricultureService.FILTER.toShortString()+" · 4 cr.");say(p,"Cultivos: semillas + agua; parcelas públicas "+AgricultureService.PLOTS.subList(0,2)+"; protegidas "+AgricultureService.PLOTS.subList(2,4)+" (acreditación y Químico R2). Molino "+AgricultureService.MILL.toShortString()+".");}
-        if(w.bioFood())say(p,"B01 bioproteína: cuba pública en "+BioFoodService.APPROACH.toShortString()+"; cultivo con demanda y sustrato del comedor, 60 s activos, 4 unidades.");
+        if(w.bioFood())say(p,"B01: biocultivo industrial de Ivo, solo en escasez. Consume sustrato T1, agua y energía; no hay cosecha libre para jugadores.");
         return 1;
     }
     private static void say(ServerPlayer p,String s){p.sendSystemMessage(Component.literal(s));}

@@ -846,8 +846,11 @@ final class WorkshopLedger extends SavedData {
     private final long[] cultureReady={-1,-1};
     // The public batch is leased to its starter until one minute of service time after maturity.
     private UUID cultureOwner;
+    private long industrialCultureDay=-1;
+    static final int CULTURE_POWER_COST=4;
+    boolean canStartIndustrialCulture(){return mapBound&&bioFood&&workHours()&&cultureReady[0]<0&&industrialCultureDay!=activeTicks/DAY&&rations<=8&&protein<=2&&sewerEcology.stored()==0&&ingredients>=2&&foodBudget>=CULTURE_POWER_COST&&(!agriculture.enabled()||agriculture.drinkingStock()>2);}
     static final int CULTURE_CLAIM=1200;
-    static final int PROTEIN_CAP=24,CULTURE_GROW=1200,CULTURE_YIELD=4,PROTEIN_PRICE=2;
+    static final int PROTEIN_CAP=24,CULTURE_GROW=3600,CULTURE_YIELD=4,PROTEIN_PRICE=2;
     boolean bioFood(){return bioFood;}
     void enableBioFood(){if(!bioFood){bioFood=true;setDirty();}}
     int protein(){return protein;}
@@ -869,9 +872,9 @@ final class WorkshopLedger extends SavedData {
         return id!=null&&id.equals(cultureOwner)&&cultureReady[1]>=0&&activeTicks<cultureClaimDeadline(cultureReady[1]);
     }
     boolean feedCulture(int tank,UUID owner){
-        if((tank==0&&owner!=null)||(tank==1&&owner==null))return false;
-        if(!bioFood||!workHours()||tank<0||tank>=2||cultureReady[tank]>=0||ingredients<(tank==1?6:2)+(kitchenJob==null?0:kitchenJob.recipe().substrate*kitchenJob.quantity()))return false;
-        ingredients-=2;cultureReady[tank]=activeTicks+CULTURE_GROW;if(tank==1)cultureOwner=owner;setDirty();return true;
+        if(tank!=0||owner!=null||!canStartIndustrialCulture())return false;
+        if(agriculture.enabled()&&!agriculture.takeDrink())return false;
+        ingredients-=2;foodBudget-=CULTURE_POWER_COST;industrialCultureDay=activeTicks/DAY;cultureReady[0]=activeTicks+CULTURE_GROW;setDirty();return true;
     }
     boolean harvestCulture(int tank,UUID owner,Container inv,int slots){
         if(tank==0&&(owner!=null||inv!=null)||tank==1&&(owner==null||inv==null||cultureReservedForOther(owner)))return false;
@@ -972,13 +975,13 @@ final class WorkshopLedger extends SavedData {
     }
     private void expireHunt(){if(huntOrder!=null&&activeTicks>=huntOrder.deadline())releaseHunt(huntOrder.owner(),CivilOutcomes.Reason.EXPIRED);}
     boolean canProcessSewerMeat(){
-        return sewerEnabled&&bioFood&&workHours()&&kitchenJob==null&&sewerEcology.stored()>0&&protein+(community.order()==null?0:CommunitySupply.ORDER_QTY)<PROTEIN_CAP&&ingredients>=1&&foodPreparedPhase<FOOD_PHASE_CAP;
+        return sewerEnabled&&bioFood&&workHours()&&kitchenJob==null&&sewerEcology.stored()>0&&protein+(community.order()==null?0:CommunitySupply.ORDER_QTY)<PROTEIN_CAP&&(sewerEcology.carcasses()>0||foodBudget>=1)&&foodPreparedPhase<FOOD_PHASE_CAP;
     }
     boolean processSewerMeat(){
         if(!canProcessSewerMeat())return false;
         if(sewerEcology.carcasses()>0){if(!sewerEcology.butcher())return false;foodPreparedPhase++;setDirty();return true;}
         if(!sewerEcology.process())return false;
-        ingredients--;protein++;foodPreparedPhase++;setDirty();return true;
+        foodBudget--;protein++;foodPreparedPhase++;setDirty();return true;
     }
     Trade agricultureCheck(UUID id,Container inv,int slots,boolean buy){return agricultureCheck(id,inv,slots,buy,false);}
     Trade agricultureCheck(UUID id,Container inv,int slots,boolean buy,boolean refill){
@@ -1063,8 +1066,8 @@ final class WorkshopLedger extends SavedData {
         foodBudget-=pay;balances.put(id,credits(id)+pay);if(original)awardProfession(id,Profession.TRADER,6,2);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,carcass?"Cuerpo de murciélago":"Carne de murciélago");setDirty();return Trade.SOLD;
     }
-    boolean canProcessBatFood(){return mapBound&&bioFood&&workHours()&&kitchenJob==null&&rations>=6&&batRawStock()>0&&batMeals<BAT_FOOD_CAP&&foodPreparedPhase<FOOD_PHASE_CAP&&(batBodies>0||ingredients>0);}
-    boolean processBatFood(){if(!canProcessBatFood())return false;if(batBodies>0){batBodies--;batRaw++;}else{batRaw--;ingredients--;batMeals++;}foodPreparedPhase++;setDirty();return true;}
+    boolean canProcessBatFood(){return mapBound&&bioFood&&workHours()&&kitchenJob==null&&rations>=6&&batRawStock()>0&&batMeals<BAT_FOOD_CAP&&foodPreparedPhase<FOOD_PHASE_CAP&&(batBodies>0||foodBudget>0);}
+    boolean processBatFood(){if(!canProcessBatFood())return false;if(batBodies>0){batBodies--;batRaw++;}else{batRaw--;foodBudget--;batMeals++;}foodPreparedPhase++;setDirty();return true;}
     Trade batMealCheck(UUID id,Container inv,int slots){if(!mapBound||!bioFood||!workHours())return Trade.INVALID;if(batMeals==0)return Trade.NO_STOCK;if(credits(id)<BAT_MEAL_PRICE||foodBudget>Integer.MAX_VALUE-BAT_MEAL_PRICE-foodEscrow())return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,WorkshopContent.BAT_SKEWER.get(),1)==null?Trade.FULL:Trade.BOUGHT;}
     Trade buyBatMeal(UUID id,Container inv,int slots){var check=batMealCheck(id,inv,slots);if(check!=Trade.BOUGHT)return check;var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BAT_SKEWER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);batMeals--;foodBudget+=BAT_MEAL_PRICE;balances.put(id,credits(id)-BAT_MEAL_PRICE);receipt(id,LinkReceipts.Kind.FOOD_BUY,BAT_MEAL_PRICE,"Brocheta de murciélago");setDirty();return Trade.BOUGHT;}
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
@@ -1139,11 +1142,24 @@ final class WorkshopLedger extends SavedData {
     boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
-    Item substrateItem(Container inv,int slots){return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0?WorkshopContent.SUBSTRATE.get():InventoryOps.count(inv,slots,WorkshopContent.BAT_GUANO.get())>0?WorkshopContent.BAT_GUANO.get():WorkshopContent.RAT_DUNG.get();}
-    int substrateUnits(Container inv,int slots){return ResourceQuality.firstTier(inv,slots,substrateItem(inv,slots));}
-    int substratePay(Container inv,int slots){var item=substrateItem(inv,slots);return ResourceQuality.quote(inv,slots,item,1,item==WorkshopContent.RAT_DUNG.get()?3:20);}
-    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;int units=substrateUnits(inv,slots);if(ingredients+units>INGREDIENT_CAP)return Trade.FULL;int pay=substratePay(inv,slots);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,substrateItem(inv,slots))>=1?Trade.SOLD:Trade.NO_STOCK;}
-    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;var item=substrateItem(inv,slots);int pay=substratePay(inv,slots);int units=substrateUnits(inv,slots);InventoryOps.take(inv,slots,item,1);inv.setChanged();ingredients+=units;foodBudget-=pay;balances.put(id,credits(id)+pay);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato recuperado");setDirty();return Trade.SOLD;}
+    Item substrateItem(Container inv,int slots){return WorkshopContent.RAT_DUNG.get();}
+    int substrateUnits(Container inv,int slots){return 1;}
+    int substratePay(Container inv,int slots){return ResourceQuality.quote(inv,slots,WorkshopContent.RAT_DUNG.get(),1,3);}
+    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;if(InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Trade.NO_STOCK;int pay=substratePay(inv,slots);return foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;}
+    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;int pay=substratePay(inv,slots);boolean original=ResourceQuality.harvestedUnits(inv,slots,WorkshopContent.RAT_DUNG.get(),1)>0;InventoryOps.take(inv,slots,WorkshopContent.RAT_DUNG.get(),1);inv.setChanged();ingredients++;foodBudget-=pay;balances.put(id,credits(id)+pay);if(original)awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato T1 para biocultivo");setDirty();return Trade.SOLD;}
+    Item fertilizerItem(boolean condensed){return condensed?WorkshopContent.SUBSTRATE.get():WorkshopContent.BAT_GUANO.get();}
+    int fertilizerPay(Container inv,int slots,boolean condensed){return ResourceQuality.quote(inv,slots,fertilizerItem(condensed),1,condensed?40:20);}
+    Trade fertilizerCheck(UUID id,Container inv,int slots,boolean condensed){
+        if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        var item=fertilizerItem(condensed);if(InventoryOps.count(inv,slots,item)<1)return Trade.NO_STOCK;
+        var lots=MaterialLots.select(inv,slots,item,1);if(!materialLots.canReceive(lots,MaterialLots.base(item),0))return Trade.FULL;
+        int pay=fertilizerPay(inv,slots,condensed);return merchantBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;
+    }
+    Trade sellFertilizer(UUID id,Container inv,int slots,boolean condensed){var check=fertilizerCheck(id,inv,slots,condensed);if(check!=Trade.SOLD)return check;
+        var item=fertilizerItem(condensed);int pay=fertilizerPay(inv,slots,condensed),tier=ResourceQuality.firstTier(inv,slots,item);var lots=MaterialLots.select(inv,slots,item,1);boolean original=ResourceQuality.harvestedUnits(inv,slots,item,1)>0;
+        InventoryOps.take(inv,slots,item,1);inv.setChanged();materialLots.receive(lots);merchantBudget-=pay;balances.put(id,credits(id)+pay);
+        if(original)awardProfession(id,Profession.TRADER,tier==3?8:5,tier);receipt(id,LinkReceipts.Kind.RETAIL_SELL,pay,"Fertilizante T"+tier);setDirty();return Trade.SOLD;
+    }
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}
     int foodPreparedPhase(){return foodPreparedPhase;}
@@ -1155,7 +1171,7 @@ final class WorkshopLedger extends SavedData {
     /** Explicit aggregate outside purchase; not a fabricated visit by an individual NPC. */
     boolean serveNeighborhood(){
         if(!mapBound||!workHours()||mealDemand==0||rations==0||foodBudget>Integer.MAX_VALUE-3-foodEscrow())return false;
-        rations--;mealDemand--;mealServed++;foodBudget+=3;setDirty();return true;
+        rations--;mealDemand--;mealServed++;foodBudget+=3;if(sewerEnabled&&bioFood)sewerEcology.waste(1);setDirty();return true;
     }
     // Two named residents receive a finite 3-credit meal allowance each active day.
     // Mask is keyed by stable roles, not entity instance/UUID; duplicate identities cannot buy twice.
@@ -1172,7 +1188,7 @@ final class WorkshopLedger extends SavedData {
     boolean serveResident(WorkerNpc.Role role){
         int subsidy=role==WorkerNpc.Role.IVO?0:3;
         if(!residentMealDue(role)||rations==0&&civicGarden.stock()==0||foodBudget>Integer.MAX_VALUE-subsidy-foodEscrow())return false;
-        if(rations>0){rations--;foodBudget+=subsidy;}else if(!civicGarden.serve())return false;residentMeals|=mealBit(role);missedResidentMeals&=~mealBit(role);setDirty();return true;
+        if(rations>0){rations--;foodBudget+=subsidy;}else if(!civicGarden.serve())return false;if(sewerEnabled&&bioFood)sewerEcology.waste(1);residentMeals|=mealBit(role);missedResidentMeals&=~mealBit(role);setDirty();return true;
     }
     private void openMealDemand(){
         long day=activeTicks/DAY;
@@ -1183,7 +1199,7 @@ final class WorkshopLedger extends SavedData {
     private void saveFood(CompoundTag tag){
         if(agriculture.enabled())tag.put("Agriculture",agriculture.save());
         tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());tag.put("CivicGarden",civicGarden.save());tag.put("MilitechSecurity",security.save());
-        var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
+        var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);row.putLong("IndustrialCultureDay",industrialCultureDay);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putInt("MissedResidentMeals",missedResidentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
         if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());hunt.putInt("Pay",huntOrder.pay());row.put("HuntOrder",hunt);}
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
@@ -1199,6 +1215,7 @@ final class WorkshopLedger extends SavedData {
         bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");
         if(pizzaStock<0||pizzaStock>MenuFood.PIZZA.cap||freshStock<0||freshStock>MenuFood.FRESH.cap||freshIngredients<0||freshIngredients>2)throw new IllegalStateException("Invalid menu stock");
         if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
+        industrialCultureDay=row.contains("IndustrialCultureDay")?Math.clamp(row.getLong("IndustrialCultureDay"),-1,activeTicks/DAY):cultureReady[0]>=0?activeTicks/DAY:-1;
         // Legacy batches had no owner and remain public; never invent a claim on migration.
         if(cultureReady[1]>=0&&row.hasUUID("CultureOwner"))cultureOwner=row.getUUID("CultureOwner");
         if(protein<0||protein>PROTEIN_CAP)throw new IllegalStateException("Invalid protein");
@@ -1262,6 +1279,7 @@ final class WorkshopLedger extends SavedData {
         merchantElectronics-=e;limit-=18*e;
         int s=Math.min(8,Math.min(Math.max(0,merchantScrap-reservedMerchantScrap()-4),limit/6));
         merchantScrap-=s;limit-=6*s;
+        int export=materialLots.exportOne(limit);limit-=export;
         merchantBudget+=120-limit;
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
         if(budget<600)budget+=Math.min(120,600-budget);

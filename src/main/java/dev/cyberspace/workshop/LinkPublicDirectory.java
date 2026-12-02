@@ -31,7 +31,7 @@ final class LinkPublicDirectory {
             return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
         }
         if(id.equals(PREFIX+"SEWER")&&l.sewerEnabled())return new LinkMissionGuide.Objective(id,"U01 · Alcantarillado","Entrada por escalera del desguace; recuperación subterránea",SewerZone.ENTRY,-1,"");
-        if(id.equals(PREFIX+"BIOFOOD")&&l.bioFood())return new LinkMissionGuide.Objective(id,"B01 · Cultivo de proteína","Cuba pública junto a Ivo; cosecha y entrega",BioFoodService.APPROACH,-1,"");
+        if(id.equals(PREFIX+"BIOFOOD")&&l.bioFood())return new LinkMissionGuide.Objective(id,"B01 · Reserva industrial","Biocultivo del comedor en caso de escasez",BioFoodService.APPROACH,-1,"");
         if(id.equals(PREFIX+"CHEMICAL"))return new LinkMissionGuide.Objective(id,"Quimiobarones · Q01","Consumibles de esfuerzo · consulta a Dra. Selene Voss",ChemicalService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"SALVAGE"))return new LinkMissionGuide.Objective(id,"Chatarreros · S02","Intercambio de material clasificado · consulta a Bronce",SalvageService.OPERATOR,-1,"");
         if(id.equals(PREFIX+"RECOVERY")){
@@ -96,7 +96,7 @@ final class LinkPublicDirectory {
                 if(state.getValue(RecoveryNodeBlock.DEPLETED))depleted++;else intact++;
             }
             result.add(extra(recovery,"Nodos sin agotar: "+intact+" · agotados: "+depleted+(unknown>0?" · sin señal: "+unknown:""),
-                "N1/R1: chatarra suelta a mano y componentes con llave T1. N6/R2: martillo T2 para residuos compactos; espátula T2 para guano. N15/R3: desmontador industrial. Consulta /district resources.",x,y,z,tracking));
+                "N1/R1: chatarra suelta a mano y componentes con llave T1. N6/R2: martillo T2 para residuos compactos; espátula T2 para guano. N15/R3: cizalla de chatarra, extractor de circuitos, barrena sellada para sustrato. Consulta /district resources.",x,y,z,tracking));
         }
         var salvage=resolve(l,PREFIX+"SALVAGE");
         if(salvage!=null){
@@ -109,9 +109,9 @@ final class LinkPublicDirectory {
             result.add(extra(chemical,status,"Consumible ficticio de esfuerzo. Existencias: "+l.chemicalStock()+"/6; insumos: "+l.chemicalRaw()+"/12. Favores distintos: "+l.chemicalFavors(owner)+"/2; calibración "+l.chemicalCalibration()+"/12. Afinidad: "+l.affinity.score(owner,FactionAffinity.Faction.QUIMIOBARONES)+"/100. Q03: aliado o N15 y 12 encargos Mara; fauna hostil y agua tóxica. Afiliación voluntaria en Mara.",x,y,z,tracking));
         }
         var bio=resolve(l,PREFIX+"BIOFOOD");
-        if(bio!=null){long left=l.cultureRemaining(1);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":!BioFoodService.tank(level,1)?"Cuba ausente":!l.workHours()?"Fuera de turno":left<0?"Disponible para iniciar":left==0?(l.cultureReservedForOther(owner)?"Cosecha reservada":l.cultureReservedFor(owner)?"Tu cosecha está lista":"Lista para cosecha pública"):"Cultivo: "+((left+19)/20)+" s activos"+(l.cultureReservedFor(owner)?" · tu reserva":"");result.add(extra(bio,status,"Inicia el cultivo público con sustrato de Ivo si hay excedente; tu cosecha tiene prioridad durante 60 s de atención tras madurar. Después queda disponible para cualquiera. Recoge cuatro bioproteínas y véndelas al comedor. Sin entrega remota.",x,y,z,tracking));}
+        if(bio!=null){long left=l.cultureRemaining(0);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":left<0?"En reserva":left==0?"Lote listo para Ivo":"Producción industrial: "+((left+19)/20)+" s activos";result.add(extra(bio,status,"Solo se activa ante escasez real, sin carne por procesar. Consume 2 sustratos, agua y 4 cr de energía. Elabora cuatro porciones base para el comedor; no es una cosecha libre.",x,y,z,tracking));}
         var sewer=resolve(l,PREFIX+"SEWER");
-        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" CO acumulados. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/"+SewerEcology.NORMAL_LIMIT+"; heces T1: "+l.sewerEcology.dung()+"/6. N6: murciélagos; R2 y espátula para guano o martillo para chatarra y componentes. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
+        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" CO acumulados. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/"+SewerEcology.NORMAL_LIMIT+"; heces T1: "+l.wild.count(WildPatches.Kind.DUNG)+"/10; guano "+l.wild.count(WildPatches.Kind.GUANO)+"/6; murciélagos "+l.batColony.count()+"/6. N6/R2 y espátula para guano o martillo para chatarra y componentes. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,HousingService.leaseText(l,owner),"Accede a tu cama y stash desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);
