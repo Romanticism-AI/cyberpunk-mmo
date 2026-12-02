@@ -1203,7 +1203,7 @@ public final class WorkshopGameTests {
     public static void districtTerritoryLifecycle(GameTestHelper h){
         var e=new SewerEcology();var ids=new java.util.ArrayList<UUID>();
         for(int i=0;i<SewerEcology.NORMAL_LIMIT;i++){var id=UUID.randomUUID();ids.add(id);h.assertTrue(e.arrive(id,i*200,false),"Timed normal arrival");}
-        h.assertTrue(!e.canArrive(2000,false)&&e.count()==6,"Normal cap");
+        h.assertTrue(!e.canArrive(2000,false)&&e.count()==10,"Normal cap");
         h.assertTrue(e.lost(ids.getFirst(),2000,false)&&!e.lost(ids.getFirst(),2000,false),"Death registered once");
         var restored=new SewerEcology();restored.load(e.save(),2000);
         h.assertTrue(!restored.canArrive(3199,false)&&restored.canArrive(3200,false),"Persisted 60-second cooldown");
