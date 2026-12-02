@@ -293,6 +293,16 @@ public final class WorkshopGameTests {
         h.assertTrue(garden.drinkingCheck(a,premium,4,true)==WorkshopLedger.Trade.INVALID,"Wealth blocks community relief");
         var veteran=UUID.randomUUID();for(var profession:WorkshopLedger.Profession.values())garden.awardProfession(veteran,profession,60);
         h.assertTrue(DistrictTalents.level(garden,veteran)>4&&garden.drinkingCheck(veteran,premium,4,true)==WorkshopLedger.Trade.INVALID,"Experienced character cannot claim starter aid");
+        var tools=new SimpleContainer(6);tools.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),6));tools.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),2));
+        var novice=UUID.randomUUID();var wrench=RecoveryTiers.Tool.WRENCH;var cutter=RecoveryTiers.Tool.CUTTER;var drill=RecoveryTiers.Tool.DRILL;
+        h.assertTrue(RecoveryTiers.make(garden,novice,tools,6,wrench)&&!RecoveryTiers.make(garden,novice,tools,6,cutter),"Starter tool accessible, higher rank gated");
+        var compact=RecoveryTiers.node(new BlockPos(72,58,112),WorkshopContent.SCRAP_NODE.get());
+        h.assertTrue(!RecoveryTiers.allowed(compact,1,new ItemStack(wrench.item()))&&!RecoveryTiers.allowed(compact,2,new ItemStack(wrench.item()))&&RecoveryTiers.allowed(compact,2,new ItemStack(cutter.item())),"Rank and tool power both required");
+        var worn=new ItemStack(drill.item());worn.setDamageValue(worn.getMaxDamage()-1);RecoveryTiers.wear(worn);h.assertTrue(worn.isEmpty(),"Tool wears on successful extraction");
+        garden.sewerEcology.waste(6);int org=garden.sewerEcology.organic();
+        h.assertTrue(garden.sewerEcology.produceDung(garden.activeTicks(),2)&&garden.sewerEcology.organic()==org-2&&!garden.sewerEcology.produceDung(garden.activeTicks(),2),"Finite excretion consumes organics and has cooldown");
+        var dungBag=new SimpleContainer(2);h.assertTrue(garden.agriculture.recoverDung(garden,dungBag,2)==DistrictAgriculture.Result.OK&&InventoryOps.count(dungBag,2,WorkshopContent.RAT_DUNG.get())==1,"Real manure item");
+        garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);h.assertTrue(garden.sewerEcology.dung()==1,"Dung stock persists");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

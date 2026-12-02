@@ -5,7 +5,11 @@ import net.minecraft.nbt.CompoundTag;
 /** Bounded colony and raw stock, persisted by canonical identity. */
 final class SewerEcology {
     static final int ORGANIC_CAP=12, POPULATION_CAP=3, BREED_COST=2, RAW_CAP=6;
-    private int organic,raw,carcasses;
+    private int organic,raw,carcasses,dung;
+    private long lastDung=-1;
+    int dung(){return dung;}
+    boolean produceDung(long now,int living){if(living<=0||organic<=2||dung>=6||lastDung>=0&&now-lastDung<1200)return false;int n=Math.min(Math.min(living,6-dung),organic-2);organic-=n;dung+=n;lastDung=now;return true;}
+    boolean takeDung(){if(dung<=0)return false;dung--;return true;}
     private final Map<UUID,Long> population=new LinkedHashMap<>();
     int organic(){return organic;}
     int raw(){return raw;}
@@ -29,11 +33,11 @@ final class SewerEcology {
     boolean butcher(){if(carcasses==0)return false;carcasses--;raw++;return true;}
     boolean process(){if(raw<=0)return false;raw--;return true;}
     CompoundTag save(){
-        var tag=new CompoundTag();tag.putInt("Organic",organic);tag.putInt("Raw",raw);tag.putInt("Carcasses",carcasses);
+        var tag=new CompoundTag();tag.putInt("Organic",organic);tag.putInt("Dung",dung);tag.putLong("LastDung",lastDung);tag.putInt("Raw",raw);tag.putInt("Carcasses",carcasses);
         var rats=new CompoundTag();population.forEach((id,tick)->rats.putLong(id.toString(),tick));tag.put("Rats",rats);return tag;
     }
     void load(CompoundTag tag,long now){
-        organic=tag.getInt("Organic");raw=tag.getInt("Raw");carcasses=tag.getInt("Carcasses");population.clear();
+        organic=tag.getInt("Organic");dung=tag.getInt("Dung");lastDung=tag.contains("LastDung")?tag.getLong("LastDung"):-1;if(dung<0||dung>6||lastDung< -1||lastDung>now)throw new IllegalStateException("Invalid dung stock");raw=tag.getInt("Raw");carcasses=tag.getInt("Carcasses");population.clear();
         if(organic<0||organic>ORGANIC_CAP||raw<0||carcasses<0||raw>RAW_CAP||carcasses>RAW_CAP||stored()>RAW_CAP)throw new IllegalStateException("Invalid organic stocks");
         var rats=tag.getCompound("Rats");
         if(rats.getAllKeys().size()>POPULATION_CAP)throw new IllegalStateException("Invalid sewer population");

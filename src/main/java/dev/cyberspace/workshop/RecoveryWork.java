@@ -21,6 +21,7 @@ public final class RecoveryWork {
     private record Node(ServerLevel level,BlockPos pos){}
     private record Job(Node node,RecoveryNodeBlock block,long start,int duration,boolean attempted,int precisionBonus){}
     private static final Map<UUID,Job> jobs=new HashMap<>();
+    private static final Map<UUID,net.minecraft.world.item.ItemStack> toolLocks=new HashMap<>();
     private static final Map<Node,UUID> owners=new HashMap<>();
     private static final Map<Node,UUID> breachOwners=new HashMap<>();
     // NPC lease is separate from player jobs. Renewed only while at an eligible node.
@@ -48,7 +49,7 @@ public final class RecoveryWork {
     }
     static boolean reserve(UUID player,ServerLevel level,BlockPos pos,RecoveryNodeBlock block,long start,int duration){
         var key=new Node(level,pos.immutable());
-        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>40)return false;
+        if(jobs.containsKey(player)||breachOwners.containsValue(player)||reserved(level,pos)||duration<20||duration>100)return false;
         jobs.put(player,new Job(key,block,start,duration,false,0));owners.put(key,player);return true;
     }
     static boolean reserveBreach(UUID player,ServerLevel level,BlockPos pos){
@@ -57,7 +58,7 @@ public final class RecoveryWork {
     }
     static boolean ownsBreach(UUID player,ServerLevel level,BlockPos pos){return player.equals(breachOwners.get(new Node(level,pos)));}
     static void releaseBreach(UUID player,ServerLevel level,BlockPos pos){breachOwners.remove(new Node(level,pos),player);}
-    static void release(UUID player){var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
+    static void release(UUID player){toolLocks.remove(player);var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
     static boolean visible(ServerPlayer p,BlockPos pos,double distance){
         var eye=p.getEyePosition();var target=Vec3.atCenterOf(pos);
         if(eye.distanceToSqr(target)>distance*distance||!p.serverLevel().hasChunkAt(pos))return false;
@@ -76,7 +77,10 @@ public final class RecoveryWork {
             ticks=DistrictTalentRuntime.recoveryTicks(p,ticks,block==WorkshopContent.ELECTRONICS_NODE.get());
             ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
+        boolean mapped=professionalNode(level,pos);var held=p.getMainHandItem();
+        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowed(node,rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
+        if(mapped)toolLocks.put(p.getUUID(),held);
         p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
     }
     static boolean precisionWindow(int elapsed,int duration,java.util.EnumSet<DistrictTalents.Talent> perks){
@@ -114,18 +118,20 @@ public final class RecoveryWork {
             if(p==null||p.serverLevel()!=key.level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,key.pos(),4.5)){
                 release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
             }
+            var locked=toolLocks.get(id);if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowed(RecoveryTiers.node(key.pos(),job.block()),WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level(),locked))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
             var state=key.level().getBlockState(key.pos());
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
             long elapsed=key.level().getGameTime()-job.start();
             if(elapsed>=job.duration()){
                 release(id);int grade=ResourceQuality.STANDARD;
-                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();boolean tool=p.getMainHandItem().is(net.minecraft.world.item.Items.SHEARS)||p.getMainHandItem().is(net.minecraft.world.item.Items.IRON_PICKAXE);grade=ResourceQuality.roll(true,tool,job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
+                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();boolean tool=RecoveryTiers.Tool.of(p.getMainHandItem())!=null;grade=ResourceQuality.roll(true,tool,job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
                 var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade);
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
+                    if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
                     if(professionalNode(key.level(),key.pos())){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,(job.block()==WorkshopContent.ELECTRONICS_NODE.get()?8:5)+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id));
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,RecoveryTiers.node(key.pos(),job.block()).xp()+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id));
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
@@ -136,7 +142,7 @@ public final class RecoveryWork {
             }
         }
     }
-    public static void stopped(ServerStoppedEvent event){jobs.clear();owners.clear();npcLeases.clear();breachOwners.clear();RpgBreach.clear();}
+    public static void stopped(ServerStoppedEvent event){jobs.clear();toolLocks.clear();owners.clear();npcLeases.clear();breachOwners.clear();RpgBreach.clear();}
     /** Only shorten an existing reservation; never extract directly or extend ownership. */
     static int acceleratedDuration(int duration,long elapsed){
         return (int)Math.max(Math.max(20,elapsed+1),duration-10);
@@ -156,7 +162,7 @@ public final class RecoveryWork {
         for(var m:DistrictMap.recoveryMarkers(WorkshopLedger.get(level))){
             var pos=m.pos();if(!level.hasChunkAt(pos)||(!mapped&&!visible(p,pos,range))||(mapped&&p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))>range*range))continue;var s=level.getBlockState(pos);
             if(s.getBlock() instanceof RecoveryNodeBlock){
-                seen++;p.sendSystemMessage(Component.literal("SABUESO · "+(s.is(WorkshopContent.SCRAP_NODE.get())?"Chatarra":"Electrónica")+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
+                seen++;p.sendSystemMessage(Component.literal("SABUESO · "+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).label()+" T"+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).tier()+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
             }
         }
         if(seen==0)p.sendSystemMessage(Component.literal("SABUESO · ninguna fuente visible en alcance."));

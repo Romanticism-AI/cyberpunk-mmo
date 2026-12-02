@@ -14,6 +14,9 @@ final class SewerZone {
     static List<BlockPos> ratSpawnPositions(){return List.of(RAT_HOME,new BlockPos(88,58,115),new BlockPos(86,58,117));}
     private static final AABB RAT_HABITAT=new AABB(70,57,110,92,64,125);
     static boolean ratHabitat(Vec3 p){return RAT_HABITAT.contains(p);}
+    static final BlockPos DUNG=new BlockPos(87,58,113);
+    static List<DistrictMap.Marker> organicMarkers(){return List.of(new DistrictMap.Marker(DUNG,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.DUNG_NODE.get()),new DistrictMap.Marker(AgricultureService.ORGANIC_PROCESSOR,Blocks.SMOKER,WorkshopContent.SUBSTRATE_NODE.get()));}
+    static boolean organicNode(ServerLevel l,BlockPos p){return l==l.getServer().overworld()&&WorkshopLedger.get(l).agriculture.enabled()&&organicMarkers().stream().anyMatch(m->m.pos().equals(p)&&l.getBlockState(p).is(m.replacement()));}
     private SewerZone(){}
     static boolean present(ServerLevel l){
         return l.hasChunkAt(ENTRY)&&l.hasChunkAt(LANDING)&&l.getBlockState(ENTRY).is(Blocks.LADDER)
@@ -28,6 +31,7 @@ final class SewerZone {
         if(!l.sewerEnabled()||l.activeTicks()%20!=0)return;
         if(l.bioFood()&&l.activeTicks()%200==0)stepEcology(level,l);
         AgricultureService.tick(level,l);
+        for(var m:organicMarkers()){if(!level.hasChunkAt(m.pos()))continue;var s=level.getBlockState(m.pos());if(!s.is(m.replacement()))continue;boolean depleted=m.pos().equals(DUNG)?l.sewerEcology.dung()==0:l.sewerEcology.organic()<4;if(s.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),s.setValue(RecoveryNodeBlock.DEPLETED,depleted));}
         for(var m:markers()){
             if(!level.hasChunkAt(m.pos()))continue;
             var state=level.getBlockState(m.pos());
@@ -41,10 +45,12 @@ final class SewerZone {
         // Both possible habitat chunks must be loaded before reconciling persisted identities.
         if(!level.hasChunkAt(RAT_HOME)||!level.hasChunkAt(new BlockPos(72,58,114))||!present(level)||level.players().stream().noneMatch(p->SewerRat.hunter(p,level)))return;
         var e=l.sewerEcology;long now=l.activeTicks();
+        int living=0;
         for(var id:e.identities()){
-            if(level.getEntity(id) instanceof SewerRat rat&&rat.isAlive())e.seen(id,now);
+            if(level.getEntity(id) instanceof SewerRat rat&&rat.isAlive()){e.seen(id,now);living++;}
             else if(e.missing(id,now))e.remove(id);
         }
+        if(e.produceDung(now,living))l.setDirty();
         if(!e.canBreed())return;
         for(var pos:ratSpawnPositions()){
             if(!DistrictMap.walkable(level,pos)||!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(1)).isEmpty())continue;

@@ -1576,6 +1576,7 @@ fill 84 58 118 84 63 123 minecraft:deepslate_bricks keep
 fill 90 58 121 90 63 121 minecraft:ladder[facing=west] keep
 setblock 72 58 112 minecraft:raw_iron_block keep
 setblock 88 58 112 minecraft:redstone_block keep
+setblock 87 58 113 minecraft:brown_mushroom_block keep
 setblock 72 61 114 minecraft:sea_lantern keep
 setblock 88 61 114 minecraft:sea_lantern keep
 setblock 88 61 121 minecraft:sea_lantern keep

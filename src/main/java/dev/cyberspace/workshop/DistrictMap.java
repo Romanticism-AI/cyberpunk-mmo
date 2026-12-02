@@ -26,7 +26,7 @@ final class DistrictMap {
         new Marker(at(42,11),Blocks.WAXED_CUT_COPPER,WorkshopContent.MARKET.get()),
         new Marker(at(54,11),Blocks.HAY_BLOCK,WorkshopContent.FOOD_STALL.get()));}
     static List<Marker> recoveryMarkers(WorkshopLedger ledger){
-        var list=new ArrayList<Marker>(markers());if(ledger.sewerEnabled())list.addAll(SewerZone.markers());return List.copyOf(list);
+        var list=new ArrayList<Marker>(markers());if(ledger.sewerEnabled())list.addAll(SewerZone.markers());if(ledger.agriculture.enabled())list.addAll(SewerZone.organicMarkers());return List.copyOf(list);
     }
     static boolean walkable(ServerLevel level,BlockPos p){
         return level.hasChunkAt(p)&&level.getBlockState(p).isAir()&&level.getBlockState(p.above()).isAir()
@@ -56,6 +56,7 @@ final class DistrictMap {
         boolean sewer=SewerZone.present(level);
         var allMarkers=new ArrayList<Marker>(markers());
         if(sewer){for(var m:SewerZone.markers())if(!level.getBlockState(m.pos()).is(m.vanilla()))return fail(s,"Incorrect U01 marker at "+m.pos().toShortString());allMarkers.addAll(SewerZone.markers());}
+        if(sewer&&AgricultureService.present(level)&&SewerZone.organicMarkers().stream().allMatch(m->level.getBlockState(m.pos()).is(m.vanilla())))allMarkers.addAll(SewerZone.organicMarkers());
         if(sewer&&AgricultureService.present(level)&&AgricultureService.machineMarkersPresent(level))allMarkers.addAll(AgricultureService.machineMarkers());
         var spawned=new ArrayList<WorkerNpc>();
         for(var role:WorkerNpc.Role.values()){

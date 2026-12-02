@@ -19,8 +19,11 @@ import net.minecraft.world.phys.BlockHitResult;
 final class RecoveryNodeBlock extends Block {
     static final BooleanProperty DEPLETED=BooleanProperty.create("depleted");
     private final boolean electronic;
-    RecoveryNodeBlock(Properties p,boolean electronic){
-        super(p);this.electronic=electronic;
+    private final int organicKind;
+    boolean electronic(){return electronic;}int organicKind(){return organicKind;}
+    RecoveryNodeBlock(Properties p,boolean electronic){this(p,electronic,0);}
+    RecoveryNodeBlock(Properties p,boolean electronic,int organicKind){
+        super(p);this.electronic=electronic;this.organicKind=organicKind;
         registerDefaultState(stateDefinition.any().setValue(DEPLETED,false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(DEPLETED);}
@@ -29,7 +32,9 @@ final class RecoveryNodeBlock extends Block {
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots){
         return extract(level,pos,inv,slots,ResourceQuality.STANDARD);
     }
-    Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
+    Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){
+        if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);var result=organicKind==1?l.agriculture.recoverDung(l,inv,slots):l.agriculture.recoverSubstrate(l,inv,slots);return switch(result){case OK->Result.EXTRACTED;case FULL->Result.FULL;case EMPTY->Result.DEPLETED;default->Result.INVALID;};}
+        return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
         if(!electronic||SewerZone.wasteNode(level,pos))return Result.INVALID;
         return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1,ResourceQuality.STANDARD);
@@ -55,8 +60,14 @@ final class RecoveryNodeBlock extends Block {
         level.scheduleTick(pos,this,cooldown());return Result.EXTRACTED;
     }
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random){
-        if(SewerZone.wasteNode(level,pos))return;
+        if(SewerZone.wasteNode(level,pos)||organicKind!=0)return;
         if(state.getValue(DEPLETED))level.setBlock(pos,state.setValue(DEPLETED,false),Block.UPDATE_ALL);
+    }
+    @Override protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,BlockState state,Level level,BlockPos pos,Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit){
+        if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND)return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if(level.isClientSide)return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        if(player instanceof ServerPlayer p&&!p.isCreative()&&!p.isSpectator())RecoveryWork.begin(p,pos,this);
+        return net.minecraft.world.ItemInteractionResult.CONSUME;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
         if(level.isClientSide)return InteractionResult.SUCCESS;
