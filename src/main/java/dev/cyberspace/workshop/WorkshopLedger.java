@@ -564,7 +564,7 @@ final class WorkshopLedger extends SavedData {
     int reservedDeliveryUnits(){return reservedMerchantScrap()+transitMerchantScrap();}
     private final Map<UUID,Integer> deliveryWages=new HashMap<>();
     int deliveryWage(int quantity){return 20+5*quantity;}
-    private int deliveryWage(DeliveryLot lot){return deliveryWages.getOrDefault(lot.id(),2*lot.quantity());}
+    int deliveryWage(DeliveryLot lot){return deliveryWages.getOrDefault(lot.id(),2*lot.quantity());}
     private int deliveryCost(DeliveryLot lot){return 6*lot.quantity()+deliveryWage(lot);}
     int reservedDeliveryBudget(){return deliveryReservations.values().stream().mapToInt(this::deliveryCost).sum();}
     int deliveryOffer(){return deliveryOffer(4);}
@@ -1064,7 +1064,7 @@ final class WorkshopLedger extends SavedData {
     enum CommunityResult { OK, NO_DEMAND, NOT_OWNER, NO_STOCK, FULL, CLOSED }
     CommunityResult acceptCommunity(UUID id,boolean emergency){
         if(!canAcceptJob(id,emergency)||!community.reserve(this,id,emergency))return CommunityResult.NO_DEMAND;
-        foodBudget-=CommunitySupply.ORDER_PAY;setDirty();return CommunityResult.OK;
+        foodBudget-=community.order().pay();setDirty();return CommunityResult.OK;
     }
     CommunityResult communityDeliveryCheck(UUID id,Container inv,int slots){
         var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
@@ -1073,7 +1073,7 @@ final class WorkshopLedger extends SavedData {
         int cultured=Math.min(CommunitySupply.ORDER_QTY,InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get()));
         int raw=CommunitySupply.ORDER_QTY-cultured;
         if(huntStock(inv,slots)<raw)return CommunityResult.NO_STOCK;
-        if(protein+cultured>PROTEIN_CAP||sewerEcology.stored()+raw+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP||credits(id)>Integer.MAX_VALUE-CommunitySupply.ORDER_PAY)return CommunityResult.FULL;
+        if(protein+cultured>PROTEIN_CAP||sewerEcology.stored()+raw+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP||credits(id)>Integer.MAX_VALUE-j.pay())return CommunityResult.FULL;
         return CommunityResult.OK;
     }
     CommunityResult deliverCommunity(UUID id,Container inv,int slots){
@@ -1087,15 +1087,15 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<meat;i++)if(!sewerEcology.acceptRaw())throw new IllegalStateException("Raw capacity changed");
         for(int i=0;i<bodies;i++)if(!sewerEcology.acceptCarcass())throw new IllegalStateException("Body capacity changed");
         inv.setChanged();protein+=cultured;
-        boolean emergency=community.order().emergency();balances.put(id,credits(id)+CommunitySupply.ORDER_PAY);community.finish(activeTicks/DAY);
+        boolean emergency=community.order().emergency();int pay=community.order().pay();balances.put(id,credits(id)+pay);community.finish(activeTicks/DAY);
         awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1);
-        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,CommunitySupply.ORDER_PAY,"Bioproteína de abastecimiento ×4");setDirty();return CommunityResult.OK;
+        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,pay,"Bioproteína de abastecimiento ×4");setDirty();return CommunityResult.OK;
     }
     CommunityResult cancelCommunity(UUID id){
         var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
         expireCommunityOrder();return CommunityResult.OK;
     }
-    void expireCommunityOrder(){if(community.order()!=null){foodBudget=Math.addExact(foodBudget,CommunitySupply.ORDER_PAY);community.release();setDirty();}}
+    void expireCommunityOrder(){if(community.order()!=null){foodBudget=Math.addExact(foodBudget,community.order().pay());community.release();setDirty();}}
     boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
