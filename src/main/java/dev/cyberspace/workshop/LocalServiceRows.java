@@ -21,7 +21,7 @@ final class LocalServiceRows {
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots,boolean marketSite,boolean busy,java.util.function.IntPredicate readyUnit){
         if(!l.mapBound()||!l.workHours())return List.of();
-        var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));
+        var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));rows.add(FixerDesk.profile(role));
         var lot=l.activeDelivery(id);
         if(role==WorkerNpc.Role.NELA){
             if(lot!=null){
@@ -37,7 +37,7 @@ final class LocalServiceRows {
             }else rows.add(FixerDesk.row("market_accept",job==null?"none":Long.toString(job.source()),"Limpieza comercial",
                 job==null||job.owner()!=null?"Sin encargo libre.":"Retira "+job.remaining()+" residuos del mercado.","Aceptar",marketSite&&job!=null&&job.owner()==null&&job.remaining()>0&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.MARKET.rank));
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
-            for(int k=0;k<MaterialLots.SIZE;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
+            for(int k=0;k<MaterialLots.SIZE&&rows.size()<48;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
         }else if(role==WorkerNpc.Role.TARO){
             rows.addAll(FixerDesk.supplyRows(l,id,false));rows.addAll(FixerDesk.transportRows(l,id));
             if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+l.deliveryWage(lot)+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
@@ -74,10 +74,10 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","Precio comercial por pieza; sin XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
                 if(l.professionalTalents.traderBulk(id))for(boolean carcass:new boolean[]{true,false}){
                     var lotCheck=l.sewerSupplyCheck(id,inv,slots,carcass,3);
-                    rows.add(FixerDesk.row(carcass?"rat_carcass_sell_3":"sewer_meat_sell_3","u01:lot:"+l.sewerSupplyPay(id,3),carcass?"Lote · 3 cuerpos":"Lote · 3 carnes",l.sewerSupplyPay(id,3)+" cr · suministro comercial. "+lotCheck,"Vender lote",lotCheck==WorkshopLedger.Trade.SOLD));
+                    rows.add(FixerDesk.row(carcass?"rat_carcass_sell_3":"sewer_meat_sell_3","u01:lot:"+l.sewerSupplyPay(id,inv,slots,carcass,3),carcass?"Lote · 3 cuerpos":"Lote · 3 carnes",l.sewerSupplyPay(id,inv,slots,carcass,3)+" cr · suministro comercial. "+lotCheck,"Vender lote",lotCheck==WorkshopLedger.Trade.SOLD));
                 }
                 var result=l.sewerMeatCheck(id,inv,slots);
-                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01","Venta comercial; sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01",l.sewerSupplyPay(id,inv,slots,false,1)+" cr · sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
