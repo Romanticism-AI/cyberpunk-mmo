@@ -71,7 +71,7 @@ public final class DistrictCombat {
         boolean reflect=perks.contains(Talent.POWER_RELAY)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.HANDS);
         var resolution=hunt?null:w.neuralLink()&&locked instanceof StreetNpc n?new DistrictTechnology.Impact(n,dev.cyberspace.core.TechnologyRules.Route.DIRECT,null,null):DistrictTechnology.directOrPanel(p,w,reflect,w.pulseCharge());
         LivingEntity target=hunt?(w.neuralLink()?locked:DistrictTechnology.huntTarget(p,w)):resolution==null?null:resolution.target();
-        if(hunt&&!(target instanceof SewerRat)&&!(target instanceof StreetNpc n&&DangerZones.canDefend(p,n))){message(p,"Sólo fauna u hostiles autorizados; civiles y jugadores protegidos");return;}
+        if(hunt&&!(target instanceof SewerRat)&&!(target instanceof SewerBat)&&!(target instanceof StreetNpc n&&DangerZones.canDefend(p,n))){message(p,"Sólo fauna u hostiles autorizados; civiles y jugadores protegidos");return;}
         if(!hunt&&target instanceof StreetNpc n&&!DistrictFactions.canIntervene(p,n)){message(p,"Objetivo no autorizado");return;}
         if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
@@ -89,7 +89,7 @@ public final class DistrictCombat {
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         if(w.neuralLink()){DistrictTechnology.launch(p,target,w,damage);message(p,"SMART · pulso en tránsito");return;}
-        boolean hit=hunt?(target instanceof SewerRat rat?rat.huntHit(p,damage):target instanceof StreetNpc n&&DangerZones.strike(p,n,damage)):resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
+        boolean hit=hunt?(target instanceof SewerRat rat?rat.huntHit(p,damage):target instanceof SewerBat bat?bat.huntHit(p,damage):target instanceof StreetNpc n&&DangerZones.strike(p,n,damage)):resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
         if(hit&&resolution!=null&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
