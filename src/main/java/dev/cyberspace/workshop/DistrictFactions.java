@@ -284,6 +284,9 @@ public final class DistrictFactions {
             // Withdrawal, not death or item drops. Existing roster healing/restock owns recovery.
             r.threats.remove(a.person);r.state.retreating.add(a.person);a.homeSince=-1;r.state.setDirty();r.stop(a);
             if(l.combat.win(id,a.person.faction,a.person.id,family,l.activeTicks())){
+                var defeated=a.person.faction==Rules.Role.A?FactionAffinity.Faction.CHATARREROS:FactionAffinity.Faction.QUIMIOBARONES;
+                var sponsor=a.person.faction==Rules.Role.A?FactionAffinity.Faction.QUIMIOBARONES:FactionAffinity.Faction.CHATARREROS;
+                l.factionAward(id,sponsor,8);l.factionPenalty(id,defeated,8);
                 l.setDirty();p.sendSystemMessage(Component.literal("Intervención resuelta: rival en retirada · +30 XP · reputación registrada"));
             }
         }else{
