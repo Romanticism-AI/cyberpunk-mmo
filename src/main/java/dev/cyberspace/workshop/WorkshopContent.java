@@ -13,6 +13,7 @@ public final class WorkshopContent {
     private WorkshopContent() {}
     private static final DeferredRegister<Item> ITEMS=DeferredRegister.create(Registries.ITEM,Cyberspace.ID);
     private static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(Registries.BLOCK,Cyberspace.ID);
+    public static final DeferredHolder<Item,Item> BACKPACK=ITEMS.register("backpack",()->new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<Item,Item> SCRAP=ITEMS.register("scrap",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> ELECTRONICS=ITEMS.register("electronics",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
