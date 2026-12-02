@@ -18,6 +18,17 @@ public final class WorkerNpc extends PathfinderMob {
         SIMA("N07 · Sima Kuroda"), ROOK("N08 · Roan «Rook» Mercer"), TARO("N04 · Taro Kessler"), NELA("N03 · Nela Varga"), IVO("N02 · Ivo Calderón"), LIO("N06 · Lio Sarmiento"), MARA("N01 · Mara Veyra"), VERA("N05 · Vera Ainsworth"), ADA("N09 · Ada Serrat");
         final String label;
         Role(String label){this.label=label;}
+        String biography(){return switch(this){
+            case MARA->"Antigua coordinadora de evacuaciones de Night City. No dirige tiendas: negocia ayuda cuando falla la red civil. Protege su palabra por encima de cualquier bandera.";
+            case TARO->"Mecánico que abandonó una subcontrata militar. Prefiere reparar antes que reemplazar. Le preocupa que la escasez obligue al distrito a depender de las corporaciones.";
+            case NELA->"Comerciante independiente. Conserva los libros de deudas de su familia y valora el cumplimiento de los tratos. Compra, almacena y revende materiales.";
+            case IVO->"Cocinero de un antiguo comedor de obreros. Combate la escasez con cultivos y bioproteína. No quiere que ningún vecino pase hambre.";
+            case SIMA->"Recuperadora meticulosa, formada entre montañas de residuos electrónicos. Sabe distinguir piezas valiosas sin destruirlas.";
+            case ROOK->"Mensajero veterano que conoce las rutas del distrito. Nunca abandona una carga bajo su responsabilidad.";
+            case LIO->"Recolector que mantiene los depósitos y retira desperdicios. Aspira a convertir el reciclaje en un oficio respetado.";
+            case VERA->"Administradora de viviendas. Defiende contratos claros y teme que las propiedades terminen en manos de especuladores.";
+            case ADA->"Vecina que mantiene la red de información comunitaria. Recuerda a los habitantes que las crisis no se resuelven solamente con armas.";
+        };}
     }
     private static final net.minecraft.network.syncher.EntityDataAccessor<String> OUTFIT=net.minecraft.network.syncher.SynchedEntityData.defineId(WorkerNpc.class,net.minecraft.network.syncher.EntityDataSerializers.STRING);
     private static final net.minecraft.network.syncher.EntityDataAccessor<String> IMPLANTS=net.minecraft.network.syncher.SynchedEntityData.defineId(WorkerNpc.class,net.minecraft.network.syncher.EntityDataSerializers.STRING);
