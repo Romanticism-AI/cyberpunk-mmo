@@ -9,8 +9,18 @@ import net.minecraft.world.item.ItemStack;
 public final class DistrictInventory {
     public static final int BASE=9, WITH_BAG=15;
     private DistrictInventory(){}
+    private static final java.util.WeakHashMap<Inventory,Boolean> clientState=new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<ServerPlayer,Boolean> last=new java.util.WeakHashMap<>();
+    public static void register(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e){e.registrar("1").playToClient(Snapshot.TYPE,Snapshot.CODEC,(packet,ctx)->clientState.put(ctx.player().getInventory(),packet.limited()));}
+    public record Snapshot(boolean limited) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload{
+        public static final Type<Snapshot> TYPE=new Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("cyberspace","inventory_capacity"));
+        public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf,Snapshot> CODEC=net.minecraft.network.codec.StreamCodec.composite(net.minecraft.network.codec.ByteBufCodecs.BOOL,Snapshot::limited,Snapshot::new);
+        public Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type(){return TYPE;}
+    }
+    static void update(ServerPlayer p){boolean value=enabled(p.getInventory());if(!java.util.Objects.equals(last.put(p,value),value))net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,new Snapshot(value));}
     public static boolean enabled(Inventory inv){
-        if(!(inv.player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return false;
+        if(inv.player.isCreative()||inv.player.isSpectator())return false;
+        if(!(inv.player instanceof ServerPlayer p))return Boolean.TRUE.equals(clientState.get(inv));
         var w=WorkshopLedger.get(p.serverLevel().getServer().overworld());return w.mapBound()&&w.inventoryLimited();
     }
     public static int capacity(Inventory inv){
@@ -33,7 +43,10 @@ public final class DistrictInventory {
             var original=inv.getItem(i);if(original.isEmpty())continue;
             var moving=original.copy();inv.setItem(i,ItemStack.EMPTY);
             inv.add(moving);
-            if(!moving.isEmpty()&&p.drop(moving,false)==null)inv.setItem(i,moving);
+            if(!moving.isEmpty()){
+                var dropped=new net.minecraft.world.entity.item.ItemEntity(p.serverLevel(),p.getX(),p.getY()+.3,p.getZ(),moving.copy());dropped.setPickUpDelay(40);
+                if(!p.serverLevel().addFreshEntity(dropped))inv.setItem(i,moving);
+            }
             inv.setChanged();p.displayClientMessage(net.minecraft.network.chat.Component.literal("Inventario limitado · objetos excedentes recolocados o soltados."),true);
         }
     }
