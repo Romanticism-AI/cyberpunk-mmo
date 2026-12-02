@@ -128,12 +128,13 @@ final class LocalServiceRows {
             if(home>0){
                 var unit=HousingService.unit(home);
                 rows.add(FixerDesk.row("home_info","home:"+home,"Tu vivienda · H01-0"+home,
-                    "Entrada: "+unit.entrance().toShortString()+". Uso privado de cama y almacenamiento. No hay renovación automática.","Asignada",false));
+                    "Entrada: "+unit.entrance().toShortString()+" · "+HousingService.leaseText(l,id)+". Cama y stash privados.","Asignada",false));
+                rows.add(FixerDesk.row("rent_renew","rent:"+home,"Renovar renta",HousingService.leaseText(l,id),"Pagar",l.canRenew(id)));
             }else for(int n=5;n<=8;n++){
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
                 rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · H01-0"+n,
-                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":"Asignación piloto: "+WorkshopLedger.RENT+" cr, sin renovación automática. Planta "+unit.entrance().getY()+".",
-                    "Asignar",!occupied&&ready&&l.credits(id)>=WorkshopLedger.RENT));
+                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr/3 días.")+" Planta "+unit.entrance().getY()+".",
+                    "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=WorkshopLedger.RENT)));
             }
         }
         return List.copyOf(rows);
