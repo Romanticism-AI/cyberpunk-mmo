@@ -101,7 +101,7 @@ final class DistrictAgriculture {
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
     }
     Result recoverDung(WorkshopLedger l,Container inv,int slots){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.sewerEcology.dung()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),1,ResourceQuality.STANDARD,1),1);if(plan==null)return Result.FULL;if(!l.sewerEcology.takeDung())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
-    Result recoverGuano(WorkshopLedger l,Container inv,int slots,int grade){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.batColony.guano()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,grade,2),1);if(plan==null)return Result.FULL;if(!l.batColony.take())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
+    Result recoverGuano(WorkshopLedger l,net.minecraft.core.BlockPos pos,Container inv,int slots,int grade){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.batColony.guano(pos)==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,grade,2),1);if(plan==null)return Result.FULL;if(!l.batColony.take(pos))return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
     /** Legacy test/API only; physical recycler no longer yields T2 substrate. */
     Result recoverSubstrate(WorkshopLedger l,Container inv,int slots){
         if(!enabled||!l.sewerEnabled()||!valid(inv,slots))return Result.INVALID;
