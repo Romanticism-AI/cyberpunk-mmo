@@ -27,7 +27,7 @@ public final class HousingService {
     static int status(ServerPlayer p){
         var ledger=WorkshopLedger.get(p.serverLevel());
         if(!ledger.mapBound()){p.sendSystemMessage(Component.literal("Viviendas solo en Distrito 01."));return 0;}
-        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · entrada "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 3 días activos; subsidio hasta N5."));
+        p.sendSystemMessage(Component.literal("Vera · H01-05 a H01-08 · entrada desde "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 3 días activos; subsidio hasta N5."));
         int home=ledger.home(p.getUUID());
         if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: H01-0"+home+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
         for(int i=5;i<=8;i++){
