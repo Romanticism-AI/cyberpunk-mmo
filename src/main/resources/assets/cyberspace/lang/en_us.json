@@ -99,5 +99,6 @@
   "block.cyberspace.dung_node": "Droppings deposit T1",
   "block.cyberspace.substrate_node": "Concentrated substrate T3",
   "item.cyberspace.mutant_meat": "Mutant meat",
-  "item.cyberspace.backpack": "Backpack"
+  "item.cyberspace.backpack": "Backpack",
+  "key.cyberspace.backpack": "Open backpack"
 }
