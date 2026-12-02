@@ -14,7 +14,7 @@ final class DistrictBalance {
     static int tier(int level){return level<6?1:level<FRONTIER_LEVEL?2:3;}
     static int adjusted(int base,int rankTier,int activityTier){return Math.max(0,base)*(rankTier<=activityTier?100:rankTier==activityTier+1?40:10)/100;}
     static int practiceCap(int level){return switch(tier(level)){case 1->120;case 2->180;default->260;};}
-    static int professionThreshold(int rank){return switch(rank){case 1->0;case 2->360;case 3->1440;case 4->3600;case 5->7200;default->throw new IllegalArgumentException("rank");};}
+    static int professionThreshold(int rank){return switch(rank){case 1->0;case 2->600;case 3->3000;case 4->9000;case 5->18000;default->throw new IllegalArgumentException("rank");};}
     static int professionRank(int xp){int rank=1;while(rank<5&&xp>=professionThreshold(rank+1))rank++;return rank;}
     static int professionTier(int rank){return Math.min(3,Math.max(1,rank));}
     static int professionDaily(int rank){return switch(professionTier(rank)){case 1->240;case 2->360;default->480;};}
