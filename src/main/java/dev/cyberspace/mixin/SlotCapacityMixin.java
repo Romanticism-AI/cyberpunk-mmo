@@ -11,5 +11,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Slot.class)
 abstract class SlotCapacityMixin {
     @Inject(method="mayPlace",at=@At("HEAD"),cancellable=true)
-    private void ndPlace(ItemStack stack,CallbackInfoReturnable<Boolean> ci){var s=(Slot)(Object)this;if(s.container instanceof Inventory i&&DistrictInventory.locked(i,s.getSlotIndex()))ci.setReturnValue(false);}
+    private void ndPlace(ItemStack stack,CallbackInfoReturnable<Boolean> ci){var s=(Slot)(Object)this;if(s.container instanceof Inventory i&&DistrictInventory.locked(i,s.getSlotIndex())||s.container instanceof dev.cyberspace.workshop.BackpackStorage b&&!b.canPlaceItem(s.getSlotIndex(),stack))ci.setReturnValue(false);}
 }
