@@ -45,7 +45,7 @@ final class RecoveryNodeBlock extends Block {
         if(!state.is(this))return Result.INVALID;
         if(state.getValue(DEPLETED))return Result.DEPLETED;
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
-        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.stack(output,quantity,grade),quantity);
+        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.family(output)>=0?ResourceQuality.harvested(output,quantity,grade,RecoveryTiers.node(pos,this).tier()):ResourceQuality.stack(output,quantity,grade),quantity);
         if(plan==null)return Result.FULL;
         if(SewerZone.wasteNode(level,pos)){
             var l=WorkshopLedger.get(level);
