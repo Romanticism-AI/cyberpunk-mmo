@@ -44,7 +44,7 @@ final class SewerZone {
         if(!l.sewerEnabled()||l.activeTicks()%20!=0)return;
         if(l.bioFood()&&l.activeTicks()%200==0){stepEcology(level,l);if(faunaReady(level))l.batColony.step(level,l);}
         AgricultureService.tick(level,l);
-        for(var m:organicMarkers()){if(!level.hasChunkAt(m.pos()))continue;var s=level.getBlockState(m.pos());if(!s.is(m.replacement()))continue;boolean depleted=m.pos().equals(DUNG)?l.sewerEcology.dung()==0:l.batColony.guano()==0;if(s.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),s.setValue(RecoveryNodeBlock.DEPLETED,depleted));}
+        for(var m:organicMarkers()){if(!level.hasChunkAt(m.pos()))continue;var s=level.getBlockState(m.pos());if(!s.is(m.replacement()))continue;boolean depleted=m.pos().equals(DUNG)?l.sewerEcology.dung()==0:l.batColony.guano(m.pos())==0;if(s.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),s.setValue(RecoveryNodeBlock.DEPLETED,depleted));}
         for(var m:markers()){
             if(!level.hasChunkAt(m.pos()))continue;
             var state=level.getBlockState(m.pos());
