@@ -11,9 +11,9 @@ final class ResourceGuide {
         say(p,"Tu nivel N"+DistrictTalents.level(w,p.getUUID())+" · Recolector R"+w.profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level());
         for(var m:DistrictMap.recoveryMarkers(w)){
             if(!(m.replacement() instanceof RecoveryNodeBlock b))continue;
-            var node=RecoveryTiers.node(m.pos(),b);String tool=node.required()!=null?node.required().label:node.power()==0?"mano vacía o herramienta compatible":node.power()==1?"llave T1":node.power()==2?"martillo T2":"desmontador T3";
+            var node=RecoveryTiers.node(m.pos(),b);String tool=node.required()==RecoveryTiers.Tool.SCOOP&&node.label().startsWith("Guano de murciélago")?"mano N1/R1: contaminado; espátula N6/R2":node.required()!=null?node.required().label:node.power()==0?"mano vacía o herramienta compatible":node.power()==1?"llave T1":node.power()==2?"martillo T2":"desmontador T3";
             var d=DangerZones.deposit(m.pos());int max=ResourceYield.max(RecoveryTiers.family(b),node.tier());String n=max==1?"1":"1–"+max;
-            say(p,node.label()+" · T"+node.tier()+" · N"+ResourceAccess.level(node.tier())+"/R"+node.rank()+" · "+tool+" · "+node.ticks()/20.0+" s base · "+n+" u. · "+m.pos().toShortString()+(d!=null?" · permiso territorial":""));
+            say(p,node.label()+" · T"+node.tier()+" · N"+(node.required()==RecoveryTiers.Tool.SCOOP&&node.label().startsWith("Guano de murciélago")?1:ResourceAccess.level(node.tier()))+"/R"+(node.required()==RecoveryTiers.Tool.SCOOP&&node.label().startsWith("Guano de murciélago")?1:node.rank())+" · "+tool+" · "+node.ticks()/20.0+" s base · "+n+" u. · "+m.pos().toShortString()+(d!=null?" · permiso territorial":""));
         }
         say(p,"U01: heces N1/R1 mano vacía (hasta 10); guano a mano N1/R1 (18 s, contaminado), espátula N6/R2 (mejor calidad, más rápida; hasta 6 pilas). Aparecen cerca de cada animal, duran 5 minutos activos, 1 unidad por pila.");
         say(p,"U01: rata → cuerpo T1 → cuchillo, Cocinero R1 → carne T1.");

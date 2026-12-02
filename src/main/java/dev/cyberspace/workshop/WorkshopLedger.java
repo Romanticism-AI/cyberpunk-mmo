@@ -1158,7 +1158,7 @@ final class WorkshopLedger extends SavedData {
     Trade sellFertilizer(UUID id,Container inv,int slots,boolean condensed){var check=fertilizerCheck(id,inv,slots,condensed);if(check!=Trade.SOLD)return check;
         var item=fertilizerItem(condensed);int pay=fertilizerPay(inv,slots,condensed),tier=ResourceQuality.firstTier(inv,slots,item);var lots=MaterialLots.select(inv,slots,item,1);boolean original=ResourceQuality.harvestedUnits(inv,slots,item,1)>0;
         InventoryOps.take(inv,slots,item,1);inv.setChanged();materialLots.receive(lots);merchantBudget-=pay;balances.put(id,credits(id)+pay);
-        if(original)awardProfession(id,Profession.TRADER,tier==3?8:5,tier);receipt(id,LinkReceipts.Kind.RETAIL_SELL,pay,"Fertilizante T"+tier);setDirty();return Trade.SOLD;
+        if(original)awardProfession(id,Profession.TRADER,tier==3?8:5,tier);receipt(id,LinkReceipts.Kind.RETAIL_SELL,pay,"Insumo agrícola T"+tier+" · depósito de Nela para reventa");setDirty();return Trade.SOLD;
     }
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}

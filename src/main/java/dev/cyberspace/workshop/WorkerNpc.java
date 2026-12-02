@@ -21,7 +21,7 @@ public final class WorkerNpc extends PathfinderMob {
         String biography(){return switch(this){
             case MARA->"Antigua coordinadora de evacuaciones de Night City. No dirige tiendas: negocia ayuda cuando falla la red civil. Protege su palabra por encima de cualquier bandera.";
             case TARO->"Mecánico que abandonó una subcontrata militar. Prefiere reparar antes que reemplazar. Le preocupa que la escasez obligue al distrito a depender de las corporaciones.";
-            case NELA->"Comerciante independiente. Conserva los libros de deudas de su familia y valora el cumplimiento de los tratos. Compra, almacena y revende materiales.";
+            case NELA->"Comerciante independiente. Conserva los libros de deudas de su familia y valora el cumplimiento de los tratos. Compra, almacena y revende materiales. Mantiene un pequeño mostrador de insumos para cultivos y negocia excedentes con distribuidores de fuera del distrito; no cultiva ni procesa fertilizantes.";
             case IVO->"Cocinero de un antiguo comedor de obreros. Combate la escasez con cultivos y bioproteína. No quiere que ningún vecino pase hambre.";
             case SIMA->"Recuperadora meticulosa, formada entre montañas de residuos electrónicos. Sabe distinguir piezas valiosas sin destruirlas.";
             case ROOK->"Mensajero veterano que conoce las rutas del distrito. Nunca abandona una carga bajo su responsabilidad.";

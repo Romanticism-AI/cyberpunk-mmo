@@ -38,6 +38,7 @@ public final class ResourceEconomyTest {
         for(int i=0;i<=3;i++)check(FertilizerBalance.growth(2400,4800,i)>=2400,"growth floor");
         check(FertilizerBalance.extraYield(2)==2&&FertilizerBalance.extraYield(3)==4,"fertilizer utility");
         check(FertilizerBalance.growth(4800,4800,2)==4080&&FertilizerBalance.growth(4800,4800,3)==3360,"fertilizer speed");
+        for(int tier=0;tier<=3;tier++)for(int grade=0;grade<=3;grade++){int effective=FertilizerBalance.effectiveTier(tier,grade);check(effective==(grade==0?Math.min(1,tier):tier),"fertilizer grade affects utility");if(grade==0)check(FertilizerBalance.extraYield(effective)==0,"dirty fertilizer cannot grant advanced yield");}
         System.out.println("PASS "+checks+" assertions");
     }
 }

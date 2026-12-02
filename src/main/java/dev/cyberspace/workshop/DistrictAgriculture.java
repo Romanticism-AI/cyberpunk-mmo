@@ -96,7 +96,7 @@ final class DistrictAgriculture {
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
         boolean nutrient=fertilizer==WorkshopContent.RAT_DUNG.get()||fertilizer==WorkshopContent.BAT_GUANO.get()||fertilizer==WorkshopContent.SUBSTRATE.get();
         if(nutrient&&(!clean||InventoryOps.count(inv,slots,fertilizer)<1))return Result.NO_INPUT;
-        int nutrientTier=nutrient?ResourceQuality.firstTier(inv,slots,fertilizer):0;
+        int nutrientTier=nutrient?FertilizerBalance.effectiveTier(ResourceQuality.firstTier(inv,slots,fertilizer),ResourceQuality.firstGrade(inv,slots,fertilizer)):0;
         if(nutrient&&!ResourceAccess.recover(DistrictTalents.level(l,owner),nutrientTier))return Result.LOCKED;
         boolean enriched=nutrientTier>=2,manure=nutrientTier==1;
         var inputs=secure?(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get()),stack(fertilizer)}:new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}):(nutrient?new ItemStack[]{seed,water,stack(fertilizer)}:new ItemStack[]{seed,water});
