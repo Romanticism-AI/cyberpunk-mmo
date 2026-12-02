@@ -60,10 +60,19 @@ final class RecoveryTiers {
         int talentTicks=Math.max(-node.ticks(),Math.min(0,modifiers))*Math.max(80,node.ticks())/80;
         return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+talentTicks));
     }
+    static IndustrialInputs.Need scrapNeed(Tool t){return new IndustrialInputs.Need(t.scrap,switch(t){case DRILL->4;case CIRCUIT->2;case CORER->3;case SAMPLER->2;default->0;},0);}
+    static IndustrialInputs.Need electronicsNeed(Tool t){return new IndustrialInputs.Need(t.electronics,switch(t){case DRILL,CORER,SAMPLER->3;case CIRCUIT->5;default->0;},t==Tool.CIRCUIT?1:0);}
+    static String recipeText(Tool t){return t.scrap+" chatarra + "+t.electronics+" componentes"+(t.power==3?" · limpios; incluye "+scrapNeed(t).advanced()+" CH T2+ y "+electronicsNeed(t).advanced()+" EL T2+"+(electronicsNeed(t).selected()>0?" (1 seleccionado o superior)":""):"");}
+    static boolean eligible(WorkshopLedger l,java.util.UUID id,Tool t){return t!=null&&id!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.recover(DistrictTalents.level(l,id),t.rank);}
+    static ItemStack[] makePlan(Container inv,int slots,Tool t){
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null||t==null)return null;int n=copy.getContainerSize();
+        if(t.power==3){if(!IndustrialInventory.take(copy,WorkshopContent.SCRAP.get(),scrapNeed(t))||!IndustrialInventory.take(copy,WorkshopContent.ELECTRONICS.get(),electronicsNeed(t)))return null;}
+        else{if(InventoryOps.count(copy,n,WorkshopContent.SCRAP.get())<t.scrap||InventoryOps.count(copy,n,WorkshopContent.ELECTRONICS.get())<t.electronics)return null;InventoryOps.take(copy,n,WorkshopContent.SCRAP.get(),t.scrap);InventoryOps.take(copy,n,WorkshopContent.ELECTRONICS.get(),t.electronics);}
+        return InventoryOps.planAdd(copy,n,t.item(),1);
+    }
+    static boolean canMake(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){return eligible(l,id,t)&&makePlan(inv,slots,t)!=null;}
     static boolean make(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank||!ResourceAccess.recover(DistrictTalents.level(l,id),t.rank))return false;
-        var inputs=t.electronics==0?new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap)}:new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap),new ItemStack(WorkshopContent.ELECTRONICS.get(),t.electronics)};
-        return InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(t.item())});
+        if(!eligible(l,id,t))return false;var plan=makePlan(inv,slots,t);if(plan==null)return false;InventoryOps.apply(inv,plan);return true;
     }
     static ResourceYield.Family family(RecoveryNodeBlock block){return block.organicKind()!=0?ResourceYield.Family.ORGANIC:block.electronic()?ResourceYield.Family.COMPONENT:ResourceYield.Family.SCRAP;}
     static int quantity(Node node,RecoveryNodeBlock block,ItemStack held,int rank,boolean precise,int roll){var t=Tool.of(held);return ResourceYield.roll(family(block),node.tier(),rank,t==null?0:t.power,precise,roll);}
@@ -75,18 +84,22 @@ final class RecoveryTiers {
     }
     static int repairSlot(Container inv,int slots,Tool t){
         if(inv==null||slots<1||slots>inv.getContainerSize()||t==null)return -1;
-        for(int i=0;i<slots;i++){var s=inv.getItem(i);if(s.is(t.item())&&s.getDamageValue()>=t.durability/4)return i;}
+        for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.is(t.item())&&s.getDamageValue()>=t.durability/4)return i;}
         return -1;
     }
     static int repairScrap(Tool t){return t.power==3?(t.scrap+4)/5:1;}
     static int repairElectronics(Tool t){return t.power==3?(t.electronics+4)/5:0;}
-    static boolean canRepair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        return t!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.recover(DistrictTalents.level(l,id),t.rank)&&repairSlot(inv,slots,t)>=0&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=repairScrap(t)&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=repairElectronics(t);
+    static ItemStack[] repairPlan(Container inv,int slots,Tool t){
+        int slot=repairSlot(inv,slots,t);if(slot<0)return null;
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
+        int n=copy.getContainerSize(),ch=repairScrap(t),el=repairElectronics(t);
+        if(t.power==3){if(!IndustrialInventory.take(copy,WorkshopContent.SCRAP.get(),new IndustrialInputs.Need(ch,1,0))||!IndustrialInventory.take(copy,WorkshopContent.ELECTRONICS.get(),new IndustrialInputs.Need(el,1,0)))return null;}
+        else{if(InventoryOps.count(copy,n,WorkshopContent.SCRAP.get())<ch)return null;InventoryOps.take(copy,n,WorkshopContent.SCRAP.get(),ch);}
+        var tool=copy.getItem(slot).copy();tool.setDamageValue(Math.max(0,tool.getDamageValue()-t.durability/2));copy.setItem(slot,tool);return IndustrialInventory.snapshot(copy);
     }
+    static boolean canRepair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){return eligible(l,id,t)&&repairPlan(inv,slots,t)!=null;}
     static boolean repair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        if(!canRepair(l,id,inv,slots,t))return false;int slot=repairSlot(inv,slots,t);var s=inv.getItem(slot).copy();
-        InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),repairScrap(t));if(repairElectronics(t)>0)InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),repairElectronics(t));
-        s.setDamageValue(Math.max(0,s.getDamageValue()-t.durability/2));inv.setItem(slot,s);inv.setChanged();return true;
+        if(!eligible(l,id,t))return false;var plan=repairPlan(inv,slots,t);if(plan==null)return false;InventoryOps.apply(inv,plan);return true;
     }
     static void wear(ItemStack held){if(Tool.of(held)==null)return;held.setDamageValue(held.getDamageValue()+1);if(held.getDamageValue()>=held.getMaxDamage())held.shrink(1);}
 }
