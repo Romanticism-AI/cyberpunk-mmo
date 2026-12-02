@@ -13,8 +13,8 @@ final class LinkMissionGuide {
         var result = new ArrayList<Objective>();
         var g = WorkerCycle.Layout.district();
         if (player.equals(ledger.owner())) {
-            result.add(new Objective("supply", "Suministros de Mara", "Entregar 3 CH y 1 EL a Mara",
-                    g.fixer(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
+            result.add(new Objective("supply", ledger.supplyPriority()?"Emergencia de Mara":"Suministros de Taro", "Entregar 3 CH y 1 EL al emisor",
+                    ledger.supplyPriority()?g.fixer():g.mechanic(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
         }
         var lot = ledger.activeDelivery(player);
         if (lot != null) {
