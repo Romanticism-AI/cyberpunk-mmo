@@ -29,6 +29,7 @@ jobs:
           python3 -m unittest discover -s tools -p 'test_*playtest_server.py' -v 2>&1 | tee ci-evidence/server-preflight.log
           python3 -m unittest discover -s tools -p 'test_check_mod_parity.py' -v 2>&1 | tee ci-evidence/mod-parity.log
           python3 -m unittest discover -s tools -p 'test_verify_gametest_markers.py' -v 2>&1 | tee ci-evidence/marker-policy.log
+          python3 -m unittest discover -s tools -p 'test_validate_local.py' -v 2>&1 | tee ci-evidence/local-driver.log
           bash test-core.sh | tee ci-evidence/core.log
           python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
           python3 tools/audit_external_gunpack.py --self-test | tee ci-evidence/external-pack-audit.log

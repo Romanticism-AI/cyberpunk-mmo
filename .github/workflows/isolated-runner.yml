@@ -1,0 +1,41 @@
+name: Manual isolated runner validation
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Core only or complete headless validation"
+        type: choice
+        options: [core, headless]
+        default: headless
+permissions:
+  contents: read
+concurrency:
+  group: nd-isolated-validation
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, nd-ci]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: true
+          persist-credentials: false
+      - name: Check preinstalled tools
+        run: |
+          java -version
+          javac -version
+          python3 --version
+      - name: Validate exact official commit
+        env:
+          ND_SCOPE: ${{ inputs.scope }}
+        run: python3 tools/validate_local.py --scope "$ND_SCOPE"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-validation-${{ github.run_id }}
+          path: ci-evidence/
+          if-no-files-found: warn
+          retention-days: 3

@@ -6,3 +6,6 @@ run/
 .idea/
 *.iml
 ci-evidence/
+
+__pycache__/
+*.pyc

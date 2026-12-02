@@ -1,0 +1,43 @@
+NEON DISTRICT - virtual sandbox evidence
+Source commit 4248c7e02fe7233d3c69276a2dcd730c55243e31.
+OpenJDK 21.0.12.1; javac 21.0.12.1.
+Gradle unavailable. git ls-remote: Could not resolve host: github.com.
+curl: (6) Could not resolve host: services.gradle.org.
+Copied sources matched fetched Git blob SHA-1:
+BatArrivals.java c58968e327115d030907caf9acdb19acac660ee2
+CivicProcurement.java f357ba1c3500d8d6a35e0ed1e9810c107228601a
+CivicProcurementTest.java 055fe718b2bc542ad4a2c006116c8f6609894fbb
+DistrictBalance.java 545459a68c61de6d82cbbe020845e7fa53111592
+DistrictBalanceTest.java 7db629f6276d10436ff8e92adba2f2f0f0872bae
+FaunaCycle.java e9e859b3e4108e81efdc201bf5311c59b5c125ae
+FertilizerBalance.java 671ed04cf3abab5db65ec63f7e5f79eeb07641ec
+FilterMedia.java 31c0a812aa65749cd99cade4335b5775c736c23b
+FreshProduceBalance.java d9d14cb732377a5df7dc93020dcf898a195caa5b
+FreshProduceBalanceTest.java 69b5db58f20139238669da95a14bbe409b2ab657
+IndustrialEconomyTest.java e1a176abbdaffbb054edd89263a8234d805ac9d7
+IndustrialInputs.java d905c1cefbc61eb296151c56c0c3e4d9a93c546a
+ProfessionalProgress.java ec9c156c2877489b6c72ff832d2f15e4e5e16131
+ResourceAccess.java fd2258b01a0a83abb0b8c2fa7b8f4d756a35cae0
+ResourceAccessTest.java b1a1e763537ae241c7a9b66aa18cc3b88ca0c271
+ResourceEconomyTest.java ccdf9fb0b6dfa3f13ec2f51e8ed05ec4e4ae73d0
+ResourceYield.java 28a6b492ded00eda39bb1fa2d90046004f344bd2
+SerumBatch.java cb745b4414d85da9883f51d5fbd3312006f09154
+Command: javac --release 21 -encoding UTF-8 -d classes *.java
+Each main executed separately with java -cp classes.
+DistrictBalanceTest PASS 150 assertions
+ResourceAccessTest PASS 1123 assertions
+ResourceEconomyTest PASS 289840 assertions
+CivicProcurementTest PASS 25609 assertions
+FreshProduceBalanceTest PASS 31333 assertions
+IndustrialEconomyTest PASS 202248 assertions
+Total: 550303 assertions; six of ten standalone suites.
+Local driver source hashes before publication:
+db1de242d5eec53d9b0e4784b7f558db1b9ed1ff tools/validate_local.py
+d28cd5145dc22fa77c14a5d89ea568064da15722 tools/test_validate_local.py
+python3 -m unittest discover -s tools -p test_validate_local.py -v
+test_failure_stops ... ok
+test_missing_executable ... ok
+test_scope_and_marker_order ... ok
+test_success ... ok
+Ran 4 tests in 1.697s, OK.
+No full Gradle or Minecraft process run. No client/multiplayer certification.
