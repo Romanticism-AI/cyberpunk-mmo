@@ -18,7 +18,7 @@ final class FixerDesk {
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
                  "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
-            default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
+            default->id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
     static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
@@ -59,6 +59,12 @@ final class FixerDesk {
             rows.add(row("intervention_a","intervention_a","Apoyar a Chatarreros",detail,"Aceptar",ready));
             rows.add(row("intervention_b","intervention_b","Apoyar a Quimiobarones",detail,"Aceptar",ready));
         }
+        for(var faction:FactionAffinity.Faction.values()){
+            String key="faction_"+faction.name().toLowerCase(java.util.Locale.ROOT);
+            rows.add(row(key,key,faction.label+" · "+l.affinity.standing(id,faction),
+                "Afinidad "+l.affinity.score(id,faction)+"/100 · adhesión voluntaria desde 60 y nivel 8, sin contrato activo.","Afiliarse",l.canJoinFaction(id,faction)));
+        }
+        if(l.affinity.member(id)!=null)rows.add(row("faction_leave","faction_leave","Dejar organización","Conserva afinidad; no puedes afiliarte durante dos días activos.","Renunciar",l.combat.contract(id,now)==null));
         for(var skill:WorkshopLedger.Profession.values()){
             var p=l.profession(id,skill);
             if(skill!=WorkshopLedger.Profession.RIPPERDOC&&skill!=WorkshopLedger.Profession.COOK&&skill!=WorkshopLedger.Profession.CHEMIST&&p.level()>=2&&!l.uniformClaimed(id,skill)){
@@ -81,6 +87,12 @@ final class FixerDesk {
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
+        if(id.startsWith("faction_")){
+            boolean ok=false;
+            if(id.equals("faction_leave"))ok=l.leaveFaction(player);
+            else try{ok=l.joinFaction(player,FactionAffinity.Faction.valueOf(id.substring(8).toUpperCase(java.util.Locale.ROOT)));}catch(IllegalArgumentException ignored){}
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Afiliación actualizada":"No cumples las condiciones de afiliación"));return;
+        }
         var batch=TradeBatch.parse(id);
         if(batch!=null){
             var result=l.trade(player,p.getInventory(),36,batch.product().item(),batch.buy(),batch.quantity());
