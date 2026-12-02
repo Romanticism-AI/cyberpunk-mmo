@@ -25,6 +25,7 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> RAT_DUNG=ITEMS.register("rat_dung",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> BAT_GUANO=ITEMS.register("bat_guano",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> BAT_CARCASS=ITEMS.register("bat_carcass",()->new Item(new Item.Properties().stacksTo(8)));
+    public static final DeferredHolder<Item,Item> BAT_SKEWER=ITEMS.register("bat_skewer",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(.55f).build())));
     public static final DeferredHolder<Item,Item> BAT_MEAT=ITEMS.register("bat_meat",()->new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredHolder<Item,Item> RECOVERY_SCOOP=ITEMS.register("recovery_scoop",()->new RecoveryToolItem(RecoveryTiers.Tool.SCOOP));
     public static final DeferredHolder<Item,Item> SUBSTRATE=ITEMS.register("nutrient_substrate",()->new Item(new Item.Properties()));
