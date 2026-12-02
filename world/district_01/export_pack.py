@@ -24,14 +24,14 @@ with ZipFile(out / "district-01-vanilla.zip", "w", ZIP_DEFLATED) as z:
             z.write(p, p.relative_to(source).as_posix())
     for name in names:
         z.write(native / name, f"data/calleviva_map/structure/district/{name}")
-    lines = ["# Alternative native map placement. Empty new world ONLY.",
-             "execute unless dimension minecraft:overworld run return fail",
-             "execute unless block 0 64 64 minecraft:air run return fail"]
-    lines.extend(f"execute unless loaded {x} 64 {k} run return fail" for x in range(0,96,16) for k in range(64,128,16))
+    # Same positive preflight as the source constructor. Never compare only one marker.
+    z.writestr("data/calleviva_map/function/place_native.mcfunction",
+               "execute if function calleviva_map:preflight run function calleviva_map:place_native_checked\n")
+    lines = ["# Internal installer; invoke place_native instead."]
     lines.extend(f"place template calleviva_map:district/tile_{x}_{k} {32*x} 64 {64+32*k}" for k in range(2) for x in range(3))
     lines.extend(["setworldspawn 48 65 96",
                   'tellraw @s {"text":"Distrito 01 colocado. /calleworkshop bind_map si tienes el mod.","color":"aqua"}'])
-    z.writestr("data/calleviva_map/function/place_native.mcfunction", "\n".join(lines)+"\n")
+    z.writestr("data/calleviva_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")
     z.write(source / "layout.json", "layout.json")
 with ZipFile(out / "district-01-vanilla.zip") as z:
     assert z.testzip() is None

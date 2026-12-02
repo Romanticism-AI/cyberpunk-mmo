@@ -19,15 +19,28 @@ final class WorkerCycle {
         }
         static Layout district(){
             Map<Role,BlockPos> homes=new EnumMap<>(Role.class);
-            int[][] points={{7,9},{11,9},{15,9},{19,9},{23,9},{7,7},{11,7}};
-            for(Role r:Role.values())homes.put(r,DistrictMap.at(points[r.ordinal()][0],points[r.ordinal()][1]));
+            // Stable role mapping: adding a role must not shift an existing resident's home.
+            homes.put(Role.SIMA,DistrictMap.at(7,9));
+            homes.put(Role.ROOK,DistrictMap.at(11,9));
+            homes.put(Role.TARO,DistrictMap.at(15,9));
+            homes.put(Role.NELA,DistrictMap.at(19,9));
+            homes.put(Role.IVO,DistrictMap.at(23,9));
+            homes.put(Role.LIO,DistrictMap.at(7,7));
+            homes.put(Role.MARA,DistrictMap.at(11,7));
+            homes.put(Role.VERA,DistrictMap.at(19,7));
+            homes.put(Role.ADA,DistrictMap.at(23,7));
+            if(homes.size()!=Role.values().length||new java.util.HashSet<>(homes.values()).size()!=homes.size())throw new IllegalStateException("District roster must have one distinct home per role");
             return new Layout(DistrictMap.at(0,0),DistrictMap.at(78,50),DistrictMap.at(78,49),DistrictMap.at(70,47),DistrictMap.at(43,47),DistrictMap.at(48,45),DistrictMap.at(42,12),DistrictMap.at(43,13),DistrictMap.at(54,12),homes,List.of(DistrictMap.at(74,50),DistrictMap.at(74,54)));
         }
+        BlockPos reception(){return origin.offset(15,0,17);}
+        BlockPos inspection(){return origin.offset(23,0,17);}
+        BlockPos assistant(){return mechanic.east(2);}
+        BlockPos dispatch(){return workshop.east(2);}
         BlockPos fixer(){return origin.offset(48,0,6);}
         static Layout real(){
             BlockPos o=new BlockPos(40,101,0);
             Map<Role,BlockPos> homes=new EnumMap<>(Role.class);
-            for(Role r:Role.values())if(r!=Role.LIO&&r!=Role.MARA)homes.put(r,o.offset(2+r.ordinal()*2,0,10));
+            for(Role r:Role.values())if(r!=Role.LIO&&r!=Role.MARA&&r!=Role.VERA&&r!=Role.ADA)homes.put(r,o.offset(2+r.ordinal()*2,0,10));
             return new Layout(o,o.offset(5,0,5),o.offset(5,0,4),o.offset(7,0,5),o.offset(10,0,3),o.offset(10,0,5),o.offset(12,0,7),o.offset(11,0,8),o.offset(13,0,7),homes);
         }
     }
@@ -51,7 +64,7 @@ final class WorkerCycle {
         WorkerNpc worker=unique(inhabitants(level,l)).get(role);
         if(worker==null||worker.panicked(l.activeTicks()))return false;
         return at(worker,switch(role){
-            case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();default->g.origin();
+            case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();case VERA->g.reception();case ADA->l.phase()==1?g.assistant():g.dispatch();default->g.origin();
         });
     }
     private static boolean go(WorkerNpc w,BlockPos target,String activity){
@@ -91,6 +104,15 @@ final class WorkerCycle {
                 boolean arrived=go(mara,g.fixer(),"Oficina de encargos");
                 if(arrived&&l.activeTicks()%600==0&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 published supply contract");
             }else {l.closeOffer();home(mara,g);}
+        }
+        if(l.mapBound()){
+            WorkerNpc vera=byRole.get(Role.VERA),ada=byRole.get(Role.ADA);
+            if(l.workHours()){
+                if(l.phase()==1)go(vera,g.reception(),"Recepción de viviendas");
+                else go(vera,g.inspection(),"Inspección de zonas comunes");
+                if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
+                else go(ada,g.dispatch(),"Preparar entregas");
+            }else{home(vera,g);home(ada,g);}
         }
         WorkerNpc lio=byRole.get(Role.LIO);
         if(lio!=null&&!g.scrapNodes().isEmpty()){

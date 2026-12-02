@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent role, native pathfinder; the district controller owns work decisions. */
 public final class WorkerNpc extends PathfinderMob {
     public enum Role {
-        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara");
+        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara"), VERA("N05 · Vera"), ADA("N09 · Ada");
         final String label;
         Role(String label){this.label=label;}
     }
@@ -67,12 +67,27 @@ public final class WorkerNpc extends PathfinderMob {
         if(!(player instanceof ServerPlayer p)||p.isCreative()||p.isSpectator())return InteractionResult.PASS;
         if(role==Role.NELA||role==Role.IVO){
             MarketTerminalBlock.interactWorker(p,role);
+        }else if(role==Role.VERA){
+            HousingService.status(p);
+            p.sendSystemMessage(Component.literal("En recepción: /calleworkshop rent 5 (unidad 05 a 08)."));
         }else if(role==Role.MARA){
             WorkshopTerminalBlock.interactFixer(p);
         }else{
             p.sendSystemMessage(Component.literal(role.label+" · "+activity));
+            p.sendSystemMessage(Component.literal(serviceAdvice(role,WorkshopLedger.get((net.minecraft.server.level.ServerLevel)level()))));
         }
         return InteractionResult.CONSUME;
+    }
+    static String serviceAdvice(Role role,WorkshopLedger l){
+        return switch(role){
+            case VERA -> "H01: unidades 01–04 reservadas a residentes; 05–08 previstas para jugadores. "+(l.workHours()?"Consulta recepción":"Recepción cerrada")+". Asignación piloto: 45 créditos, requiere unidad construida.";
+            case ADA -> "Auxiliar W01: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(l.workHours()?"Consulta a Taro para fabricación":"Taller cerrado")+". No entrega bienes directamente.";
+            case TARO -> "Receta: 2 chatarra + 1 electrónica por kit. Taller: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(!l.workHours()?"Cerrado":l.canProduce()?"Producción disponible":"Sin capacidad o insumos");
+            case ROOK -> "Carga en tránsito: "+l.carrierScrap()+" CH, "+l.carrierElectronics()+" EL, "+l.carrierKits()+" kits. Entregas al taller y mercado.";
+            case LIO -> "Chatarra: busca los nodos de recuperación del depósito. Carga reservada: "+l.collectorScrap()+".";
+            case SIMA -> "Electrónica: busca el nodo de recuperación del depósito. Carga reservada: "+l.collectorCargo()+".";
+            default -> "Consulta el puesto de servicio correspondiente.";
+        };
     }
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("WorkshopRole",role.name());tag.putLong("DistrictDangerUntil",dangerUntil);}
     @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);try{assign(Role.valueOf(tag.getString("WorkshopRole")));}catch(IllegalArgumentException ex){assign(Role.SIMA);}dangerUntil=tag.contains("DistrictDangerUntil")?tag.getLong("DistrictDangerUntil"):-1;}
