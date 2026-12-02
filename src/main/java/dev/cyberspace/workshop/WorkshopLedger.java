@@ -209,7 +209,9 @@ final class WorkshopLedger extends SavedData {
         for(String key:tag.getAllKeys()){var row=tag.getCompound(key);var p=new ProfessionalProgress(Math.min(ProfessionalProgress.MAX_XP,row.getInt("XP")),row.getInt("Today"),row.getLong("Day"));if(p.day()>activeTicks/DAY)throw new IllegalStateException("Future profession day");progressMap(skill).put(UUID.fromString(key),p);}
     }
     // Starter subsidy and finite physical housing. Rent renewal and eviction share the ledger.
-    static final int RENT=45, RENEWAL=120, RENT_PERIOD=3*WorkshopLedger.DAY, GRACE=2*WorkshopLedger.DAY;
+    static final int RENT=45, RENEWAL=420;
+    static final long REAL_DAY=86_400_000L, RENT_PERIOD=15*REAL_DAY, GRACE=3*REAL_DAY;
+    private static long wallNow(){return System.currentTimeMillis();}
     private boolean inventoryLimited;
     boolean inventoryLimited(){return inventoryLimited;}
     void enableInventory(){if(mapBound&&!inventoryLimited){inventoryLimited=true;setDirty();}}
@@ -222,7 +224,7 @@ final class WorkshopLedger extends SavedData {
     String progression(UUID id){
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
         if(jobs==0)return "Primer encargo: habla con Mara, Nela o Ivo. Completa un trabajo real para ganar créditos y experiencia.";
-        if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 120 cr para la renta al llegar a nivel 6; mochila 85 cr si habilitada.";
+        if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 420 cr para la renta al llegar a nivel 6; mochila 85 cr si habilitada.";
         if(!DangerZones.entryAllowed(this,id,DangerZones.Zone.YARD)&&!DangerZones.entryAllowed(this,id,DangerZones.Zone.DEEP))return "Frontera: N"+level+"/10 · Mara "+maraJobs(id)+"/12 encargos o aliado de la banda local. Usa suministros, transporte e incidentes; Taro prepara armamento compatible.";
         if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";
         if(affinity.member(id)==null)return "Explora S03 y Q03 según permisos. Elige colaborar o afiliarte: 60 afinidad y nivel 8. Los depósitos T3 requieren Recolector N3 y herramienta T3.";
@@ -236,11 +238,16 @@ final class WorkshopLedger extends SavedData {
     long rentDue(UUID id){return rentDue.getOrDefault(id,0L);}
     boolean starterEligible(UUID id){return mapBound&&home(id)==0&&!starterHousingUsed.contains(id)&&DistrictTalents.level(this,id)<=5;}
     boolean starterHome(UUID id,int unit){if(!starterEligible(id)||unit<5||unit>8||occupant(unit)!=null)return false;occupants.put(unit,id);starterHousingUsed.add(id);setDirty();return true;}
-    void updateLease(UUID id){if(home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)==0){rentDue.put(id,activeTicks+GRACE);setDirty();}}
-    boolean overdue(UUID id){return rentDue(id)>0&&activeTicks>=rentDue(id);}
-    boolean canRenew(UUID id){return home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)>0&&activeTicks<rentDue(id)&&rentDue(id)-activeTicks<=GRACE&&credits(id)>=RENEWAL&&housingFunds<=Integer.MAX_VALUE-RENEWAL;}
-    boolean renew(UUID id){if(!canRenew(id))return false;balances.put(id,credits(id)-RENEWAL);housingFunds+=RENEWAL;rentDue.put(id,Math.max(activeTicks,rentDue(id))+RENT_PERIOD);receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENEWAL,"Renovación H01-0"+home(id));setDirty();return true;}
-    boolean evict(UUID id,int unit){if(!id.equals(occupant(unit))||!overdue(id))return false;occupants.remove(unit);rentDue.remove(id);starterHousingUsed.add(id);setDirty();return true;}
+    void updateLease(UUID id){updateLease(id,wallNow());}
+    void updateLease(UUID id,long now){if(home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)==0){rentDue.put(id,now);setDirty();}}
+    boolean overdue(UUID id){return overdue(id,wallNow());}
+    boolean overdue(UUID id,long now){return rentDue(id)>0&&now>=rentDue(id)+GRACE;}
+    boolean canRenew(UUID id){return canRenew(id,wallNow());}
+    boolean canRenew(UUID id,long now){return home(id)!=0&&DistrictTalents.level(this,id)>5&&rentDue(id)>0&&!overdue(id,now)&&rentDue(id)-now<=GRACE&&credits(id)>=RENEWAL&&housingFunds<=Integer.MAX_VALUE-RENEWAL;}
+    boolean renew(UUID id){return renew(id,wallNow());}
+    boolean renew(UUID id,long now){if(!canRenew(id,now))return false;balances.put(id,credits(id)-RENEWAL);housingFunds+=RENEWAL;rentDue.put(id,Math.max(now,rentDue(id))+RENT_PERIOD);receipt(id,LinkReceipts.Kind.HOUSING_RENT,RENEWAL,"Renovación "+HousingService.label(home(id)));setDirty();return true;}
+    boolean evict(UUID id,int unit){return evict(id,unit,wallNow());}
+    boolean evict(UUID id,int unit,long now){if(!id.equals(occupant(unit))||!overdue(id,now))return false;occupants.remove(unit);rentDue.remove(id);starterHousingUsed.add(id);setDirty();return true;}
     private final Map<Integer,UUID> occupants=new HashMap<>();
     private int housingFunds;
     enum Housing { RENTED, NOT_BOUND, CLOSED, INVALID, OCCUPIED, ALREADY_HOUSED, NO_FUNDS }
@@ -255,7 +262,7 @@ final class WorkshopLedger extends SavedData {
         if(occupants.containsKey(unit))return Housing.OCCUPIED;
         int fee=entryPrice(id);if(credits(id)<fee||housingFunds>Integer.MAX_VALUE-fee)return Housing.NO_FUNDS;
         int next=housingFunds+fee;
-        balances.put(id,credits(id)-fee);occupants.put(unit,id);starterHousingUsed.add(id);if(DistrictTalents.level(this,id)>5)rentDue.put(id,activeTicks+RENT_PERIOD);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,fee,"Unidad H01-0"+unit);setDirty();
+        balances.put(id,credits(id)-fee);occupants.put(unit,id);starterHousingUsed.add(id);if(DistrictTalents.level(this,id)>5)rentDue.put(id,wallNow()+RENT_PERIOD);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,fee,"Unidad H01-0"+unit);setDirty();
         return Housing.RENTED;
     }
     // Clinical stock, credits and installed state share a single SavedData snapshot.
@@ -1325,7 +1332,7 @@ final class WorkshopLedger extends SavedData {
         CompoundTag homes=new CompoundTag();
         occupants.forEach((unit,id)->homes.putUUID(Integer.toString(unit),id));
         tag.putBoolean("InventoryLimited",inventoryLimited);tag.put("HousingOccupants",homes);tag.putInt("HousingFunds",housingFunds);
-        var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDue",due);
+        var due=new CompoundTag();rentDue.forEach((id,t)->due.putLong(id.toString(),t));tag.put("RentDueEpochMs",due);
         var subsidy=new CompoundTag();starterHousingUsed.forEach(id->subsidy.putBoolean(id.toString(),true));tag.put("StarterHousing",subsidy);
         var stashTag=new CompoundTag();stashes.forEach((id,stash)->stashTag.put(id.toString(),stash.save(registries)));tag.put("ResidentialStashes",stashTag);
         CompoundTag lots=new CompoundTag();
@@ -1395,7 +1402,8 @@ final class WorkshopLedger extends SavedData {
                 throw new IllegalStateException("Invalid housing record "+key);
             ledger.occupants.put(unit,homes.getUUID(key));
         }
-        var due=tag.getCompound("RentDue");for(String key:due.getAllKeys()){var id=UUID.fromString(key);long t=due.getLong(key);if(ledger.home(id)!=0&&t>0)ledger.rentDue.put(id,Math.min(t,ledger.activeTicks+RENT_PERIOD+GRACE));}
+        var due=tag.getCompound("RentDueEpochMs");for(String key:due.getAllKeys()){var id=UUID.fromString(key);long t=due.getLong(key);if(ledger.home(id)!=0&&t>0)ledger.rentDue.put(id,Math.min(t,wallNow()+RENT_PERIOD+GRACE));}
+        if(!tag.contains("RentDueEpochMs")&&tag.contains("RentDue")){var legacy=tag.getCompound("RentDue");for(String key:legacy.getAllKeys()){var id=UUID.fromString(key);if(ledger.home(id)!=0&&legacy.getLong(key)>0)ledger.rentDue.put(id,wallNow()+RENT_PERIOD);}}
         var subsidy=tag.getCompound("StarterHousing");for(String key:subsidy.getAllKeys())if(subsidy.getBoolean(key))ledger.starterHousingUsed.add(UUID.fromString(key));ledger.starterHousingUsed.addAll(ledger.occupants.values());
         var stashTag=tag.getCompound("ResidentialStashes");for(String key:stashTag.getAllKeys())ledger.stash(UUID.fromString(key)).load(stashTag.getCompound(key),registries);
         ledger.inventoryLimited=tag.getBoolean("InventoryLimited");ledger.housingFunds=tag.getInt("HousingFunds");
