@@ -15,9 +15,13 @@ public final class MilitechSecurity {
     static final int WINDOW=1200, NOTICE=100, ALERT=2400;
     record Incident(int count,long last,long until){}
     private final Map<UUID,Incident> incidents=new HashMap<>();
-    private final UUID[] guards=new UUID[2];
-    static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92));
-    static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100));
+    // Two existing patrols plus four bounded slots. New endpoints must pass
+    // loaded-chunk and walkability checks; no forced chunks or map construction.
+    static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
+        new BlockPos(48,65,96),new BlockPos(48,65,69),new BlockPos(42,65,75),new BlockPos(54,65,75));
+    static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),
+        new BlockPos(48,65,100),new BlockPos(48,65,77),new BlockPos(42,65,79),new BlockPos(54,65,79));
+    private final UUID[] guards=new UUID[POSTS.size()];
     int strikes(UUID id,long now){var x=incidents.get(id);return x==null||now-x.last()>WINDOW?0:x.count();}
     boolean flagged(UUID id,long now){var x=incidents.get(id);return x!=null&&now<x.until();}
     boolean record(UUID id,long now){
@@ -45,13 +49,14 @@ public final class MilitechSecurity {
         for(int i=0;i<guards.length;i++){
             var post=POSTS.get(i);var end=ENDS.get(i);if(!l.isPositionEntityTicking(post)||!l.isPositionEntityTicking(end)||!DistrictMap.walkable(l,post)||!DistrictMap.walkable(l,end))continue;
             if(guards[i]==null){
+                if(!l.getEntitiesOfClass(MilitechGuard.class,new net.minecraft.world.phys.AABB(post).inflate(1)).isEmpty())continue;
                 var g=dev.cyberspace.Cyberspace.MILITECH_GUARD.get().create(l);if(g==null)continue;
                 g.assign(i);g.moveTo(post.getX()+.5,post.getY(),post.getZ()+.5,0,0);
                 if(!l.addFreshEntity(g))continue;guards[i]=g.getUUID();w.setDirty();
             }
             if(!(l.getEntity(guards[i]) instanceof MilitechGuard g)||!g.isAlive())continue;
             var suspect=l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&flagged(p.getUUID(),now)&&DistrictFactions.publicSpace(p.position())&&p.distanceToSqr(g)<18*18).min(Comparator.comparingDouble(p->p.distanceToSqr(g))).orElse(null);
-            BlockPos goal=now/400%2==0?post:end;String activity="Patrulla";
+            BlockPos goal=(now+i*67)/400%2==0?post:end;String activity="Patrulla";
             if(suspect!=null){var pos=suspect.blockPosition();if(pos.getY()==65&&DistrictMap.walkable(l,pos)){goal=pos;activity="Vigilancia";}}
             g.activity(activity);
             if(g.position().distanceToSqr(Vec3.atBottomCenterOf(goal))<4){g.getNavigation().stop();continue;}
@@ -60,7 +65,7 @@ public final class MilitechSecurity {
         }
     }
     void pause(ServerLevel l){for(var id:guards)if(id!=null&&l.getEntity(id) instanceof MilitechGuard g)g.getNavigation().stop();}
-    boolean owns(UUID id){return id!=null&&(id.equals(guards[0])||id.equals(guards[1]));}
+    boolean owns(UUID id){return id!=null&&Arrays.asList(guards).contains(id);}
     CompoundTag save(){var t=new CompoundTag();for(int i=0;i<guards.length;i++)if(guards[i]!=null)t.putUUID("Guard"+i,guards[i]);var rows=new CompoundTag();incidents.forEach((id,x)->{var q=new CompoundTag();q.putInt("Count",x.count());q.putLong("Last",x.last());q.putLong("Until",x.until());rows.put(id.toString(),q);});t.put("Incidents",rows);return t;}
-    void load(CompoundTag t,long now){for(int i=0;i<guards.length;i++)guards[i]=t.hasUUID("Guard"+i)?t.getUUID("Guard"+i):null;if(guards[0]!=null&&guards[0].equals(guards[1]))throw new IllegalStateException("Duplicate security identity");incidents.clear();var rows=t.getCompound("Incidents");for(String key:rows.getAllKeys())try{var q=rows.getCompound(key);var x=new Incident(q.getInt("Count"),q.getLong("Last"),q.getLong("Until"));if(x.count()>=1&&x.count()<=3&&x.last()>=0&&x.last()<=now&&x.until()>=0&&x.until()<=now+ALERT)incidents.put(UUID.fromString(key),x);}catch(IllegalArgumentException ignored){}}
+    void load(CompoundTag t,long now){for(int i=0;i<guards.length;i++)guards[i]=t.hasUUID("Guard"+i)?t.getUUID("Guard"+i):null;var identities=new HashSet<UUID>();for(var id:guards)if(id!=null&&!identities.add(id))throw new IllegalStateException("Duplicate security identity");incidents.clear();var rows=t.getCompound("Incidents");for(String key:rows.getAllKeys())try{var q=rows.getCompound(key);var x=new Incident(q.getInt("Count"),q.getLong("Last"),q.getLong("Until"));if(x.count()>=1&&x.count()<=3&&x.last()>=0&&x.last()<=now&&x.until()>=0&&x.until()<=now+ALERT)incidents.put(UUID.fromString(key),x);}catch(IllegalArgumentException ignored){}}
 }
