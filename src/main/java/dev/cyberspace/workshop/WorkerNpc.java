@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent role, native pathfinder; the district controller owns work decisions. */
 public final class WorkerNpc extends PathfinderMob {
     public enum Role {
-        SIMA("N07 · Sima"), ROOK("N08 · Rook"), TARO("N04 · Taro"), NELA("N03 · Nela"), IVO("N02 · Ivo"), LIO("N06 · Lio"), MARA("N01 · Mara"), VERA("N05 · Vera"), ADA("N09 · Ada");
+        SIMA("N07 · Sima Kuroda"), ROOK("N08 · Roan «Rook» Mercer"), TARO("N04 · Taro Kessler"), NELA("N03 · Nela Varga"), IVO("N02 · Ivo Calderón"), LIO("N06 · Lio Sarmiento"), MARA("N01 · Mara Veyra"), VERA("N05 · Vera Ainsworth"), ADA("N09 · Ada Serrat");
         final String label;
         Role(String label){this.label=label;}
     }
