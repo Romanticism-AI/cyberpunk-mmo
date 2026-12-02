@@ -184,7 +184,7 @@ final class WorkerCycle {
             if(sima!=null)sima.readyAtRecovery(null,false);
             if(go(sima,g.depot().west(),"Depositar electrónica")&&l.depositCollection())LogUtils.getLogger().info("CV_WORK N07 deposited electronics");
         }else if(l.canCollect()&&level.hasChunkAt(g.node())&&level.getBlockState(g.node()).is(WorkshopContent.ELECTRONICS_NODE.get())&&!level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED)){
-            if(sima!=null&&sima.readyAtRecovery(g.node(),go(sima,g.collect(),"Recuperar electrónica"))){
+            if(sima!=null&&sima.readyAtRecovery(g.node(),go(sima,g.collect(),"Recuperar componentes"))){
                 var cargo=new SimpleContainer(1);
                 if(WorkshopContent.ELECTRONICS_NODE.get().extract(level,g.node(),cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){
                     l.recordCollection();LogUtils.getLogger().info("CV_WORK N07 extracted electronics");
