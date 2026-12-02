@@ -32,6 +32,7 @@ final class SewerRatRenderer extends MobRenderer<SewerRat,SewerRatRenderer.RatMo
         }
         @Override public ModelPart root(){return root;}
         @Override public void setupAnim(SewerRat rat,float limbSwing,float limbAmount,float age,float yaw,float pitch){
+            float scale=rat.mutant()?1.45f:1f;body.xScale=scale;body.yScale=scale;body.zScale=scale;
             head.yRot=Math.max(-.55f,Math.min(.55f,yaw*.0174533f));head.xRot=Math.max(-.25f,Math.min(.35f,pitch*.0174533f));
             float stride=(float)Math.cos(limbSwing*1.4)*Math.min(1,limbAmount)*.7f;
             for(int i=0;i<4;i++)paws[i].xRot=(i==0||i==3?stride:-stride);
