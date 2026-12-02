@@ -4,4 +4,15 @@ New-Item -ItemType Directory -Force build/core-test | Out-Null
 & javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspace/core/Rules.java src/main/java/dev/cyberspace/core/LabLayout.java src/test/java/dev/cyberspace/core/RulesTest.java
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & java -cp build/core-test dev.cyberspace.core.RulesTest
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& javac --release 21 -encoding UTF-8 -d build/core-test src/main/java/dev/cyberspace/workshop/DistrictBalance.java src/main/java/dev/cyberspace/workshop/ProfessionalProgress.java src/main/java/dev/cyberspace/workshop/ResourceAccess.java src/main/java/dev/cyberspace/workshop/ResourceYield.java src/main/java/dev/cyberspace/workshop/FaunaCycle.java src/main/java/dev/cyberspace/workshop/BatArrivals.java src/main/java/dev/cyberspace/workshop/FertilizerBalance.java src/main/java/dev/cyberspace/workshop/CivicProcurement.java src/test/java/dev/cyberspace/workshop/DistrictBalanceTest.java src/test/java/dev/cyberspace/workshop/ResourceAccessTest.java src/test/java/dev/cyberspace/workshop/ResourceEconomyTest.java src/test/java/dev/cyberspace/workshop/CivicProcurementTest.java
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& java -cp build/core-test dev.cyberspace.workshop.DistrictBalanceTest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& java -cp build/core-test dev.cyberspace.workshop.ResourceAccessTest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& java -cp build/core-test dev.cyberspace.workshop.ResourceEconomyTest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& java -cp build/core-test dev.cyberspace.workshop.CivicProcurementTest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+exit 0
