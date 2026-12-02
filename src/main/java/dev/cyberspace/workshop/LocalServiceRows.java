@@ -124,6 +124,7 @@ final class LocalServiceRows {
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
             }
         }else if(role==WorkerNpc.Role.VERA){
+            if(l.inventoryLimited())rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · 85 cr","Llévala en la barra rápida: habilita seis espacios adicionales. Una sola mochila activa.","Comprar",l.workHours()&&l.credits(id)>=WorkshopLedger.BACKPACK_PRICE&&InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())==0));
             int home=l.home(id);
             if(home>0){
                 var unit=HousingService.unit(home);
@@ -133,8 +134,8 @@ final class LocalServiceRows {
             }else for(int n=5;n<=8;n++){
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
                 rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · H01-0"+n,
-                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr/3 días.")+" Planta "+unit.entrance().getY()+".",
-                    "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=WorkshopLedger.RENT)));
+                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/3 días.")+" Planta "+unit.entrance().getY()+".",
+                    "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=l.entryPrice(id))));
             }
         }
         return List.copyOf(rows);
