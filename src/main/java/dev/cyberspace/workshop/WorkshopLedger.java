@@ -675,6 +675,10 @@ final class WorkshopLedger extends SavedData {
     }
     private void expireChemical(){if(chemicalJob!=null&&activeTicks>=chemicalJob.deadline())releaseChemical(chemicalJob.owner(),CivilOutcomes.Reason.EXPIRED);}
 
+    boolean sellMutantMeat(UUID id,Container inv,int slots){
+        if(!danger.installed()||!affinity.friendly(id,FactionAffinity.Faction.QUIMIOBARONES,combat.contract(id,activeTicks))||!chemicalEligible(id)||chemicalFunds<9||chemicalRaw>=CHEM_RAW_CAP||credits(id)>Integer.MAX_VALUE-9||InventoryOps.count(inv,slots,WorkshopContent.MUTANT_MEAT.get())<1)return false;
+        InventoryOps.take(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1);inv.setChanged();chemicalRaw++;chemicalFunds-=9;balances.put(id,credits(id)+9);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);setDirty();return true;
+    }
     int chemicalFunds(){return chemicalFunds;}
     int chemicalRaw(){return chemicalRaw;}
     int chemicalStock(){return chemicalStock;}
