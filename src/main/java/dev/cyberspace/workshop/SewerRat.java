@@ -42,13 +42,13 @@ public final class SewerRat extends PathfinderMob {
     private boolean habitat(){return mutant()?DangerZones.zone(position())==DangerZones.Zone.DEEP:SewerZone.ratHabitat(position());}
     private boolean sameHunt(ServerPlayer p,ServerLevel l){return hunter(p,l)&&(mutant()?DangerZones.insideAllowed(p,DangerZones.Zone.DEEP):SewerZone.contains(p.position()));}
     boolean canHunt(ServerPlayer p){
-        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&habitat()&&sameHunt(p,l)&&DistrictCombat.hunting(p);
+        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&habitat()&&sameHunt(p,l)&&DistrictCombat.hunting(p)&&ResourceAccess.hunt(DistrictTalents.level(WorkshopLedger.get(l),p.getUUID()),mutant()?3:1);
     }
     boolean huntHit(ServerPlayer p,float amount){
         return canHunt(p)&&Float.isFinite(amount)&&amount>0&&hurt(damageSources().playerAttack(p),Math.min(20,amount));
     }
     @Override public boolean hurt(DamageSource source,float amount){
-        if(level() instanceof ServerLevel l&&(!canonical(l)||!habitat()||!(source.getEntity() instanceof ServerPlayer p)||!sameHunt(p,l)))return false;
+        if(level() instanceof ServerLevel l&&(!canonical(l)||!habitat()||!(source.getEntity() instanceof ServerPlayer p)||!canHunt(p)))return false;
         return super.hurt(source,amount);
     }
     @Override public void die(DamageSource source){
