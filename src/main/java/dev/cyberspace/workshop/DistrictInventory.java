@@ -5,9 +5,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
-/** Server-owned capacity. One bag in hotbar grants six slots; no nested expansion. */
+/** Server-owned capacity. Back equipment never unlocks vanilla slots; bag is a separate container. */
 public final class DistrictInventory {
-    public static final int BASE=9, WITH_BAG=15;
+    public static final int BASE=9;
     private DistrictInventory(){}
     private static final java.util.WeakHashMap<Inventory,Boolean> clientState=new java.util.WeakHashMap<>();
     private static final java.util.WeakHashMap<ServerPlayer,Boolean> last=new java.util.WeakHashMap<>();
@@ -25,7 +25,6 @@ public final class DistrictInventory {
     }
     public static int capacity(Inventory inv){
         if(!enabled(inv))return 36;
-        for(int i=0;i<BASE;i++)if(inv.getItem(i).is(WorkshopContent.BACKPACK.get()))return WITH_BAG;
         return BASE;
     }
     static int usable(Container inv,int slots){return inv instanceof Inventory i?Math.min(slots,capacity(i)):slots;}
