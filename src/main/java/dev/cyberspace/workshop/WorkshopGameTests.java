@@ -133,6 +133,24 @@ public final class WorkshopGameTests {
         var rat=Cyberspace.SEWER_RAT.get().create(h.getLevel());
         h.assertTrue(rat!=null&&rat.getMaxHealth()==5,"Registered native rat entity");
         if(rat!=null)rat.discard();
+        var supply=new WorkshopLedger();supply.bindMap();supply.enableSewer();supply.enableBioFood();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)supply.advance(true,false);
+        var stock=new SimpleContainer(2);stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));
+        h.assertTrue(supply.acceptHunt(a,stock,2)==WorkshopLedger.HuntResult.LOCKED,"Professional rank gate");
+        supply.awardProfession(a,WorkshopLedger.Profession.COOK,30);
+        int initialFunds=supply.foodBudget();
+        h.assertTrue(supply.acceptHunt(a,stock,2)==WorkshopLedger.HuntResult.OK&&supply.foodBudget()==initialFunds-5,"Demand backed by budget");
+        var order=supply.huntOrder();
+        h.assertTrue(supply.deliverHunt(order.id(),b,stock,2)==WorkshopLedger.HuntResult.NOT_OWNER&&LinkMissionGuide.objectives(supply,b).stream().noneMatch(o->o.id().equals("hunt")),"Private ownership and guidance");
+        supply=WorkshopLedger.load(supply.save(new CompoundTag(),reg),reg);
+        h.assertTrue(supply.huntOrder().equals(order)&&supply.foodBudget()==initialFunds-5&&LinkMissionGuide.objectives(supply,a).stream().anyMatch(o->o.id().equals("hunt")),"Reservation and objective survive save");
+        h.assertTrue(supply.deliverHunt(order.id(),a,stock,2)==WorkshopLedger.HuntResult.OK&&stock.isEmpty()&&supply.sewerEcology.raw()==2&&supply.credits(a)==5&&supply.profession(a,WorkshopLedger.Profession.COOK).xp()==38,"Atomic settlement of the whole order");
+        h.assertTrue(supply.deliverHunt(order.id(),a,stock,2)==WorkshopLedger.HuntResult.STALE&&!supply.huntOffer(a,stock,2),"No replay or repeat order on same day");
+        var cancelled=new WorkshopLedger();cancelled.bindMap();cancelled.enableSewer();cancelled.enableBioFood();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)cancelled.advance(true,false);
+        cancelled.awardProfession(a,WorkshopLedger.Profession.COOK,30);stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));
+        int cancelFunds=cancelled.foodBudget();
+        h.assertTrue(cancelled.acceptHunt(a,stock,2)==WorkshopLedger.HuntResult.OK&&cancelled.cancelHunt(b)==WorkshopLedger.HuntResult.NOT_OWNER&&cancelled.cancelHunt(a)==WorkshopLedger.HuntResult.OK&&cancelled.foodBudget()==cancelFunds&&cancelled.credits(a)==0,"Cancellation refunds budget only");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

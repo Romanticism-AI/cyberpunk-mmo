@@ -29,6 +29,8 @@ final class LinkMissionGuide {
         }
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.label()+" junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
+        var hunt=ledger.huntOrder();
+        if(hunt!=null&&player.equals(hunt.owner()))result.add(new Objective("hunt","Abastecimiento U01","Recoge 2 carnes en U01 y entrégalas a Ivo en el comedor",SewerZone.APPROACH,Math.max(0,(hunt.deadline()-ledger.activeTicks())/20),"s activos"));
         var chemical=ledger.chemicalJob();
         if(chemical!=null&&player.equals(chemical.owner()))result.add(new Objective("chemist","Laboratorio Q01","Preparar "+chemical.quantity()+" celdas junto a Sable",ChemicalService.OPERATOR,Math.max(0,(chemical.deadline()-ledger.activeTicks())/20),"s activos"));
         for (var kind : CleanupJob.Kind.values()) {
