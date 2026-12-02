@@ -36,7 +36,9 @@ final class RecoveryTiers {
     static int duration(Node node,ItemStack held,int modifiers){
         var tool=Tool.of(held);
         int reduction=tool==null?0:tool.power*10;
-        return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+Math.min(0,modifiers)));
+        // Scale existing cyberware and talent tick modifiers with longer deposits.
+        int talentTicks=Math.max(-node.ticks(),Math.min(0,modifiers))*Math.max(80,node.ticks())/80;
+        return Math.max((node.ticks()+1)/2,Math.min(MAX_DURATION,(node.ticks()*(100-reduction)+99)/100+talentTicks));
     }
     static boolean make(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
         if(t==null||!l.mapBound()||!l.workHours()||l.profession(id,WorkshopLedger.Profession.RECOVERY).level()<t.rank)return false;
