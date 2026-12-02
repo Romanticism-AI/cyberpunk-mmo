@@ -152,7 +152,7 @@ public final class DistrictCombat {
     }
     static int contract(ServerPlayer p,Rules.Role side){
         if(!eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
-        if(!fixer(p,l)||!l.canAcceptJob(id,true)||!l.combat.accept(id,side,l.activeTicks()))return say(p,"Mara: encargo no disponible; consulta durante atención, sin otro encargo y tras descanso.",false);
+        if(!fixer(p,l)||!DistrictFactions.emergency(p.serverLevel())||!l.canAcceptJob(id,true)||!l.combat.accept(id,side,l.activeTicks()))return say(p,"Mara: encargo no disponible; consulta durante atención, sin otro encargo y tras descanso.",false);
         l.setDirty();return say(p,"Intervención aceptada: apoya a "+label(side)+". Reduce a una patrulla rival en calle pública. Sin afiliación permanente. /districtcombat",true);
     }
     static int cancel(ServerPlayer p){
