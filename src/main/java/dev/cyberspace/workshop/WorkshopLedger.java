@@ -1321,6 +1321,10 @@ final class WorkshopLedger extends SavedData {
         return 0;
     }
     /** Shared quote and settlement. No client price, no partial batch and no professional XP. */
+    private final MaterialLots materialLots=new MaterialLots();
+    int lotStock(int key){return materialLots.count(key);}
+    Trade lotCheck(UUID player,Container inv,int slots,int key){if(!MaterialLots.valid(key))return Trade.INVALID;if(lotStock(key)==0)return Trade.NO_STOCK;int price=MaterialLots.price(key);if(credits(player)<price||merchantBudget>Integer.MAX_VALUE-price)return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,ResourceQuality.retail(MaterialLots.item(key),1,MaterialLots.grade(key),MaterialLots.tier(key)),1)==null?Trade.FULL:Trade.BOUGHT;}
+    Trade buyLot(UUID player,Container inv,int slots,int key){var check=lotCheck(player,inv,slots,key);if(check!=Trade.BOUGHT)return check;int price=MaterialLots.price(key);var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.retail(MaterialLots.item(key),1,MaterialLots.grade(key),MaterialLots.tier(key)),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);materialLots.take(key);merchantBudget+=price;balances.put(player,credits(player)-price);receipt(player,LinkReceipts.Kind.RETAIL_BUY,price,MaterialLots.label(key));setDirty();return Trade.BOUGHT;}
     Trade tradeCheck(UUID player,Container inv,int slots,Item item,boolean buy,int quantity){
         if(player==null||inv==null||slots<1||slots>inv.getContainerSize()||!TradeBatch.validQuantity(quantity))return Trade.INVALID;
         boolean food=item==WorkshopContent.RATION.get();
@@ -1333,7 +1337,7 @@ final class WorkshopLedger extends SavedData {
             if(InventoryOps.planAdd(inv,slots,item,quantity)==null)return Trade.FULL;
             return Trade.BOUGHT;
         }
-        if(tradeRoom(item)<quantity)return Trade.FULL;
+        if(MaterialLots.supports(item)){var lots=MaterialLots.select(inv,slots,item,quantity);if(lots==null)return Trade.NO_STOCK;if(!materialLots.canReceive(lots,MaterialLots.base(item),tradeRoom(item)))return Trade.FULL;}else if(tradeRoom(item)<quantity)return Trade.FULL;
         if(treasury<amount||credits(player)>Integer.MAX_VALUE-amount)return Trade.NO_FUNDS;
         if(InventoryOps.count(inv,slots,item)<quantity)return Trade.NO_STOCK;
         return Trade.SOLD;
@@ -1343,13 +1347,13 @@ final class WorkshopLedger extends SavedData {
         if(check!=Trade.BOUGHT&&check!=Trade.SOLD)return check;
         boolean food=item==WorkshopContent.RATION.get();
         int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));int amount=buy?unit*quantity:ResourceQuality.quote(inv,slots,item,quantity,unit);
-        int harvested=buy?0:ResourceQuality.harvestedUnits(inv,slots,item,quantity);
+        int harvested=buy?0:ResourceQuality.harvestedUnits(inv,slots,item,quantity);var lots=!buy&&MaterialLots.supports(item)?MaterialLots.select(inv,slots,item,quantity):null;
         if(buy){
             var plan=InventoryOps.planAdd(inv,slots,item,quantity);
             if(plan==null)return Trade.FULL;
             InventoryOps.apply(inv,plan);
         }else{InventoryOps.take(inv,slots,item,quantity);inv.setChanged();}
-        int delta=buy?-quantity:quantity;
+        int delta=buy?-quantity:lots==null?quantity:lots[MaterialLots.base(item)];if(lots!=null)materialLots.receive(lots);
         if(food)rations+=delta;
         else if(item==WorkshopContent.SCRAP.get())merchantScrap+=delta;
         else if(item==WorkshopContent.ELECTRONICS.get())merchantElectronics+=delta;
@@ -1367,7 +1371,7 @@ final class WorkshopLedger extends SavedData {
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){
         tag.putInt("Scrap",scrap);tag.putInt("Electronics",electronics);tag.putInt("Budget",budget);
         tag.putInt("MerchantBudget",merchantBudget);tag.putInt("MerchantScrap",merchantScrap);
-        tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
+        tag.putIntArray("MaterialLots",materialLots.save());tag.putInt("MerchantElectronics",merchantElectronics);tag.putInt("MerchantKits",merchantKits);
         tag.putInt("FoodBudget",foodBudget);tag.putInt("Rations",rations);saveFood(tag);saveSalvage(tag);saveChemical(tag);
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
@@ -1423,7 +1427,7 @@ final class WorkshopLedger extends SavedData {
         ledger.scrap=tag.getInt("Scrap");ledger.electronics=tag.getInt("Electronics");ledger.budget=tag.getInt("Budget");
         // Prior experimental saves retain initial merchant inventory on upgrade.
         if(tag.contains("MerchantBudget")){
-            ledger.merchantBudget=tag.getInt("MerchantBudget");ledger.merchantScrap=tag.getInt("MerchantScrap");
+            ledger.materialLots.load(tag.getIntArray("MaterialLots"));ledger.merchantBudget=tag.getInt("MerchantBudget");ledger.merchantScrap=tag.getInt("MerchantScrap");
             ledger.merchantElectronics=tag.getInt("MerchantElectronics");ledger.merchantKits=tag.getInt("MerchantKits");
             ledger.foodBudget=tag.getInt("FoodBudget");ledger.rations=tag.getInt("Rations");
         }
