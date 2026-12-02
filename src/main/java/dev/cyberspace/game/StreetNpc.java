@@ -27,7 +27,7 @@ public final class StreetNpc extends PathfinderMob {
     @Override protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
         if(districtIdentity.isEmpty()||hand!=net.minecraft.world.InteractionHand.MAIN_HAND)return super.mobInteract(player,hand);
         if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
-        if(player instanceof net.minecraft.server.level.ServerPlayer p&&!dev.cyberspace.workshop.DistrictCombat.interactWeapon(p))dev.cyberspace.workshop.DistrictFactions.interact(this,p);
+        if(player instanceof net.minecraft.server.level.ServerPlayer p&&!dev.cyberspace.workshop.DangerZones.interact(this,p)&&!dev.cyberspace.workshop.DistrictCombat.interactWeapon(p))dev.cyberspace.workshop.DistrictFactions.interact(this,p);
         return net.minecraft.world.InteractionResult.CONSUME;
     }
     @Override public boolean hurt(DamageSource source,float amount){return authorizedDamage && super.hurt(source,amount);}
@@ -35,6 +35,11 @@ public final class StreetNpc extends PathfinderMob {
         if(!Float.isFinite(amount)||amount<=0||amount>20||!dev.cyberspace.workshop.DistrictFactions.canIntervene(from,this))return false;
         authorizedDamage=true;try{return hurt(damageSources().playerAttack(from),Math.min(amount,Math.max(0,getHealth()-1)));}finally{authorizedDamage=false;}
     }
+    public boolean zoneHit(net.minecraft.server.level.ServerPlayer from,float amount){
+        if(!Float.isFinite(amount)||amount<=0||!dev.cyberspace.workshop.DangerZones.canDefend(from,this))return false;
+        authorizedDamage=true;try{return hurt(damageSources().playerAttack(from),Math.min(Math.min(20,amount),Math.max(0,getHealth()-getMaxHealth()*.3f)));}finally{authorizedDamage=false;}
+    }
+    @Override public void tick(){super.tick();if(!level().isClientSide&&tickCount%20==0&&(districtIdentity.startsWith("S03-")||districtIdentity.startsWith("Q03-"))&&!dev.cyberspace.workshop.DangerZones.canonical(this))discard();}
     public boolean testHit(StreetNpc from){return factionHit(from,Rules.DAMAGE);}
     public boolean factionHit(StreetNpc from,float damage){if(!Float.isFinite(damage)||damage<=0||damage>20||!from.role().rival(role)||getHealth()<=0||isInvisible())return false;authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),damage);}finally{authorizedDamage=false;}}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("StreetRole",role.name());tag.putString("DistrictIdentity",districtIdentity);}
