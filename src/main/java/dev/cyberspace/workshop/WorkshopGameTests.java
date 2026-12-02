@@ -1231,6 +1231,18 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_starter_lease");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtBackpackStorage(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();l.enableInventory();var id=UUID.randomUUID();var other=UUID.randomUUID();
+        var bag=new ItemStack(WorkshopContent.BACKPACK.get());h.assertTrue(l.equipBack(id,bag)&&!l.equipBack(id,bag),"One dedicated equipped bag");
+        var store=new BackpackStorage(l,id,l.back(id));h.assertTrue(store.getContainerSize()==9&&!store.canPlaceItem(0,bag),"Nine independent slots, no nesting");
+        store.setItem(8,new ItemStack(Items.STONE,7));var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
+        h.assertTrue(new BackpackStorage(l,id,l.back(id)).getItem(8).getCount()==7&&l.back(other).isEmpty(),"Storage and equipment survive reload per owner");
+        var inv=new SimpleContainer(1);inv.setItem(0,new ItemStack(Items.DIRT,64));h.assertTrue(!l.unequipBack(id,inv,1)&&!l.back(id).isEmpty(),"No space cannot delete equipped bag");
+        inv.clearContent();h.assertTrue(l.unequipBack(id,inv,1)&&l.back(id).isEmpty()&&BackpackStorage.valid(inv.getItem(0)),"Unequip moves full item once");
+        h.assertTrue(inv.getItem(0).get(net.minecraft.core.component.DataComponents.CONTAINER).stream().anyMatch(s->s.is(Items.STONE)&&s.getCount()==7),"Contents follow item");
+        LogUtils.getLogger().info("CV_GT_PASS district_backpack_storage");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtFactionAffinity(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
         var scrap=FactionAffinity.Faction.CHATARREROS;var chem=FactionAffinity.Faction.QUIMIOBARONES;var mil=FactionAffinity.Faction.MILITECH;
