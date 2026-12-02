@@ -53,6 +53,7 @@ final class SewerZone {
         if(e.produceDung(now,living))l.setDirty();
         if(!e.canArrive(now,false))return;
         for(var pos:ratSpawnPositions()){
+            if(e.identities().stream().anyMatch(id->level.getEntity(id) instanceof SewerRat n&&pos.equals(n.assignedHabitat())))continue;
             if(!DistrictMap.walkable(level,pos)||!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(.75)).isEmpty()||level.players().stream().anyMatch(p->p.isAlive()&&p.distanceToSqr(Vec3.atBottomCenterOf(pos))<9))continue;
             var rat=dev.cyberspace.Cyberspace.SEWER_RAT.get().create(level);if(rat==null)return;
             rat.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,level.getRandom().nextFloat()*360,0);
