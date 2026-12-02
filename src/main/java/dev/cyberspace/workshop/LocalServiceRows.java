@@ -128,12 +128,13 @@ final class LocalServiceRows {
             int home=l.home(id);
             if(home>0){
                 var unit=HousingService.unit(home);
-                rows.add(FixerDesk.row("home_info","home:"+home,"Tu vivienda · H01-0"+home,
+                rows.add(FixerDesk.row("home_info","home:"+home,"Tu vivienda · "+HousingService.label(home),
                     "Entrada: "+unit.entrance().toShortString()+" · "+HousingService.leaseText(l,id)+". Cama y stash privados.","Asignada",false));
                 rows.add(FixerDesk.row("rent_renew","rent:"+home,"Renovar renta",HousingService.leaseText(l,id),"Pagar",l.canRenew(id)));
-            }else for(int n=5;n<=8;n++){
+            }else for(int n=HousingService.FIRST;n<=HousingService.LAST;n++){
+                if(!HousingService.available(l,n))continue;
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
-                rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · H01-0"+n,
+                rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · "+HousingService.label(n),
                     occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.")+" Planta "+unit.entrance().getY()+".",
                     "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=l.entryPrice(id))));
             }
