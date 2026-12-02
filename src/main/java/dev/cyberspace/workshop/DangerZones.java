@@ -86,6 +86,7 @@ public final class DangerZones {
     }
     public static boolean interact(StreetNpc n,ServerPlayer p){
         if(!zoneIdentity(n.districtIdentity()))return false;
+        if(canonical(n)&&crewIndex(n.districtIdentity())==2&&insideAllowed(p,Zone.DEEP)&&p.getMainHandItem().is(WorkshopContent.MUTANT_MEAT.get())){var w=WorkshopLedger.get(p.serverLevel());boolean ok=w.sellMutantMeat(p.getUUID(),p.getInventory(),36);p.sendSystemMessage(Component.literal(ok?"Quimiobarones · Carne mutante entregada. +9 cr":"Quimiobarones · Comercio reservado a aliados o sin demanda."));return true;}
         if(canonical(n))p.sendSystemMessage(Component.literal(crewIndex(n.districtIdentity())==2?
             (permitted(p,Zone.DEEP)?"Quimiobarones · Baja. No confundas confianza con inmunidad.":"Quimiobarones · Todavía no tienes nombre aquí."):
             (hostile(WorkshopLedger.get(p.serverLevel()),p.getUUID())?"Chatarreros · Este desguace tiene dueño.":"Chatarreros · Tienes permiso, pero la chatarra no se reserva para ti.")));
