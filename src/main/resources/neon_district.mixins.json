@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cyberspace.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "InventoryCapacityMixin",
+    "SlotCapacityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
