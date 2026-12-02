@@ -273,6 +273,16 @@ public final class WorkshopGameTests {
         h.assertTrue(ResourceQuality.roll(false,true,true,5,0)==0&&ResourceQuality.roll(true,true,true,5,0)==3&&ResourceQuality.roll(true,false,false,1,99)==1,"Bounded quality roll");
         tainted.setItem(0,ResourceQuality.stack(Items.WHEAT,2,ResourceQuality.PREMIUM));
         h.assertTrue(farmer.agriculture.mill(farmer,tainted,6,false)==DistrictAgriculture.Result.OK&&ResourceQuality.millGrade(tainted,6,WorkshopContent.FLOUR.get(),1)==3,"Mill preserves minimum input grade");
+        var garden=new WorkshopLedger();garden.bindMap();garden.enableSewer();garden.enableBioFood();garden.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)garden.advance(true,false);
+        for(int i=0;i<8;i++)garden.serveNeighborhood();
+        for(int j=0;j<5;j++){while(garden.activeTicks()<mealStarts[j])garden.advance(true,false);garden.serveResident(schedule.get(j));}
+        int water=garden.agriculture.drinkingStock(),seeds=garden.agriculture.supplies();
+        h.assertTrue(garden.civicGarden.plant(garden,a)&&garden.agriculture.drinkingStock()==water-1&&garden.agriculture.supplies()==seeds-1&&!garden.civicGarden.plant(garden,b),"Civic fallback uses paid inputs once");
+        for(int i=0;i<4800;i++)garden.advance(true,false);
+        h.assertTrue(!garden.civicGarden.harvest(garden,b)&&garden.civicGarden.harvest(garden,a)&&garden.civicGarden.cargo()==2&&garden.civicGarden.stock()==0,"Resident harvest belongs to actual plot owner, no teleport");
+        garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);
+        h.assertTrue(garden.civicGarden.deliver(garden)&&garden.civicGarden.stock()==2&&!garden.civicGarden.deliver(garden),"Finite civic delivery persists");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

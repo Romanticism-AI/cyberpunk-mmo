@@ -21,6 +21,7 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Integer> balances=new HashMap<>();
     final HydrationLedger hydration=new HydrationLedger();
     final CommunitySupply community=new CommunitySupply();
+    final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
     private final Map<UUID,Integer> completedDistrictJobs=new HashMap<>();
@@ -999,8 +1000,8 @@ final class WorkshopLedger extends SavedData {
     int residentMealsServed(){return Integer.bitCount(residentMeals);}
     boolean serveResident(WorkerNpc.Role role){
         int subsidy=role==WorkerNpc.Role.IVO?0:3;
-        if(!residentMealDue(role)||rations==0||foodBudget>Integer.MAX_VALUE-subsidy-foodEscrow())return false;
-        rations--;foodBudget+=subsidy;residentMeals|=mealBit(role);missedResidentMeals&=~mealBit(role);setDirty();return true;
+        if(!residentMealDue(role)||rations==0&&civicGarden.stock()==0||foodBudget>Integer.MAX_VALUE-subsidy-foodEscrow())return false;
+        if(rations>0){rations--;foodBudget+=subsidy;}else if(!civicGarden.serve())return false;residentMeals|=mealBit(role);missedResidentMeals&=~mealBit(role);setDirty();return true;
     }
     private void openMealDemand(){
         long day=activeTicks/DAY;
@@ -1010,7 +1011,7 @@ final class WorkshopLedger extends SavedData {
     }
     private void saveFood(CompoundTag tag){
         if(agriculture.enabled())tag.put("Agriculture",agriculture.save());
-        tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());
+        tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());tag.put("CivicGarden",civicGarden.save());
         var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putInt("MissedResidentMeals",missedResidentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
         if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());row.put("HuntOrder",hunt);}
@@ -1020,6 +1021,7 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("Agriculture"))agriculture.load(tag.getCompound("Agriculture"),activeTicks);
         if(tag.contains("Hydration"))hydration.load(tag.getCompound("Hydration"),activeTicks/DAY);
         if(tag.contains("CommunitySupply"))community.load(tag.getCompound("CommunitySupply"),activeTicks);
+        if(tag.contains("CivicGarden"))civicGarden.load(tag.getCompound("CivicGarden"),activeTicks);
         if(!tag.contains("FoodProduction"))return;
         var row=tag.getCompound("FoodProduction");
         bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");

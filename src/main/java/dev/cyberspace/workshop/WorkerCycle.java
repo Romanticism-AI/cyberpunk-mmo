@@ -85,9 +85,25 @@ final class WorkerCycle {
         var approach=g.food().south();
         boolean arrived=go(resident,approach,"Descanso · acudir al comedor");
         boolean open=at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
-        if(arrived)resident.activity(open&&l.rations()>0?"Comer · descanso":"Esperar servicio de comedor");
-        if(resident.readyAtBench(arrived&&open&&l.rations()>0)&&l.serveResident(resident.role()))LogUtils.getLogger().info("CV_WORK {} bought a resident meal at Ivo",resident.role());
+        if(arrived)resident.activity(open&&(l.rations()>0||l.civicGarden.stock()>0)?"Comer · descanso":"Esperar servicio de comedor");
+        if(resident.readyAtBench(arrived&&open&&(l.rations()>0||l.civicGarden.stock()>0))&&l.serveResident(resident.role()))LogUtils.getLogger().info("CV_WORK {} bought a resident meal at Ivo",resident.role());
         return true;
+    }
+    private static boolean civicGarden(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc ada,WorkerNpc ivo){
+        if(ada==null||!l.agriculture.enabled()||!AgricultureService.civicPresent(level))return false;
+        if(l.civicGarden.cargo()>0){
+            if(go(ada,g.food().south(),"Entregar remolachas vecinales")&&at(ivo,g.food())&&l.civicGarden.deliver(l))LogUtils.getLogger().info("CV_WORK Ada delivered civic garden vegetables");
+            return true;
+        }
+        if(l.civicGarden.wantsHarvest(l,ada.getUUID())){
+            if(go(ada,AgricultureService.CIVIC_APPROACH,"Cosechar huerto comunitario")&&l.civicGarden.harvest(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada harvested civic garden");
+            return true;
+        }
+        if(l.civicGarden.wantsPlant(l)){
+            if(go(ada,AgricultureService.CIVIC_APPROACH,"Sembrar huerto comunitario")&&l.civicGarden.plant(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada planted civic garden");
+            return true;
+        }
+        return false;
     }
     private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
     static void step(ServerLevel level,WorkshopLedger l,Layout g,List<WorkerNpc> workers,boolean active){
@@ -139,8 +155,10 @@ final class WorkerCycle {
                     else go(vera,g.inspection(),"Inspección de zonas comunes");
                 }
                 if(!mealBreak(level,l,g,ada,ivo)){
-                    if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
-                    else go(ada,g.dispatch(),"Preparar entregas");
+                    if(!civicGarden(level,l,g,ada,ivo)){
+                        if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
+                        else go(ada,g.dispatch(),"Preparar entregas");
+                    }
                 }
             }else{home(vera,g);home(ada,g);}
         }

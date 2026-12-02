@@ -16,7 +16,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 /** U02 physical fixtures. No remote crafting, chunk tickets or vanilla crop random ticks. */
 public final class AgricultureService {
     static final BlockPos WATER=new BlockPos(72,58,119), FILTER=new BlockPos(74,58,121), LAB=new BlockPos(76,58,119), MILL=new BlockPos(80,58,121);
-    static final List<BlockPos> PLOTS=List.of(new BlockPos(86,58,116),new BlockPos(88,58,116),new BlockPos(76,58,121),new BlockPos(78,58,121));
+    static final List<BlockPos> PLOTS=List.of(new BlockPos(86,58,116),new BlockPos(88,58,116),new BlockPos(76,58,121),new BlockPos(78,58,121),new BlockPos(59,65,78));
+    static final BlockPos CIVIC_APPROACH=new BlockPos(59,65,77);
+    static boolean civicPresent(ServerLevel l){var p=PLOTS.get(CivicGarden.PLOT);return l.hasChunkAt(p)&&l.getBlockState(p).is(Blocks.COMPOSTER);}
     private AgricultureService(){}
     static List<DistrictMap.Marker> machineMarkers(){return List.of(
         new DistrictMap.Marker(FILTER,Blocks.BLAST_FURNACE,WorkshopContent.PURIFIER_CONTROL.get()),
@@ -27,7 +29,7 @@ public final class AgricultureService {
         new DistrictMap.Marker(new BlockPos(73,59,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()));}
     static boolean machineMarkersPresent(ServerLevel l){return machineMarkers().stream().allMatch(m->l.hasChunkAt(m.pos())&&l.getBlockState(m.pos()).is(m.vanilla()));}
     static boolean present(ServerLevel l){
-        return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&(l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get()))&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
+        return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&(l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get()))&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.subList(0,4).stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
     }
     static boolean display(net.minecraft.world.level.block.state.BlockState state){return state.is(WorkshopContent.WHEAT_DISPLAY.get())||state.is(WorkshopContent.BEET_DISPLAY.get());}
     private static void renderPlot(ServerLevel level,BlockPos pos,DistrictAgriculture.Plot p,long now){
@@ -41,6 +43,7 @@ public final class AgricultureService {
     static void tick(ServerLevel level,WorkshopLedger l){
         if(!l.agriculture.enabled()||l.activeTicks()%100!=0||!present(level))return;
         for(int i=0;i<PLOTS.size();i++){
+            if(i==CivicGarden.PLOT&&!civicPresent(level))continue;
             var pos=PLOTS.get(i);var plot=l.agriculture.plot(i);
             if(i<2&&plot!=null&&plot.ready()<=l.activeTicks()&&!plot.raided()&&!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(2),r->r.isAlive()&&l.sewerEcology.owns(r.getUUID())).isEmpty())l.agriculture.raid(l,i);
             var state=level.getBlockState(pos);
@@ -58,7 +61,7 @@ public final class AgricultureService {
         var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled())return;
         if(p.isCreative()&&p.hasPermissions(2))return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
-        if(event.getHand()!=InteractionHand.MAIN_HAND||!present(level)||!SewerRat.hunter(p,level)||!RecoveryWork.visible(p,pos,4.5))return;
+        if(event.getHand()!=InteractionHand.MAIN_HAND||!present(level)||(index==CivicGarden.PLOT?(!civicPresent(level)||!DistrictHydration.eligible(p)):!SewerRat.hunter(p,level))||!RecoveryWork.visible(p,pos,4.5))return;
         var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
         if(index>=0){
             var plot=a.plot(index);

@@ -1556,6 +1556,8 @@ setblock 54 66 72 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":
 setblock 56 66 72 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"RED VECINAL"}','{"text":"NADIE SIN COMER"}','{"text":"AYUDA MUTUA"}','{"text":""}']}} keep
 setblock 52 66 74 minecraft:lantern[hanging=false] keep
 setblock 57 66 74 minecraft:lantern[hanging=false] keep
+# Shared surface bed: neighbors can use it too; no extra stock without planting and harvest.
+setblock 59 65 78 minecraft:composter keep
 # U01: guarded underground waste gallery. Surface shaft included in native tiles.
 setblock 90 64 121 minecraft:ladder[facing=west] replace
 setblock 90 65 121 minecraft:ladder[facing=west] keep

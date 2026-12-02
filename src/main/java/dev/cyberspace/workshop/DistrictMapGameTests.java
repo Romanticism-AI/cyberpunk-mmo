@@ -71,7 +71,7 @@ public final class DistrictMapGameTests {
         for(var spawn:SewerZone.ratSpawnPositions())h.assertTrue(underground.contains(spawn)&&SewerZone.ratHabitat(Vec3.atCenterOf(spawn)),"Rat habitat connected to actual lower gallery: "+spawn);
         h.assertTrue(AgricultureService.present(level)&&AgricultureService.machineMarkersPresent(level),"Actual U02 stations, machine fixtures and plots built");
         for(var pos:java.util.List.of(AgricultureService.WATER,AgricultureService.FILTER,AgricultureService.LAB,AgricultureService.MILL))h.assertTrue(java.util.stream.Stream.of(pos.north(),pos.south(),pos.east(),pos.west()).anyMatch(underground::contains),"U02 station accessible "+pos);
-        for(var pos:AgricultureService.PLOTS)h.assertTrue(java.util.stream.Stream.of(pos.north(),pos.south(),pos.east(),pos.west()).anyMatch(underground::contains),"U02 plot accessible "+pos);
+        for(var pos:AgricultureService.PLOTS.subList(0,4))h.assertTrue(java.util.stream.Stream.of(pos.north(),pos.south(),pos.east(),pos.west()).anyMatch(underground::contains),"U02 plot accessible "+pos);
         var sewerLedger=new WorkshopLedger();sewerLedger.bindMap();sewerLedger.enableSewer();
         h.assertTrue(SewerZone.playerArea(sewerLedger,Vec3.atCenterOf(SewerZone.LANDING))&&!WorkerCycle.DISTRICT_AREA.contains(Vec3.atCenterOf(SewerZone.LANDING)),"Underground activity independent of street combat");
         h.assertTrue(DistrictProtection.restricted(true,true,SewerZone.LANDING,false)&&!DistrictProtection.restricted(true,false,SewerZone.LANDING,false),"Only expanded maps protect U01");
@@ -164,6 +164,9 @@ public final class DistrictMapGameTests {
         checkRoute(h,g.inspection(),g.food().south(),"Vera lunch route");
         checkRoute(h,g.food().south(),g.inspection(),"Vera lunch return");
         checkRoute(h,g.dispatch(),g.food().south(),"Ada lunch route");
+        h.assertTrue(AgricultureService.civicPresent(level)&&visited.contains(AgricultureService.CIVIC_APPROACH),"Public surface garden and walking access");
+        checkRoute(h,g.assistant(),AgricultureService.CIVIC_APPROACH,"Ada garden route");
+        checkRoute(h,AgricultureService.CIVIC_APPROACH,g.food().south(),"Ada delivers vegetables");
         checkRoute(h,g.market(),g.food().south(),"Rook food supply route");
         checkRoute(h,g.food().south(),g.market(),"Rook returns to merchant");
         checkRoute(h,g.food().south(),g.dispatch(),"Ada lunch return");

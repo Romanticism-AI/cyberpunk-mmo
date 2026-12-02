@@ -11,7 +11,7 @@ import net.minecraft.world.item.Items;
 
 /** Fixed, shared plots with a persistent active-time clock and atomic physical inputs. */
 final class DistrictAgriculture {
-    static final int PLOTS=4, WATER_PER_DAY=32, FLOUR_CAP=12, SUPPLY_CAP=6;
+    static final int PLOTS=5, WATER_PER_DAY=32, FLOUR_CAP=12, SUPPLY_CAP=6;
     enum Crop {
         GRAIN(6000,3,false,false), FORTIFIED(9600,5,true,false),
         BEET(4800,3,false,true), BEET_FORTIFIED(7200,5,true,true);
@@ -41,7 +41,7 @@ final class DistrictAgriculture {
     boolean enabled(){return enabled;}
     void enable(){if(!enabled){enabled=true;supplies=4;drinkingStock=6;}}
     Plot plot(int index){return index>=0&&index<PLOTS?plots[index]:null;}
-    static boolean secured(int index){return index>=2&&index<PLOTS;}
+    static boolean secured(int index){return index==2||index==3;}
     int waterLeft(long day){return WATER_PER_DAY-(waterDay==day?waterUsed:0);}
     int flour(){return flour;}int supplies(){return supplies;}
     boolean addFlour(){if(flour>=FLOUR_CAP)return false;flour++;return true;}
@@ -99,6 +99,14 @@ final class DistrictAgriculture {
         int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0);
         int grade=ResourceQuality.roll(clean,secure,secure||nutrient,l.alchemistTrained(owner)?rank:1,java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
+    }
+    boolean plantCivic(WorkshopLedger l,UUID id){
+        if(!enabled||id==null||plots[CivicGarden.PLOT]!=null||supplies==0||drinkingStock<=1)return false;
+        supplies--;drinkingStock--;plots[CivicGarden.PLOT]=new Plot(id,Crop.BEET,l.activeTicks(),l.activeTicks()+Crop.BEET.ticks,2,false,ResourceQuality.STANDARD);l.setDirty();return true;
+    }
+    int harvestCivic(WorkshopLedger l,UUID id){
+        var p=plots[CivicGarden.PLOT];if(p==null||!p.owner().equals(id)||p.crop()!=Crop.BEET||p.ready()>l.activeTicks()||p.grade()!=ResourceQuality.STANDARD||p.yield()>2)return 0;
+        plots[CivicGarden.PLOT]=null;l.setDirty();return p.yield();
     }
     Result harvest(WorkshopLedger l,UUID owner,int index,Container inv,int slots){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
