@@ -127,9 +127,12 @@ public final class RecoveryWork {
             if(elapsed>=job.duration()){
                 boolean mapped=professionalNode(key.level(),key.pos());release(id);int grade=ResourceQuality.STANDARD;
                 if(mapped){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.grade(RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
-                var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade);
+                int quantity=mapped?RecoveryTiers.quantity(nodeCheck,job.block(),p.getMainHandItem(),rankCheck,job.precisionBonus()>0,p.getRandom().nextInt(100)):job.block().electronic()?1:2;
+                if(advanced!=null)quantity=ResourceYield.limit(quantity,w.danger.stock(advanced));else if(SewerZone.wasteNode(key.level(),key.pos()))quantity=ResourceYield.limit(quantity,w.sewerWaste(job.block().electronic()));
+                var result=quantity==0?RecoveryNodeBlock.Result.DEPLETED:job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade,quantity);
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
+                    p.displayClientMessage(Component.literal("Recuperado ×"+quantity+" · "+nodeCheck.label()+" · "+switch(grade){case 0->"Contaminado";case 2->"Seleccionado";case 3->"Superior";default->"Estándar";}),true);
                     if(locked!=null){RecoveryTiers.wear(p.getMainHandItem());p.getInventory().setChanged();}
                     if(mapped){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);

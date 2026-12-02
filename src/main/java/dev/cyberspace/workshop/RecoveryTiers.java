@@ -10,10 +10,13 @@ final class RecoveryTiers {
         WRENCH("Llave de desmontaje",1,1,2,0,80),
         CUTTER("Martillo de precisión",2,2,3,1,140),
         SCOOP("Espátula de guano",2,2,2,1,100),
-        DRILL("Desmontador industrial",3,3,4,2,220);
+        DRILL("Cizalla hidráulica",3,3,4,2,180),
+        CIRCUIT("Extractor de circuitos",3,3,3,3,140),
+        CORER("Barrena de sustrato sellada",3,3,3,2,120),
+        SAMPLER("Muestreador biológico sellado",3,3,2,2,80);
         final String label;final int power,rank,scrap,electronics,durability;
         Tool(String label,int power,int rank,int scrap,int electronics,int durability){this.label=label;this.power=power;this.rank=rank;this.scrap=scrap;this.electronics=electronics;this.durability=durability;}
-        Item item(){return switch(this){case WRENCH->WorkshopContent.RECOVERY_WRENCH.get();case CUTTER->WorkshopContent.RECOVERY_CUTTER.get();case SCOOP->WorkshopContent.RECOVERY_SCOOP.get();case DRILL->WorkshopContent.RECOVERY_DRILL.get();};}
+        Item item(){return switch(this){case WRENCH->WorkshopContent.RECOVERY_WRENCH.get();case CUTTER->WorkshopContent.RECOVERY_CUTTER.get();case SCOOP->WorkshopContent.RECOVERY_SCOOP.get();case DRILL->WorkshopContent.RECOVERY_DRILL.get();case CIRCUIT->WorkshopContent.RECOVERY_CIRCUIT.get();case CORER->WorkshopContent.RECOVERY_CORER.get();case SAMPLER->WorkshopContent.RECOVERY_SAMPLER.get();};}
         static Tool of(ItemStack s){for(var t:values())if(s.is(t.item()))return t;return null;}
         static Tool parse(String id){try{return valueOf(id.toUpperCase(java.util.Locale.ROOT));}catch(RuntimeException ex){return null;}}
     }
@@ -21,9 +24,9 @@ final class RecoveryTiers {
     static Node node(BlockPos pos,RecoveryNodeBlock block){
         var advanced=DangerZones.deposit(pos);
         if(advanced!=null)return switch(advanced){
-            case SCRAP->new Node("Chatarra",3,3,3,380,14);
-            case COMPONENTS->new Node("Componentes",3,3,3,440,16);
-            case SUBSTRATE->new Node("Sustrato condensado · heces mutantes",3,3,3,360,12,Tool.DRILL);
+            case SCRAP->new Node("Chatarra industrial",3,3,3,380,14,Tool.DRILL);
+            case COMPONENTS->new Node("Componentes avanzados",3,3,3,440,16,Tool.CIRCUIT);
+            case SUBSTRATE->new Node("Sustrato condensado · heces mutantes",3,3,3,360,12,Tool.CORER);
         };
         // Explicit mapped deposits: elevation does not determine access difficulty.
         if(block.organicKind()==1)return new Node("Heces de rata · Sustrato T1",1,1,0,120,3);
@@ -40,7 +43,9 @@ final class RecoveryTiers {
         Tool tool=Tool.of(held);
         if(rank<node.rank()||node.required()!=null&&tool!=node.required())return false;
         if(tool==null)return node.power()==0&&held.isEmpty();
+        if(tool==Tool.SAMPLER)return false;
         if(tool==Tool.SCOOP&&node.required()!=Tool.SCOOP&&!node.label().startsWith("Heces de rata"))return false;
+        if(tool==Tool.DRILL&&!node.label().startsWith("Chatarra")||tool==Tool.CIRCUIT&&!node.label().startsWith("Componentes")||tool==Tool.CORER&&node.required()!=Tool.CORER)return false;
         return rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage();
     }
     static boolean allowedFor(Node node,int level,int rank,ItemStack held){var tool=Tool.of(held);return ResourceAccess.extract(level,rank,node.tier())&&allowed(node,rank,held)&&(tool==null||ResourceAccess.hunt(level,tool.rank));}
@@ -57,6 +62,8 @@ final class RecoveryTiers {
         var inputs=t.electronics==0?new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap)}:new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get(),t.scrap),new ItemStack(WorkshopContent.ELECTRONICS.get(),t.electronics)};
         return InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(t.item())});
     }
+    static ResourceYield.Family family(RecoveryNodeBlock block){return block.organicKind()!=0?ResourceYield.Family.ORGANIC:block.electronic()?ResourceYield.Family.COMPONENT:ResourceYield.Family.SCRAP;}
+    static int quantity(Node node,RecoveryNodeBlock block,ItemStack held,int rank,boolean precise,int roll){var t=Tool.of(held);return ResourceYield.roll(family(block),node.tier(),rank,t==null?0:t.power,precise,roll);}
     static int grade(Node node,ItemStack held,boolean precise,int rank,int roll){
         var t=Tool.of(held);
         // Deposit access is independent of the quality roll.

@@ -125,7 +125,7 @@ public final class DangerZones {
     }
     private static int fail(CommandSourceStack s,String text){s.sendFailure(Component.literal(text));return 0;}
     int stock(Deposit d){return switch(d){case SCRAP->scrap;case COMPONENTS->components;case SUBSTRATE->mutants.dung();};}
-    static int quantity(Deposit d){return d==Deposit.SCRAP?3:d==Deposit.COMPONENTS?2:1;}
+    static int quantity(Deposit d){return 1;} // Minimum and NPC batch; players roll within the remaining stock.
     /** One unit of actual workshop residue, routed rather than duplicated. */
     boolean divert(boolean electronic){
         if(!installed)return false;
@@ -134,9 +134,12 @@ public final class DangerZones {
         return false;
     }
     RecoveryNodeBlock.Result extract(WorkshopLedger w,ServerLevel level,BlockPos p,RecoveryNodeBlock block,Container inv,int slots,int grade){
+        return extract(w,level,p,block,inv,slots,grade,quantity(deposit(p)));
+    }
+    RecoveryNodeBlock.Result extract(WorkshopLedger w,ServerLevel level,BlockPos p,RecoveryNodeBlock block,Container inv,int slots,int grade,int desired){
         var d=deposit(p);if(!installed||d==null||!level.getBlockState(p).is(block)||!markers().stream().anyMatch(m->m.pos().equals(p)&&(m.replacement()==block||d==Deposit.SUBSTRATE&&block==WorkshopContent.DUNG_NODE.get())))return RecoveryNodeBlock.Result.INVALID;
         if(RecoveryWork.reserved(level,p))return RecoveryNodeBlock.Result.BUSY;
-        int n=quantity(d);if(stock(d)<n)return RecoveryNodeBlock.Result.DEPLETED;
+        int n=ResourceYield.limit(Math.clamp(desired,1,d==Deposit.SUBSTRATE?1:d==Deposit.COMPONENTS?2:3),stock(d));if(n==0)return RecoveryNodeBlock.Result.DEPLETED;
         var item=switch(d){case SCRAP->WorkshopContent.SCRAP.get();case COMPONENTS->WorkshopContent.ELECTRONICS.get();case SUBSTRATE->WorkshopContent.SUBSTRATE.get();};
         var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(item,n,grade,3),n);
         if(plan==null)return RecoveryNodeBlock.Result.FULL;

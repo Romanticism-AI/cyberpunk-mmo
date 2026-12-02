@@ -1265,7 +1265,7 @@ public final class WorkshopGameTests {
         h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.DEEP)&&!DangerZones.entryAllowed(l,b,DangerZones.Zone.DEEP),"Allied access independent per territory");
         for(int i=0;i<4;i++)l.affinity.penalize(a,mil,4);
         h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD),"Local ally does not require police permission");
-        h.assertTrue(DangerZones.quantity(DangerZones.Deposit.SCRAP)==3&&DangerZones.quantity(DangerZones.Deposit.COMPONENTS)==2&&DangerZones.quantity(DangerZones.Deposit.SUBSTRATE)==1,"Bounded T3 yields");
+        h.assertTrue(DangerZones.quantity(DangerZones.Deposit.SCRAP)==1&&DangerZones.quantity(DangerZones.Deposit.COMPONENTS)==1&&DangerZones.quantity(DangerZones.Deposit.SUBSTRATE)==1&&ResourceYield.max(ResourceYield.Family.SCRAP,3)==3&&ResourceYield.max(ResourceYield.Family.COMPONENT,3)==2,"Bounded T3 yields");
         LogUtils.getLogger().info("CV_GT_PASS district_faction_affinity");h.succeed();
     }
 

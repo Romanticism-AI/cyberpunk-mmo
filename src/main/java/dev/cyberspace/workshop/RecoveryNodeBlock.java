@@ -34,9 +34,12 @@ final class RecoveryNodeBlock extends Block {
         return extract(level,pos,inv,slots,ResourceQuality.STANDARD);
     }
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){
-        if(DangerZones.deposit(pos)!=null&&level==level.getServer().overworld())return WorkshopLedger.get(level).danger.extract(WorkshopLedger.get(level),level,pos,this,inv,slots,grade);
+        return extract(level,pos,inv,slots,grade,DangerZones.deposit(pos)!=null?1:electronic||organicKind!=0?1:2);
+    }
+    Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade,int desired){
+        if(DangerZones.deposit(pos)!=null&&level==level.getServer().overworld())return WorkshopLedger.get(level).danger.extract(WorkshopLedger.get(level),level,pos,this,inv,slots,grade,desired);
         if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);return l.wild.extract(level,l,pos,this,inv,slots,grade);}
-        return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
+        return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),Math.clamp(desired,1,3),grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
         if(!electronic||DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos))return Result.INVALID;
         return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1,ResourceQuality.STANDARD);
@@ -46,13 +49,14 @@ final class RecoveryNodeBlock extends Block {
         if(!state.is(this))return Result.INVALID;
         if(state.getValue(DEPLETED))return Result.DEPLETED;
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
+        if(SewerZone.wasteNode(level,pos)){quantity=ResourceYield.limit(quantity,WorkshopLedger.get(level).sewerWaste(electronic));if(quantity==0)return Result.DEPLETED;}
         var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.family(output)>=0?ResourceQuality.harvested(output,quantity,grade,RecoveryTiers.node(pos,this).tier()):ResourceQuality.stack(output,quantity,grade),quantity);
         if(plan==null)return Result.FULL;
         if(SewerZone.wasteNode(level,pos)){
             var l=WorkshopLedger.get(level);
             int available=l.sewerWaste(electronic);
             if(available<quantity)return Result.DEPLETED;
-            boolean exhausted=available-quantity<quantity;
+            boolean exhausted=available==quantity;
             if(exhausted&&!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
             if(!l.takeSewerWaste(electronic,quantity))return Result.INVALID;
             InventoryOps.apply(inv,plan);return Result.EXTRACTED;

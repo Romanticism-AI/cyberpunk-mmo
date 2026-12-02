@@ -20,7 +20,7 @@ final class BatColony {
     int guano(){return java.util.Arrays.stream(guano).sum();}
     int guano(BlockPos pos){int i=GUANO.indexOf(pos);return i<0?0:guano[i];}
     boolean take(BlockPos pos){int i=GUANO.indexOf(pos);if(i<0||guano[i]==0)return false;guano[i]--;return true;}
-    boolean lose(UUID id,long now){if(bats.remove(id)==null)return false;nextArrival=Math.max(nextArrival,now+800);return true;}
+    boolean lose(UUID id,long now){if(bats.remove(id)==null)return false;if(nextArrival<=now)nextArrival=now+800;else nextArrival=Math.min(nextArrival,now+800);return true;}
     static boolean habitat(Vec3 pos){return new AABB(71,58,111,91,64,124).contains(pos);}
     static boolean safeRoost(ServerLevel l,BlockPos p){return l.hasChunkAt(p)&&l.getBlockState(p).isAir()&&l.getBlockState(p.below()).isAir()&&habitat(Vec3.atCenterOf(p));}
     void step(ServerLevel level,WorkshopLedger w){

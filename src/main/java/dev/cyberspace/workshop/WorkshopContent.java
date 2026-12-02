@@ -27,6 +27,8 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> BAT_CARCASS=ITEMS.register("bat_carcass",()->new Item(new Item.Properties().stacksTo(8)));
     public static final DeferredHolder<Item,Item> BAT_SKEWER=ITEMS.register("bat_skewer",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(.55f).build())));
     public static final DeferredHolder<Item,Item> BAT_MEAT=ITEMS.register("bat_meat",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> RECOVERY_CIRCUIT=ITEMS.register("recovery_circuit",()->new RecoveryToolItem(RecoveryTiers.Tool.CIRCUIT));
+    public static final DeferredHolder<Item,Item> RECOVERY_CORER=ITEMS.register("recovery_corer",()->new RecoveryToolItem(RecoveryTiers.Tool.CORER));
     public static final DeferredHolder<Item,Item> RECOVERY_SAMPLER=ITEMS.register("recovery_sampler",()->new RecoveryToolItem(RecoveryTiers.Tool.SAMPLER));
     public static final DeferredHolder<Block,FaunaCarcassBlock> BAT_BODY_NODE=BLOCKS.register("bat_body_node",()->new FaunaCarcassBlock(fixture().noOcclusion().noCollission()));
     public static final DeferredHolder<Block,FaunaCarcassBlock> MUTANT_BODY_NODE=BLOCKS.register("mutant_body_node",()->new FaunaCarcassBlock(fixture().noOcclusion().noCollission()));

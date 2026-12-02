@@ -94,7 +94,7 @@
   "item.cyberspace.nutrient_substrate": "Organic substrate",
   "item.cyberspace.recovery_wrench": "Dismantling wrench T1",
   "item.cyberspace.recovery_cutter": "Precision hammer T2",
-  "item.cyberspace.recovery_drill": "Industrial dismantler T3",
+  "item.cyberspace.recovery_drill": "Hydraulic shear T3",
   "item.cyberspace.rat_dung": "Rat droppings T1",
   "block.cyberspace.dung_node": "Rat droppings · T1",
   "block.cyberspace.substrate_node": "Legacy organic recycler",
@@ -108,5 +108,10 @@
   "item.cyberspace.bat_skewer": "Bat skewer",
   "item.cyberspace.recovery_scoop": "Guano scoop T2",
   "block.cyberspace.guano_node": "Bat guano · T2",
-  "block.cyberspace.condensed_node": "Condensed substrate · T3"
+  "block.cyberspace.condensed_node": "Condensed substrate · T3",
+  "item.cyberspace.recovery_circuit": "Circuit extractor T3",
+  "item.cyberspace.recovery_corer": "Sealed substrate corer T3",
+  "item.cyberspace.recovery_sampler": "Sealed biological sampler T3",
+  "block.cyberspace.bat_body_node": "Bat carcass · recovery L6",
+  "block.cyberspace.mutant_body_node": "Mutant remains · recovery L15"
 }

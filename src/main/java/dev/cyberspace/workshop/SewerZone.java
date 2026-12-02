@@ -47,7 +47,7 @@ final class SewerZone {
             var state=level.getBlockState(m.pos());
             if(!state.is(m.replacement()))continue;
             boolean electronic=state.is(WorkshopContent.ELECTRONICS_NODE.get());
-            boolean depleted=l.sewerWaste(electronic)<(electronic?1:2);
+            boolean depleted=l.sewerWaste(electronic)==0;
             if(state.getValue(RecoveryNodeBlock.DEPLETED)!=depleted)level.setBlockAndUpdate(m.pos(),state.setValue(RecoveryNodeBlock.DEPLETED,depleted));
         }
     }

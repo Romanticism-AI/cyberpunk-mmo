@@ -94,7 +94,7 @@
   "item.cyberspace.nutrient_substrate": "Sustrato orgánico",
   "item.cyberspace.recovery_wrench": "Llave de desmontaje T1",
   "item.cyberspace.recovery_cutter": "Martillo de precisión T2",
-  "item.cyberspace.recovery_drill": "Desmontador industrial T3",
+  "item.cyberspace.recovery_drill": "Cizalla hidráulica T3",
   "item.cyberspace.rat_dung": "Heces de rata T1",
   "block.cyberspace.dung_node": "Heces de rata · T1",
   "block.cyberspace.substrate_node": "Reciclador orgánico antiguo",
@@ -108,5 +108,10 @@
   "item.cyberspace.bat_skewer": "Brocheta de murciélago",
   "item.cyberspace.recovery_scoop": "Espátula de guano T2",
   "block.cyberspace.guano_node": "Guano de murciélago · T2",
-  "block.cyberspace.condensed_node": "Sustrato condensado · T3"
+  "block.cyberspace.condensed_node": "Sustrato condensado · T3",
+  "item.cyberspace.recovery_circuit": "Extractor de circuitos T3",
+  "item.cyberspace.recovery_corer": "Barrena de sustrato sellada T3",
+  "item.cyberspace.recovery_sampler": "Muestreador biológico sellado T3",
+  "block.cyberspace.bat_body_node": "Cuerpo de murciélago · recuperación N6",
+  "block.cyberspace.mutant_body_node": "Restos mutantes · recuperación N15"
 }

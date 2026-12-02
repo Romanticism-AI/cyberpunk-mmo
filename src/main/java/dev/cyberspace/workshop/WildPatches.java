@@ -58,7 +58,7 @@ final class WildPatches {
         migrated=true;w.setDirty();
     }
     void step(ServerLevel l,WorkshopLedger w){
-        upgrade(l,w);if(!migrated)return;
+        if(!w.agriculture.enabled())return;upgrade(l,w);if(!migrated)return;
         long now=w.activeTicks();
         for(var pos:List.copyOf(patches.keySet())){var patch=patches.get(pos);if(!l.hasChunkAt(pos))continue;
             if(now>=patch.expires()||!l.getBlockState(pos).is(patch.kind().block())){if(l.getBlockState(pos).is(patch.kind().block()))l.removeBlock(pos,false);patches.remove(pos);w.setDirty();}}
@@ -100,7 +100,7 @@ final class WildPatches {
         patches.remove(pos);InventoryOps.apply(inv,plan);w.setDirty();return RecoveryNodeBlock.Result.EXTRACTED;
     }
     void recoverCorpse(ServerPlayer p,BlockPos pos,Block block){
-        var l=p.serverLevel();var w=WorkshopLedger.get(l);var patch=patches.get(pos);
+        var l=p.serverLevel();if(l!=l.getServer().overworld())return;var w=WorkshopLedger.get(l);var patch=patches.get(pos);
         if(patch==null||!patch.kind().corpse()||patch.expires()<=w.activeTicks()||!matches(pos,block)||!l.getBlockState(pos).is(block)||!p.isAlive()||p.isCreative()||p.isSpectator()||!RecoveryWork.visible(p,pos,4.5))return;
         int tier=patch.kind().tier;
         if(!ResourceAccess.hunt(DistrictTalents.level(w,p.getUUID()),tier)||tier==3&&!DangerZones.insideAllowed(p,DangerZones.Zone.DEEP)||tier==2&&!SewerZone.contains(p.position())){p.displayClientMessage(Component.literal("Manipulación biológica: requiere N"+ResourceAccess.level(tier)+" y acceso a la zona."),true);return;}

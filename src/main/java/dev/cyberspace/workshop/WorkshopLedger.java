@@ -457,7 +457,7 @@ final class WorkshopLedger extends SavedData {
         sewerElectronicResidue=residue%4;
     }
     boolean takeSewerWaste(boolean electronic,int quantity){
-        if(!sewerEnabled||quantity!=(electronic?1:2)||sewerWaste(electronic)<quantity)return false;
+        if(!sewerEnabled||(quantity<1||quantity>3)||sewerWaste(electronic)<quantity)return false;
         if(electronic)sewerElectronics-=quantity;else sewerScrap-=quantity;
         setDirty();return true;
     }
