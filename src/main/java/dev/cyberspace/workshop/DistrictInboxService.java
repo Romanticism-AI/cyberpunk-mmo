@@ -30,11 +30,11 @@ public final class DistrictInboxService {
         String day = Long.toString(ledger.activeTicks() / WorkshopLedger.DAY);
         var g = WorkerCycle.Layout.district();
         if (player.equals(ledger.owner())) {
-            result.add(new Notice(Channel.FIXER_ACTIVE, ledger.supplyContractId().toString(), "Mara",
-                    "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en el puesto Fixer " + g.fixer().toShortString() + "."));
+            result.add(new Notice(Channel.FIXER_ACTIVE, ledger.supplyContractId().toString(), ledger.supplyPriority()?"Mara":"Taro",
+                    "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en " + (ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
         } else if (ledger.published() && ledger.workHours()) {
-            result.add(new Notice(Channel.FIXER_OFFER, day, "Mara",
-                    "Busco suministros para el taller. Consulta mi puesto " + g.fixer().toShortString() + "."));
+            result.add(new Notice(Channel.FIXER_OFFER, day, ledger.supplyPriority()?"Mara":"Taro",
+                    (ledger.supplyPriority()?"Emergencia industrial. ":"Pedido ordinario del taller. ")+"Consulta "+(ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
         }
         var lot = ledger.activeDelivery(player);
         if (lot != null) {
@@ -44,8 +44,8 @@ public final class DistrictInboxService {
                             : "Entrega " + lot.quantity() + " CH en " + g.mechanic().toShortString() + ". /district transport deliver")));
         } else {
             int offer = ledger.deliveryOffer(player);
-            if (offer > 0) result.add(new Notice(Channel.DELIVERY_OFFER, day, "Mara",
-                    "El taller necesita transporte de hasta " + offer + " CH. Consulta /district transport y acércate al Fixer."));
+            if (offer > 0) result.add(new Notice(Channel.DELIVERY_OFFER, day, "Taro",
+                    "El taller necesita transporte de hasta " + offer + " CH. Consulta /district transport y acércate al taller."));
         }
         var deliveryResult=ledger.deliveryOutcome(player);
         if(deliveryResult!=null)result.add(new Notice(Channel.DELIVERY_RESULT,deliveryResult.lot()+":"+deliveryResult.reason(),"Nela",
