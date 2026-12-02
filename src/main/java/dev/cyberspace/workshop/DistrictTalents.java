@@ -108,11 +108,9 @@ final class DistrictTalents extends SavedData {
     private final Map<UUID,Build> players=new HashMap<>();
     static DistrictTalents get(ServerLevel level){return level.getDataStorage().computeIfAbsent(FACTORY,"cyberspace_district_talents");}
     static int xp(WorkshopLedger ledger,UUID id){
-        int xp=25*ledger.completedDistrictJobs(id)+ledger.combat.xp(id);
-        for(var profession:WorkshopLedger.Profession.values())xp+=ledger.profession(id,profession).xp();
-        return xp;
+        return ledger.characterXp(id);
     }
-    static int level(WorkshopLedger ledger,UUID id){return Math.min(MAX_LEVEL,1+xp(ledger,id)/XP_PER_LEVEL);}
+    static int level(WorkshopLedger ledger,UUID id){return DistrictBalance.level(xp(ledger,id));}
     private Build build(UUID id){return players.computeIfAbsent(id,k->new Build());}
     int attribute(UUID id,Attribute a){var b=players.get(id);return b==null?BASE:b.attributes.getOrDefault(a,BASE);}
     EnumSet<Talent> purchased(UUID id){var b=players.get(id);return b==null?EnumSet.noneOf(Talent.class):b.perks.clone();}
