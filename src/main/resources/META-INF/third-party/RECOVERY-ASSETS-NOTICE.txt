@@ -1,0 +1,5 @@
+Original, unmodified CC0 PNG assets. Modern Industrialization explicitly states its assets are CC0 in README.md (code MIT); PFMC repository LICENSE is CC0 1.0 Universal. No upstream code copied.
+recovery_wrench: https://github.com/AztechMC/Modern-Industrialization/blob/8f085cc9cef82169047c06f5d67c17af0fb42d76/src/main/resources/assets/modern_industrialization/textures/item/wrench.png ; blob 49d94cf0ec2f0512847b0f9f1c9e25fe7069877a
+recovery_cutter: https://github.com/AztechMC/Modern-Industrialization/blob/8f085cc9cef82169047c06f5d67c17af0fb42d76/src/main/resources/assets/modern_industrialization/textures/item/steel_hammer.png ; blob 67c469decb44ae14abd19622a96148a05c670323
+recovery_drill: https://github.com/AztechMC/Modern-Industrialization/blob/8f085cc9cef82169047c06f5d67c17af0fb42d76/src/generated/resources/assets/modern_industrialization/textures/item/steel_drill.png ; blob a4005ffb820ca78955b2fb4277fcde9b4245a224
+rat_dung: https://github.com/dgrfps/pfmc/blob/92b88b4a838853d0a6b16d30806ea11026241959/src/main/resources/assets/pfmc/textures/item/poop.png ; blob 8b1ef7859de7458e83a1662b754dea016e4a134a

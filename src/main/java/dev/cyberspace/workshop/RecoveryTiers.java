@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 final class RecoveryTiers {
     enum Tool {
         WRENCH("Llave de desmontaje",1,1,2,0,80),
-        CUTTER("Herramienta de precisión",2,2,3,1,140),
+        CUTTER("Martillo de precisión",2,2,3,1,140),
         DRILL("Desmontador industrial",3,3,4,2,220);
         final String label;final int power,rank,scrap,electronics,durability;
         Tool(String label,int power,int rank,int scrap,int electronics,int durability){this.label=label;this.power=power;this.rank=rank;this.scrap=scrap;this.electronics=electronics;this.durability=durability;}
