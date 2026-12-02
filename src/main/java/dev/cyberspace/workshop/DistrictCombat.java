@@ -125,7 +125,7 @@ public final class DistrictCombat {
     public static boolean interactWeapon(ServerPlayer p){if(held(p)==null)return false;if(p.isShiftKeyDown())reload(p);else fire(p);return true;}
     public static void tick(ServerTickEvent.Post e){
         for(var p:e.getServer().getPlayerList().getPlayers()){
-            DangerZones.enforce(p);DistrictTechnology.tick(p);
+            DangerZones.enforce(p);DistrictInventory.reconcile(p);if(e.getServer().getTickCount()%20==0)DistrictInventory.update(p);DistrictTechnology.tick(p);
             if(e.getServer().getTickCount()%5==0)CombatNet.update(p);
             var action=pending.get(p);if(action==null)continue;
             if(!eligible(p)||!action.reload()&&!authorized(p,WorkshopLedger.get(p.serverLevel()))||p.serverLevel()!=action.level()||p.getMainHandItem()!=action.stack()||held(p)==null||!permitted(p,held(p))){if(action.reload()&&p.getMainHandItem()==action.stack())CombatNet.visual(p,"cancel_reload");pending.remove(p);continue;}
