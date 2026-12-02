@@ -18,6 +18,7 @@ public final class WorkshopClock {
         if(!mapped&&!legacy)return;
         WorkshopLedger ledger=WorkshopLedger.get(level);
         if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        HousingService.tick(level,ledger);
         AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
         boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&(ledger.mapBound()?SewerZone.playerArea(ledger,p.position()):area.contains(p.position())));
         // An installed U02 district can keep working when its actual worker chunks are loaded.
@@ -36,7 +37,7 @@ public final class WorkshopClock {
         var owner=ledger.owner();
         var holder=owner==null?null:event.getServer().getPlayerList().getPlayer(owner);
         boolean online=holder!=null&&holder.serverLevel()==level&&holder.isAlive()&&!holder.isCreative()&&!holder.isSpectator()&&(ledger.mapBound()?SewerZone.playerArea(ledger,holder.position()):area.contains(holder.position()));
-        ledger.advance(true,online);HousingService.tick(level,ledger);SewerZone.step(level,ledger);ledger.danger.step(level,ledger);if(ledger.mapBound())ledger.security.step(level,ledger);
+        ledger.advance(true,online);SewerZone.step(level,ledger);ledger.danger.step(level,ledger);if(ledger.mapBound())ledger.security.step(level,ledger);
         if(ledger.mapBound()){DistrictFactions.tick(level,ledger.activeTicks(),WorkerCycle.inhabitants(level,ledger));SalvageService.tick(level,ledger);ChemicalService.tick(level,ledger); }
         if(ledger.mapBound()){CleanupService.tick(level,ledger);MechanicService.tick(level,ledger);EquipmentCommission.tick(level,ledger);KitchenService.tick(level,ledger);ClinicService.tick(level,ledger);}
         if(ledger.activeTicks()%20==0)WorkerCycle.step(level,ledger,WorkerCycle.layout(ledger),WorkerCycle.inhabitants(level,ledger),true);
