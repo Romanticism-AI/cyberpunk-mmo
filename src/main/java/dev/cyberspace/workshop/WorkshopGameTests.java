@@ -197,8 +197,8 @@ public final class WorkshopGameTests {
         h.assertTrue(trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_STUDY)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_MARGIN)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_BULK),"Three rank-earned trade nodes");
         int coins=trader.credits(a),xp=trader.profession(a,WorkshopLedger.Profession.TRADER).xp();
         for(int i=0;i<WorkshopLedger.DAY;i++)trader.advance(true,false);
-        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.SOLD&&trader.credits(a)==coins+7&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==xp+6&&trader.agriculture.flour()==3,"Real paid bulk settlement and expertise");
-        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.NO_STOCK&&trader.credits(a)==coins+7,"No partial sale or replay");
+        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.SOLD&&trader.credits(a)==coins+13&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==xp+6&&trader.agriculture.flour()==3,"Real paid bulk settlement and expertise");
+        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.NO_STOCK&&trader.credits(a)==coins+13,"No partial sale or replay");
         trader=WorkshopLedger.load(trader.save(new CompoundTag(),reg),reg);
         h.assertTrue(trader.professionalTalents.traderBulk(a)&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.OK&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.CLAIMED,"Commercial progression and one-time outfit");
         var thirst=new WorkshopLedger();thirst.bindMap();thirst.enableSewer();thirst.enableBioFood();thirst.enableAgriculture();
@@ -286,6 +286,13 @@ public final class WorkshopGameTests {
         var compost=new SimpleContainer(4);garden.sewerEcology.waste(4);int organic=garden.sewerEcology.organic();
         h.assertTrue(garden.agriculture.recoverSubstrate(garden,compost,4)==DistrictAgriculture.Result.OK&&garden.sewerEcology.organic()==organic-2&&InventoryOps.count(compost,4,WorkshopContent.SUBSTRATE.get())==1,"Organic waste is a conserved physical input");
         int ing=garden.ingredients();h.assertTrue(garden.sellSubstrate(a,compost,4)==WorkshopLedger.Trade.SOLD&&garden.ingredients()==ing+1&&garden.credits(a)==2&&compost.isEmpty(),"Recovered substrate enters kitchen inventory for real payment");
+        var premium=new SimpleContainer(4);premium.setItem(0,ResourceQuality.stack(WorkshopContent.SCRAP.get(),2,ResourceQuality.PREMIUM));
+        h.assertTrue(garden.sell(a,premium,4,WorkshopContent.SCRAP.get())==WorkshopLedger.Trade.SOLD&&garden.credits(a)==10&&premium.getItem(0).getCount()==1,"Real quality premium over standard scrap");
+        premium.setItem(1,ResourceQuality.stack(WorkshopContent.FLOUR.get(),1,ResourceQuality.SELECT));
+        h.assertTrue(garden.sellFlour(a,premium,4,1)==WorkshopLedger.Trade.SOLD&&garden.credits(a)==15,"Selected flour price covers expensive irrigation");
+        h.assertTrue(garden.drinkingCheck(a,premium,4,true)==WorkshopLedger.Trade.INVALID,"Wealth blocks community relief");
+        var veteran=UUID.randomUUID();for(var profession:WorkshopLedger.Profession.values())garden.awardProfession(veteran,profession,60);
+        h.assertTrue(DistrictTalents.level(garden,veteran)>4&&garden.drinkingCheck(veteran,premium,4,true)==WorkshopLedger.Trade.INVALID,"Experienced character cannot claim starter aid");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

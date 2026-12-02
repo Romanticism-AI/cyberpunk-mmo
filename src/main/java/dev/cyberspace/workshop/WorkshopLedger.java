@@ -872,7 +872,7 @@ final class WorkshopLedger extends SavedData {
         }else if(!buy&&check==Trade.SOLD)return sellFlour(id,inv,slots,1);
         return check;
     }
-    int flourPay(UUID id,int quantity){return 2*quantity+professionalTalents.traderMargin(id,quantity);}
+    int flourPay(UUID id,int quantity){return 4*quantity+professionalTalents.traderMargin(id,quantity);}
     int flourPay(UUID id,Container inv,int slots,int quantity){return flourPay(id,quantity)+ResourceQuality.bonus(inv,slots,WorkshopContent.FLOUR.get(),quantity);}
     Trade flourCheck(UUID id,Container inv,int slots,int quantity){
         if(!agriculture.enabled()||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;

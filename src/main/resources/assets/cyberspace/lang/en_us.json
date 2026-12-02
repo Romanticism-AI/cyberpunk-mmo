@@ -90,5 +90,6 @@
   "item.cyberspace.flour": "Flour",
   "item.cyberspace.tainted_wheat": "Contaminated wheat",
   "item.cyberspace.tainted_beet": "Contaminated beetroot",
-  "item.cyberspace.aid_ration": "Relief ration · not for resale"
+  "item.cyberspace.aid_ration": "Relief ration · not for resale",
+  "item.cyberspace.nutrient_substrate": "Recovered nutrient substrate"
 }

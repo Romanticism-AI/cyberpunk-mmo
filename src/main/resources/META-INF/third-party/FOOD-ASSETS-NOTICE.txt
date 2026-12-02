@@ -14,3 +14,5 @@ https://github.com/themanaworld/tmwa-client-data/blob/fe76a0ca87ba41034c4aba4faa
 Asset-specific license: https://github.com/themanaworld/tmwa-client-data/blob/fe76a0ca87ba41034c4aba4faa3e13650d57c540/license.md
 
 Source hashes are pinned in assets/public-food-artwork.json. Original assets may be replaced independently in a resource pack.
+
+Nutrient substrate: Farmer's Delight organic_compost_stage3.png, MIT (vectorwing), commit dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259, src/main/resources/assets/farmersdelight/textures/block/organic_compost_stage3.png, Git blob 7522f5de16bd7bde19ff0a4b957e8fd0a0d943ca. Original PNG copied directly.
