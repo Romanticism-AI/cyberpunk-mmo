@@ -25,7 +25,7 @@ final class LinkTracking {
         if(!"home:own".equals(id)||owner==null||!l.mapBound())return null;
         var unit=HousingService.unit(l.home(owner));
         if(unit==null||!owner.equals(l.occupant(unit.id())))return null;
-        return new LinkMissionGuide.Objective(id,"Tu vivienda · H01-0"+unit.id(),"Entrada de tu unidad · usa escaleras y pasillos",unit.entrance(),-1,"");
+        return new LinkMissionGuide.Objective(id,"Tu vivienda · "+HousingService.label(unit.id()),"Entrada de tu unidad · usa escaleras y pasillos",unit.entrance(),-1,"");
     }
     static boolean choosePublic(ServerPlayer p,WorkshopLedger ledger,String id){
         if(LinkPublicDirectory.resolve(ledger,id)==null&&personalHome(ledger,p.getUUID(),id)==null)return false;
