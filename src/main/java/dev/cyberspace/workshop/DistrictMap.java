@@ -56,6 +56,7 @@ final class DistrictMap {
         boolean sewer=SewerZone.present(level);
         var allMarkers=new ArrayList<Marker>(markers());
         if(sewer){for(var m:SewerZone.markers())if(!level.getBlockState(m.pos()).is(m.vanilla()))return fail(s,"Incorrect U01 marker at "+m.pos().toShortString());allMarkers.addAll(SewerZone.markers());}
+        if(sewer&&AgricultureService.present(level)&&AgricultureService.machineMarkersPresent(level))allMarkers.addAll(AgricultureService.machineMarkers());
         var spawned=new ArrayList<WorkerNpc>();
         for(var role:WorkerNpc.Role.values()){
             WorkerNpc w=Cyberspace.WORKER.get().create(level);

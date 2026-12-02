@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "cyberspace:block/water_boiler_side",
+    "up": "cyberspace:block/water_boiler_side",
+    "down": "cyberspace:block/water_boiler_side",
+    "north": "cyberspace:block/water_boiler_water_level",
+    "south": "cyberspace:block/water_boiler_side",
+    "east": "cyberspace:block/water_boiler_side",
+    "west": "cyberspace:block/water_boiler_side"
+  }
+}
+

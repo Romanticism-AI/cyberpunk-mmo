@@ -18,8 +18,16 @@ public final class AgricultureService {
     static final BlockPos WATER=new BlockPos(72,58,119), FILTER=new BlockPos(74,58,121), LAB=new BlockPos(76,58,119), MILL=new BlockPos(80,58,121);
     static final List<BlockPos> PLOTS=List.of(new BlockPos(86,58,116),new BlockPos(88,58,116),new BlockPos(76,58,121),new BlockPos(78,58,121));
     private AgricultureService(){}
+    static List<DistrictMap.Marker> machineMarkers(){return List.of(
+        new DistrictMap.Marker(FILTER,Blocks.BLAST_FURNACE,WorkshopContent.PURIFIER_CONTROL.get()),
+        new DistrictMap.Marker(FILTER.above(),Blocks.OBSERVER,WorkshopContent.PURIFIER_DISPLAY.get()),
+        new DistrictMap.Marker(new BlockPos(72,58,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()),
+        new DistrictMap.Marker(new BlockPos(72,59,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()),
+        new DistrictMap.Marker(new BlockPos(73,58,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()),
+        new DistrictMap.Marker(new BlockPos(73,59,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()));}
+    static boolean machineMarkersPresent(ServerLevel l){return machineMarkers().stream().allMatch(m->l.hasChunkAt(m.pos())&&l.getBlockState(m.pos()).is(m.vanilla()));}
     static boolean present(ServerLevel l){
-        return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
+        return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&(l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get()))&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
     }
     static void tick(ServerLevel level,WorkshopLedger l){
         if(!l.agriculture.enabled()||l.activeTicks()%100!=0||!present(level))return;
@@ -33,7 +41,8 @@ public final class AgricultureService {
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
-        var pos=event.getPos();int index=PLOTS.indexOf(pos);
+        var pos=event.getPos();if(pos.equals(FILTER.above())&&level.getBlockState(pos).is(WorkshopContent.PURIFIER_DISPLAY.get()))pos=FILTER;
+        int index=PLOTS.indexOf(pos);
         if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL))return;
         var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled())return;
         if(p.isCreative()&&p.hasPermissions(2))return;
