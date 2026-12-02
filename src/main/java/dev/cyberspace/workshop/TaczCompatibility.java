@@ -69,7 +69,7 @@ public final class TaczCompatibility {
                     if(protectedEntity(entity)||externalDistrictItem(item)){
                         ((ICancellableEvent)e).setCanceled(true);
                         if(entity instanceof ServerPlayer p&&p.serverLevel().getServer().isSameThread()&&item==p.getMainHandItem()&&managedWeapon(item)!=null&&enabled()){
-                            if(name.equals("GunShootEvent")&&DistrictCombat.inStreet(p))DistrictCombat.fire(p);
+                            if(name.equals("GunShootEvent")&&DistrictCombat.firingArea(p))DistrictCombat.fire(p);
                             else if(name.equals("GunReloadEvent")&&DistrictCombat.eligible(p))DistrictCombat.reload(p);
                         }
                     }
@@ -96,8 +96,8 @@ public final class TaczCompatibility {
     }
     static boolean protectedEntity(Entity e){
         if(e==null||!(e.level() instanceof ServerLevel l))return false;
-        if(e instanceof StreetNpc||e instanceof WorkerNpc)return true;
-        return l==l.getServer().overworld()&&DistrictFactions.inside(e.position())&&WorkshopLedger.get(l).mapBound();
+        if(e instanceof StreetNpc||e instanceof WorkerNpc||e instanceof SewerRat)return true;
+        return l==l.getServer().overworld()&&WorkshopLedger.get(l).mapBound()&&(DistrictFactions.inside(e.position())||WorkshopLedger.get(l).sewerEnabled()&&SewerZone.contains(e.position()));
     }
     static boolean previewId(ResourceLocation id){return id!=null&&PREVIEW.equals(id.getNamespace());}
     static boolean enabled(){return installed()&&ArsenalSettings.enabled();}

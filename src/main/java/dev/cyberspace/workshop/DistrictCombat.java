@@ -29,17 +29,25 @@ public final class DistrictCombat {
     private record Pending(ItemStack stack,ServerLevel level,long ready,long expires,boolean reload){}
     private static final WeakHashMap<ServerPlayer,Pending> pending=new WeakHashMap<>();
     private DistrictCombat(){}
-    static boolean eligible(ServerPlayer p){return DistrictTalentRuntime.eligible(p)&&DistrictFactions.enabled(p.serverLevel());}
-    static boolean inStreet(ServerPlayer p){return eligible(p)&&DistrictFactions.publicSpace(p.position());}
-    private static boolean authorized(ServerPlayer p,WorkshopLedger l){return inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
+    static boolean hunting(ServerPlayer p){
+        var l=p.serverLevel();
+        return SewerRat.hunter(p,l)&&l.hasChunkAt(DistrictMap.TERMINAL)
+            &&l.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())
+            &&WorkshopLedger.get(l).sewerEnabled()&&SewerZone.present(l);
+    }
+    static boolean eligible(ServerPlayer p){return hunting(p)||DistrictTalentRuntime.eligible(p)&&DistrictFactions.enabled(p.serverLevel());}
+    static boolean firingArea(ServerPlayer p){return hunting(p)||inStreet(p);}
+    static boolean inStreet(ServerPlayer p){return DistrictTalentRuntime.eligible(p)&&DistrictFactions.enabled(p.serverLevel())&&DistrictFactions.publicSpace(p.position());}
+    private static boolean authorized(ServerPlayer p,WorkshopLedger l){return hunting(p)||inStreet(p)&&l.combat.contract(p.getUUID(),l.activeTicks())!=null;}
     static Weapon held(ServerPlayer p){return CombatArsenal.weapon(p.getMainHandItem());}
     static boolean permitted(ServerPlayer p,Weapon w){return TaczCompatibility.playable(p.getMainHandItem(),w)&&WeaponProgression.mayUse(w,WeaponQuality.tier(p.getMainHandItem(),w),DistrictTalents.level(WorkshopLedger.get(p.serverLevel()),p.getUUID()));}
     static void fire(ServerPlayer p){
-        var w=held(p);if(w==null||!inStreet(p)){message(p,"Combate: sólo calle pública habilitada");return;}
+        var w=held(p);if(w==null||!firingArea(p)){message(p,"Combate: calle pública o caza U01 habilitada");return;}
+        boolean hunt=hunting(p);
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
         if(!permitted(p,w)){message(p,"Equipo no disponible o nivel RPG insuficiente para su tier");return;}
         if(!authorized(p,l)){message(p,"Necesitas un encargo de intervención de Mara");return;}
-        var perks=DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();var module=WeaponFirmware.installed(stack,w);
+        var perks=hunt?DistrictTalentRuntime.recoveryPerks(p):DistrictTalentRuntime.active(p);var stack=p.getMainHandItem();var module=WeaponFirmware.installed(stack,w);
         if(w.neuralLink()&&(!perks.contains(Talent.SMART_LINK)||!smartHardware(p))){message(p,"Nexo: requiere enlace neural, cyberdeck y manos cibernéticas");return;}
         var action=pending.get(p);
         if(action!=null&&(action.stack()!=stack||action.level()!=level)){pending.remove(p);action=null;}
@@ -60,9 +68,10 @@ public final class DistrictCombat {
         var locked=w.neuralLink()?DistrictTechnology.lockedTarget(p,perks.contains(Talent.SMART_ACQUISITION)):null;
         if(w.neuralLink()&&locked==null){message(p,"SMART · mantén el objetivo dentro del visor hasta fijarlo");return;}
         boolean reflect=perks.contains(Talent.POWER_RELAY)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.HANDS);
-        var resolution=w.neuralLink()?new DistrictTechnology.Impact(locked,dev.cyberspace.core.TechnologyRules.Route.DIRECT,null,null):DistrictTechnology.directOrPanel(p,w,reflect,w.pulseCharge());
-        var target=resolution==null?null:resolution.target();
-        if(target!=null&&!DistrictFactions.canIntervene(p,target)){message(p,"Objetivo no autorizado");return;}
+        var resolution=hunt?null:w.neuralLink()&&locked instanceof StreetNpc n?new DistrictTechnology.Impact(n,dev.cyberspace.core.TechnologyRules.Route.DIRECT,null,null):DistrictTechnology.directOrPanel(p,w,reflect,w.pulseCharge());
+        LivingEntity target=hunt?(w.neuralLink()?locked:DistrictTechnology.huntTarget(p,w)):resolution==null?null:resolution.target();
+        if(hunt&&!(target instanceof SewerRat)){message(p,"U01: sólo fauna registrada, sin disparos contra jugadores o civiles");return;}
+        if(!hunt&&target instanceof StreetNpc n&&!DistrictFactions.canIntervene(p,n)){message(p,"Objetivo no autorizado");return;}
         if(target==null&&w.melee()){message(p,"Sin objetivo al alcance");return;}
         var talents=DistrictTalents.get(level);
         if(w.neuralLink()&&talents.ram(l,id)<WeaponFirmware.ram(module)){message(p,"RAM insuficiente");return;}
@@ -79,13 +88,13 @@ public final class DistrictCombat {
         if(w.melee())damage+=Math.max(0,DistrictTalentRuntime.rank(p,DistrictTalents.Attribute.BODY)-3)*.05f;
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         if(w.neuralLink()){DistrictTechnology.launch(p,target,w,damage);message(p,"SMART · pulso en tránsito");return;}
-        boolean hit=resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
+        boolean hit=hunt&&target instanceof SewerRat rat?rat.huntHit(p,damage):resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
         if(hit&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,6,.1,.1,.1,.02);
         }
-        message(p,(hit?(timed?"TECH · sincronizado":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.REFLECTOR?"POWER · rebote":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.PHASE_SCREEN?"TECH · fase":"Impacto"):target==null?"Sin impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
+        message(p,(hit?(hunt?"Caza · impacto":timed?"TECH · sincronizado":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.REFLECTOR?"POWER · rebote":resolution.route()==dev.cyberspace.core.TechnologyRules.Route.PHASE_SCREEN?"TECH · fase":"Impacto"):target==null?"Sin impacto":"Impacto bloqueado")+" · energía "+l.combat.stamina(id,now)+(w.melee()?"":" · "+CombatArsenal.magazine(stack,w)+"/"+w.capacity));
     }
     static boolean smartHardware(ServerPlayer p){
         var profile=CyberwareRuntime.profile(p);return RpgNeuralInterface.installed(profile)&&profile.installed().containsKey(Cyberware.Slot.HANDS);
@@ -102,7 +111,7 @@ public final class DistrictCombat {
         var w=held(p);if(w==null||w.melee()||!eligible(p)||!permitted(p,w))return;
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var id=p.getUUID();var stack=p.getMainHandItem();
         if(pending.containsKey(p)||!l.combat.ready(id,now)||CombatArsenal.magazine(stack,w)>=w.capacity||InventoryOps.count(p.getInventory(),36,CombatArsenal.ammo(w))==0){message(p,"Recarga no disponible");return;}
-        int duration=DistrictTalentRuntime.active(p).contains(Talent.QUICK_RELOAD)?Math.max(12,w.reload-8):w.reload;
+        int duration=DistrictTalentRuntime.recoveryPerks(p).contains(Talent.QUICK_RELOAD)?Math.max(12,w.reload-8):w.reload;
         if(!l.combat.spend(id,now,0,duration))return;l.setDirty();pending.put(p,new Pending(stack,p.serverLevel(),now+duration,now+duration+1,true));CombatNet.visual(p,"reload");message(p,"Recargando · conserva el arma en mano");
     }
     public static void attack(AttackEntityEvent e){
@@ -127,7 +136,7 @@ public final class DistrictCombat {
         if(!eligible(p))return CombatNet.View.offline();
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();long now=l.activeTicks();var c=l.combat.contract(id,now);var w=held(p);var a=pending.get(p);
         String state=a==null?(w!=null&&w.neuralLink()?DistrictTechnology.status(p):""):a.reload()?"RECARGA":now<a.ready()?"CARGANDO":dev.cyberspace.core.TechnologyRules.synchronizedPulse(now,a.ready(),DistrictTalentRuntime.active(p).contains(Talent.BOLT_CONTROL))?"TECH · SINCRONIZA":"PULSO LISTO";
-        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology()+" T"+WeaponQuality.tier(p.getMainHandItem(),w),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,inStreet(p));
+        return new CombatNet.View(w!=null||c!=null,w==null?"":w.label+" · "+w.technology()+" T"+WeaponQuality.tier(p.getMainHandItem(),w),w==null?0:CombatArsenal.magazine(p.getMainHandItem(),w),w==null?0:w.capacity,l.combat.stamina(id,now),c==null?"":label(c.sponsor()),c==null?"":c.target(),c==null?0:Math.max(0,(c.expires()-now+19)/20),state,firingArea(p));
     }
     public static void stopped(ServerStoppedEvent e){pending.clear();DistrictTechnology.clear();CombatNet.clear();}
     static void message(ServerPlayer p,String text){p.displayClientMessage(Component.literal(text),true);}

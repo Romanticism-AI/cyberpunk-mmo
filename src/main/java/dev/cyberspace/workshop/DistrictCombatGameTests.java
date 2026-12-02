@@ -105,6 +105,7 @@ public final class DistrictCombatGameTests{
         h.assertTrue(DistrictTechnology.panelMode(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())==dev.cyberspace.core.TechnologyRules.Route.DIRECT,"Ordinary wall never phaseable");
         h.assertTrue(!DistrictTechnology.publicPath(new net.minecraft.world.phys.Vec3(48,65,96),new net.minecraft.world.phys.Vec3(48,65,75)),"Protected commerce blocks special routes");
         h.assertTrue(DistrictTechnology.publicPath(new net.minecraft.world.phys.Vec3(46,65,96),new net.minecraft.world.phys.Vec3(50,65,96)),"Public street permits game route");
+        h.assertTrue(DistrictTechnology.huntPath(new net.minecraft.world.phys.Vec3(86,59,114),new net.minecraft.world.phys.Vec3(88,59,115))&&!DistrictTechnology.huntPath(new net.minecraft.world.phys.Vec3(86,59,114),new net.minecraft.world.phys.Vec3(86,65,114)),"Hunting routes stay in U01");
         LogUtils.getLogger().info("CV_GT_PASS district_combat_geometry");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

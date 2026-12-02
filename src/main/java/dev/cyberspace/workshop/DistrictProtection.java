@@ -64,6 +64,6 @@ public final class DistrictProtection {
         if(e.getLevel() instanceof ServerLevel l&&blocked(l,e.getPos(),e.getEntity()))e.setCanceled(true);
     }
     public static void mobDestroy(LivingDestroyBlockEvent e){
-        if(e.getEntity().level() instanceof ServerLevel l&&restricted(bound(l),e.getPos(),false))e.setCanceled(true);
+        if(e.getEntity().level() instanceof ServerLevel l&&restricted(bound(l),sewer(l),e.getPos(),false))e.setCanceled(true);
     }
 }

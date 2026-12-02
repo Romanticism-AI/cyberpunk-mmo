@@ -22,8 +22,8 @@ import static dev.cyberspace.workshop.DistrictTalents.Talent;
 final class DistrictTechnology {
     private DistrictTechnology(){}
     record Impact(StreetNpc target,Route route,BlockPos panel,Vec3 anchor){}
-    private record Lock(ItemStack stack,ServerLevel level,StreetNpc target,long since,long seen){}
-    private record Guided(ServerLevel level,StreetNpc target,Vec3 origin,long due,long contractExpiry,float damage,Weapon weapon){}
+    private record Lock(ItemStack stack,ServerLevel level,LivingEntity target,long since,long seen){}
+    private record Guided(ServerLevel level,LivingEntity target,Vec3 origin,long due,long contractExpiry,float damage,Weapon weapon){}
     private static final WeakHashMap<ServerPlayer,Lock> locks=new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer,Guided> flights=new WeakHashMap<>();
     static boolean publicPath(Vec3 a,Vec3 b){
@@ -44,19 +44,19 @@ final class DistrictTechnology {
     static boolean validDirect(ServerPlayer p,StreetNpc n){
         return n!=null&&DistrictFactions.canIntervene(p,n)&&clearTo(p.serverLevel(),p,p.getEyePosition(),n);
     }
-    private static StreetNpc acquiredCandidate(ServerPlayer p,Weapon w){
-        var eye=p.getEyePosition();var direction=p.getLookAngle();StreetNpc best=null;double score=.985;
+    private static LivingEntity acquiredCandidate(ServerPlayer p,Weapon w){
+        var eye=p.getEyePosition();var direction=p.getLookAngle();LivingEntity best=null;double score=.985;
         // Game target acquisition, not an external aim-assistance input. Server chooses eligible NPC only.
-        for(var n:p.serverLevel().getEntitiesOfClass(StreetNpc.class,p.getBoundingBox().inflate(w.range),v->v.isAlive())){
+        for(var n:p.serverLevel().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(w.range),v->v.isAlive()&&(v instanceof StreetNpc||v instanceof SewerRat))){
             var delta=n.getBoundingBox().getCenter().subtract(eye);
-            if(delta.lengthSqr()>w.range*w.range||delta.lengthSqr()<.01||!validDirect(p,n))continue;
+            if(delta.lengthSqr()>w.range*w.range||delta.lengthSqr()<.01||!validTarget(p,n))continue;
             double alignment=delta.normalize().dot(direction);
             if(alignment>score){best=n;score=alignment;}
         }return best;
     }
     static void tick(ServerPlayer p){
         var w=DistrictCombat.held(p);
-        if(w==null||!w.neuralLink()||!DistrictCombat.inStreet(p)||!DistrictCombat.permitted(p,w)||!DistrictCombat.smartHardware(p)||!DistrictTalentRuntime.active(p).contains(Talent.SMART_LINK)){
+        if(w==null||!w.neuralLink()||!DistrictCombat.firingArea(p)||!DistrictCombat.permitted(p,w)||!DistrictCombat.smartHardware(p)||!DistrictTalentRuntime.recoveryPerks(p).contains(Talent.SMART_LINK)){
             locks.remove(p);
         }else{
             var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var stack=p.getMainHandItem();
@@ -64,18 +64,19 @@ final class DistrictTechnology {
             var target=acquiredCandidate(p,w);
             if(target!=null){
                 locks.put(p,new Lock(stack,p.serverLevel(),target,old!=null&&old.target()==target?old.since():now,now));
-            }else if(old==null||!TechnologyRules.locked(now,old.since(),old.seen(),DistrictTalentRuntime.active(p).contains(Talent.SMART_ACQUISITION))||!validDirect(p,old.target())||p.distanceTo(old.target())>w.range)locks.remove(p);
+            }else if(old==null||!TechnologyRules.locked(now,old.since(),old.seen(),DistrictTalentRuntime.recoveryPerks(p).contains(Talent.SMART_ACQUISITION))||!validTarget(p,old.target())||p.distanceTo(old.target())>w.range)locks.remove(p);
         }
         var shot=flights.get(p);if(shot==null)return;
         if(p.serverLevel()!=shot.level()){flights.remove(p);return;}
         var l=WorkshopLedger.get(shot.level());long now=l.activeTicks();
         var contract=l.combat.contract(p.getUUID(),now);
-        if(p.serverLevel()!=shot.level()||contract==null||contract.expires()!=shot.contractExpiry()||!DistrictCombat.inStreet(p)||!validDirect(p,shot.target())||shot.origin().distanceTo(shot.target().getBoundingBox().getCenter())>shot.weapon().range||!clearTo(shot.level(),p,shot.origin(),shot.target())){
+        boolean hunt=shot.target() instanceof SewerRat;
+        if(p.serverLevel()!=shot.level()||(hunt?!DistrictCombat.hunting(p):contract==null||contract.expires()!=shot.contractExpiry()||!DistrictCombat.inStreet(p))||!validTarget(p,shot.target())||shot.origin().distanceTo(shot.target().getBoundingBox().getCenter())>shot.weapon().range||!clearTarget(shot.level(),p,shot.origin(),shot.target())){
             flights.remove(p);DistrictCombat.message(p,"SMART · señal perdida");return;
         }
         if(now>=shot.due()){
             flights.remove(p);
-            var n=shot.target();boolean hit=DistrictFactions.playerHit(p,n,shot.damage(),shot.weapon().family,false);
+            var n=shot.target();boolean hit=n instanceof SewerRat rat?rat.huntHit(p,shot.damage()):n instanceof StreetNpc street&&DistrictFactions.playerHit(p,street,shot.damage(),shot.weapon().family,false);
             DistrictCombat.message(p,hit?"SMART · impacto confirmado":"SMART · señal interrumpida");
             var at=n.getBoundingBox().getCenter();shot.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,5,.1,.1,.1,.02);
         }else{
@@ -84,21 +85,43 @@ final class DistrictTechnology {
             shot.level().sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,1,0,0,0,0);
         }
     }
-    static StreetNpc lockedTarget(ServerPlayer p,boolean trained){
+    static LivingEntity lockedTarget(ServerPlayer p,boolean trained){
         var lock=locks.get(p);if(lock==null||lock.stack()!=p.getMainHandItem()||lock.level()!=p.serverLevel())return null;
         long now=WorkshopLedger.get(p.serverLevel()).activeTicks();var w=DistrictCombat.held(p);
-        return w!=null&&p.distanceTo(lock.target())<=w.range&&TechnologyRules.locked(now,lock.since(),lock.seen(),trained)&&validDirect(p,lock.target())?lock.target():null;
+        return w!=null&&p.distanceTo(lock.target())<=w.range&&TechnologyRules.locked(now,lock.since(),lock.seen(),trained)&&validTarget(p,lock.target())?lock.target():null;
     }
     static String status(ServerPlayer p){
         if(flights.containsKey(p))return "SMART · EN TRÁNSITO";
         var lock=locks.get(p);if(lock==null)return "SMART · SIN ENLACE";
-        return lockedTarget(p,DistrictTalentRuntime.active(p).contains(Talent.SMART_ACQUISITION))!=null?"SMART · FIJADO":"SMART · ADQUIRIENDO";
+        return lockedTarget(p,DistrictTalentRuntime.recoveryPerks(p).contains(Talent.SMART_ACQUISITION))!=null?"SMART · FIJADO":"SMART · ADQUIRIENDO";
     }
     static boolean inFlight(ServerPlayer p){return flights.containsKey(p);}
-    static void launch(ServerPlayer p,StreetNpc target,Weapon weapon,float damage){
+    static void launch(ServerPlayer p,LivingEntity target,Weapon weapon,float damage){
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var c=l.combat.contract(p.getUUID(),now);
-        if(c==null||target==null||flights.containsKey(p))return;
-        flights.put(p,new Guided(p.serverLevel(),target,p.getEyePosition(),now+TechnologyRules.GUIDED_DELAY,c.expires(),damage,weapon));
+        if(target==null||flights.containsKey(p)||!validTarget(p,target)||!(target instanceof SewerRat)&&c==null)return;
+        flights.put(p,new Guided(p.serverLevel(),target,p.getEyePosition(),now+TechnologyRules.GUIDED_DELAY,target instanceof SewerRat?-1:c.expires(),damage,weapon));
+    }
+    static boolean huntPath(Vec3 a,Vec3 b){
+        int samples=Math.max(1,(int)Math.ceil(a.distanceTo(b)*4));
+        if(samples>160)return false;
+        for(int i=0;i<=samples;i++)if(!SewerZone.contains(a.lerp(b,i/(double)samples)))return false;
+        return true;
+    }
+    static boolean clearTarget(ServerLevel l,LivingEntity source,Vec3 from,LivingEntity target){
+        if(target instanceof StreetNpc n)return clearTo(l,source,from,n);
+        Vec3 end=target.getBoundingBox().getCenter();
+        return target instanceof SewerRat&&huntPath(from,end)&&DistrictCombat.clear(l,source,from,end)&&DistrictCombat.first(l,source,from,end)==target;
+    }
+    static boolean validTarget(ServerPlayer p,LivingEntity target){
+        if(target instanceof SewerRat rat)return rat.canHunt(p)&&clearTarget(p.serverLevel(),p,p.getEyePosition(),rat);
+        return target instanceof StreetNpc n&&validDirect(p,n);
+    }
+    static SewerRat huntTarget(ServerPlayer p,Weapon w){
+        var l=p.serverLevel();var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));
+        var block=l.clip(new ClipContext(eye,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
+        var stop=block.getType()==HitResult.Type.MISS?end:block.getLocation();
+        var first=DistrictCombat.first(l,p,eye,stop);
+        return first instanceof SewerRat rat&&validTarget(p,rat)?rat:null;
     }
     static Impact directOrPanel(ServerPlayer p,Weapon w,boolean allowReflect,boolean charged){
         var level=p.serverLevel();var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));

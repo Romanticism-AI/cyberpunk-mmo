@@ -30,6 +30,12 @@ public final class SewerRat extends PathfinderMob {
     static boolean hunter(ServerPlayer p,ServerLevel l){
         return l==l.getServer().overworld()&&p.serverLevel()==l&&p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&SewerZone.contains(p.position());
     }
+    boolean canHunt(ServerPlayer p){
+        return level() instanceof ServerLevel l&&isAlive()&&canonical(l)&&SewerZone.ratHabitat(position())&&hunter(p,l)&&DistrictCombat.hunting(p);
+    }
+    boolean huntHit(ServerPlayer p,float amount){
+        return canHunt(p)&&Float.isFinite(amount)&&amount>0&&hurt(damageSources().playerAttack(p),Math.min(20,amount));
+    }
     @Override public boolean hurt(DamageSource source,float amount){
         if(level() instanceof ServerLevel l&&(!canonical(l)||!SewerZone.ratHabitat(position())||!(source.getEntity() instanceof ServerPlayer p)||!hunter(p,l)))return false;
         return super.hurt(source,amount);

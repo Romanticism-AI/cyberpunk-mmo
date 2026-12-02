@@ -166,7 +166,9 @@ public final class DistrictFactions {
         return Arrays.stream(safe).filter(p->DistrictMap.walkable((ServerLevel)w.level(),p)).min(Comparator.comparingDouble(p->w.position().distanceToSqr(Vec3.atBottomCenterOf(p)))).orElse(WorkerCycle.Layout.district().homes().get(w.role()));
     }
     public static void protect(LivingIncomingDamageEvent event){
-        if(!(event.getEntity().level() instanceof ServerLevel l)||!inside(event.getEntity().position())||!enabled(l))return;
+        if(!(event.getEntity().level() instanceof ServerLevel l))return;
+        if(l==l.getServer().overworld()&&WorkshopLedger.get(l).sewerEnabled()&&SewerZone.contains(event.getEntity().position())&&event.getEntity() instanceof net.minecraft.world.entity.player.Player&&event.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}
+        if(!inside(event.getEntity().position())||!enabled(l))return;
         var attacker=event.getSource().getEntity();
         if(attacker instanceof net.minecraft.server.level.ServerPlayer&&event.getEntity() instanceof net.minecraft.world.entity.player.Player){event.setCanceled(true);return;}
         if(attacker instanceof LivingEntity&& (protectedZone(event.getEntity().position())||protectedZone(attacker.position())||event.getEntity() instanceof WorkerNpc))event.setCanceled(true);
