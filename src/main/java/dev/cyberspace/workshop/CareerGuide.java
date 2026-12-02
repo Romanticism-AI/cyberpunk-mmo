@@ -22,6 +22,9 @@ final class CareerGuide {
         for(var skill:WorkshopLedger.Profession.values()){
             var job=ProfessionCatalog.Job.valueOf(skill.name());
             var p=l.profession(id,skill);int level=p.level();
+            if(skill==WorkshopLedger.Profession.TRADER){
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP","Vende recursos originales: cuerpos, carne, harina o bioproteína. No XP por comprar/revender artículos del comercio. Talentos: margen mayorista, lotes y mejor XP. N2: chaleco comercial con Mara. Sin implante específico habilitado. XP diaria restante: "+p.remainingToday(l.activeTicks()/WorkshopLedger.DAY),false,false,level>=2&&!l.uniformClaimed(id,skill)?"CLAIMABLE":""));continue;
+            }
             if(skill==WorkshopLedger.Profession.CHEMIST){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,l.alchemistTrained(id)?ProfessionCatalog.rank(level)+" · N"+level+"/5 · "+p.xp()+" XP":"Prácticas U02: "+l.agriculture.practices(id)+"/2 · Q01: "+l.chemicalFavors(id)+"/2","Aprende sin facción en U02: filtra agua y sintetiza el primer suero con bioproteína. Alternativa: dos suministros distintos a Sable en Q01. N2 habilita cultivos reforzados. Los talentos reducen tiempos y mejoran rendimiento. No equivale a pertenecer a la organización.",false,false,""));continue;
             }
@@ -37,7 +40,7 @@ final class CareerGuide {
                 case RECOVERY->"Extrae recursos de nodos y recoge residuos. N3: habilita limpieza tras incidentes.";
                 case LOGISTICS->"Entrega lotes y abastece a Mara. Capacidad máxima actual: "+l.deliveryLimit(id)+" CH; N3: 5, N5: 6.";
                 case MECHANIC->"Completa pedidos del taller. N3: pedidos de hasta dos kits según demanda.";
-                case RIPPERDOC,COOK,CHEMIST->throw new IllegalStateException("Pilot handled separately");
+                case RIPPERDOC,COOK,CHEMIST,TRADER->throw new IllegalStateException("Pilot handled separately");
             };
             String uniform=l.uniformClaimed(id,skill)?"Reclamado":level>=2?"Disponible con Mara":"Bloqueado hasta N2";
             String implant=dev.cyberspace.cyberware.Cyberware.find(job.implant).map(part->part.label()).orElse(job.implant);

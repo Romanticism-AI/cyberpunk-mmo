@@ -23,7 +23,7 @@ public final class WorkshopCommands {
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
                 .then(Commands.literal("profession").executes(c->skills(c.getSource()))
                     .then(Commands.literal("uniform").then(Commands.argument("job",com.mojang.brigadier.arguments.StringArgumentType.word())
-                        .suggests((c,b)->b.suggest("recolector").suggest("repartidor").suggest("mecanico").buildFuture())
+                        .suggests((c,b)->b.suggest("recolector").suggest("repartidor").suggest("mecanico").suggest("comerciante").buildFuture())
                         .executes(c->uniform(c.getSource(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"job"))))))
                 .then(Commands.literal("missions").executes(c->CleanupService.status(c.getSource().getPlayerOrException()))
                     .then(Commands.literal("accept").then(Commands.argument("kind",com.mojang.brigadier.arguments.StringArgumentType.word()).suggests((c,b)->b.suggest("market").suggest("incident").buildFuture()).executes(c->CleanupService.execute(c.getSource().getPlayerOrException(),"accept",com.mojang.brigadier.arguments.StringArgumentType.getString(c,"kind")))))
@@ -57,7 +57,7 @@ public final class WorkshopCommands {
         var l=WorkshopLedger.get(p.serverLevel());var g=WorkerCycle.Layout.district();
         var mara=WorkerCycle.unique(WorkerCycle.inhabitants(p.serverLevel(),l)).get(WorkerNpc.Role.MARA);
         if(!l.mapBound()||!l.workHours()||!WorkerCycle.at(mara,g.fixer())||mara.panicked(l.activeTicks())||p.distanceToSqr(mara)>16||!p.hasLineOfSight(mara))return fail(s,"Visita a Mara en horario de atención");
-        var skill=switch(job){case "recolector"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;case "mecanico"->WorkshopLedger.Profession.MECHANIC;default->null;};
+        var skill=switch(job){case "recolector"->WorkshopLedger.Profession.RECOVERY;case "repartidor"->WorkshopLedger.Profession.LOGISTICS;case "mecanico"->WorkshopLedger.Profession.MECHANIC;case "comerciante"->WorkshopLedger.Profession.TRADER;default->null;};
         if(skill==null)return fail(s,"Profesión sin uniforme disponible");
         var result=l.claimUniform(p.getUUID(),skill,p.getInventory(),36);
         p.sendSystemMessage(Component.literal("Uniforme profesional: "+result));return result==WorkshopLedger.UniformResult.OK?1:0;
@@ -66,6 +66,7 @@ public final class WorkshopCommands {
         var p=s.getPlayer();if(p==null)return fail(s,"Player required");
         var ledger=WorkshopLedger.get(s.getServer().overworld());
         for(var job:ProfessionCatalog.Job.values()){
+            if(job==ProfessionCatalog.Job.TRADER){var pgr=ledger.profession(p.getUUID(),WorkshopLedger.Profession.TRADER);p.sendSystemMessage(Component.literal("Comerciante · "+ProfessionCatalog.rank(pgr.level())+" · "+pgr.xp()+" XP · suministros originales y lotes"));continue;}
             if(job==ProfessionCatalog.Job.CHEMIST){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.CHEMIST);p.sendSystemMessage(Component.literal("Alquimista · "+(ledger.alchemistTrained(p.getUUID())?ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP":"prácticas U02 "+ledger.agriculture.practices(p.getUUID())+"/2 o favores Q01 "+ledger.chemicalFavors(p.getUUID())+"/2")+" · consulta U02 o Sable"));continue;}
             if(job==ProfessionCatalog.Job.COOK){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.COOK);p.sendSystemMessage(Component.literal("Cocinero · "+ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP · consulta a Ivo"));continue;}
             if(job==ProfessionCatalog.Job.RIPPERDOC){
@@ -77,7 +78,7 @@ public final class WorkshopCommands {
             p.sendSystemMessage(Component.literal(job.label+" · "+ProfessionCatalog.rank(progress.level())+" · nivel "+progress.level()+"/5 · "+progress.xp()+" XP"+(progress.level()<5?" / "+progress.nextThreshold():" · rango máximo")+" · XP diaria "+progress.remainingToday(ledger.activeTicks()/WorkshopLedger.DAY)));
             p.sendSystemMessage(Component.literal("N2 uniforme "+(ledger.uniformClaimed(p.getUUID(),skill)?"reclamado":progress.level()>=2?"disponible":"bloqueado")+" · N4 implante "+job.implant+(progress.level()>=4?" autorizado":" bloqueado")+(skill==WorkshopLedger.Profession.LOGISTICS?" · carga máxima "+ledger.deliveryLimit(p.getUUID()):"")));
         }
-        p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recolector|repartidor|mecanico"));
+        p.sendSystemMessage(Component.literal("Uniforme: visita a Mara y usa /district profession uniform recolector|repartidor|mecanico|comerciante"));
         return 1;
     }
     private static int status(CommandSourceStack s){

@@ -38,7 +38,7 @@ final class WorkshopLedger extends SavedData {
     private void recordDistrictJob(UUID id){
         if(mapBound)completedDistrictJobs.put(id,Math.min(10000,completedDistrictJobs(id)+1));
     }
-    enum Profession { RECOVERY, LOGISTICS, MECHANIC, RIPPERDOC, COOK, CHEMIST }
+    enum Profession { RECOVERY, LOGISTICS, MECHANIC, RIPPERDOC, COOK, CHEMIST, TRADER }
     enum MechanicResult { OK, CLOSED, NO_DEMAND, LOCKED, BUSY, NOT_OWNER, STALE, NO_MATERIALS }
     private MechanicJob mechanicJob;
     private long mechanicCompletedDay=-1;
@@ -161,7 +161,7 @@ final class WorkshopLedger extends SavedData {
         if(!mapBound)return UniformResult.NOT_BOUND;
         if(skill==Profession.RIPPERDOC||skill==Profession.COOK||skill==Profession.CHEMIST||profession(id,skill).level()<2)return UniformResult.LOCKED;
         if(uniformClaimed(id,skill))return UniformResult.CLAIMED;
-        Item item=switch(skill){case RECOVERY->dev.cyberspace.gear.DistrictGear.RECLAIMER.get();case LOGISTICS->dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();case MECHANIC->dev.cyberspace.gear.DistrictGear.MECHANIC.get();case RIPPERDOC,COOK,CHEMIST->throw new IllegalStateException("Professional uniform not enabled");};
+        Item item=switch(skill){case RECOVERY->dev.cyberspace.gear.DistrictGear.RECLAIMER.get();case LOGISTICS->dev.cyberspace.gear.DistrictGear.COURIER_COAT.get();case MECHANIC->dev.cyberspace.gear.DistrictGear.MECHANIC.get();case TRADER->dev.cyberspace.gear.DistrictGear.VENDOR.get();case RIPPERDOC,COOK,CHEMIST->throw new IllegalStateException("Professional uniform not enabled");};
         var plan=InventoryOps.planAdd(inv,slots,item,1);
         if(plan==null)return UniformResult.FULL;
         InventoryOps.apply(inv,plan);uniformClaims.merge(id,1<<skill.ordinal(),(a,b)->a|b);setDirty();return UniformResult.OK;
@@ -173,8 +173,8 @@ final class WorkshopLedger extends SavedData {
     final ProfessionalTalents professionalTalents=new ProfessionalTalents();
     int deliveryLimit(UUID player){return Math.min(8,ProfessionCatalog.cargoLimit(profession(player,Profession.LOGISTICS).level())+professionalTalents.cargoBonus(player));}
     private final Map<UUID,ProfessionalProgress> recoveryProgress=new HashMap<>(),logisticsProgress=new HashMap<>();
-    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>(),ripperdocProgress=new HashMap<>(),cookProgress=new HashMap<>(),chemistProgress=new HashMap<>();
-    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;case COOK->cookProgress;case CHEMIST->chemistProgress;};}
+    private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>(),ripperdocProgress=new HashMap<>(),cookProgress=new HashMap<>(),chemistProgress=new HashMap<>(),traderProgress=new HashMap<>();
+    private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;case COOK->cookProgress;case CHEMIST->chemistProgress;case TRADER->traderProgress;};}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
     void awardProfession(UUID id,Profession skill,int amount){
         if(!mapBound||skill==Profession.CHEMIST&&!alchemistTrained(id))return;
@@ -755,38 +755,44 @@ final class WorkshopLedger extends SavedData {
         }
         cultureReady[tank]=-1;if(tank==1)cultureOwner=null;setDirty();return true;
     }
+    int proteinPay(UUID id,int quantity){return quantity*PROTEIN_PRICE+professionalTalents.traderMargin(id,quantity);}
+    private void awardSupplyTrade(UUID id,int units){awardProfession(id,Profession.TRADER,professionalTalents.traderXp(id,units));}
     Trade proteinCheck(UUID id,Container inv,int slots,int quantity){
         if(!bioFood||!workHours()||(quantity!=1&&quantity!=4)||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(protein+quantity>PROTEIN_CAP)return Trade.FULL;
-        int pay=quantity*PROTEIN_PRICE;
+        int pay=proteinPay(id,quantity);
         if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
     int proteinXp(UUID id,int quantity){return quantity*(professionalTalents.has(id,ProfessionalTalents.Node.COOK_SUPPLY)?2:1);}
     Trade sellProtein(UUID id,Container inv,int slots,int quantity){
         var result=proteinCheck(id,inv,slots,quantity);if(result!=Trade.SOLD)return result;
-        int pay=quantity*PROTEIN_PRICE;
+        int pay=proteinPay(id,quantity);
         InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),quantity);inv.setChanged();
         protein+=quantity;foodBudget-=pay;balances.put(id,credits(id)+pay);
         // Paid raw food deliveries are entry-level professional work; no XP on rejected sales.
-        awardProfession(id,Profession.COOK,proteinXp(id,quantity));
+        awardProfession(id,Profession.COOK,proteinXp(id,quantity));awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
     static final int SEWER_MEAT_PRICE=1;
     Trade sewerMeatCheck(UUID id,Container inv,int slots){return sewerSupplyCheck(id,inv,slots,false);}
-    Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass){
-        if(!sewerEnabled||!bioFood||!workHours()||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
-        if(sewerEcology.stored()+(huntOrder==null?0:HuntOrder.QUANTITY)>=SewerEcology.RAW_CAP)return Trade.FULL;
-        if(foodBudget<SEWER_MEAT_PRICE||credits(id)>Integer.MAX_VALUE-SEWER_MEAT_PRICE)return Trade.NO_FUNDS;
-        return InventoryOps.count(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get())>=1?Trade.SOLD:Trade.NO_STOCK;
+    int sewerSupplyPay(UUID id,int quantity){return quantity*SEWER_MEAT_PRICE+professionalTalents.traderMargin(id,quantity);}
+    Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass){return sewerSupplyCheck(id,inv,slots,carcass,1);}
+    Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass,int quantity){
+        if(!sewerEnabled||!bioFood||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;
+        if(sewerEcology.stored()+quantity+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP)return Trade.FULL;
+        int pay=sewerSupplyPay(id,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        return InventoryOps.count(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
     Trade sellSewerMeat(UUID id,Container inv,int slots){return sellSewerSupply(id,inv,slots,false);}
-    Trade sellSewerSupply(UUID id,Container inv,int slots,boolean carcass){
-        var result=sewerSupplyCheck(id,inv,slots,carcass);if(result!=Trade.SOLD)return result;
-        if(!(carcass?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))return Trade.FULL;
-        InventoryOps.take(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),1);inv.setChanged();
-        foodBudget-=SEWER_MEAT_PRICE;balances.put(id,credits(id)+SEWER_MEAT_PRICE);
-        awardProfession(id,Profession.COOK,carcass?1:2);receipt(id,LinkReceipts.Kind.FOOD_SELL,SEWER_MEAT_PRICE,carcass?"Cuerpo de rata U01":"Carne de U01 sin procesar");setDirty();return Trade.SOLD;
+    Trade sellSewerSupply(UUID id,Container inv,int slots,boolean carcass){return sellSewerSupply(id,inv,slots,carcass,1);}
+    Trade sellSewerSupply(UUID id,Container inv,int slots,boolean carcass,int quantity){
+        var result=sewerSupplyCheck(id,inv,slots,carcass,quantity);if(result!=Trade.SOLD)return result;
+        for(int i=0;i<quantity;i++)if(!(carcass?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Supply capacity changed");
+        InventoryOps.take(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity);inv.setChanged();
+        int pay=sewerSupplyPay(id,quantity);foodBudget-=pay;balances.put(id,credits(id)+pay);
+        awardProfession(id,Profession.COOK,quantity*(carcass?1:2));awardSupplyTrade(id,quantity);
+        receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,(carcass?"Cuerpo de rata U01":"Carne de U01 sin procesar")+" ×"+quantity);setDirty();return Trade.SOLD;
     }
     private HuntOrder huntOrder;
     private long huntCompletedDay=-1;
@@ -823,7 +829,7 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.take(inv,slots,WorkshopContent.SEWER_MEAT.get(),HuntOrder.QUANTITY-bodies);inv.setChanged();
         for(int i=0;i<HuntOrder.QUANTITY;i++)if(!(i<bodies?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Reserved raw storage unavailable");
         balances.put(id,credits(id)+HuntOrder.PAY);huntOrder=null;huntCompletedDay=activeTicks/DAY;
-        awardProfession(id,Profession.COOK,HuntOrder.XP);recordDistrictJob(id);
+        awardProfession(id,Profession.COOK,HuntOrder.XP);awardSupplyTrade(id,HuntOrder.QUANTITY);recordDistrictJob(id);
         receipt(id,LinkReceipts.Kind.HUNT,HuntOrder.PAY,"Carne U01 ×"+HuntOrder.QUANTITY);setDirty();return HuntResult.OK;
     }
     HuntResult cancelHunt(UUID id){return releaseHunt(id,CivilOutcomes.Reason.CANCELLED);}
@@ -850,9 +856,7 @@ final class WorkshopLedger extends SavedData {
             int price=refill?2:4;if(credits(id)<price||foodBudget>Integer.MAX_VALUE-price-foodEscrow())return Trade.NO_FUNDS;
             return Trade.BOUGHT;
         }
-        if(agriculture.flour()>=DistrictAgriculture.FLOUR_CAP)return Trade.FULL;
-        if(foodBudget<2||credits(id)>Integer.MAX_VALUE-2)return Trade.NO_FUNDS;
-        return InventoryOps.count(inv,slots,WorkshopContent.FLOUR.get())>0?Trade.SOLD:Trade.NO_STOCK;
+        return flourCheck(id,inv,slots,1);
     }
     Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy){return agricultureTrade(id,inv,slots,buy,false);}
     Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy,boolean refill){
@@ -862,12 +866,23 @@ final class WorkshopLedger extends SavedData {
             if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},items))return Trade.FULL;
             if(!agriculture.takeSupply())throw new IllegalStateException("Supply quote changed");
             int price=refill?2:4;foodBudget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.FOOD_BUY,price,refill?"Recarga de cultivo":"Kit de cultivo");setDirty();
-        }else if(!buy&&check==Trade.SOLD){
-            if(!agriculture.addFlour())return Trade.FULL;
-            InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),1);inv.setChanged();foodBudget-=2;balances.put(id,credits(id)+2);
-            awardProfession(id,Profession.COOK,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,2,"Harina");setDirty();
-        }
+        }else if(!buy&&check==Trade.SOLD)return sellFlour(id,inv,slots,1);
         return check;
+    }
+    int flourPay(UUID id,int quantity){return 2*quantity+professionalTalents.traderMargin(id,quantity);}
+    Trade flourCheck(UUID id,Container inv,int slots,int quantity){
+        if(!agriculture.enabled()||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;
+        if(agriculture.flour()+quantity>DistrictAgriculture.FLOUR_CAP)return Trade.FULL;
+        int pay=flourPay(id,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        return InventoryOps.count(inv,slots,WorkshopContent.FLOUR.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
+    }
+    Trade sellFlour(UUID id,Container inv,int slots,int quantity){
+        var check=flourCheck(id,inv,slots,quantity);if(check!=Trade.SOLD)return check;
+        for(int i=0;i<quantity;i++)if(!agriculture.addFlour())throw new IllegalStateException("Flour capacity changed");
+        InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),quantity);inv.setChanged();
+        int pay=flourPay(id,quantity);foodBudget-=pay;balances.put(id,credits(id)+pay);
+        awardProfession(id,Profession.COOK,quantity);awardSupplyTrade(id,quantity);
+        receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Harina ×"+quantity);setDirty();return Trade.SOLD;
     }
     boolean knifePlayer(UUID id,Container inv,int slots){
         return mapBound&&bioFood&&workHours()&&InventoryOps.exchange(inv,slots,new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get()),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)},new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.BUTCHER_KNIFE.get())});
@@ -1167,7 +1182,7 @@ final class WorkshopLedger extends SavedData {
         balances.forEach((id,n)->credits.putInt(id.toString(),n));
         tag.put("Balances",credits);
         saveCleanup(tag);saveMechanic(tag);
-        tag.put("MechanicProgress",saveProgress(mechanicProgress));tag.put("RipperdocProgress",saveProgress(ripperdocProgress));tag.put("CookProgress",saveProgress(cookProgress));tag.put("ChemistProgress",saveProgress(chemistProgress));tag.put("ProfessionalTalents",professionalTalents.save());
+        tag.put("MechanicProgress",saveProgress(mechanicProgress));tag.put("RipperdocProgress",saveProgress(ripperdocProgress));tag.put("CookProgress",saveProgress(cookProgress));tag.put("ChemistProgress",saveProgress(chemistProgress));tag.put("TraderProgress",saveProgress(traderProgress));tag.put("ProfessionalTalents",professionalTalents.save());
         tag.put("RecoveryProgress",saveProgress(recoveryProgress));tag.put("LogisticsProgress",saveProgress(logisticsProgress));
         var uniforms=new CompoundTag();uniformClaims.forEach((id,bits)->uniforms.putInt(id.toString(),bits));tag.put("ProfessionalUniforms",uniforms);
         CompoundTag homes=new CompoundTag();
@@ -1290,9 +1305,9 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("ClinicStation"))ledger.clinicStation=net.minecraft.core.BlockPos.of(tag.getLong("ClinicStation"));
         ledger.loadProgress(tag.getCompound("RecoveryProgress"),Profession.RECOVERY);
         ledger.loadProgress(tag.getCompound("LogisticsProgress"),Profession.LOGISTICS);
-        var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&7);
+        var uniforms=tag.getCompound("ProfessionalUniforms");for(String key:uniforms.getAllKeys())ledger.uniformClaims.put(UUID.fromString(key),uniforms.getInt(key)&(7|(1<<Profession.TRADER.ordinal())));
         ledger.loadProgress(tag.getCompound("MechanicProgress"),Profession.MECHANIC);
-        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);ledger.loadProgress(tag.getCompound("ChemistProgress"),Profession.CHEMIST);ledger.professionalTalents.load(ledger,tag.getCompound("ProfessionalTalents"));
+        ledger.loadProgress(tag.getCompound("RipperdocProgress"),Profession.RIPPERDOC);ledger.loadProgress(tag.getCompound("CookProgress"),Profession.COOK);ledger.loadProgress(tag.getCompound("ChemistProgress"),Profession.CHEMIST);ledger.loadProgress(tag.getCompound("TraderProgress"),Profession.TRADER);ledger.professionalTalents.load(ledger,tag.getCompound("ProfessionalTalents"));
         ledger.linkReceipts.load(tag.getCompound("LinkReceipts"),ledger.activeTicks);ledger.loadCleanup(tag);ledger.loadMechanic(tag);ledger.expireKitchen();ledger.expireHunt();ledger.expireChemical();ledger.combat.load(tag.getCompound("Combat"),ledger.activeTicks);
         return ledger;
     }

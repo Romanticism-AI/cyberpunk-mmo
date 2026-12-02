@@ -185,6 +185,19 @@ public final class WorkshopGameTests {
         for(int i=0;i<remaining;i++)farm.advance(true,false);
         farm=WorkshopLedger.load(farm.save(new CompoundTag(),reg),reg);ag=farm.agriculture;
         h.assertTrue(farm.alchemistTrained(a)&&ag.harvest(farm,b,2,bag,8)==DistrictAgriculture.Result.LOCKED&&ag.harvest(farm,a,2,bag,8)==DistrictAgriculture.Result.OK&&InventoryOps.count(bag,8,WorkshopContent.FORTIFIED_GRAIN.get())==5,"Protected owner harvest and neutral credential survive reload");
+        var trader=new WorkshopLedger();trader.bindMap();trader.enableSewer();trader.enableBioFood();trader.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)trader.advance(true,false);
+        var goods=new SimpleContainer(6);goods.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),3));goods.setItem(1,new ItemStack(WorkshopContent.FLOUR.get(),4));
+        h.assertTrue(trader.sellSewerSupply(a,goods,6,true,3)==WorkshopLedger.Trade.INVALID,"No bulk privilege before training");
+        h.assertTrue(trader.sellSewerSupply(a,goods,6,true)==WorkshopLedger.Trade.SOLD&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==1&&trader.profession(b,WorkshopLedger.Profession.TRADER).xp()==0,"Original supply earns private trade XP");
+        for(int day=0;day<3;day++){for(int i=0;i<WorkshopLedger.DAY;i++)trader.advance(true,false);trader.awardProfession(a,WorkshopLedger.Profession.TRADER,60);}
+        h.assertTrue(trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_STUDY)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_MARGIN)&&trader.professionalTalents.unlock(trader,a,ProfessionalTalents.Node.TRADER_BULK),"Three rank-earned trade nodes");
+        int coins=trader.credits(a),xp=trader.profession(a,WorkshopLedger.Profession.TRADER).xp();
+        for(int i=0;i<WorkshopLedger.DAY;i++)trader.advance(true,false);
+        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.SOLD&&trader.credits(a)==coins+7&&trader.profession(a,WorkshopLedger.Profession.TRADER).xp()==xp+6&&trader.agriculture.flour()==3,"Real paid bulk settlement and expertise");
+        h.assertTrue(trader.sellFlour(a,goods,6,3)==WorkshopLedger.Trade.NO_STOCK&&trader.credits(a)==coins+7,"No partial sale or replay");
+        trader=WorkshopLedger.load(trader.save(new CompoundTag(),reg),reg);
+        h.assertTrue(trader.professionalTalents.traderBulk(a)&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.OK&&trader.claimUniform(a,WorkshopLedger.Profession.TRADER,goods,6)==WorkshopLedger.UniformResult.CLAIMED,"Commercial progression and one-time outfit");
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
@@ -307,7 +320,7 @@ public final class WorkshopGameTests {
         h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.LOGISTICS_LOAD)&&l.deliveryLimit(a)==5,"Separate professional currency and effect");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.professionalTalents.has(a,n)&&l.professionalTalents.cookTicks(a,100)==65&&l.professionalTalents.cookTicks(b,100)==100,"Persistent private tree");
-        h.assertTrue(CareerGuide.treeRows(l,a).size()==30&&CareerGuide.treeRows(l,b).stream().noneMatch(r->r.choice().equals("OWNED")),"Server career snapshots contain all five trees without leaking");
+        h.assertTrue(CareerGuide.treeRows(l,a).size()==35&&CareerGuide.treeRows(l,b).stream().noneMatch(r->r.choice().equals("OWNED")),"Server career snapshots contain seven professional trees without leaking");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_talents");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

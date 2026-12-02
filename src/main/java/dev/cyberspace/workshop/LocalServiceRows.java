@@ -54,7 +54,7 @@ final class LocalServiceRows {
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             if(l.bioFood())for(int n:new int[]{1,4}){
                 var result=l.proteinCheck(id,inv,slots,n);
-                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+n*WorkshopLedger.PROTEIN_PRICE+" cr; hasta "+l.proteinXp(id,n)+" XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Cosecha de las cubas B01. Pago "+l.proteinPay(id,n)+" cr; hasta "+l.proteinXp(id,n)+" XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.sewerEnabled()&&l.bioFood()){
                 var hunt=l.huntOrder();
@@ -67,7 +67,11 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere Cocinero N2. Puedes vender carne y bioproteína para aprender.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 5 cr y 8 XP.":"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
                 }
                 var body=l.sewerSupplyCheck(id,inv,slots,true);
-                rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","1 cr y 1 XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","1 cr · XP comercial y de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
+                if(l.professionalTalents.traderBulk(id))for(boolean carcass:new boolean[]{true,false}){
+                    var lotCheck=l.sewerSupplyCheck(id,inv,slots,carcass,3);
+                    rows.add(FixerDesk.row(carcass?"rat_carcass_sell_3":"sewer_meat_sell_3","u01:lot:"+l.sewerSupplyPay(id,3),carcass?"Lote · 3 cuerpos":"Lote · 3 carnes",l.sewerSupplyPay(id,3)+" cr · suministro comercial. "+lotCheck,"Vender lote",lotCheck==WorkshopLedger.Trade.SOLD));
+                }
                 var result=l.sewerMeatCheck(id,inv,slots);
                 rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01","1 cr y hasta 2 XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
@@ -81,6 +85,9 @@ final class LocalServiceRows {
                 var refill=l.agricultureCheck(id,inv,slots,true,true);
                 rows.add(FixerDesk.row("farm_refill","farm:refill","Recarga de cultivo","2 cr · semilla y carbón; reutiliza tu botella. "+refill,"Comprar",refill==WorkshopLedger.Trade.BOUGHT));
                 rows.add(FixerDesk.row("flour_sell","farm:flour","Vender harina","2 cr · 1 XP de cocina · stock de harina "+l.agriculture.flour()+"/12. "+sell,"Vender",sell==WorkshopLedger.Trade.SOLD));
+                if(l.professionalTalents.traderBulk(id)){
+                    var batch=l.flourCheck(id,inv,slots,3);rows.add(FixerDesk.row("flour_sell_3","farm:lot:"+l.flourPay(id,3),"Lote · 3 harinas",l.flourPay(id,3)+" cr · abastecimiento comercial. "+batch,"Vender lote",batch==WorkshopLedger.Trade.SOLD));
+                }
             }
             if(l.bioFood()){
                 boolean rank=l.profession(id,WorkshopLedger.Profession.COOK).level()>=2;

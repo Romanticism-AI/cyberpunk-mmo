@@ -29,7 +29,11 @@ final class ProfessionalTalents {
         CHEMIST_SPEED("CHEMIST",2,"Preparación segura","Encargo Q01 y cultivos: 20% menos tiempo."),
         CHEMIST_SUPPLY("CHEMIST",2,"Mantenimiento de laboratorio","+2 XP por suministro pagado de mantenimiento."),
         CHEMIST_BATCH("CHEMIST",4,"Lote industrial","Dos celdas por encargo; 35% menos tiempo en Q01 y cultivos; +1 grano reforzado.",CHEMIST_SPEED,CHEMIST_SUPPLY),
-        CHEMIST_MASTER("CHEMIST",5,"Control de calidad Q01","+5 XP por celda completada.",CHEMIST_BATCH);
+        CHEMIST_MASTER("CHEMIST",5,"Control de calidad Q01","+5 XP por celda completada.",CHEMIST_BATCH),
+        TRADER_STUDY("TRADER",2,"Evaluación de mercancías","+1 XP comercial por unidad de suministro original."),
+        TRADER_MARGIN("TRADER",2,"Negociación mayorista","+1 crédito por entrega de tres o más unidades de suministro."),
+        TRADER_BULK("TRADER",4,"Gestión de lotes","Habilita lotes de tres cuerpos, carnes o harinas.",TRADER_STUDY,TRADER_MARGIN),
+        TRADER_MASTER("TRADER",5,"Red de proveedores","+2 créditos adicionales por lote de tres o más unidades.",TRADER_BULK);
         final WorkshopLedger.Profession profession;final int rank;final String label,description;final List<Node> needs;
         Node(String profession,int rank,String label,String description,Node... needs){this.profession=WorkshopLedger.Profession.valueOf(profession);this.rank=rank;this.label=label;this.description=description;this.needs=List.of(needs);}
         static Node parse(String id){try{return valueOf(id);}catch(RuntimeException e){return null;}}
@@ -61,6 +65,9 @@ final class ProfessionalTalents {
     int clinicXp(UUID id){return has(id,Node.CLINIC_MASTER)?6:has(id,Node.CLINIC_STUDY)?2:0;}
     int chemistTicks(UUID id,int base){return Math.max(20,(int)Math.ceil(base*(has(id,Node.CHEMIST_BATCH)?.65:has(id,Node.CHEMIST_SPEED)?.8:1)));}
     int chemistXp(UUID id){return has(id,Node.CHEMIST_MASTER)?5:0;}
+    int traderXp(UUID id,int units){return units*(has(id,Node.TRADER_STUDY)?2:1);}
+    int traderMargin(UUID id,int units){return units<3?0:has(id,Node.TRADER_MASTER)?3:has(id,Node.TRADER_MARGIN)?1:0;}
+    boolean traderBulk(UUID id){return has(id,Node.TRADER_BULK);}
     CompoundTag save(){var root=new CompoundTag();accounts.forEach((id,set)->{var row=new CompoundTag();for(var n:set)row.putBoolean(n.name(),true);root.put(id.toString(),row);});return root;}
     void load(WorkshopLedger l,CompoundTag root){
         accounts.clear();

@@ -5,7 +5,7 @@ final class ProfessionCatalog {
     enum Job {
         RECOVERY("Recolector","Recoger residuos, clasificar componentes y limpiar zonas por encargo","reclaimer_rig","arm_r2",true),
         LOGISTICS("Repartidor","Transportar lotes y abastecer establecimientos","courier_coat","leg_r2",true),
-        TRADER("Comerciante","Pedidos mayoristas y ventas por demanda","market_vest","cortex_civil",false),
+        TRADER("Comerciante","Abastecer negocios con recursos originales y vender lotes según demanda","market_vest","cortex_civil",false),
         MECHANIC("Mecánico","Fabricar kits por encargo del taller; futuras reparaciones","mechanic_apron","hands_scrap",true),
         RIPPERDOC("Matasanos","Diagnosticar, fabricar e instalar implantes a terceros","trauma_response","eye_trauma",false),
         CHEMIST("Alquimista","Procesar reactivos, tratar agua, formular sueros y cultivar especies reforzadas","chem_lab_coat","circulatory_chem",false),
