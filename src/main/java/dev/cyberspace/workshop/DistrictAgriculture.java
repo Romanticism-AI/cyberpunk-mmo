@@ -41,7 +41,7 @@ final class DistrictAgriculture {
     int filterCharges(){return filterCharges;}
     int filterDemand(){return filterDemand;}
     int filterFee(){return FilterMedia.fee(filterCharges);}
-    String filterStatus(){return "U02 · Tratamiento "+filterFee()+" cr · medio filtrante "+filterCharges+" usos · demanda de mantenimiento "+filterDemand+"/"+FilterMedia.DEMAND+".";}
+    String filterStatus(){return "U02 · Tratamiento "+filterFee()+" cr · medio filtrante "+filterCharges+" usos · demanda "+filterDemand+"/"+FilterMedia.DEMAND+" · caja "+utilityFunds+" cr · compra T3 limpio 40/48/56 cr.";}
     Result supplyFilter(WorkshopLedger l,UUID owner,Container inv,int slots,int selected){
         if(!enabled||!l.mapBound()||owner==null||!valid(inv,slots)||selected<0||selected>=DistrictInventory.usable(inv,slots))return Result.INVALID;
         var sample=inv.getItem(selected);if(!sample.is(WorkshopContent.SUBSTRATE.get())||ResourceQuality.tier(sample)!=3||ResourceQuality.grade(sample)==0)return Result.NO_INPUT;
@@ -116,7 +116,8 @@ final class DistrictAgriculture {
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots){return plant(l,owner,index,inv,slots,false);}
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet){return plant(l,owner,index,inv,slots,beet,null);}
     Result plant(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,Item fertilizer){
-        return plantSelected(l,owner,index,inv,slots,beet,valid(inv,slots)?firstSlot(inv,slots,fertilizer):-1);
+        if(!valid(inv,slots))return Result.INVALID;int selected=firstSlot(inv,slots,fertilizer);if(fertilizer!=null&&selected<0)return Result.NO_INPUT;
+        return plantSelected(l,owner,index,inv,slots,beet,selected);
     }
     Result plantSelected(WorkshopLedger l,UUID owner,int index,Container inv,int slots,boolean beet,int nutrientSlot){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;

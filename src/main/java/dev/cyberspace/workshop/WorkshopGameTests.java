@@ -16,6 +16,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Cyberspace.ID)
 @PrefixGameTestTemplate(false)
 public final class WorkshopGameTests {
+    /** Fixture only: set a rank at the current schema threshold without bypassing live XP rules. */
+    private static WorkshopLedger rankFixture(GameTestHelper h,WorkshopLedger l,UUID id,String skill,int rank){
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);var progress=tag.getCompound(skill+"Progress");var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(rank));row.putLong("Day",DistrictBalance.day());progress.put(id.toString(),row);tag.put(skill+"Progress",progress);return WorkshopLedger.load(tag,reg);
+    }
     @GameTest(template="lab_flat",timeoutTicks=100)
     public static void workshopLoop(GameTestHelper h){
         var level=h.getLevel();var scrap=WorkshopContent.SCRAP_NODE.get();var el=WorkshopContent.ELECTRONICS_NODE.get();
@@ -428,15 +432,15 @@ public final class WorkshopGameTests {
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
         var t=l.professionalTalents;var n=ProfessionalTalents.Node.COOK_SPEED;
         h.assertTrue(!t.unlock(l,a,n)&&t.points(l,a,WorkshopLedger.Profession.COOK)==0,"Novices have no points");
-        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        l=rankFixture(h,l,a,"Cook",2);t=l.professionalTalents;
         h.assertTrue(t.unlock(l,a,n)&&!t.unlock(l,a,n)&&!t.unlock(l,a,ProfessionalTalents.Node.COOK_SUPPLY)&&t.cookTicks(a,100)==80&&t.cookTicks(b,100)==100,"One point per rank, no foreign effect");
         for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
-        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        l=rankFixture(h,l,a,"Cook",3);t=l.professionalTalents;
         h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.COOK_SUPPLY)&&!t.unlock(l,a,ProfessionalTalents.Node.COOK_PRECISION),"Branch prerequisite and rank");
         for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
-        l.awardProfession(a,WorkshopLedger.Profession.COOK,60);
+        l=rankFixture(h,l,a,"Cook",4);t=l.professionalTalents;
         h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.COOK_PRECISION)&&t.cookTicks(a,100)==65,"Capstone effective");
-        l.awardProfession(a,WorkshopLedger.Profession.LOGISTICS,30);
+        l=rankFixture(h,l,a,"Logistics",2);t=l.professionalTalents;
         h.assertTrue(t.unlock(l,a,ProfessionalTalents.Node.LOGISTICS_LOAD)&&l.deliveryLimit(a)==5,"Separate professional currency and effect");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.professionalTalents.has(a,n)&&l.professionalTalents.cookTicks(a,100)==65&&l.professionalTalents.cookTicks(b,100)==100,"Persistent private tree");
@@ -448,7 +452,7 @@ public final class WorkshopGameTests {
         var l=new WorkshopLedger();l.bindMap();l.enableBioFood();var cook=UUID.randomUUID();var customer=UUID.randomUUID();var inv=new SimpleContainer(4);
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(!l.specialOffer(cook,MenuFood.PIZZA)&&!l.specialOffer(cook,MenuFood.FRESH),"Skill gates distinct recipes");
-        l.awardProfession(cook,WorkshopLedger.Profession.COOK,60);
+        l=rankFixture(h,l,cook,"Cook",2);
         h.assertTrue(l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_SUPPLY)&&l.specialOffer(cook,MenuFood.PIZZA),"Real recipe unlocked");
         int protein=l.protein(),base=l.ingredients(),budget=l.foodBudget();
         h.assertTrue(l.acceptSpecial(cook,MenuFood.PIZZA)==WorkshopLedger.KitchenResult.OK&&l.foodBudget()==budget-3&&!l.preparePizza(),"Escrow and exclusive bench");
@@ -459,7 +463,8 @@ public final class WorkshopGameTests {
         inv.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),3));
         for(int i=0;i<3;i++)h.assertTrue(l.sell(customer,inv,4,WorkshopContent.ELECTRONICS.get())==WorkshopLedger.Trade.SOLD,"Actual earned credits");
         h.assertTrue(l.buyMenu(customer,inv,4,MenuFood.PIZZA)==WorkshopLedger.Trade.BOUGHT&&l.menuStock(MenuFood.PIZZA)==0&&InventoryOps.count(inv,4,WorkshopContent.BIO_PIZZA.get())==1,"Purchase distinct edible item");
-        for(int day=0;day<2;day++){for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);l.awardProfession(cook,WorkshopLedger.Profession.COOK,60);}
+        for(int day=0;day<2;day++)for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
+        l=rankFixture(h,l,cook,"Cook",4);
         h.assertTrue(l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_SPEED)&&l.professionalTalents.unlock(l,cook,ProfessionalTalents.Node.COOK_PRECISION),"Advanced cook");
         h.assertTrue(l.freshIngredients()==2&&l.menuStock(MenuFood.FRESH)==0&&l.specialOffer(cook,MenuFood.FRESH),"Two daily paid fresh inputs, no finished goods minted");
         h.assertTrue(l.acceptSpecial(cook,MenuFood.FRESH)==WorkshopLedger.KitchenResult.OK,"Fresh order");
@@ -1088,15 +1093,18 @@ public final class WorkshopGameTests {
         l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==0,"No progression outside bound map");
         l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         for(int i=0;i<20;i++)l.awardProfession(a,skill,5);
-        h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,skill).level()==2&&l.profession(a,skill).recoveryDuration(40)==39,"Practice, daily cap, bounded speed");
+        l.awardProfession(a,skill,140);l.awardProfession(a,skill,40);
+        h.assertTrue(l.profession(a,skill).xp()==250&&l.profession(a,skill).level()==1&&l.profession(a,skill).recoveryDuration(40)==40,"240 full XP plus quarter-rate excess; no premature rank");
         h.assertTrue(l.profession(b,skill).xp()==0&&l.profession(a,logistics).xp()==0,"Player and skill isolation");
         var id=UUID.randomUUID();h.assertTrue(l.reserveDelivery(id,a,4)&&l.pickUpDelivery(id,a,"merchant")&&l.completeDelivery(id,a,"workshop"),"Real delivery");
         h.assertTrue(l.profession(a,logistics).xp()==16&&!l.completeDelivery(id,a,"workshop")&&l.profession(a,logistics).xp()==16,"Only successful settlement earns XP");
         l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
-        l.awardProfession(a,skill,5);h.assertTrue(l.profession(a,skill).xp()==60&&l.profession(a,logistics).xp()==16,"Persist XP and daily cap");
+        l.awardProfession(a,skill,40);h.assertTrue(l.profession(a,skill).xp()==260&&l.profession(a,logistics).xp()==16,"Persist XP and real-day soft cap");
         for(int i=0;i<WorkshopLedger.DAY-WorkshopLedger.PHASE;i++)l.advance(true,false);
-        l.awardProfession(a,skill,50);h.assertTrue(l.profession(a,skill).xp()==110&&l.profession(a,skill).level()==3,"New active day unlocks practice");
-        h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==38,"No bypass hard floor");
+        l.awardProfession(a,skill,40);h.assertTrue(l.profession(a,skill).xp()==270,"Active day does not reset UTC practice quota");
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);var skills=tag.getCompound("RecoveryProgress");var prior=skills.getCompound(a.toString());prior.putInt("XP",590);prior.putLong("Day",DistrictBalance.day()-1);prior.putInt("Today",240);skills.put(a.toString(),prior);tag.put("RecoveryProgress",skills);l=WorkshopLedger.load(tag,reg);
+        l.awardProfession(a,skill,10);h.assertTrue(l.profession(a,skill).xp()==600&&l.profession(a,skill).level()==2&&l.profession(a,skill).earnedToday()==10,"UTC rollover crosses actual rank threshold");
+        h.assertTrue(l.profession(a,skill).recoveryDuration(20)==20&&l.profession(a,skill).recoveryDuration(40)==39,"No bypass hard floor");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_progress");h.succeed();
     }
 
@@ -1105,7 +1113,7 @@ public final class WorkshopGameTests {
         var l=new WorkshopLedger();var a=UUID.randomUUID();var b=UUID.randomUUID();var r=WorkshopLedger.Profession.RECOVERY;var d=WorkshopLedger.Profession.LOGISTICS;
         var bag=new SimpleContainer(1);l.bindMap();
         h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.LOCKED,"No free uniform at novice");
-        l.awardProfession(a,r,60);l.awardProfession(a,d,60);
+        l=rankFixture(h,l,a,"Recovery",2);l=rankFixture(h,l,a,"Logistics",2);
         bag.setItem(0,new ItemStack(Items.STONE,64));
         h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.FULL&&!l.uniformClaimed(a,r),"Full bag does not consume reward");
         bag.setItem(0,ItemStack.EMPTY);
@@ -1113,8 +1121,8 @@ public final class WorkshopGameTests {
         h.assertTrue(!l.professionalImplantAllowed(a,"arm_r2")&&!l.professionalImplantAllowed(b,"arm_r2")&&l.professionalImplantAllowed(b,"arm_r1"),"Specialist implant gate independent of basic access");
         l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
         h.assertTrue(l.claimUniform(a,r,bag,1)==WorkshopLedger.UniformResult.CLAIMED&&l.deliveryLimit(a)==4,"Claim persists");
-        for(int day=1;day<=4;day++){for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);l.awardProfession(a,r,60);l.awardProfession(a,d,60);}
-        h.assertTrue(l.profession(a,r).xp()==300&&l.profession(a,r).level()==5&&l.professionalImplantAllowed(a,"arm_r2")&&l.deliveryLimit(a)==6,"Veteran perks and cap");
+        l=rankFixture(h,l,a,"Recovery",5);l=rankFixture(h,l,a,"Logistics",5);
+        h.assertTrue(l.profession(a,r).xp()==DistrictBalance.professionThreshold(5)&&l.profession(a,r).level()==5&&l.professionalImplantAllowed(a,"arm_r2")&&l.deliveryLimit(a)==6,"Veteran perks and cap");
         h.assertTrue(!l.professionalImplantAllowed(b,"leg_r2")&&l.profession(b,d).xp()==0,"No shared unlock");
         LogUtils.getLogger().info("CV_GT_PASS district_professional_rewards");h.succeed();
     }
