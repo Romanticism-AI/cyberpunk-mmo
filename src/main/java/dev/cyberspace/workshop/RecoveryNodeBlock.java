@@ -33,10 +33,11 @@ final class RecoveryNodeBlock extends Block {
         return extract(level,pos,inv,slots,ResourceQuality.STANDARD);
     }
     Result extract(ServerLevel level,BlockPos pos,Container inv,int slots,int grade){
+        if(DangerZones.deposit(pos)!=null&&level==level.getServer().overworld())return WorkshopLedger.get(level).danger.extract(WorkshopLedger.get(level),level,pos,this,inv,slots,grade);
         if(organicKind!=0){if(!level.getBlockState(pos).is(this)||RecoveryWork.reserved(level,pos)||!SewerZone.organicNode(level,pos))return Result.INVALID;var l=WorkshopLedger.get(level);var result=organicKind==1?l.agriculture.recoverDung(l,inv,slots):l.agriculture.recoverSubstrate(l,inv,slots);return switch(result){case OK->Result.EXTRACTED;case FULL->Result.FULL;case EMPTY->Result.DEPLETED;default->Result.INVALID;};}
         return extractProduct(level,pos,inv,slots,electronic?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),electronic?1:2,grade);}
     Result extractFirmware(ServerLevel level,BlockPos pos,Container inv,int slots){
-        if(!electronic||SewerZone.wasteNode(level,pos))return Result.INVALID;
+        if(!electronic||DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos))return Result.INVALID;
         return extractProduct(level,pos,inv,slots,WorkshopContent.FIRMWARE.get(),1,ResourceQuality.STANDARD);
     }
     private Result extractProduct(ServerLevel level,BlockPos pos,Container inv,int slots,net.minecraft.world.item.Item output,int quantity,int grade){
@@ -60,7 +61,7 @@ final class RecoveryNodeBlock extends Block {
         level.scheduleTick(pos,this,cooldown());return Result.EXTRACTED;
     }
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random){
-        if(SewerZone.wasteNode(level,pos)||organicKind!=0)return;
+        if(DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos)||organicKind!=0)return;
         if(state.getValue(DEPLETED))level.setBlock(pos,state.setValue(DEPLETED,false),Block.UPDATE_ALL);
     }
     @Override protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,BlockState state,Level level,BlockPos pos,Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit){
