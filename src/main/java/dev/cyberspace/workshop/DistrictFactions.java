@@ -31,14 +31,14 @@ public final class DistrictFactions {
     static final int MAX_INCIDENT_TICKS=1200;
     enum Duty { LEADER, GUARD, PATROL, SCOUT }
     enum Person {
-        BRONCE("A01","Bronce",Rules.Role.A,Duty.LEADER,69,10),
-        MECANICO_GUARDIA("A02","Vigía del desguace",Rules.Role.A,Duty.GUARD,74,10),
-        COBRE("A03","Cobre",Rules.Role.A,Duty.PATROL,79,10),
-        TIZA("A04","Tiza",Rules.Role.A,Duty.SCOUT,84,10),
-        SABLE("B01","Sable",Rules.Role.B,Duty.LEADER,7,48),
-        HILO("B02","Hilo",Rules.Role.B,Duty.GUARD,12,48),
-        AGUJA("B03","Aguja",Rules.Role.B,Duty.PATROL,17,48),
-        VELO("B04","Velo",Rules.Role.B,Duty.SCOUT,22,48);
+        BRONCE("A01","Baltasar «Bronce» Kade",Rules.Role.A,Duty.LEADER,69,10),
+        MECANICO_GUARDIA("A02","Mikael Drazic",Rules.Role.A,Duty.GUARD,74,10),
+        COBRE("A03","Yara «Cobre» Sokol",Rules.Role.A,Duty.PATROL,79,10),
+        TIZA("A04","Tessa «Tiza» Volkov",Rules.Role.A,Duty.SCOUT,84,10),
+        SABLE("B01","Dra. Selene Voss",Rules.Role.B,Duty.LEADER,7,48),
+        HILO("B02","Silas Morrow",Rules.Role.B,Duty.GUARD,12,48),
+        AGUJA("B03","Nadia «Aguja» Krail",Rules.Role.B,Duty.PATROL,17,48),
+        VELO("B04","Elias «Velo» Korr",Rules.Role.B,Duty.SCOUT,22,48);
         final String id,name;final Rules.Role faction;final Duty duty;final BlockPos home;
         Person(String id,String name,Rules.Role faction,Duty duty,int x,int z){this.id=id;this.name=name;this.faction=faction;this.duty=duty;this.home=DistrictMap.at(x,z);}
         boolean east(){return faction==Rules.Role.A;}
