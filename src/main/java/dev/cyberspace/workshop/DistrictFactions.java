@@ -287,7 +287,7 @@ public final class DistrictFactions {
             if(l.combat.win(id,a.person.faction,a.person.id,family,l.activeTicks())){
                 var defeated=a.person.faction==Rules.Role.A?FactionAffinity.Faction.CHATARREROS:FactionAffinity.Faction.QUIMIOBARONES;
                 var sponsor=a.person.faction==Rules.Role.A?FactionAffinity.Faction.QUIMIOBARONES:FactionAffinity.Faction.CHATARREROS;
-                l.factionAward(id,sponsor,8);l.factionPenalty(id,defeated,8);
+                l.recordMaraJob(id);l.factionAward(id,sponsor,8);l.factionPenalty(id,defeated,8);
                 l.setDirty();p.sendSystemMessage(Component.literal("Intervención resuelta: rival en retirada · +30 XP · reputación registrada"));
             }
         }else{
