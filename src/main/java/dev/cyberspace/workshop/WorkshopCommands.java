@@ -18,6 +18,7 @@ public final class WorkshopCommands {
         var root=event.getDispatcher().register(Commands.literal("district")
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
+                .then(Commands.literal("bind_fauna").requires(s->s.hasPermission(2)).executes(c->SewerZone.bindFauna(c.getSource())))
                 .then(Commands.literal("bind_housing").requires(s->s.hasPermission(2)).executes(c->HousingExpansion.bind(c.getSource())))
                 .then(Commands.literal("bind_frontier").requires(s->s.hasPermission(2)).executes(c->DangerZones.bind(c.getSource())))
                 .then(Commands.literal("inventory_enable").requires(s->s.hasPermission(2)).executes(c->{var w=WorkshopLedger.get(c.getSource().getServer().overworld());if(!w.mapBound())return 0;w.enableInventory();c.getSource().sendSuccess(()->Component.literal("Inventario limitado activo: hotbar 9; mochila equipada con 9 espacios propios."),true);return 1;}))
