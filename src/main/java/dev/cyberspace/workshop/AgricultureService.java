@@ -1,0 +1,51 @@
+package dev.cyberspace.workshop;
+
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+/** U02 physical fixtures. No remote crafting, chunk tickets or vanilla crop random ticks. */
+public final class AgricultureService {
+    static final BlockPos WATER=new BlockPos(72,58,119), FILTER=new BlockPos(74,58,121), LAB=new BlockPos(76,58,119), MILL=new BlockPos(80,58,121);
+    static final List<BlockPos> PLOTS=List.of(new BlockPos(86,58,116),new BlockPos(88,58,116),new BlockPos(76,58,121),new BlockPos(78,58,121));
+    private AgricultureService(){}
+    static boolean present(ServerLevel l){
+        return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
+    }
+    static void tick(ServerLevel level,WorkshopLedger l){
+        if(!l.agriculture.enabled()||l.activeTicks()%100!=0||!present(level))return;
+        for(int i=0;i<PLOTS.size();i++){
+            var pos=PLOTS.get(i);var plot=l.agriculture.plot(i);
+            if(i<2&&plot!=null&&plot.ready()<=l.activeTicks()&&!plot.raided()&&!level.getEntitiesOfClass(SewerRat.class,new AABB(pos).inflate(2),r->r.isAlive()&&l.sewerEcology.owns(r.getUUID())).isEmpty())l.agriculture.raid(l,i);
+            var state=level.getBlockState(pos);
+            int age=plot==null?0:plot.ready()<=l.activeTicks()?8:Math.max(1,Math.min(7,8-(int)((plot.ready()-l.activeTicks()+999)/1000)));
+            if(state.getValue(ComposterBlock.LEVEL)!=age)level.setBlockAndUpdate(pos,state.setValue(ComposterBlock.LEVEL,age));
+        }
+    }
+    public static void interact(PlayerInteractEvent.RightClickBlock event){
+        if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||event.getHand()!=InteractionHand.MAIN_HAND||level!=level.getServer().overworld())return;
+        var pos=event.getPos();int index=PLOTS.indexOf(pos);
+        if(index<0&&!pos.equals(WATER)&&!pos.equals(FILTER)&&!pos.equals(LAB)&&!pos.equals(MILL))return;
+        var l=WorkshopLedger.get(level);if(!l.sewerEnabled()||!l.agriculture.enabled()||!present(level)||!SewerRat.hunter(p,level)||!RecoveryWork.visible(p,pos,4.5))return;
+        event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
+        var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
+        if(index>=0){
+            var plot=a.plot(index);
+            if(plot!=null&&plot.ready()>l.activeTicks()){p.sendSystemMessage(Component.literal("Cultivo "+plot.crop()+" · "+((plot.ready()-l.activeTicks()+19)/20)+" s activos restantes."));return;}
+            label=plot==null?"Sembrar":"Cosechar";result=plot==null?a.plant(l,owner,index,inv,36):a.harvest(l,owner,index,inv,36);
+        }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
+        else if(pos.equals(FILTER)){label="Filtrar · agua estancada + carbón vegetal";result=a.filter(l,inv,36);}
+        else if(pos.equals(LAB)){label="Suero · agua tratada + bioproteína · alquimista acreditado";result=a.serum(l,owner,inv,36);}
+        else{label="Molino · 2 granos normales o 1 reforzado";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
+        p.sendSystemMessage(Component.literal(label+" · "+result));
+    }
+}

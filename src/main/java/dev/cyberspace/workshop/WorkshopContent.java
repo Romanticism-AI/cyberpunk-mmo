@@ -18,6 +18,12 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> REPAIR_KIT=ITEMS.register("repair_kit",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,EffortCellItem> EFFORT_CELL=ITEMS.register("effort_cell",EffortCellItem::new);
+    public static final DeferredHolder<Item,Item> RAW_WATER=ITEMS.register("raw_water",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> FILTERED_WATER=ITEMS.register("filtered_water",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> GROWTH_SERUM=ITEMS.register("growth_serum",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> MUTANT_GRAIN=ITEMS.register("mutant_grain",()->new Item(new Item.Properties()));
+    public static final DeferredHolder<Item,Item> FORTIFIED_GRAIN=ITEMS.register("fortified_grain",()->new Item(new Item.Properties()));
+    public static final DeferredHolder<Item,Item> FLOUR=ITEMS.register("flour",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> RAT_CARCASS=ITEMS.register("rat_carcass",()->new Item(new Item.Properties().stacksTo(8)));
     public static final DeferredHolder<Item,Item> BUTCHER_KNIFE=ITEMS.register("butcher_knife",()->new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<Item,Item> RAT_SKEWER=ITEMS.register("rat_skewer",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(4).saturationModifier(.45f).build())));

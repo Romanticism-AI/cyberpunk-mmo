@@ -26,9 +26,9 @@ final class ProfessionalTalents {
         CLINIC_FEE("RIPPERDOC",2,"Confianza profesional","Comisión del operador: 25% del coste en vez de 20%."),
         CLINIC_PRECISION("RIPPERDOC",4,"Especialización clínica","Comisión del operador: 30% del coste en total.",CLINIC_STUDY,CLINIC_FEE),
         CLINIC_MASTER("RIPPERDOC",5,"Maestro clínico","+6 XP por tratamiento en total.",CLINIC_PRECISION),
-        CHEMIST_SPEED("CHEMIST",2,"Preparación segura","Encargo Q01: 20% menos tiempo."),
+        CHEMIST_SPEED("CHEMIST",2,"Preparación segura","Encargo Q01 y cultivos: 20% menos tiempo."),
         CHEMIST_SUPPLY("CHEMIST",2,"Mantenimiento de laboratorio","+2 XP por suministro pagado de mantenimiento."),
-        CHEMIST_BATCH("CHEMIST",4,"Lote industrial","Permite reservar dos celdas y reduce 35% el tiempo.",CHEMIST_SPEED,CHEMIST_SUPPLY),
+        CHEMIST_BATCH("CHEMIST",4,"Lote industrial","Dos celdas por encargo; 35% menos tiempo en Q01 y cultivos; +1 grano reforzado.",CHEMIST_SPEED,CHEMIST_SUPPLY),
         CHEMIST_MASTER("CHEMIST",5,"Control de calidad Q01","+5 XP por celda completada.",CHEMIST_BATCH);
         final WorkshopLedger.Profession profession;final int rank;final String label,description;final List<Node> needs;
         Node(String profession,int rank,String label,String description,Node... needs){this.profession=WorkshopLedger.Profession.valueOf(profession);this.rank=rank;this.label=label;this.description=description;this.needs=List.of(needs);}

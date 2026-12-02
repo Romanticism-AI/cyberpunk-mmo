@@ -27,6 +27,7 @@ final class SewerZone {
     static void step(ServerLevel level,WorkshopLedger l){
         if(!l.sewerEnabled()||l.activeTicks()%20!=0)return;
         if(l.bioFood()&&l.activeTicks()%200==0)stepEcology(level,l);
+        AgricultureService.tick(level,l);
         for(var m:markers()){
             if(!level.hasChunkAt(m.pos()))continue;
             var state=level.getBlockState(m.pos());

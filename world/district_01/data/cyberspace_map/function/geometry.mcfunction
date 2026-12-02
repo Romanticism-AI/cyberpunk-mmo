@@ -1560,4 +1560,17 @@ setblock 88 58 112 minecraft:redstone_block keep
 setblock 72 61 114 minecraft:sea_lantern keep
 setblock 88 61 114 minecraft:sea_lantern keep
 setblock 88 61 121 minecraft:sea_lantern keep
+# U02: fixed stagnant-water treatment, two exposed beds and two controlled greenhouse beds.
+setblock 72 58 119 minecraft:water_cauldron[level=3] keep
+setblock 74 58 121 minecraft:blast_furnace keep
+setblock 76 58 119 minecraft:brewing_stand keep
+setblock 80 58 121 minecraft:stonecutter keep
+setblock 86 58 116 minecraft:composter keep
+setblock 88 58 116 minecraft:composter keep
+setblock 76 58 121 minecraft:composter keep
+setblock 78 58 121 minecraft:composter keep
+fill 75 59 120 79 60 120 minecraft:green_stained_glass keep
+fill 75 59 122 79 60 122 minecraft:green_stained_glass keep
+fill 75 61 120 79 61 122 minecraft:green_stained_glass keep
+setblock 75 58 120 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"U02"}','{"text":"INVERNADERO"}','{"text":"ALQUIMISTAS"}','{"text":"N2+"}']}} keep
 # END_U01_LOWER

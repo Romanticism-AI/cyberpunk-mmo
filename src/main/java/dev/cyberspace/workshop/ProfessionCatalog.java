@@ -8,7 +8,7 @@ final class ProfessionCatalog {
         TRADER("Comerciante","Pedidos mayoristas y ventas por demanda","market_vest","cortex_civil",false),
         MECHANIC("Mecánico","Fabricar kits por encargo del taller; futuras reparaciones","mechanic_apron","hands_scrap",true),
         RIPPERDOC("Matasanos","Diagnosticar, fabricar e instalar implantes a terceros","trauma_response","eye_trauma",false),
-        CHEMIST("Químico","Procesar reactivos y fabricar consumibles","chem_lab_coat","circulatory_chem",false),
+        CHEMIST("Alquimista","Procesar reactivos, tratar agua, formular sueros y cultivar especies reforzadas","chem_lab_coat","circulatory_chem",false),
         COOK("Cocinero","Preparar raciones y atender pedidos de alimentos","canteen_apron","circulatory_civil",false),
         FIXER("Fixer","Coordinar contratos reales y cobrar comisión por éxito","fixer_coat","cortex_mil",false),
         SECURITY("Operador de seguridad","Proteger civiles, escoltar cargamentos y responder a incidentes","militech_vest","nervous_mil",false);
