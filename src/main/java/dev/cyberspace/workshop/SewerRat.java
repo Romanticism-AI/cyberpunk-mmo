@@ -14,10 +14,12 @@ import net.minecraft.server.level.ServerPlayer;
 public final class SewerRat extends PathfinderMob {
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> MUTANT=net.minecraft.network.syncher.SynchedEntityData.defineId(SewerRat.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(MUTANT,false);}
+    private net.minecraft.core.BlockPos habitatHome;
+    void assignHabitat(net.minecraft.core.BlockPos pos){habitatHome=pos.immutable();restrictTo(habitatHome,mutant()?6:4);}
     public boolean mutant(){return entityData.get(MUTANT);}
     void makeMutant(){entityData.set(MUTANT,true);getAttribute(Attributes.MAX_HEALTH).setBaseValue(14);getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.32);setHealth(14);setCustomName(net.minecraft.network.chat.Component.literal("Rata mutante"));setCustomNameVisible(true);}
-    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.addAdditionalSaveData(t);t.putBoolean("Mutant",mutant());}
-    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.readAdditionalSaveData(t);if(t.getBoolean("Mutant")){float health=getHealth();makeMutant();setHealth(Math.min(14,health));}}
+    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.addAdditionalSaveData(t);t.putBoolean("Mutant",mutant());if(habitatHome!=null)t.putLong("HabitatHome",habitatHome.asLong());}
+    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t){super.readAdditionalSaveData(t);if(t.getBoolean("Mutant")){float health=getHealth();makeMutant();setHealth(Math.min(14,health));}if(t.contains("HabitatHome")){var pos=net.minecraft.core.BlockPos.of(t.getLong("HabitatHome"));if(mutant()?DangerZones.zone(net.minecraft.world.phys.Vec3.atCenterOf(pos))==DangerZones.Zone.DEEP:SewerZone.ratHabitat(net.minecraft.world.phys.Vec3.atCenterOf(pos)))assignHabitat(pos);}}
     public SewerRat(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();xpReward=0;}
     public static AttributeSupplier.Builder attributes(){
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,5).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,12);
@@ -68,7 +70,7 @@ public final class SewerRat extends PathfinderMob {
                 var ledger=WorkshopLedger.get(l);(mutant()?ledger.danger.mutants:ledger.sewerEcology).lost(getUUID(),ledger.activeTicks(),mutant());ledger.setDirty();discard();return;
             }
             if(tickCount%20==0){
-                restrictTo(mutant()?DangerZones.RAT_HOMES[1]:SewerZone.RAT_HOME,mutant()?9:7);
+                if(habitatHome==null)assignHabitat(blockPosition());else restrictTo(habitatHome,mutant()?6:4);
                 boolean active=l.players().stream().anyMatch(p->sameHunt(p,l));
                 if(isNoAi()==active)setNoAi(!active);
                 if(!active)getNavigation().stop();
