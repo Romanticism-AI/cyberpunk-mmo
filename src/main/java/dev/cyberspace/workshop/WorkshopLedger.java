@@ -943,14 +943,14 @@ final class WorkshopLedger extends SavedData {
         if(huntOrder!=null)return HuntResult.BUSY;
         if(!canAcceptJob(id,false)||!huntOffer(id,inv,slots))return HuntResult.NO_DEMAND;
         huntOrder=new HuntOrder(UUID.randomUUID(),id,activeTicks+DAY);
-        foodBudget-=HuntOrder.PAY;setDirty();return HuntResult.OK;
+        foodBudget-=huntOrder.pay();setDirty();return HuntResult.OK;
     }
     HuntResult huntDeliveryCheck(UUID job,UUID id,Container inv,int slots){
         var j=huntOrder;if(j==null||!j.id().equals(job))return HuntResult.STALE;
         if(!j.owner().equals(id))return HuntResult.NOT_OWNER;
         if(!workHours()||activeTicks>=j.deadline()||!sewerEnabled||!bioFood)return HuntResult.CLOSED;
         if(inv==null||slots<1||slots>inv.getContainerSize()||huntStock(inv,slots)<HuntOrder.QUANTITY)return HuntResult.NO_STOCK;
-        if(sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP||credits(id)>Integer.MAX_VALUE-HuntOrder.PAY)return HuntResult.FULL;
+        if(sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP||credits(id)>Integer.MAX_VALUE-j.pay())return HuntResult.FULL;
         return HuntResult.OK;
     }
     HuntResult deliverHunt(UUID job,UUID id,Container inv,int slots){
@@ -959,14 +959,14 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.take(inv,slots,WorkshopContent.RAT_CARCASS.get(),bodies);
         InventoryOps.take(inv,slots,WorkshopContent.SEWER_MEAT.get(),HuntOrder.QUANTITY-bodies);inv.setChanged();
         for(int i=0;i<HuntOrder.QUANTITY;i++)if(!(i<bodies?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Reserved raw storage unavailable");
-        balances.put(id,credits(id)+HuntOrder.PAY);huntOrder=null;huntCompletedDay=activeTicks/DAY;
+        int pay=huntOrder.pay();balances.put(id,credits(id)+pay);huntOrder=null;huntCompletedDay=activeTicks/DAY;
         settleJob(id,false,60,1);
-        receipt(id,LinkReceipts.Kind.HUNT,HuntOrder.PAY,"Carne U01 ×"+HuntOrder.QUANTITY);setDirty();return HuntResult.OK;
+        receipt(id,LinkReceipts.Kind.HUNT,pay,"Carne U01 ×"+HuntOrder.QUANTITY);setDirty();return HuntResult.OK;
     }
     HuntResult cancelHunt(UUID id){return releaseHunt(id,CivilOutcomes.Reason.CANCELLED);}
     private HuntResult releaseHunt(UUID id,CivilOutcomes.Reason reason){
         if(huntOrder==null||!huntOrder.owner().equals(id))return HuntResult.NOT_OWNER;
-        foodBudget=Math.addExact(foodBudget,HuntOrder.PAY);huntOrder=null;
+        foodBudget=Math.addExact(foodBudget,huntOrder.pay());huntOrder=null;
         civilOutcome(id,CivilOutcomes.Kind.HUNT,reason,0);setDirty();return HuntResult.OK;
     }
     private void expireHunt(){if(huntOrder!=null&&activeTicks>=huntOrder.deadline())releaseHunt(huntOrder.owner(),CivilOutcomes.Reason.EXPIRED);}
@@ -1098,7 +1098,7 @@ final class WorkshopLedger extends SavedData {
         foodBudget=Math.addExact(foodBudget,kitchenJob.pay());kitchenJob=null;civilOutcome(owner,CivilOutcomes.Kind.COOK,reason,0);setDirty();return KitchenResult.OK;
     }
     private void expireKitchen(){if(kitchenJob!=null&&activeTicks>=kitchenJob.deadline())releaseKitchen(kitchenJob.owner(),CivilOutcomes.Reason.EXPIRED);}
-    private int foodEscrow(){return (kitchenJob==null?0:kitchenJob.pay())+(huntOrder==null?0:HuntOrder.PAY)+community.escrow();}
+    private int foodEscrow(){return (kitchenJob==null?0:kitchenJob.pay())+(huntOrder==null?0:huntOrder.pay())+community.escrow();}
     boolean communityInterest(UUID id,boolean yes){if(!agriculture.enabled()||!workHours()||id==null)return false;boolean changed=community.interest(id,yes);if(changed)setDirty();return changed;}
     enum CommunityResult { OK, NO_DEMAND, NOT_OWNER, NO_STOCK, FULL, CLOSED }
     CommunityResult acceptCommunity(UUID id,boolean emergency){
@@ -1184,7 +1184,7 @@ final class WorkshopLedger extends SavedData {
         tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());tag.put("CivicGarden",civicGarden.save());tag.put("MilitechSecurity",security.save());
         var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putInt("MissedResidentMeals",missedResidentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
-        if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());row.put("HuntOrder",hunt);}
+        if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());hunt.putInt("Pay",huntOrder.pay());row.put("HuntOrder",hunt);}
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
     }
     private void loadFood(CompoundTag tag){
@@ -1205,7 +1205,7 @@ final class WorkshopLedger extends SavedData {
         kitchenCompletedPhase=row.contains("CompletedPhase")?row.getLong("CompletedPhase"):-1;
         if(row.contains("Job")){var j=row.getCompound("Job");kitchenJob=new KitchenJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"),j.contains("Recipe")?MenuFood.valueOf(j.getString("Recipe")):MenuFood.HOTDOG);}
         huntCompletedDay=row.contains("HuntCompletedDay")?row.getLong("HuntCompletedDay"):-1;
-        if(row.contains("HuntOrder")){var h=row.getCompound("HuntOrder");huntOrder=new HuntOrder(h.getUUID("Id"),h.getUUID("Owner"),h.getLong("Deadline"));}
+        if(row.contains("HuntOrder")){var h=row.getCompound("HuntOrder");huntOrder=new HuntOrder(h.getUUID("Id"),h.getUUID("Owner"),h.getLong("Deadline"),h.contains("Pay")?h.getInt("Pay"):5);}
         if(huntCompletedDay< -1||huntCompletedDay>activeTicks/DAY||huntOrder!=null&&(!sewerEnabled||!bioFood||huntOrder.deadline()>activeTicks+DAY||sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP))throw new IllegalStateException("Invalid hunt reservation");
         if(community.order()!=null&&(!agriculture.enabled()||protein+CommunitySupply.ORDER_QTY>PROTEIN_CAP))throw new IllegalStateException("Invalid community reservation");
         if(kitchenCompletedPhase< -1||kitchenCompletedPhase>activeTicks/PHASE||kitchenJob!=null&&!canMenu(kitchenJob.recipe(),kitchenJob.quantity())||foodBudget>Integer.MAX_VALUE-foodEscrow())throw new IllegalStateException("Invalid kitchen reservation");

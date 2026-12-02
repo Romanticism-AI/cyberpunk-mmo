@@ -43,6 +43,7 @@ final class RecoveryTiers {
         if(tool==Tool.SCOOP&&node.required()!=Tool.SCOOP&&!node.label().startsWith("Heces de rata"))return false;
         return rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage();
     }
+    static boolean allowedFor(Node node,int level,int rank,ItemStack held){var tool=Tool.of(held);return ResourceAccess.extract(level,rank,node.tier())&&allowed(node,rank,held)&&(tool==null||ResourceAccess.hunt(level,tool.rank));}
     static final int MAX_DURATION=600;
     static int duration(Node node,ItemStack held,int modifiers){
         var tool=Tool.of(held);

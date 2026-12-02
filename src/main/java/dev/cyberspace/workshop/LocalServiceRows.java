@@ -68,7 +68,7 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("hunt_cancel",hunt.id().toString(),"Abastecimiento U01 · cancelar","Libera presupuesto y espacio reservado. Sin pago.","Cancelar",true));
                 }else{
                     boolean ready=l.huntOffer(id,inv,slots);
-                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere rango inicial.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 5 cr y 60 XP de personaje.":"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
+                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere rango inicial.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 32 cr y 60 XP de personaje.":"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
                 }
                 var body=l.sewerSupplyCheck(id,inv,slots,true);
                 rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","Precio comercial por pieza; sin XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));

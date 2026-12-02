@@ -79,7 +79,7 @@ public final class RecoveryWork {
             ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
         boolean mapped=professionalNode(level,pos);var held=p.getMainHandItem();
-        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowed(node,rank,held)||!ResourceAccess.extract(DistrictTalents.level(WorkshopLedger.get(level),p.getUUID()),rank,node.tier())){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()+" · personaje N"+ResourceAccess.level(node.tier())+(node.required()==null?"":" · "+node.required().label)),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
+        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowedFor(node,DistrictTalents.level(WorkshopLedger.get(level),p.getUUID()),rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()+" · personaje N"+ResourceAccess.level(node.tier())+(node.required()==null?"":" · "+node.required().label)),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         if(mapped)toolLocks.put(p.getUUID(),held);
         p.displayClientMessage(Component.literal((mapped?RecoveryTiers.node(pos,block).label()+" · T"+RecoveryTiers.node(pos,block).tier():"Clasificando residuos")+" · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
@@ -120,7 +120,7 @@ public final class RecoveryWork {
                 release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
             }
             var advanced=DangerZones.deposit(key.pos());if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(key.level()),id)<DistrictBalance.FRONTIER_LEVEL)){release(id);continue;}
-            var locked=toolLocks.get(id);var w=WorkshopLedger.get(key.level());var nodeCheck=RecoveryTiers.node(key.pos(),job.block());int rankCheck=w.profession(id,WorkshopLedger.Profession.RECOVERY).level();if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowed(nodeCheck,rankCheck,locked)||!ResourceAccess.extract(DistrictTalents.level(w,id),rankCheck,nodeCheck.tier()))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
+            var locked=toolLocks.get(id);var w=WorkshopLedger.get(key.level());var nodeCheck=RecoveryTiers.node(key.pos(),job.block());int rankCheck=w.profession(id,WorkshopLedger.Profession.RECOVERY).level();if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowedFor(nodeCheck,DistrictTalents.level(w,id),rankCheck,locked))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
             var state=key.level().getBlockState(key.pos());
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
             long elapsed=key.level().getGameTime()-job.start();
