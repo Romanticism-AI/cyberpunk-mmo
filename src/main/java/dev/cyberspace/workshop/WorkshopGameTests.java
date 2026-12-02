@@ -1200,6 +1200,37 @@ public final class WorkshopGameTests {
         LogUtils.getLogger().info("CV_GT_PASS district_mechanic_orders");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtTerritoryLifecycle(GameTestHelper h){
+        var e=new SewerEcology();var ids=new java.util.ArrayList<UUID>();
+        for(int i=0;i<SewerEcology.NORMAL_LIMIT;i++){var id=UUID.randomUUID();ids.add(id);h.assertTrue(e.arrive(id,i*200,false),"Timed normal arrival");}
+        h.assertTrue(!e.canArrive(2000,false)&&e.count()==6,"Normal cap");
+        h.assertTrue(e.lost(ids.getFirst(),2000,false)&&!e.lost(ids.getFirst(),2000,false),"Death registered once");
+        var restored=new SewerEcology();restored.load(e.save(),2000);
+        h.assertTrue(!restored.canArrive(3199,false)&&restored.canArrive(3200,false),"Persisted 60-second cooldown");
+        var mutant=new SewerEcology();for(int i=0;i<SewerEcology.MUTANT_LIMIT;i++)h.assertTrue(mutant.arrive(UUID.randomUUID(),i*200,true),"Timed mutant arrival");
+        h.assertTrue(mutant.count()==8&&!mutant.canArrive(3000,true),"Mutant cap");
+        h.assertTrue(DangerZones.CREW_COUNT==8&&DangerZones.RESPAWN==2400&&DangerZones.crewIndex("S03-BOSS")==DangerZones.BOSS,"Six common NPCs plus chief and deep guard");
+        LogUtils.getLogger().info("CV_GT_PASS district_territory_lifecycle");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void districtStarterLease(GameTestHelper h){
+        var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        h.assertTrue(l.starterHome(a,5)&&l.credits(a)==0&&!l.starterHome(b,5)&&!l.starterHome(a,6),"Free exclusive starter allocation");
+        var stash=l.stash(a);var old=new SimpleContainer(27);old.setItem(0,new ItemStack(Items.STONE,9));
+        h.assertTrue(stash.migrate(old)&&old.isEmpty()&&stash.getItem(0).getCount()==9&&l.stash(b).isEmpty(),"Owner storage and migration");
+        var reg=h.getLevel().registryAccess();var saved=l.save(new CompoundTag(),reg);
+        // Seed settled-work counter in test fixture only, so XP-derived level crosses 5.
+        var completed=new CompoundTag();completed.putInt(a.toString(),10);saved.put("CompletedDistrictJobs",completed);
+        l=WorkshopLedger.load(saved,reg);
+        h.assertTrue(DistrictTalents.level(l,a)==6&&l.stash(a).getItem(0).getCount()==9,"Level and stash round trip");
+        l.updateLease(a);h.assertTrue(l.rentDue(a)==WorkshopLedger.GRACE&&!l.renew(a),"First grace and insufficient funds");
+        for(int i=0;i<WorkshopLedger.GRACE;i++)l.advance(true,false);
+        h.assertTrue(l.overdue(a)&&l.evict(a,5)&&l.home(a)==0&&!l.starterEligible(a)&&l.starterHome(b,5),"Eviction and reallocation");
+        h.assertTrue(l.stash(a).getItem(0).getCount()==9&&l.stash(b).isEmpty(),"No transfer of private stash");
+        l.enableInventory();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);h.assertTrue(l.inventoryLimited(),"Inventory opt-in persists");
+        LogUtils.getLogger().info("CV_GT_PASS district_starter_lease");h.succeed();
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
     public static void districtFactionAffinity(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
         var scrap=FactionAffinity.Faction.CHATARREROS;var chem=FactionAffinity.Faction.QUIMIOBARONES;var mil=FactionAffinity.Faction.MILITECH;
