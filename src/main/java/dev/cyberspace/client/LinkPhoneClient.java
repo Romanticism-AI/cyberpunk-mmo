@@ -57,10 +57,12 @@ public final class LinkPhoneClient {
         for(int i=0;i<count;i++)g.drawString(mc.font,lines.get(i),x+6,y+16+i*10,0xffe4f0f0,false);
     }
     private static final KeyMapping KEY=new KeyMapping("key.cyberspace.district_link",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_J,"key.categories.cyberspace");
-    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);}
+    private static final KeyMapping BAG=new KeyMapping("key.cyberspace.backpack",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_K,"key.categories.cyberspace");
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){e.register(KEY);e.register(BAG);}
     @SubscribeEvent public static void tick(ClientTickEvent.Post e){
         if(alertTicks>0&&bulletinTicks==0)alertTicks--;if(trackTicks>0)trackTicks--;if(bulletinTicks>0)bulletinTicks--;
         while(KEY.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)PacketDistributor.sendToServer(LinkPhoneNet.Request.open());
+        while(BAG.consumeClick())if(Minecraft.getInstance().player!=null&&Minecraft.getInstance().screen==null)Minecraft.getInstance().player.connection.sendCommand("district backpack");
     }
     public static void receive(LinkPhoneNet.Snapshot packet){
         var mc=Minecraft.getInstance();if(mc.player==null)return;
