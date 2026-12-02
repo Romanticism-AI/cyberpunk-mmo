@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class ClientEvents {
-    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(Cyberspace.NPC.get(),Renderer::new);e.registerEntityRenderer(Cyberspace.WORKER.get(),WorkerRenderer::new);}
+    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){e.registerEntityRenderer(Cyberspace.NPC.get(),Renderer::new);e.registerEntityRenderer(Cyberspace.WORKER.get(),WorkerRenderer::new);e.registerEntityRenderer(Cyberspace.SEWER_RAT.get(),SewerRatRenderer::new);}
     @SubscribeEvent public static void cyberwareLayers(EntityRenderersEvent.AddLayers e){
         for(var skin:e.getSkins()){
             net.minecraft.client.renderer.entity.player.PlayerRenderer renderer=e.getSkin(skin);

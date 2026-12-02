@@ -130,6 +130,9 @@ public final class WorkshopGameTests {
         h.assertTrue(l.processSewerMeat()&&e.raw()==0&&l.protein()==protein+1&&l.ingredients()==substrate-1&&!l.processSewerMeat(),"Staff conversion uses finite substrate and raw stock");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.sewerEcology.count()==3&&l.sewerEcology.owns(b)&&l.sewerEcology.organic()==6&&l.sewerEcology.raw()==0,"Persistent bounded population and inventories");
+        var rat=Cyberspace.SEWER_RAT.get().create(h.getLevel());
+        h.assertTrue(rat!=null&&rat.getMaxHealth()==5,"Registered native rat entity");
+        if(rat!=null)rat.discard();
         LogUtils.getLogger().info("CV_GT_PASS district_sewer_ecology");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

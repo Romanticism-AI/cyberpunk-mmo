@@ -76,5 +76,7 @@
   "item.cyberspace.effort_cell": "Effort cell",
   "item.cyberspace.bioprotein": "Cultured bioprotein",
   "item.cyberspace.bio_pizza": "Cultured protein pizza",
-  "item.cyberspace.fresh_meal": "Fresh meal"
+  "item.cyberspace.fresh_meal": "Fresh meal",
+  "item.cyberspace.sewer_meat": "Unprocessed sewer meat",
+  "entity.cyberspace.sewer_rat": "Sewer rat"
 }

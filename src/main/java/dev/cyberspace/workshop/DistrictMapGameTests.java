@@ -68,6 +68,7 @@ public final class DistrictMapGameTests {
             h.assertTrue(level.getBlockState(m.pos()).is(m.vanilla()),"Real U01 resource marker");
             h.assertTrue(java.util.stream.Stream.of(m.pos().north(),m.pos().south(),m.pos().east(),m.pos().west()).anyMatch(underground::contains),"Reachable lower resource");
         }
+        for(var spawn:SewerZone.ratSpawnPositions())h.assertTrue(underground.contains(spawn)&&SewerZone.ratHabitat(Vec3.atCenterOf(spawn)),"Rat habitat connected to actual lower gallery: "+spawn);
         var sewerLedger=new WorkshopLedger();sewerLedger.bindMap();sewerLedger.enableSewer();
         h.assertTrue(SewerZone.playerArea(sewerLedger,Vec3.atCenterOf(SewerZone.LANDING))&&!WorkerCycle.DISTRICT_AREA.contains(Vec3.atCenterOf(SewerZone.LANDING)),"Underground activity independent of street combat");
         h.assertTrue(DistrictProtection.restricted(true,true,SewerZone.LANDING,false)&&!DistrictProtection.restricted(true,false,SewerZone.LANDING,false),"Only expanded maps protect U01");
