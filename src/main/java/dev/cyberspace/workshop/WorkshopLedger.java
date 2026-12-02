@@ -120,7 +120,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),job.pay());
         scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();workshopWaste(job.quantity());
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
-        awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)));settleJob(player,false,quantityXp(job.quantity(),65,125),job.quantity()>1?2:1);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)),job.quantity()>1?2:1);settleJob(player,false,quantityXp(job.quantity(),65,125),job.quantity()>1?2:1);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
     }
     MechanicResult cancelMechanic(UUID player){return cancelMechanic(player,CivilOutcomes.Reason.CANCELLED);}
     private MechanicResult cancelMechanic(UUID player,CivilOutcomes.Reason reason){
@@ -170,7 +170,7 @@ final class WorkshopLedger extends SavedData {
         var plan=salvage==null?null:InventoryOps.planAdd(inv,slots,salvage,1);
         if(salvage!=null&&plan==null)return CleanupResult.FULL;
         if(plan!=null)InventoryOps.apply(inv,plan);
-        cleanupJobs.put(kind,job.collect());awardProfession(player,Profession.RECOVERY,2);setDirty();return CleanupResult.OK;
+        cleanupJobs.put(kind,job.collect());awardProfession(player,Profession.RECOVERY,kind==CleanupJob.Kind.INCIDENT?5:2,kind==CleanupJob.Kind.INCIDENT?2:1);setDirty();return CleanupResult.OK;
     }
     CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel){return settleCleanup(kind,player,cancel,CivilOutcomes.Reason.CANCELLED);}
     private CleanupResult settleCleanup(CleanupJob.Kind kind,UUID player,boolean cancel,CivilOutcomes.Reason reason){
@@ -181,7 +181,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus);settleJob(player,kind==CleanupJob.Kind.INCIDENT,kind==CleanupJob.Kind.INCIDENT?150:55,kind==CleanupJob.Kind.INCIDENT?2:1);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus,kind==CleanupJob.Kind.INCIDENT?2:1);settleJob(player,kind==CleanupJob.Kind.INCIDENT,kind==CleanupJob.Kind.INCIDENT?150:55,kind==CleanupJob.Kind.INCIDENT?2:1);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
         if(cancel){
             if(wage>0)settleJob(player,kind==CleanupJob.Kind.INCIDENT,0,1);
@@ -231,9 +231,10 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,ProfessionalProgress> mechanicProgress=new HashMap<>(),ripperdocProgress=new HashMap<>(),cookProgress=new HashMap<>(),chemistProgress=new HashMap<>(),traderProgress=new HashMap<>();
     private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;case COOK->cookProgress;case CHEMIST->chemistProgress;case TRADER->traderProgress;};}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
-    void awardProfession(UUID id,Profession skill,int amount){
+    void awardProfession(UUID id,Profession skill,int amount){awardProfession(id,skill,amount,1);}
+    void awardProfession(UUID id,Profession skill,int amount,int tier){
         if(!mapBound||skill==Profession.CHEMIST&&!alchemistTrained(id))return;
-        var old=profession(id,skill);var next=old.earn(amount,DistrictBalance.day());
+        var old=profession(id,skill);var next=old.earn(DistrictBalance.adjusted(amount,DistrictBalance.professionTier(old.level()),tier),DistrictBalance.day());
         if(!next.equals(old)){progressMap(skill).put(id,next);setDirty();}
     }
     private static CompoundTag saveProgress(Map<UUID,ProfessionalProgress> source){
@@ -389,7 +390,7 @@ final class WorkshopLedger extends SavedData {
         if(now>=consent.expires()||now<consent.expires()-600){clinicalConsents.remove(patient);return Clinic.NO_CONSENT;}
         if(!consent.operator().equals(operator)||!consent.part().equals(part))return Clinic.NO_CONSENT;
         var result=operate(patient,part,null,consent.revision(),now,operator);
-        if(result==Clinic.OK){awardProfession(operator,Profession.RIPPERDOC,12+professionalTalents.clinicXp(operator));clinicalConsents.remove(patient);}
+        if(result==Clinic.OK){awardProfession(operator,Profession.RIPPERDOC,12+professionalTalents.clinicXp(operator),2);practiceXP(operator,5,2);clinicalConsents.remove(patient);}
         else if(result==Clinic.STALE)clinicalConsents.remove(patient);
         return result;
     }
@@ -629,7 +630,7 @@ final class WorkshopLedger extends SavedData {
         int playerNext=Math.addExact(credits(player),2*quantity);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=8*quantity;merchantBudget=merchantNext;
-        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player));settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player),quantity>=4?2:1);settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1);receipt(player,LinkReceipts.Kind.DELIVERY,2*quantity);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -667,7 +668,7 @@ final class WorkshopLedger extends SavedData {
             return InventoryOps.planAdd(inv,slots,WorkshopContent.ELECTRONICS.get(),quantity)==null?Trade.FULL:Trade.BOUGHT;
         }
         if(salvageRaw+quantity>SALVAGE_RAW_CAP)return Trade.FULL;
-        int pay=quantity*SALVAGE_BUY_RAW;
+        int pay=ResourceQuality.quote(inv,slots,WorkshopContent.SCRAP.get(),quantity,SALVAGE_BUY_RAW);
         if(salvageFunds<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<quantity?Trade.NO_STOCK:Trade.SOLD;
     }
@@ -681,7 +682,7 @@ final class WorkshopLedger extends SavedData {
             InventoryOps.apply(inv,plan);salvageElectronics-=quantity;salvageFunds+=cost;balances.put(id,credits(id)-cost);
             receipt(id,LinkReceipts.Kind.SALVAGE_BUY,cost,"Electrónica ×"+quantity);
         }else{
-            int pay=quantity*SALVAGE_BUY_RAW;
+            int pay=ResourceQuality.quote(inv,slots,WorkshopContent.SCRAP.get(),quantity,SALVAGE_BUY_RAW);
             InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),quantity);inv.setChanged();
             salvageRaw+=quantity;salvageFunds-=pay;balances.put(id,credits(id)+pay);
             salvageStanding.put(id,Math.min(100,salvageStanding(id)+quantity));
@@ -758,7 +759,7 @@ final class WorkshopLedger extends SavedData {
         if(!owner.equals(j.owner()))return ChemicalResult.NOT_OWNER;
         if(!chemicalHours()||!chemicalEligible(owner)||!chemicalTrained(owner)||activeTicks>=j.deadline()||!chemicalInputs(j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return ChemicalResult.CLOSED;
         convertChemical(j.quantity());balances.put(owner,credits(owner)+j.pay());chemicalJob=null;chemicalCompletedDay=activeTicks/DAY;
-        awardProfession(owner,Profession.CHEMIST,j.quantity()*(ChemicalJob.XP+professionalTalents.chemistXp(owner)));settleJob(owner,false,j.quantity()>1?125:75,j.quantity()>1?2:1);
+        awardProfession(owner,Profession.CHEMIST,j.quantity()*(ChemicalJob.XP+professionalTalents.chemistXp(owner)),j.quantity()>1?2:1);settleJob(owner,false,j.quantity()>1?125:75,j.quantity()>1?2:1);
         factionAward(owner,FactionAffinity.Faction.QUIMIOBARONES,6);receipt(owner,LinkReceipts.Kind.CHEMICAL_WORK,j.pay(),"Celdas de esfuerzo ×"+j.quantity());setDirty();return ChemicalResult.OK;
     }
     ChemicalResult cancelChemical(UUID owner){return releaseChemical(owner,CivilOutcomes.Reason.CANCELLED);}
@@ -769,8 +770,9 @@ final class WorkshopLedger extends SavedData {
     private void expireChemical(){if(chemicalJob!=null&&activeTicks>=chemicalJob.deadline())releaseChemical(chemicalJob.owner(),CivilOutcomes.Reason.EXPIRED);}
 
     boolean sellMutantMeat(UUID id,Container inv,int slots){
-        if(!danger.installed()||!affinity.friendly(id,FactionAffinity.Faction.QUIMIOBARONES,combat.contract(id,activeTicks))||!chemicalEligible(id)||chemicalFunds<9||chemicalRaw>=CHEM_RAW_CAP||credits(id)>Integer.MAX_VALUE-9||InventoryOps.count(inv,slots,WorkshopContent.MUTANT_MEAT.get())<1)return false;
-        InventoryOps.take(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1);inv.setChanged();chemicalRaw++;chemicalFunds-=9;balances.put(id,credits(id)+9);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);setDirty();return true;
+        int pay=ResourceQuality.quote(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1,DistrictBalance.MUTANT_MEAT);
+        if(!danger.installed()||!chemicalEligible(id)||chemicalFunds<pay||chemicalRaw>=CHEM_RAW_CAP||credits(id)>Integer.MAX_VALUE-pay||InventoryOps.count(inv,slots,WorkshopContent.MUTANT_MEAT.get())<1)return false;
+        InventoryOps.take(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1);inv.setChanged();chemicalRaw++;chemicalFunds-=pay;balances.put(id,credits(id)+pay);awardProfession(id,Profession.TRADER,10,3);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);setDirty();return true;
     }
     int chemicalFunds(){return chemicalFunds;}
     int chemicalRaw(){return chemicalRaw;}
@@ -889,7 +891,7 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),quantity);inv.setChanged();
         protein+=quantity;foodBudget-=pay;balances.put(id,credits(id)+pay);
         // Paid raw food deliveries are entry-level professional work; no XP on rejected sales.
-        awardProfession(id,Profession.COOK,proteinXp(id,quantity));awardSupplyTrade(id,quantity);
+        awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
     static final int SEWER_MEAT_PRICE=1;
@@ -909,7 +911,7 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<quantity;i++)if(!(carcass?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Supply capacity changed");
         InventoryOps.take(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity);inv.setChanged();
         int pay=sewerSupplyPay(id,quantity);foodBudget-=pay;balances.put(id,credits(id)+pay);
-        awardProfession(id,Profession.COOK,quantity*(carcass?1:2));awardSupplyTrade(id,quantity);
+        awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,(carcass?"Cuerpo de rata U01":"Carne de U01 sin procesar")+" ×"+quantity);setDirty();return Trade.SOLD;
     }
     private HuntOrder huntOrder;
@@ -1000,7 +1002,7 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<quantity;i++)if(!agriculture.addFlour())throw new IllegalStateException("Flour capacity changed");
         int pay=flourPay(id,inv,slots,quantity);
         InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),quantity);inv.setChanged();foodBudget-=pay;balances.put(id,credits(id)+pay);
-        awardProfession(id,Profession.COOK,quantity);awardSupplyTrade(id,quantity);
+        awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Harina ×"+quantity);setDirty();return Trade.SOLD;
     }
     boolean knifePlayer(UUID id,Container inv,int slots){
@@ -1009,12 +1011,12 @@ final class WorkshopLedger extends SavedData {
     boolean butcherPlayer(UUID id,Container inv,int slots){
         if(!mapBound||!bioFood||!workHours()||profession(id,Profession.COOK).level()<2||InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())<1)return false;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.RAT_CARCASS.get())},new ItemStack[]{new ItemStack(WorkshopContent.SEWER_MEAT.get())}))return false;
-        awardProfession(id,Profession.COOK,2);setDirty();return true;
+        awardProfession(id,Profession.COOK,5);practiceXP(id,1,1);setDirty();return true;
     }
     boolean skewerPlayer(UUID id,Container inv,int slots){
         if(!mapBound||!bioFood||!workHours()||profession(id,Profession.COOK).level()<2)return false;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.SEWER_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)},new ItemStack[]{new ItemStack(WorkshopContent.RAT_SKEWER.get())}))return false;
-        awardProfession(id,Profession.COOK,3);setDirty();return true;
+        awardProfession(id,Profession.COOK,8);practiceXP(id,2,1);setDirty();return true;
     }
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
 
@@ -1040,7 +1042,7 @@ final class WorkshopLedger extends SavedData {
         if(!j.owner().equals(owner))return KitchenResult.NOT_OWNER;
         if(!workHours()||activeTicks>=j.deadline()||!canMenu(j.recipe(),j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
         consumeRecipe(j.recipe(),j.quantity());addMenu(j.recipe(),j.quantity());foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
-        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(j.recipe().xp+professionalTalents.cookXp(owner)));settleJob(owner,false,j.quantity()>2?100:55,j.quantity()>2?2:1);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.label()+" preparado");setDirty();return KitchenResult.OK;
+        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(j.recipe().xp+professionalTalents.cookXp(owner)),j.recipe()==MenuFood.FRESH?3:j.recipe()==MenuFood.PIZZA||j.quantity()>2?2:1);settleJob(owner,false,j.quantity()>2?100:55,j.quantity()>2?2:1);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.label()+" preparado");setDirty();return KitchenResult.OK;
     }
     KitchenResult cancelKitchen(UUID owner){return releaseKitchen(owner,CivilOutcomes.Reason.CANCELLED);}
     private KitchenResult releaseKitchen(UUID owner,CivilOutcomes.Reason reason){
@@ -1077,7 +1079,7 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<bodies;i++)if(!sewerEcology.acceptCarcass())throw new IllegalStateException("Body capacity changed");
         inv.setChanged();protein+=cultured;
         boolean emergency=community.order().emergency();balances.put(id,credits(id)+CommunitySupply.ORDER_PAY);community.finish(activeTicks/DAY);
-        awardProfession(id,Profession.LOGISTICS,20);settleJob(id,emergency,emergency?130:65,emergency?2:1);
+        awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1);
         receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,CommunitySupply.ORDER_PAY,"Bioproteína de abastecimiento ×4");setDirty();return CommunityResult.OK;
     }
     CommunityResult cancelCommunity(UUID id){
@@ -1088,8 +1090,10 @@ final class WorkshopLedger extends SavedData {
     boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
-    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;if(foodBudget<2||credits(id)>Integer.MAX_VALUE-2)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>=1?Trade.SOLD:Trade.NO_STOCK;}
-    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;InventoryOps.take(inv,slots,WorkshopContent.SUBSTRATE.get(),1);inv.setChanged();ingredients++;foodBudget-=2;balances.put(id,credits(id)+2);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,2,"Sustrato recuperado");setDirty();return Trade.SOLD;}
+    Item substrateItem(Container inv,int slots){return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0?WorkshopContent.SUBSTRATE.get():WorkshopContent.RAT_DUNG.get();}
+    int substratePay(Container inv,int slots){var item=substrateItem(inv,slots);return ResourceQuality.quote(inv,slots,item,1,item==WorkshopContent.RAT_DUNG.get()?3:20);}
+    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;int pay=substratePay(inv,slots);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,substrateItem(inv,slots))>=1?Trade.SOLD:Trade.NO_STOCK;}
+    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;var item=substrateItem(inv,slots);int pay=substratePay(inv,slots);InventoryOps.take(inv,slots,item,1);inv.setChanged();ingredients++;foodBudget-=pay;balances.put(id,credits(id)+pay);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato recuperado");setDirty();return Trade.SOLD;}
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}
     int foodPreparedPhase(){return foodPreparedPhase;}
@@ -1285,7 +1289,7 @@ final class WorkshopLedger extends SavedData {
         boolean urgent=supplyPriority;int nextTrust=Math.addExact(trust(player),urgent?5:0);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12);settleJob(player,urgent,urgent?150:70,urgent?2:1);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
+        scrap+=3;electronics++;budget-=PAYMENT;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12,urgent?2:1);settleJob(player,urgent,urgent?150:70,urgent?2:1);receipt(player,LinkReceipts.Kind.SUPPLY,PAYMENT);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -1313,7 +1317,7 @@ final class WorkshopLedger extends SavedData {
         boolean food=item==WorkshopContent.RATION.get();
         int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));
         if(unit<=0)return Trade.INVALID;
-        int amount=unit*quantity+(!buy&&(item==WorkshopContent.SCRAP.get()||item==WorkshopContent.ELECTRONICS.get())?ResourceQuality.bonus(inv,slots,item,quantity):0),treasury=food?foodBudget:merchantBudget;
+        int amount=buy?unit*quantity:ResourceQuality.quote(inv,slots,item,quantity,unit),treasury=food?foodBudget:merchantBudget;
         if(buy){
             if(tradeStock(item)<quantity)return Trade.NO_STOCK;
             if(credits(player)<amount||treasury>Integer.MAX_VALUE-amount-(food?foodEscrow():0))return Trade.NO_FUNDS;
@@ -1329,7 +1333,8 @@ final class WorkshopLedger extends SavedData {
         Trade check=tradeCheck(player,inv,slots,item,buy,quantity);
         if(check!=Trade.BOUGHT&&check!=Trade.SOLD)return check;
         boolean food=item==WorkshopContent.RATION.get();
-        int amount=(food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item)))*quantity+(!buy&&(item==WorkshopContent.SCRAP.get()||item==WorkshopContent.ELECTRONICS.get())?ResourceQuality.bonus(inv,slots,item,quantity):0);
+        int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));int amount=buy?unit*quantity:ResourceQuality.quote(inv,slots,item,quantity,unit);
+        int harvested=buy?0:ResourceQuality.harvestedUnits(inv,slots,item,quantity);
         if(buy){
             var plan=InventoryOps.planAdd(inv,slots,item,quantity);
             if(plan==null)return Trade.FULL;
@@ -1343,7 +1348,7 @@ final class WorkshopLedger extends SavedData {
         if(food)foodBudget+=buy?amount:-amount;else merchantBudget+=buy?amount:-amount;
         balances.put(player,credits(player)+(buy?-amount:amount));
         var kind=food?(buy?LinkReceipts.Kind.FOOD_BUY:LinkReceipts.Kind.FOOD_SELL):(buy?LinkReceipts.Kind.RETAIL_BUY:LinkReceipts.Kind.RETAIL_SELL);
-        receipt(player,kind,amount,marketDetail(item)+(quantity==1?"":" ×"+quantity));
+        receipt(player,kind,amount,marketDetail(item)+(quantity==1?"":" ×"+quantity));if(harvested>0)awardProfession(player,Profession.TRADER,Math.min(10,harvested*3),1);
         setDirty();return check;
     }
     Trade sell(UUID player,Container inv,int slots,Item item){return sellPrice(item)==0?Trade.INVALID:trade(player,inv,slots,item,false,1);}
