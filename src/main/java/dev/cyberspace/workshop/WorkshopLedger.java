@@ -905,12 +905,13 @@ final class WorkshopLedger extends SavedData {
     }
     static final int SEWER_MEAT_PRICE=1;
     Trade sewerMeatCheck(UUID id,Container inv,int slots){return sewerSupplyCheck(id,inv,slots,false);}
-    int sewerSupplyPay(UUID id,int quantity){return quantity*SEWER_MEAT_PRICE+professionalTalents.traderMargin(id,quantity);}
+    int sewerSupplyPay(UUID id,int quantity){return quantity*4+professionalTalents.traderMargin(id,quantity);}
+    int sewerSupplyPay(UUID id,Container inv,int slots,boolean carcass,int quantity){return ResourceQuality.quote(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity,4)+professionalTalents.traderMargin(id,quantity);}
     Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass){return sewerSupplyCheck(id,inv,slots,carcass,1);}
     Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass,int quantity){
         if(!sewerEnabled||!bioFood||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;
         if(sewerEcology.stored()+quantity+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP)return Trade.FULL;
-        int pay=sewerSupplyPay(id,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
+        int pay=sewerSupplyPay(id,inv,slots,carcass,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
     Trade sellSewerMeat(UUID id,Container inv,int slots){return sellSewerSupply(id,inv,slots,false);}
@@ -918,8 +919,8 @@ final class WorkshopLedger extends SavedData {
     Trade sellSewerSupply(UUID id,Container inv,int slots,boolean carcass,int quantity){
         var result=sewerSupplyCheck(id,inv,slots,carcass,quantity);if(result!=Trade.SOLD)return result;
         for(int i=0;i<quantity;i++)if(!(carcass?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Supply capacity changed");
-        InventoryOps.take(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity);inv.setChanged();
-        int pay=sewerSupplyPay(id,quantity);foodBudget-=pay;balances.put(id,credits(id)+pay);
+        int pay=sewerSupplyPay(id,inv,slots,carcass,quantity);
+        InventoryOps.take(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity);inv.setChanged();foodBudget-=pay;balances.put(id,credits(id)+pay);
         awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,(carcass?"Cuerpo de rata U01":"Carne de U01 sin procesar")+" ×"+quantity);setDirty();return Trade.SOLD;
     }
