@@ -18,7 +18,7 @@ final class FixerDesk {
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
                  "buy_ration","sell_ration","chemical_info","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","home_info","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
-            default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null;
+            default->id.matches("transport_[1-8]")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
     static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
@@ -99,6 +99,7 @@ final class FixerDesk {
             case "market_accept"->CleanupService.execute(p,"accept","market");
             case "market_finish"->CleanupService.execute(p,"finish","market");
             case "market_cancel"->CleanupService.execute(p,"cancel","market");
+            case "repair_tool_wrench","repair_tool_cutter","repair_tool_drill"->{boolean ok=RecoveryTiers.repair(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(12)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta reparada":"Mantenimiento no disponible"));}
             case "tool_wrench","tool_cutter","tool_drill"->{boolean ok=RecoveryTiers.make(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(5)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta fabricada":"No cumples los requisitos"));}
             case "substrate_sell"->{var result=l.sellSubstrate(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Sustrato · "+result));}
             case "community_subscribe","community_unsubscribe"->{boolean yes=id.equals("community_subscribe");if(l.communityInterest(player,yes))p.sendSystemMessage(net.minecraft.network.chat.Component.literal(yes?"Ivo · Avisos de abastecimiento activados":"Ivo · Avisos de abastecimiento desactivados"));}

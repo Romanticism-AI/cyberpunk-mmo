@@ -18,9 +18,9 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> FIRMWARE=ITEMS.register("firmware",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> REPAIR_KIT=ITEMS.register("repair_kit",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,EffortCellItem> EFFORT_CELL=ITEMS.register("effort_cell",EffortCellItem::new);
-    public static final DeferredHolder<Item,Item> RECOVERY_WRENCH=ITEMS.register("recovery_wrench",()->new Item(new Item.Properties().durability(80)));
-    public static final DeferredHolder<Item,Item> RECOVERY_CUTTER=ITEMS.register("recovery_cutter",()->new Item(new Item.Properties().durability(140)));
-    public static final DeferredHolder<Item,Item> RECOVERY_DRILL=ITEMS.register("recovery_drill",()->new Item(new Item.Properties().durability(220)));
+    public static final DeferredHolder<Item,Item> RECOVERY_WRENCH=ITEMS.register("recovery_wrench",()->new RecoveryToolItem(RecoveryTiers.Tool.WRENCH));
+    public static final DeferredHolder<Item,Item> RECOVERY_CUTTER=ITEMS.register("recovery_cutter",()->new RecoveryToolItem(RecoveryTiers.Tool.CUTTER));
+    public static final DeferredHolder<Item,Item> RECOVERY_DRILL=ITEMS.register("recovery_drill",()->new RecoveryToolItem(RecoveryTiers.Tool.DRILL));
     public static final DeferredHolder<Item,Item> RAT_DUNG=ITEMS.register("rat_dung",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> SUBSTRATE=ITEMS.register("nutrient_substrate",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_WHEAT=ITEMS.register("tainted_wheat",()->new Item(new Item.Properties()));

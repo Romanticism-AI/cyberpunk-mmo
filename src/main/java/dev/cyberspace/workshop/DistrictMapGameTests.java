@@ -558,7 +558,10 @@ public final class DistrictMapGameTests {
         neutral.assign(WorkerNpc.Role.ROOK);var pos=DistrictMap.at(45,32);neutral.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);level.addFreshEntity(neutral);
         h.assertTrue(!r.shotClear(a,b),"Neutral physically blocks projectile trajectory");
         h.assertTrue(!neutral.hurt(level.damageSources().mobAttack(a),Rules.DAMAGE)&&neutral.getHealth()==neutral.getMaxHealth(),"Civil damage refused");
+        h.assertTrue(MilitechSecurity.protectedTarget(neutral,true)&&MilitechSecurity.protectedTarget(a,false)&&!MilitechSecurity.protectedTarget(a,true),"Protected-target policy keeps explicit faction exception");
         neutral.discard();
+        var guard=Cyberspace.MILITECH_GUARD.get().create(level);h.assertTrue(guard!=null,"Militech actor available");guard.assign(0);guard.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);h.assertTrue(level.addFreshEntity(guard),"Militech physical fixture");
+        h.assertTrue(MilitechSecurity.protectedTarget(guard,true)&&!guard.hurt(level.damageSources().mobAttack(a),Rules.DAMAGE)&&guard.getHealth()==guard.getMaxHealth()&&!r.shotClear(a,b),"Militech is invulnerable and blocks rival firing lines");guard.discard();
         level.setBlockAndUpdate(pos,Blocks.STONE_BRICKS.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.STONE_BRICKS.defaultBlockState());
         h.assertTrue(!r.shotClear(a,b),"Physical wall blocks projectile");
         level.setBlockAndUpdate(pos,Blocks.AIR.defaultBlockState());level.setBlockAndUpdate(pos.above(),Blocks.AIR.defaultBlockState());

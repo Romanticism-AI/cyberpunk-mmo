@@ -298,6 +298,9 @@ public final class WorkshopGameTests {
         h.assertTrue(RecoveryTiers.make(garden,novice,tools,6,wrench)&&!RecoveryTiers.make(garden,novice,tools,6,cutter),"Starter tool accessible, higher rank gated");
         var compact=RecoveryTiers.node(new BlockPos(72,58,112),WorkshopContent.SCRAP_NODE.get());
         h.assertTrue(!RecoveryTiers.allowed(compact,1,new ItemStack(wrench.item()))&&!RecoveryTiers.allowed(compact,2,new ItemStack(wrench.item()))&&RecoveryTiers.allowed(compact,2,new ItemStack(cutter.item())),"Rank and tool power both required");
+        h.assertTrue(RecoveryTiers.grade(compact,new ItemStack(cutter.item()),false,2,99)==ResourceQuality.SELECT,"Scarce industrial lot guarantees selected minimum");
+        var repair=new SimpleContainer(4);var damaged=new ItemStack(wrench.item());damaged.setDamageValue(60);repair.setItem(0,damaged);repair.setItem(1,new ItemStack(WorkshopContent.SCRAP.get()));
+        h.assertTrue(RecoveryTiers.repair(garden,novice,repair,4,wrench)&&repair.getItem(0).getDamageValue()==20&&InventoryOps.count(repair,4,WorkshopContent.SCRAP.get())==0&&!RecoveryTiers.repair(garden,novice,repair,4,wrench),"Repair consumes material and does not duplicate tool");
         var worn=new ItemStack(drill.item());worn.setDamageValue(worn.getMaxDamage()-1);RecoveryTiers.wear(worn);h.assertTrue(worn.isEmpty(),"Tool wears on successful extraction");
         garden.sewerEcology.waste(6);int org=garden.sewerEcology.organic();
         h.assertTrue(garden.sewerEcology.produceDung(garden.activeTicks(),2)&&garden.sewerEcology.organic()==org-2&&!garden.sewerEcology.produceDung(garden.activeTicks(),2),"Finite excretion consumes organics and has cooldown");

@@ -81,7 +81,7 @@ public final class RecoveryWork {
         if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowed(node,rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
         if(mapped)toolLocks.put(p.getUUID(),held);
-        p.displayClientMessage(Component.literal("Clasificando residuos · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
+        p.displayClientMessage(Component.literal((mapped?RecoveryTiers.node(pos,block).label()+" · T"+RecoveryTiers.node(pos,block).tier():"Clasificando residuos")+" · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
     }
     static boolean precisionWindow(int elapsed,int duration,java.util.EnumSet<DistrictTalents.Talent> perks){
         int low=perks.contains(DistrictTalents.Talent.PERFECT_TIMING)?40:perks.contains(DistrictTalents.Talent.MEASURED_CUT)?50:60;
@@ -124,7 +124,7 @@ public final class RecoveryWork {
             long elapsed=key.level().getGameTime()-job.start();
             if(elapsed>=job.duration()){
                 release(id);int grade=ResourceQuality.STANDARD;
-                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();boolean tool=RecoveryTiers.Tool.of(p.getMainHandItem())!=null;grade=ResourceQuality.roll(true,tool,job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
+                if(professionalNode(key.level(),key.pos())){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.grade(RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
                 var result=job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade);
                 message(p,result.name().toLowerCase(Locale.ROOT));
                 if(result==RecoveryNodeBlock.Result.EXTRACTED){
