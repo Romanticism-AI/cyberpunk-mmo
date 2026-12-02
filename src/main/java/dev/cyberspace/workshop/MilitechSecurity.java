@@ -18,9 +18,9 @@ public final class MilitechSecurity {
     // Two existing patrols plus four bounded slots. New endpoints must pass
     // loaded-chunk and walkability checks; no forced chunks or map construction.
     static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
-        new BlockPos(48,65,96),new BlockPos(48,65,70),new BlockPos(42,65,76),new BlockPos(48,65,109));
+        new BlockPos(48,65,93),new BlockPos(15,65,93),new BlockPos(80,65,93),new BlockPos(63,65,105));
     static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),
-        new BlockPos(48,65,100),new BlockPos(48,65,77),new BlockPos(42,65,82),new BlockPos(54,65,109));
+        new BlockPos(48,65,99),new BlockPos(15,65,99),new BlockPos(80,65,99),new BlockPos(63,65,113));
     private final UUID[] guards=new UUID[POSTS.size()];
     int strikes(UUID id,long now){var x=incidents.get(id);return x==null||now-x.last()>WINDOW?0:x.count();}
     boolean flagged(UUID id,long now){var x=incidents.get(id);return x!=null&&now<x.until();}
@@ -46,12 +46,13 @@ public final class MilitechSecurity {
     // An authored marker or service station must not become an occupied post.
     // Resolve extra patrol anchors to nearby loaded street cells, deterministically.
     private static BlockPos patrolCell(ServerLevel level,BlockPos anchor,int slot){
-        if(slot<2)return level.isPositionEntityTicking(anchor)&&DistrictMap.walkable(level,anchor)?anchor:null;
+        if(level.isPositionEntityTicking(anchor)&&DistrictMap.walkable(level,anchor)&&DistrictFactions.publicSpace(Vec3.atCenterOf(anchor)))return anchor;
+        if(slot<2)return null;
         var stations=DistrictMap.stations();
         for(int radius=1;radius<=2;radius++)for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
             if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
             var p=anchor.offset(dx,0,dz);
-            if(stations.contains(p)||!level.isPositionEntityTicking(p)||!DistrictMap.walkable(level,p))continue;
+            if(stations.contains(p)||!DistrictFactions.publicSpace(Vec3.atCenterOf(p))||!level.isPositionEntityTicking(p)||!DistrictMap.walkable(level,p))continue;
             return p;
         }
         return null;
