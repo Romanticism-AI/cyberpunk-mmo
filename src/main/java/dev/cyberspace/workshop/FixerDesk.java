@@ -118,8 +118,8 @@ final class FixerDesk {
             case "market_accept"->CleanupService.execute(p,"accept","market");
             case "market_finish"->CleanupService.execute(p,"finish","market");
             case "market_cancel"->CleanupService.execute(p,"cancel","market");
-            case "repair_tool_wrench","repair_tool_cutter","repair_tool_drill"->{boolean ok=RecoveryTiers.repair(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(12)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta reparada":"Mantenimiento no disponible"));}
-            case "tool_wrench","tool_cutter","tool_drill"->{boolean ok=RecoveryTiers.make(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(5)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta fabricada":"No cumples los requisitos"));}
+            case "repair_tool_wrench","repair_tool_cutter","repair_tool_drill","repair_tool_scoop"->{boolean ok=RecoveryTiers.repair(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(12)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta reparada":"Mantenimiento no disponible"));}
+            case "tool_wrench","tool_cutter","tool_drill","tool_scoop"->{boolean ok=RecoveryTiers.make(l,player,p.getInventory(),36,RecoveryTiers.Tool.parse(id.substring(5)));p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Herramienta fabricada":"No cumples los requisitos"));}
             case "substrate_sell"->{var result=l.sellSubstrate(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Sustrato · "+result));}
             case "community_subscribe","community_unsubscribe"->{boolean yes=id.equals("community_subscribe");if(l.communityInterest(player,yes))p.sendSystemMessage(net.minecraft.network.chat.Component.literal(yes?"Ivo · Avisos de abastecimiento activados":"Ivo · Avisos de abastecimiento desactivados"));}
             case "community_accept","community_emergency","community_deliver","community_cancel"->{
