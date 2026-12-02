@@ -57,7 +57,7 @@ public final class DangerZones {
         if(zone==Zone.YARD&&(l.security.flagged(id,l.activeTicks())||l.affinity.score(id,MILITECH)<=-12))return false;
         return meritAllowed(DistrictTalents.level(l,id),l.maraJobs(id));
     }
-    static final int MERIT_LEVEL=10, MERIT_JOBS=12;
+    static final int MERIT_LEVEL=DistrictBalance.FRONTIER_LEVEL, MERIT_JOBS=12;
     static boolean meritAllowed(int level,int jobs){return level>=MERIT_LEVEL&&jobs>=MERIT_JOBS;}
     static boolean permitted(ServerPlayer p,Zone zone){
         var l=WorkshopLedger.get(p.serverLevel());
@@ -156,7 +156,7 @@ public final class DangerZones {
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
         if(DistrictMap.walkable(l,exit))p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
-        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N10 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N10 y 12 encargos de Mara."),true);
+        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N15 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N15 y 12 encargos de Mara."),true);
     }
     void step(ServerLevel l,WorkshopLedger w){
         if(!installed)return;long now=w.activeTicks();if(now%20!=0)return;
