@@ -41,7 +41,7 @@ public final class MilitechSecurity {
     }
     static void warn(ServerPlayer p,WorkshopLedger w){
         var id=p.getUUID();long now=w.activeTicks();
-        if(w.security.record(id,now)){w.setDirty();p.displayClientMessage(Component.literal(w.security.flagged(id,now)?"MILITECH · infracción reiterada · vigilancia temporal":"MILITECH · objetivo protegido. Ataque bloqueado."),true);}
+        if(w.security.record(id,now)){w.factionPenalty(id,FactionAffinity.Faction.MILITECH,4);w.setDirty();p.displayClientMessage(Component.literal(w.security.flagged(id,now)?"MILITECH · infracción reiterada · vigilancia temporal":"MILITECH · objetivo protegido. Ataque bloqueado."),true);}
     }
     // An authored marker or service station must not become an occupied post.
     // Resolve extra patrol anchors to nearby loaded street cells, deterministically.
