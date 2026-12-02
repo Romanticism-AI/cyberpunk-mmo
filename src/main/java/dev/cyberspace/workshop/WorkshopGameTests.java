@@ -1223,9 +1223,9 @@ public final class WorkshopGameTests {
         var completed=new CompoundTag();completed.putInt(a.toString(),10);saved.put("CompletedDistrictJobs",completed);
         l=WorkshopLedger.load(saved,reg);
         h.assertTrue(DistrictTalents.level(l,a)==6&&l.stash(a).getItem(0).getCount()==9,"Level and stash round trip");
-        l.updateLease(a);h.assertTrue(l.rentDue(a)==WorkshopLedger.GRACE&&!l.renew(a),"First grace and insufficient funds");
-        for(int i=0;i<WorkshopLedger.GRACE;i++)l.advance(true,false);
-        h.assertTrue(l.overdue(a)&&l.evict(a,5)&&l.home(a)==0&&!l.starterEligible(a)&&l.starterHome(b,5),"Eviction and reallocation");
+        long now=System.currentTimeMillis();l.updateLease(a,now);h.assertTrue(l.rentDue(a)==now&&!l.renew(a,now),"First rent due on N6");
+        h.assertTrue(!l.overdue(a,now+WorkshopLedger.GRACE-1)&&l.overdue(a,now+WorkshopLedger.GRACE),"72 real hours, independent of game ticks");
+        h.assertTrue(l.evict(a,5,now+WorkshopLedger.GRACE)&&l.home(a)==0&&!l.starterEligible(a)&&l.starterHome(b,5),"Eviction and reallocation");
         h.assertTrue(l.stash(a).getItem(0).getCount()==9&&l.stash(b).isEmpty(),"No transfer of private stash");
         l.enableInventory();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);h.assertTrue(l.inventoryLimited(),"Inventory opt-in persists");
         LogUtils.getLogger().info("CV_GT_PASS district_starter_lease");h.succeed();
