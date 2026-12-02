@@ -109,7 +109,8 @@ public final class DangerZones {
         var l=source.getLevel();var w=WorkshopLedger.get(l);var d=w.danger;
         if(l!=source.getServer().overworld()||!w.mapBound()||!w.agriculture.enabled()||!DistrictFactions.enabled(l)||d.installed)return fail(source,"Vincula distrito, U02 y organizaciones antes de instalar S03/Q03; una sola vez.");
         for(var m:markers())if(!l.hasChunkAt(m.pos())||!l.getBlockState(m.pos()).is(m.vanilla()))return fail(source,"Marcador ausente: "+m.pos().toShortString());
-        for(var p:List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,CREW_HOME[0],CREW_HOME[1],SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99),RAT_HOMES[0],RAT_HOMES[1],RAT_HOMES[2]))
+        var stations=new ArrayList<>(List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99)));stations.addAll(Arrays.asList(CREW_HOME));stations.addAll(Arrays.asList(RAT_HOMES));
+        for(var p:stations)
             if(!DistrictMap.walkable(l,p))return fail(source,"Acceso bloqueado: "+p.toShortString());
         if(!l.getBlockState(new BlockPos(90,57,121)).is(Blocks.LADDER)||!l.getBlockState(new BlockPos(90,50,121)).is(Blocks.LADDER))return fail(source,"Falta escalera profunda.");
         var changed=new ArrayList<DistrictMap.Marker>();
