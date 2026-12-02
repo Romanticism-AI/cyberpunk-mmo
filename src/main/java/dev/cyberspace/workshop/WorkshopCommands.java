@@ -18,6 +18,7 @@ public final class WorkshopCommands {
         var root=event.getDispatcher().register(Commands.literal("district")
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
+                .then(Commands.literal("bind_frontier").requires(s->s.hasPermission(2)).executes(c->DangerZones.bind(c.getSource())))
                 .then(Commands.literal("factions").requires(s->s.hasPermission(2)).then(Commands.literal("enable").executes(c->DistrictFactions.enable(c.getSource()))).then(Commands.literal("status").executes(c->DistrictFactions.status(c.getSource()))))
                 .then(Commands.literal("status").executes(c->status(c.getSource())))
                 .then(Commands.literal("skills").executes(c->skills(c.getSource())))
