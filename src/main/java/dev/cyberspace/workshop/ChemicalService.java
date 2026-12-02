@@ -42,6 +42,7 @@ final class ChemicalService {
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots){
         var rows=new ArrayList<FixerNet.Row>();
+        rows.add(FixerDesk.row("mutant_sell","q01:mutant:"+l.mutantPay(inv,slots),"Vender muestra mutante · T3",l.mutantPay(inv,slots)+" cr según calidad. Demanda limitada del laboratorio.","Entregar",l.canSellMutant(id,inv,slots)));
         rows.add(FixerDesk.row("chemical_info","q01","Preparación Q01","Insumos "+l.chemicalRaw()+"/12 · celdas "+l.chemicalStock()+"/6 · calibración "+l.chemicalCalibration()+"/12 · placas "+l.chemicalBoards()+"/4 · carcasas "+l.chemicalCasings()+"/4 · caja "+l.chemicalFunds()+" cr. Consumible ficticio: recupera 30 puntos de esfuerzo con déficit suficiente y recarga de 60 segundos activos.","Consultar",false));
         for(int n:new int[]{1,2}){
             var result=l.chemicalCheck(id,inv,slots,n);
@@ -54,15 +55,16 @@ final class ChemicalService {
         }
         var j=l.chemicalJob();
         if(j!=null&&j.owner().equals(id)){
-            rows.add(FixerDesk.row("chemical_work","q01:"+j.id(),"Preparar "+j.quantity()+" celdas","Permanece junto a Sable durante el trabajo. Pago "+j.pay()+" cr; "+Math.max(0,(j.deadline()-l.activeTicks())/20)+" s activos de plazo.","Trabajar",true));
+            rows.add(FixerDesk.row("chemical_work","q01:"+j.id(),"Preparar "+j.quantity()+" celdas","Permanece junto a Dra. Selene Voss durante el trabajo. Pago "+j.pay()+" cr; "+Math.max(0,(j.deadline()-l.activeTicks())/20)+" s activos de plazo.","Trabajar",true));
             rows.add(FixerDesk.row("chemical_cancel","q01:cancel:"+j.id(),"Cancelar encargo","Libera insumos y devuelve la reserva a Q01. No otorga sueldo ni experiencia.","Cancelar",true));
-        }else for(int n:new int[]{1,2})rows.add(FixerDesk.row("chemical_job_"+n,"q01:job:"+n,"Encargo de químico ×"+n,(!l.chemicalTrained(id)?"Aprendizaje: entrega ambos suministros a Sable. ":"")+("Pago "+n*ChemicalJob.PAY+" cr. El lote doble requiere talento. Disponibilidad: "+l.chemicalOffer(id)),"Aceptar",l.chemicalOffer(id)>=n));
+        }else for(int n:new int[]{1,2})rows.add(FixerDesk.row("chemical_job_"+n,"q01:job:"+n,"Encargo de químico ×"+n,(!l.chemicalTrained(id)?"Aprendizaje: entrega ambos suministros a Dra. Selene Voss. ":"")+("Pago "+n*ChemicalJob.PAY+" cr. El lote doble requiere talento. Disponibilidad: "+l.chemicalOffer(id)),"Aceptar",l.chemicalOffer(id)>=n));
         return List.copyOf(rows);
     }
     static void execute(ServerPlayer p,String action){
         if(!accessible(p))return;
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();
         switch(action){
+            case "mutant_sell"->tell(p,l.sellMutantMeat(id,p.getInventory(),36)?"Muestra adquirida por el laboratorio.":"No hay demanda, presupuesto o muestra válida.");
             case "chemical_buy_1","chemical_buy_2"->tell(p,"Compra · "+l.buyChemical(id,p.getInventory(),36,Integer.parseInt(action.substring(action.length()-1))));
             case "chemical_supply_board","chemical_supply_casing"->tell(p,"Suministro · "+l.chemicalSupply(id,p.getInventory(),36,action.endsWith("board")));
             case "chemical_job_1","chemical_job_2"->tell(p,"Encargo · "+l.acceptChemical(id,Integer.parseInt(action.substring(action.length()-1))));
