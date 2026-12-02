@@ -100,11 +100,11 @@ final class DistrictAgriculture {
         int grade=ResourceQuality.roll(clean,secure,enriched,l.alchemistTrained(owner)?rank:1,Math.max(0,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)-(manure?8:0)));
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
     }
-    Result recoverDung(WorkshopLedger l,Container inv,int slots){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.sewerEcology.dung()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.RAT_DUNG.get(),1);if(plan==null)return Result.FULL;if(!l.sewerEcology.takeDung())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
+    Result recoverDung(WorkshopLedger l,Container inv,int slots){if(!enabled||!valid(inv,slots))return Result.INVALID;if(l.sewerEcology.dung()==0)return Result.EMPTY;var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),1,ResourceQuality.STANDARD,1),1);if(plan==null)return Result.FULL;if(!l.sewerEcology.takeDung())return Result.EMPTY;InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;}
     Result recoverSubstrate(WorkshopLedger l,Container inv,int slots){
         if(!enabled||!l.sewerEnabled()||!valid(inv,slots))return Result.INVALID;
         if(l.sewerEcology.organic()<4)return Result.EMPTY;
-        var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.SUBSTRATE.get(),1);if(plan==null)return Result.FULL;
+        var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.harvested(WorkshopContent.SUBSTRATE.get(),1,ResourceQuality.STANDARD,2),1);if(plan==null)return Result.FULL;
         if(!l.sewerEcology.withdrawOrganic(2))return Result.EMPTY;
         InventoryOps.apply(inv,plan);l.setDirty();return Result.OK;
     }
@@ -123,7 +123,7 @@ final class DistrictAgriculture {
         if(secured(index)&&(!l.alchemistTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{ResourceQuality.stack(p.grade()==0?(p.crop().beet?WorkshopContent.TAINTED_BEET.get():WorkshopContent.TAINTED_WHEAT.get()):p.crop().item(),p.yield(),p.grade()),new ItemStack(p.crop().seed())}))return Result.FULL;
         plots[index]=null;
-        if(owner.equals(p.owner())&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,p.crop().secure?8:4);
+        if(owner.equals(p.owner())){l.awardProfession(owner,WorkshopLedger.Profession.COOK,p.crop().secure?16:8,p.crop().secure?2:1);l.practiceXP(owner,p.crop().secure?4:2,p.crop().secure?2:1);if(p.crop().secure&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,8,2);}
         l.setDirty();return Result.OK;
     }
     boolean raid(WorkshopLedger l,int index){
