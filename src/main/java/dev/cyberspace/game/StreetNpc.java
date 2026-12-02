@@ -37,9 +37,10 @@ public final class StreetNpc extends PathfinderMob {
     }
     public boolean zoneHit(net.minecraft.server.level.ServerPlayer from,float amount){
         if(!Float.isFinite(amount)||amount<=0||!dev.cyberspace.workshop.DangerZones.canDefend(from,this))return false;
-        authorizedDamage=true;try{return hurt(damageSources().playerAttack(from),Math.min(Math.min(20,amount),Math.max(0,getHealth()-getMaxHealth()*.3f)));}finally{authorizedDamage=false;}
+        authorizedDamage=true;try{return hurt(damageSources().playerAttack(from),Math.min(20,amount));}finally{authorizedDamage=false;}
     }
     @Override public void tick(){super.tick();if(!level().isClientSide&&tickCount%20==0&&(districtIdentity.startsWith("S03-")||districtIdentity.startsWith("Q03-"))&&!dev.cyberspace.workshop.DangerZones.canonical(this))discard();}
+    @Override public void die(DamageSource source){dev.cyberspace.workshop.DangerZones.killed(this);super.die(source);}
     public boolean testHit(StreetNpc from){return factionHit(from,Rules.DAMAGE);}
     public boolean factionHit(StreetNpc from,float damage){if(!Float.isFinite(damage)||damage<=0||damage>20||!from.role().rival(role)||getHealth()<=0||isInvisible())return false;authorizedDamage=true;try{return hurt(damageSources().mobAttack(from),damage);}finally{authorizedDamage=false;}}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putString("StreetRole",role.name());tag.putString("DistrictIdentity",districtIdentity);}
