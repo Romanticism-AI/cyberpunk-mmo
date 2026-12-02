@@ -6,47 +6,6 @@ on:
         description: "Boot disposable integrated client and verify models and animations"
         type: boolean
         default: true
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
-      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
-      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
-      - 'tools/check_tacz_export.py'
-      - 'tools/stage_playtest_server.py'
-      - 'tools/check_mod_parity.py'
-      - 'tools/package_tacz_playtest.py'
-      - 'build.gradle'
-      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
-      - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
-      - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
-      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
-      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
-      - 'src/main/java/dev/cyberspace/client/Tacz*.java'
-      - 'tools/build_tacz_preview.py'
-      - 'tools/inspect_tacz_api.py'
-      - 'modpack/profiles/tacz-evaluation.json'
-      - '.github/workflows/tacz-evaluation.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'modpack/profiles/tacz-evaluation.json'
-      - 'tools/inspect_tacz_api.py'
-      - 'tools/build_tacz_preview.py'
-      - 'src/main/java/dev/cyberspace/workshop/Tacz*.java'
-      - 'src/main/java/dev/cyberspace/workshop/ArsenalSettings.java'
-      - 'modpack/overrides/tacz-evaluation/config/neon-district-arsenal.json'
-      - 'tools/check_tacz_export.py'
-      - 'tools/stage_playtest_server.py'
-      - 'tools/check_mod_parity.py'
-      - 'tools/package_tacz_playtest.py'
-      - 'build.gradle'
-      - 'src/main/java/dev/cyberspace/workshop/DistrictCombat*.java'
-      - 'src/main/java/dev/cyberspace/workshop/Equipment*.java'
-      - 'src/main/java/dev/cyberspace/client/EquipmentScreen.java'
-      - 'src/main/java/dev/cyberspace/workshop/WorkshopLedger.java'
-      - 'src/main/java/dev/cyberspace/core/WeaponProgression.java'
-      - '.github/workflows/tacz-evaluation.yml'
 permissions:
   contents: read
 concurrency:

@@ -1,11 +1,5 @@
 name: NEON DISTRICT - canonical NeoForge validation
 on:
-  push:
-    branches: [main]
-    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
-  pull_request:
-    branches: [main]
-    paths: ['src/**', 'world/**', 'tools/**', 'modpack/**', 'gradle/**', '*.gradle', 'gradle.properties', 'test-core.*', 'gradle-local.*', '.github/workflows/phase0.yml']
   workflow_dispatch:
 permissions:
   contents: read

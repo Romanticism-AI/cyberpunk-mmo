@@ -30,6 +30,9 @@ class LocalValidationTests(unittest.TestCase):
     def test_scope_and_marker_order(self):
         core = [name for name, _ in stages("core", ["gradle"])]
         full = [name for name, _ in stages("headless", ["gradle"])]
+        baseline = [name for name, _ in stages("baseline", ["gradle"])]
+        self.assertEqual(baseline, full[:full.index("framedblocks-resolve")])
+        self.assertEqual(baseline[-1], "baseline-markers")
         self.assertEqual(core, ["core", "python-tests"])
         for profile in ("baseline", "framedblocks", "tacz"):
             self.assertLess(full.index(profile + "-gametest"), full.index(profile + "-markers"))

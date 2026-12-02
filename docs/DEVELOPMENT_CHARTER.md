@@ -10,3 +10,6 @@
 
 ## Criterios de evidencia
 `ND_CORE_PASS` certifica solamente ejecución de las suites Java independientes. `ND_GAMETEST_PASS` exige el conjunto de marcadores del perfil y un proceso Gradle exitoso. Capturas, navegación, cliente y multiplayer necesitan sus propios controles. Nunca afirmar compilación ni funcionamiento de un mundo solo por comprobar hashes, inspeccionar código o ejecutar reglas puras.
+
+## Cuota y ejecución externa
+No activar compilaciones por cada commit. Mantener GitHub Actions en modo manual y utilizar la política de hitos documentada en EXTERNAL_QA.md una vez autorizada. No contratar servicios, instalar agentes en el PC del propietario ni convertir el repositorio en público. No afirmar que CircleCI ejecutó nada sin resultado verificable.

@@ -5,7 +5,6 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,8 @@ def stages(scope, gradle):
     yield "build", [*gradle, "build"]
     yield "baseline-gametest", [*gradle, "runGameTestServer"]
     yield "baseline-markers", script("verify_gametest_markers.py", "@baseline-gametest", "--profile", "baseline")
+    if scope == "baseline":
+        return
     yield "framedblocks-resolve", script("prepare_modpack.py", "experimental")
     yield "framedblocks-gametest", [*gradle, "-PpackProfile=experimental", "runGameTestServer"]
     yield "framedblocks-markers", script("verify_gametest_markers.py", "@framedblocks-gametest", "--profile", "framedblocks")
@@ -69,20 +70,18 @@ def run_plan(root, evidence, plan, summary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scope", choices=("core", "headless"), default="headless")
+    parser.add_argument("--scope", choices=("core", "baseline", "headless"), default="headless")
     args = parser.parse_args()
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip():
         raise SystemExit("Use a clean checkout; validation must identify an exact commit")
-    if args.scope == "headless" and any((ROOT / p).exists() for p in ("runs/gametest/world", "runs/pack-experimental/gametest/world", "runs/pack-tacz-evaluation/gametest/world")):
+    if args.scope != "core" and any((ROOT / p).exists() for p in ("runs/gametest/world", "runs/pack-experimental/gametest/world", "runs/pack-tacz-evaluation/gametest/world")):
         raise SystemExit("Use a fresh disposable checkout; previous GameTest worlds exist")
     evidence_root = ROOT / "ci-evidence"
     evidence_root.mkdir(exist_ok=True)
     evidence = Path(tempfile.mkdtemp(prefix="local-" + sha[:8] + "-", dir=evidence_root))
-    installed = shutil.which("gradle")
-    if installed:
-        gradle = [installed]
-    elif os.name == "nt":
+    # Use the repository-pinned Gradle distribution, not an arbitrary preinstalled version.
+    if os.name == "nt":
         gradle = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "gradle-local.ps1")]
     else:
         gradle = ["bash", str(ROOT / "gradle-local.sh")]

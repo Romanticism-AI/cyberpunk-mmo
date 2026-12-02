@@ -1,0 +1,104 @@
+# Private cloud validation; GitHub App pipeline, no paid resources.
+# Normal commits cost no compute. Deliberate [qa] / [qa-full] commits on main only.
+version: 2.1
+
+parameters:
+  validate:
+    type: boolean
+    default: false
+  scope:
+    type: enum
+    enum: [core, baseline, headless]
+    default: baseline
+
+jobs:
+  district-validation:
+    parameters:
+      scope:
+        type: enum
+        enum: [core, baseline, headless]
+        default: baseline
+    machine:
+      image: ubuntu-2404:current
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Prepare Java 21 and Python
+          command: |
+            set -euo pipefail
+            mkdir -p ci-evidence
+            if ! javac -version 2>&1 | grep -E '^javac 21([.]|$)'; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends openjdk-21-jdk-headless
+              jdk="$(dirname "$(dirname "$(find /usr/lib/jvm -path '*/java-21-openjdk-*/bin/javac' -print -quit)")")"
+              test -x "$jdk/bin/javac"
+              printf 'export JAVA_HOME=%q\nexport PATH="$JAVA_HOME/bin:$PATH"\n' "$jdk" >> "$BASH_ENV"
+              source "$BASH_ENV"
+            else
+              jdk="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+              printf 'export JAVA_HOME=%q\nexport PATH="$JAVA_HOME/bin:$PATH"\n' "$jdk" >> "$BASH_ENV"
+              source "$BASH_ENV"
+            fi
+            javac -version
+            java -version
+            python3 -c 'import sys; assert sys.version_info >= (3, 11)'
+            git rev-parse HEAD
+      - run:
+          name: Execute official validation scope
+          command: |
+            set -euo pipefail
+            scope="<< parameters.scope >>"
+            limit=40m
+            if [ "$scope" = headless ]; then limit=75m; fi
+            if [ "$scope" = core ]; then limit=8m; fi
+            timeout --signal=TERM --kill-after=30s "$limit" python3 tools/validate_local.py --scope "$scope"
+          no_output_timeout: 80m
+      - run:
+          name: Print bounded failure evidence
+          when: always
+          command: |
+            python3 - <<'PY'
+            from pathlib import Path
+            import json
+            for p in Path("ci-evidence").glob("local-*/summary.json"):
+                print(p.read_text(encoding="utf-8"))
+                report = json.loads(p.read_text(encoding="utf-8"))
+                stages = report.get("stages", [])
+                failed = [s for s in stages if s.get("status") in ("failed", "running")]
+                for stage in failed[-1:]:
+                    log = p.parent / stage["log"]
+                    if log.is_file():
+                        print("\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-100:]))
+            PY
+      - store_artifacts:
+          path: ci-evidence
+          destination: validation
+
+workflows:
+  nd-validation:
+    when:
+      and:
+        - equal: [main, << pipeline.git.branch >>]
+        - not:
+            matches:
+              pattern: '.*\[qa-full\].*'
+              value: << pipeline.git.commit.subject >>
+        - or:
+            - << pipeline.parameters.validate >>
+            - matches:
+                pattern: '.*\[qa\].*'
+                value: << pipeline.git.commit.subject >>
+    jobs:
+      - district-validation:
+          scope: << pipeline.parameters.scope >>
+  nd-full-validation:
+    when:
+      and:
+        - equal: [main, << pipeline.git.branch >>]
+        - matches:
+            pattern: '.*\[qa-full\].*'
+            value: << pipeline.git.commit.subject >>
+    jobs:
+      - district-validation:
+          scope: headless
