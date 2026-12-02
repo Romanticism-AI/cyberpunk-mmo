@@ -69,7 +69,8 @@ final class DistrictMap {
         }
         var changed=new ArrayList<Marker>();
         for(Marker m:allMarkers){
-            if(!level.setBlock(m.pos(),m.replacement().defaultBlockState(),Block.UPDATE_ALL)){
+            var replacement=m.replacement().defaultBlockState();if(m.replacement()==WorkshopContent.GUANO_NODE.get()||m.replacement()==WorkshopContent.DUNG_NODE.get())replacement=replacement.setValue(RecoveryNodeBlock.DEPLETED,true);
+            if(!level.setBlock(m.pos(),replacement,Block.UPDATE_ALL)){
                 spawned.forEach(WorkerNpc::discard);
                 for(Marker previous:changed)level.setBlockAndUpdate(previous.pos(),previous.vanilla().defaultBlockState());
                 return fail(s,"Marker conversion failed");

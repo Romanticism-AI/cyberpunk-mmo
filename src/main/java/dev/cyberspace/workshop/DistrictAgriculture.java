@@ -96,7 +96,7 @@ final class DistrictAgriculture {
         boolean condensed=clean&&InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0;boolean guano=clean&&!condensed&&InventoryOps.count(inv,slots,WorkshopContent.BAT_GUANO.get())>0;boolean enriched=condensed||guano;boolean manure=clean&&!enriched&&InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())>0;boolean nutrient=enriched||manure;var fertilizer=condensed?WorkshopContent.SUBSTRATE.get():guano?WorkshopContent.BAT_GUANO.get():WorkshopContent.RAT_DUNG.get();
         var inputs=secure?(nutrient?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get()),stack(fertilizer)}:new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}):(nutrient?new ItemStack[]{seed,water,stack(fertilizer)}:new ItemStack[]{seed,water});
         if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
-        int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0)+(condensed?1:0);
+        int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0)+(condensed&&ResourceQuality.firstTier(inv,slots,WorkshopContent.SUBSTRATE.get())==3?1:0);
         int grade=ResourceQuality.roll(clean,secure,enriched,l.alchemistTrained(owner)?rank:1,Math.max(0,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)-(manure?8:0)));
         plots[index]=new Plot(owner,crop,l.activeTicks(),l.activeTicks()+growthTicks(l,owner,crop),yield,false,grade);l.setDirty();return Result.OK;
     }

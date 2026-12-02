@@ -96,7 +96,7 @@ final class LinkPublicDirectory {
                 if(state.getValue(RecoveryNodeBlock.DEPLETED))depleted++;else intact++;
             }
             result.add(extra(recovery,"Nodos sin agotar: "+intact+" · agotados: "+depleted+(unknown>0?" · sin señal: "+unknown:""),
-                "N1: chatarra suelta a mano y componentes con llave T1 de Taro. N2: martillo T2 para chatarra compactada, sustrato y componentes de aparatos averiados. Los habitantes y jugadores comparten nodos; stock no equivale a reserva.",x,y,z,tracking));
+                "N1/R1: chatarra suelta a mano y componentes con llave T1. N6/R2: martillo T2 para residuos compactos; espátula T2 para guano. N15/R3: desmontador industrial. Consulta /district resources.",x,y,z,tracking));
         }
         var salvage=resolve(l,PREFIX+"SALVAGE");
         if(salvage!=null){
@@ -111,7 +111,7 @@ final class LinkPublicDirectory {
         var bio=resolve(l,PREFIX+"BIOFOOD");
         if(bio!=null){long left=l.cultureRemaining(1);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":!BioFoodService.tank(level,1)?"Cuba ausente":!l.workHours()?"Fuera de turno":left<0?"Disponible para iniciar":left==0?(l.cultureReservedForOther(owner)?"Cosecha reservada":l.cultureReservedFor(owner)?"Tu cosecha está lista":"Lista para cosecha pública"):"Cultivo: "+((left+19)/20)+" s activos"+(l.cultureReservedFor(owner)?" · tu reserva":"");result.add(extra(bio,status,"Inicia el cultivo público con sustrato de Ivo si hay excedente; tu cosecha tiene prioridad durante 60 s de atención tras madurar. Después queda disponible para cualquiera. Recoge cuatro bioproteínas y véndelas al comedor. Sin entrega remota.",x,y,z,tracking));}
         var sewer=resolve(l,PREFIX+"SEWER");
-        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" CO acumulados. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/"+SewerEcology.NORMAL_LIMIT+"; heces T1: "+l.sewerEcology.dung()+"/6. N2 + T2: sustrato, chatarra y componentes. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
+        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" CO acumulados. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/"+SewerEcology.NORMAL_LIMIT+"; heces T1: "+l.sewerEcology.dung()+"/6. N6: murciélagos; R2 y espátula para guano o martillo para chatarra y componentes. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,HousingService.leaseText(l,owner),"Accede a tu cama y stash desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);

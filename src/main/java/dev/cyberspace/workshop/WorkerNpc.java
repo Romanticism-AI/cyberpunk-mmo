@@ -113,12 +113,12 @@ public final class WorkerNpc extends PathfinderMob {
     }
     static String serviceAdvice(Role role,WorkshopLedger l){
         return switch(role){
-            case VERA -> "H01: unidades 01–04 reservadas a residentes; 05–08 previstas para jugadores. "+(l.workHours()?"Consulta recepción":"Recepción cerrada")+". Asignación piloto: 45 créditos, requiere unidad construida.";
+            case VERA -> "H01: unidades 01–04 reservadas a residentes; 05–08 previstas para jugadores. "+(l.workHours()?"Consulta recepción":"Recepción cerrada")+". Subsidio inicial hasta N5; después renta de 420 cr por 15 días reales.";
             case ADA -> "Auxiliar W01: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(l.workHours()?"Consulta a Taro para fabricación":"Taller cerrado")+". No entrega bienes directamente.";
             case TARO -> "Receta: 2 chatarra + 1 electrónica por kit. Taller: "+l.scrap()+" CH, "+l.electronics()+" EL, "+l.workshopKits()+" kits. "+(!l.workHours()?"Cerrado":l.canProduce()?"Producción disponible":"Sin capacidad o insumos");
             case ROOK -> "Carga en tránsito: "+l.carrierScrap()+" CH, "+l.carrierElectronics()+" EL, "+l.carrierKits()+" kits. Entregas al taller y mercado.";
             case LIO -> "Chatarra: busca los nodos de recuperación del depósito. Carga reservada: "+l.collectorScrap()+".";
-            case SIMA -> "Electrónica: busca el nodo de recuperación del depósito. Carga reservada: "+l.collectorCargo()+".";
+            case SIMA -> "Consulta /district resources: ubicación, nivel, rango, herramienta y tiempo. Electrónica: busca el nodo de recuperación del depósito. Carga reservada: "+l.collectorCargo()+".";
             default -> "Consulta el puesto de servicio correspondiente.";
         };
     }

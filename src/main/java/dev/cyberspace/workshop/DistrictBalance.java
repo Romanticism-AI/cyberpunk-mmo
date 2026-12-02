@@ -20,9 +20,11 @@ final class DistrictBalance {
     static int professionDaily(int rank){return switch(professionTier(rank)){case 1->240;case 2->360;default->480;};}
     static int repeated(int xp,int actions){return Math.max(0,xp)*(actions<20?100:actions<40?50:15)/100;}
     static int resourceValue(int family,int tier,int grade){
-        int[] values=switch(family){case 0->new int[]{6,22,44};case 1->new int[]{18,36,76};case 2->new int[]{3,20,40};case 3->new int[]{4,24,60};default->throw new IllegalArgumentException("family");};
+        int[] values=switch(family){case 0->new int[]{6,22,44};case 1->new int[]{18,36,76};case 2->new int[]{3,20,40};case 3->new int[]{6,24,60};default->throw new IllegalArgumentException("family");};
         int base=values[Math.clamp(tier,1,3)-1];
-        return base*switch(Math.clamp(grade,0,3)){case 0->50;case 2->120;case 3->140;default->100;}/100;
+        return qualityValue(base,grade);
+    }
+    static int qualityValue(int base,int grade){return base*switch(Math.clamp(grade,0,3)){case 0->50;case 2->120;case 3->140;default->100;}/100;
     }
     static int reentry(int debt){return ENTRY+RENT+Math.clamp(debt,0,RENT);}
     record Daily(long day,int ordinary,int priority,int practice){

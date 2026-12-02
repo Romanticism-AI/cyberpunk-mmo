@@ -166,7 +166,7 @@ public final class RecoveryWork {
         for(var m:DistrictMap.recoveryMarkers(WorkshopLedger.get(level))){
             var pos=m.pos();if(!level.hasChunkAt(pos)||(!mapped&&!visible(p,pos,range))||(mapped&&p.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))>range*range))continue;var s=level.getBlockState(pos);
             if(s.getBlock() instanceof RecoveryNodeBlock){
-                seen++;p.sendSystemMessage(Component.literal("SABUESO · "+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).label()+" T"+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).tier()+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
+                seen++;p.sendSystemMessage(Component.literal("SABUESO · "+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).label()+" T"+RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).tier()+" · N"+ResourceAccess.level(RecoveryTiers.node(pos,(RecoveryNodeBlock)s.getBlock()).tier())+" | "+pos.toShortString()+" | "+(s.getValue(RecoveryNodeBlock.DEPLETED)?"agotado":reserved(level,pos)?"reservado":"disponible")));
             }
         }
         if(seen==0)p.sendSystemMessage(Component.literal("SABUESO · ninguna fuente visible en alcance."));
