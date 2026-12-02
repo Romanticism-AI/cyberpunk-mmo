@@ -50,7 +50,7 @@ final class LocalServiceRows {
                 if(offer==0)rows.add(FixerDesk.row("mechanic_1","none","Pedido profesional","Sin demanda disponible.","Aceptar",false));
                 for(int n=1;n<=offer;n++)rows.add(FixerDesk.row("mechanic_"+n,"mechanic:"+n,"Fabricación · "+n+" kits","Pedido del taller con materiales del taller. Pago: "+(n*MechanicJob.PAY)+" cr.","Aceptar",true));
             }
-            for(var t:RecoveryTiers.Tool.values())rows.add(FixerDesk.row("tool_"+t.name().toLowerCase(java.util.Locale.ROOT),"tool:"+t.power,t.label+" · T"+t.power,"Recolector N"+t.rank+" · "+t.scrap+" chatarra + "+t.electronics+" componentes · "+t.durability+" usos.","Fabricar",l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=t.scrap&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=t.electronics));
+            for(var t:RecoveryTiers.Tool.values())rows.add(FixerDesk.row("tool_"+t.name().toLowerCase(java.util.Locale.ROOT),"tool:"+t.power,t.label+" · T"+t.power,"Recolector N"+t.rank+" · "+t.scrap+" chatarra + "+t.electronics+" componentes · "+t.durability+" usos.","Fabricar",l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.hunt(DistrictTalents.level(l,id),t.rank)&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=t.scrap&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=t.electronics));
             for(var t:RecoveryTiers.Tool.values())if(RecoveryTiers.repairSlot(inv,slots,t)>=0)rows.add(FixerDesk.row("repair_tool_"+t.name().toLowerCase(java.util.Locale.ROOT),"repair:"+t.power,"Reparar · "+t.label,"Recupera hasta "+t.durability/2+" usos. Coste: 1 chatarra"+(t.power==3?" y 1 componente.":".")+" Primera herramienta desgastada de este tipo.","Reparar",RecoveryTiers.canRepair(l,id,inv,slots,t)));
             rows.add(FixerDesk.row("open_equipment","equipment","Equipamiento y suministros","Fabricación personal, servicios de mejora y suministros. Usa tus propios materiales.","Abrir taller",true));
         }else if(role==WorkerNpc.Role.IVO){
@@ -84,7 +84,7 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
-                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender sustrato recuperado",l.substratePay(inv,slots)+" cr · heces T1, reciclador T2, profundidad T3. Precio según lote y calidad.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
+                var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender sustrato recuperado",l.substratePay(inv,slots)+" cr · heces de rata T1, guano de murciélago T2, sustrato condensado T3. Precio según lote y calidad.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
                 boolean interested=l.community.interested(id);
                 rows.add(FixerDesk.row(interested?"community_unsubscribe":"community_subscribe","food:interest:"+interested,"Avisos de abastecimiento",interested?"Recibes solicitudes de Ivo cuando faltan insumos. Puedes dejar de recibirlas.":"Activa avisos voluntarios de Ivo para ayudar al comedor cuando falten insumos.",interested?"Desactivar":"Activar",true));
                 var order=l.community.order();
