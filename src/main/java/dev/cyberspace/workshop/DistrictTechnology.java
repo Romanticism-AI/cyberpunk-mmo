@@ -70,13 +70,13 @@ final class DistrictTechnology {
         if(p.serverLevel()!=shot.level()){flights.remove(p);return;}
         var l=WorkshopLedger.get(shot.level());long now=l.activeTicks();
         var contract=l.combat.contract(p.getUUID(),now);
-        boolean hunt=shot.target() instanceof SewerRat;
+        boolean hunt=expeditionTarget(shot.target());
         if(p.serverLevel()!=shot.level()||(hunt?!DistrictCombat.hunting(p):contract==null||contract.expires()!=shot.contractExpiry()||!DistrictCombat.inStreet(p))||!validTarget(p,shot.target())||shot.origin().distanceTo(shot.target().getBoundingBox().getCenter())>shot.weapon().range||!clearTarget(shot.level(),p,shot.origin(),shot.target())){
             flights.remove(p);DistrictCombat.message(p,"SMART · señal perdida");return;
         }
         if(now>=shot.due()){
             flights.remove(p);
-            var n=shot.target();boolean hit=n instanceof SewerRat rat?rat.huntHit(p,shot.damage()):n instanceof StreetNpc street&&DistrictFactions.playerHit(p,street,shot.damage(),shot.weapon().family,false);
+            var n=shot.target();boolean hit=n instanceof SewerRat rat?rat.huntHit(p,shot.damage()):n instanceof StreetNpc street&&(DangerZones.zoneIdentity(street.districtIdentity())?DangerZones.strike(p,street,shot.damage()):DistrictFactions.playerHit(p,street,shot.damage(),shot.weapon().family,false));
             DistrictCombat.message(p,hit?"SMART · impacto confirmado":"SMART · señal interrumpida");
             var at=n.getBoundingBox().getCenter();shot.level().sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,5,.1,.1,.1,.02);
         }else{
@@ -98,30 +98,32 @@ final class DistrictTechnology {
     static boolean inFlight(ServerPlayer p){return flights.containsKey(p);}
     static void launch(ServerPlayer p,LivingEntity target,Weapon weapon,float damage){
         var l=WorkshopLedger.get(p.serverLevel());long now=l.activeTicks();var c=l.combat.contract(p.getUUID(),now);
-        if(target==null||flights.containsKey(p)||!validTarget(p,target)||!(target instanceof SewerRat)&&c==null)return;
-        flights.put(p,new Guided(p.serverLevel(),target,p.getEyePosition(),now+TechnologyRules.GUIDED_DELAY,target instanceof SewerRat?-1:c.expires(),damage,weapon));
+        if(target==null||flights.containsKey(p)||!validTarget(p,target)||!expeditionTarget(target)&&c==null)return;
+        flights.put(p,new Guided(p.serverLevel(),target,p.getEyePosition(),now+TechnologyRules.GUIDED_DELAY,expeditionTarget(target)?-1:c.expires(),damage,weapon));
     }
+    private static boolean expeditionTarget(LivingEntity n){return n instanceof SewerRat||n instanceof StreetNpc s&&DangerZones.zoneIdentity(s.districtIdentity());}
     static boolean huntPath(Vec3 a,Vec3 b){
         int samples=Math.max(1,(int)Math.ceil(a.distanceTo(b)*4));
         if(samples>160)return false;
-        for(int i=0;i<=samples;i++)if(!SewerZone.contains(a.lerp(b,i/(double)samples)))return false;
+        var zone=DangerZones.zone(a);
+        for(int i=0;i<=samples;i++){var p=a.lerp(b,i/(double)samples);if(zone==null?!SewerZone.contains(p):DangerZones.zone(p)!=zone)return false;}
         return true;
     }
     static boolean clearTarget(ServerLevel l,LivingEntity source,Vec3 from,LivingEntity target){
-        if(target instanceof StreetNpc n)return clearTo(l,source,from,n);
+        if(target instanceof StreetNpc n&&!DangerZones.zoneIdentity(n.districtIdentity()))return clearTo(l,source,from,n);
         Vec3 end=target.getBoundingBox().getCenter();
-        return target instanceof SewerRat&&huntPath(from,end)&&DistrictCombat.clear(l,source,from,end)&&DistrictCombat.first(l,source,from,end)==target;
+        return expeditionTarget(target)&&huntPath(from,end)&&DistrictCombat.clear(l,source,from,end)&&DistrictCombat.first(l,source,from,end)==target;
     }
     static boolean validTarget(ServerPlayer p,LivingEntity target){
         if(target instanceof SewerRat rat)return rat.canHunt(p)&&clearTarget(p.serverLevel(),p,p.getEyePosition(),rat);
-        return target instanceof StreetNpc n&&validDirect(p,n);
+        return target instanceof StreetNpc n&&(DangerZones.zoneIdentity(n.districtIdentity())?DangerZones.canDefend(p,n)&&clearTarget(p.serverLevel(),p,p.getEyePosition(),n):validDirect(p,n));
     }
-    static SewerRat huntTarget(ServerPlayer p,Weapon w){
+    static LivingEntity huntTarget(ServerPlayer p,Weapon w){
         var l=p.serverLevel();var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));
         var block=l.clip(new ClipContext(eye,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
         var stop=block.getType()==HitResult.Type.MISS?end:block.getLocation();
         var first=DistrictCombat.first(l,p,eye,stop);
-        return first instanceof SewerRat rat&&validTarget(p,rat)?rat:null;
+        return first!=null&&expeditionTarget(first)&&validTarget(p,first)?first:null;
     }
     static Impact directOrPanel(ServerPlayer p,Weapon w,boolean allowReflect,boolean charged){
         var level=p.serverLevel();var eye=p.getEyePosition();var end=eye.add(p.getLookAngle().scale(w.range));
