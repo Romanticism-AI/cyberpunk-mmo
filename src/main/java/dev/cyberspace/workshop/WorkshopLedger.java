@@ -177,7 +177,7 @@ final class WorkshopLedger extends SavedData {
     private Map<UUID,ProfessionalProgress> progressMap(Profession skill){return switch(skill){case RECOVERY->recoveryProgress;case LOGISTICS->logisticsProgress;case MECHANIC->mechanicProgress;case RIPPERDOC->ripperdocProgress;case COOK->cookProgress;case CHEMIST->chemistProgress;};}
     ProfessionalProgress profession(UUID id,Profession skill){return progressMap(skill).getOrDefault(id,ProfessionalProgress.EMPTY);}
     void awardProfession(UUID id,Profession skill,int amount){
-        if(!mapBound||skill==Profession.CHEMIST&&!chemicalTrained(id))return;
+        if(!mapBound||skill==Profession.CHEMIST&&!alchemistTrained(id))return;
         var old=profession(id,skill);var next=old.earn(amount,activeTicks/DAY);
         if(!next.equals(old)){progressMap(skill).put(id,next);setDirty();}
     }
@@ -597,6 +597,7 @@ final class WorkshopLedger extends SavedData {
     int chemicalBoards(){return chemicalBoards;}int chemicalCasings(){return chemicalCasings;}int chemicalCalibration(){return chemicalCalibration;}
     int chemicalFavors(UUID id){return Integer.bitCount(chemicalFavors.getOrDefault(id,0));}
     boolean chemicalTrained(UUID id){return chemicalFavors(id)==2;}
+    boolean alchemistTrained(UUID id){return chemicalTrained(id)||agriculture.trained(id);}
     ChemicalJob chemicalJob(){return chemicalJob;}
     int chemicalPrepared(){return chemicalPrepared;}
     boolean chemicalApprentices(){return chemicalFavors.containsValue(3);}
@@ -841,23 +842,26 @@ final class WorkshopLedger extends SavedData {
         if(!sewerEcology.process())return false;
         ingredients--;protein++;foodPreparedPhase++;setDirty();return true;
     }
-    Trade agricultureCheck(UUID id,Container inv,int slots,boolean buy){
+    Trade agricultureCheck(UUID id,Container inv,int slots,boolean buy){return agricultureCheck(id,inv,slots,buy,false);}
+    Trade agricultureCheck(UUID id,Container inv,int slots,boolean buy,boolean refill){
         if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(buy){
             if(agriculture.supplies()==0)return Trade.NO_STOCK;
-            if(credits(id)<4||foodBudget>Integer.MAX_VALUE-4-foodEscrow())return Trade.NO_FUNDS;
+            int price=refill?2:4;if(credits(id)<price||foodBudget>Integer.MAX_VALUE-price-foodEscrow())return Trade.NO_FUNDS;
             return Trade.BOUGHT;
         }
         if(agriculture.flour()>=DistrictAgriculture.FLOUR_CAP)return Trade.FULL;
         if(foodBudget<2||credits(id)>Integer.MAX_VALUE-2)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,WorkshopContent.FLOUR.get())>0?Trade.SOLD:Trade.NO_STOCK;
     }
-    Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy){
-        var check=agricultureCheck(id,inv,slots,buy);
+    Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy){return agricultureTrade(id,inv,slots,buy,false);}
+    Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy,boolean refill){
+        var check=agricultureCheck(id,inv,slots,buy,refill);
         if(buy&&check==Trade.BOUGHT){
-            if(!InventoryOps.exchange(inv,slots,new net.minecraft.world.item.ItemStack[]{},new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHARCOAL),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK,2)}))return Trade.FULL;
+            var items=refill?new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.CHARCOAL)}:new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new ItemStack(net.minecraft.world.item.Items.CHARCOAL),new ItemStack(net.minecraft.world.item.Items.STICK,2)};
+            if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},items))return Trade.FULL;
             if(!agriculture.takeSupply())throw new IllegalStateException("Supply quote changed");
-            foodBudget+=4;balances.put(id,credits(id)-4);receipt(id,LinkReceipts.Kind.FOOD_BUY,4,"Kit de cultivo");setDirty();
+            int price=refill?2:4;foodBudget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.FOOD_BUY,price,refill?"Recarga de cultivo":"Kit de cultivo");setDirty();
         }else if(!buy&&check==Trade.SOLD){
             if(!agriculture.addFlour())return Trade.FULL;
             InventoryOps.take(inv,slots,WorkshopContent.FLOUR.get(),1);inv.setChanged();foodBudget-=2;balances.put(id,credits(id)+2);

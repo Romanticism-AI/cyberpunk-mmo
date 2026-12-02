@@ -66,7 +66,7 @@ public final class WorkshopCommands {
         var p=s.getPlayer();if(p==null)return fail(s,"Player required");
         var ledger=WorkshopLedger.get(s.getServer().overworld());
         for(var job:ProfessionCatalog.Job.values()){
-            if(job==ProfessionCatalog.Job.CHEMIST){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.CHEMIST);p.sendSystemMessage(Component.literal("Químico · "+(ledger.chemicalTrained(p.getUUID())?ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP":"favores Q01 "+ledger.chemicalFavors(p.getUUID())+"/2")+" · consulta a Sable"));continue;}
+            if(job==ProfessionCatalog.Job.CHEMIST){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.CHEMIST);p.sendSystemMessage(Component.literal("Alquimista · "+(ledger.alchemistTrained(p.getUUID())?ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP":"prácticas U02 "+ledger.agriculture.practices(p.getUUID())+"/2 o favores Q01 "+ledger.chemicalFavors(p.getUUID())+"/2")+" · consulta U02 o Sable"));continue;}
             if(job==ProfessionCatalog.Job.COOK){var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.COOK);p.sendSystemMessage(Component.literal("Cocinero · "+ProfessionCatalog.rank(progress.level())+" · "+progress.xp()+" XP · consulta a Ivo"));continue;}
             if(job==ProfessionCatalog.Job.RIPPERDOC){
                 var progress=ledger.profession(p.getUUID(),WorkshopLedger.Profession.RIPPERDOC);

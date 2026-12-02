@@ -1,6 +1,8 @@
 package dev.cyberspace.workshop;
 
 import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
@@ -21,6 +23,9 @@ final class DistrictAgriculture {
     enum Result { OK, LOCKED, BUSY, EARLY, NO_INPUT, FULL, EMPTY, INVALID }
     private final Plot[] plots=new Plot[PLOTS];
     private boolean enabled;
+    private final Map<UUID,Integer> practices=new HashMap<>();
+    int practices(UUID id){return Integer.bitCount(practices.getOrDefault(id,0));}
+    boolean trained(UUID id){return practices.getOrDefault(id,0)==3;}
     private long waterDay=-1;
     private int waterUsed,flour,supplies;
     boolean enabled(){return enabled;}
@@ -44,22 +49,24 @@ final class DistrictAgriculture {
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(Items.GLASS_BOTTLE)},new ItemStack[]{stack(WorkshopContent.RAW_WATER.get())}))return Result.FULL;
         if(waterDay!=day){waterDay=day;waterUsed=0;}waterUsed++;l.setDirty();return Result.OK;
     }
-    Result filter(WorkshopLedger l,Container inv,int slots){
+    Result filter(WorkshopLedger l,UUID owner,Container inv,int slots){
         if(!enabled||!valid(inv,slots))return Result.INVALID;
         if(InventoryOps.count(inv,slots,WorkshopContent.RAW_WATER.get())<1||InventoryOps.count(inv,slots,Items.CHARCOAL)<1)return Result.NO_INPUT;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.RAW_WATER.get()),stack(Items.CHARCOAL)},new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get())}))return Result.FULL;
+        if(owner!=null)practices.merge(owner,1,(a,b)->a|b);
         l.setDirty();return Result.OK;
     }
     Result serum(WorkshopLedger l,UUID owner,Container inv,int slots){
         if(!enabled||!valid(inv,slots))return Result.INVALID;
-        if(!l.chemicalTrained(owner))return Result.LOCKED;
+        if(owner==null||!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return Result.LOCKED;
         if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())<1)return Result.NO_INPUT;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.BIOPROTEIN.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
+        if(!l.alchemistTrained(owner))practices.put(owner,3);
         l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.setDirty();return Result.OK;
     }
     static int growthTicks(WorkshopLedger l,UUID owner,Crop crop){
         int base=crop.ticks;
-        if(!l.chemicalTrained(owner))return base;
+        if(!l.alchemistTrained(owner))return base;
         int rank=l.profession(owner,WorkshopLedger.Profession.CHEMIST).level();
         base=(int)Math.ceil(base*(1-.05*(rank-1)));
         return Math.max(crop.ticks/2,l.professionalTalents.chemistTicks(owner,base));
@@ -69,23 +76,23 @@ final class DistrictAgriculture {
         if(plots[index]!=null)return Result.BUSY;
         boolean secure=secured(index);
         int rank=l.profession(owner,WorkshopLedger.Profession.CHEMIST).level();
-        if(secure&&(!l.chemicalTrained(owner)||rank<2))return Result.LOCKED;
+        if(secure&&(!l.alchemistTrained(owner)||rank<2))return Result.LOCKED;
         var crop=secure?Crop.FORTIFIED:Crop.GRAIN;
         var seed=stack(Items.WHEAT_SEEDS);var water=stack(WorkshopContent.FILTERED_WATER.get());
         if(InventoryOps.count(inv,slots,seed.getItem())<1||InventoryOps.count(inv,slots,water.getItem())<1||secure&&InventoryOps.count(inv,slots,WorkshopContent.GROWTH_SERUM.get())<1)return Result.NO_INPUT;
         var inputs=secure?new ItemStack[]{seed,water,stack(WorkshopContent.GROWTH_SERUM.get())}:new ItemStack[]{seed,water};
         if(!InventoryOps.exchange(inv,slots,inputs,new ItemStack[]{new ItemStack(Items.GLASS_BOTTLE,secure?2:1)}))return Result.FULL;
-        int yield=crop.yield+(l.chemicalTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0);
+        int yield=crop.yield+(l.alchemistTrained(owner)&&rank>=3?1:0)+(secure&&l.professionalTalents.has(owner,ProfessionalTalents.Node.CHEMIST_BATCH)?1:0);
         plots[index]=new Plot(owner,crop,l.activeTicks()+growthTicks(l,owner,crop),yield,false);l.setDirty();return Result.OK;
     }
     Result harvest(WorkshopLedger l,UUID owner,int index,Container inv,int slots){
         if(!enabled||owner==null||index<0||index>=PLOTS||!valid(inv,slots))return Result.INVALID;
         var p=plots[index];if(p==null)return Result.EMPTY;
         if(p.ready()>l.activeTicks())return Result.EARLY;
-        if(secured(index)&&(!l.chemicalTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
+        if(secured(index)&&(!l.alchemistTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
         var plan=InventoryOps.planAdd(inv,slots,p.crop().item(),p.yield());if(plan==null)return Result.FULL;
         InventoryOps.apply(inv,plan);plots[index]=null;
-        if(owner.equals(p.owner())&&l.chemicalTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,p.crop()==Crop.FORTIFIED?8:4);
+        if(owner.equals(p.owner())&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,p.crop()==Crop.FORTIFIED?8:4);
         l.setDirty();return Result.OK;
     }
     boolean raid(WorkshopLedger l,int index){
@@ -101,12 +108,12 @@ final class DistrictAgriculture {
         l.setDirty();return Result.OK;
     }
     CompoundTag save(){
-        var tag=new CompoundTag();tag.putBoolean("Enabled",enabled);tag.putLong("WaterDay",waterDay);tag.putInt("WaterUsed",waterUsed);tag.putInt("Flour",flour);tag.putInt("Supplies",supplies);
+        var tag=new CompoundTag();tag.putBoolean("Enabled",enabled);tag.putLong("WaterDay",waterDay);tag.putInt("WaterUsed",waterUsed);tag.putInt("Flour",flour);tag.putInt("Supplies",supplies);var ptag=new CompoundTag();practices.forEach((id,bits)->ptag.putInt(id.toString(),bits));tag.put("Practices",ptag);
         for(int i=0;i<PLOTS;i++){var p=plots[i];if(p==null)continue;var row=new CompoundTag();row.putUUID("Owner",p.owner());row.putString("Crop",p.crop().name());row.putLong("Ready",p.ready());row.putInt("Yield",p.yield());row.putBoolean("Raided",p.raided());tag.put("Plot"+i,row);}
         return tag;
     }
     void load(CompoundTag tag,long now){
-        enabled=tag.getBoolean("Enabled");waterDay=tag.contains("WaterDay")?tag.getLong("WaterDay"):-1;waterUsed=tag.getInt("WaterUsed");flour=tag.getInt("Flour");supplies=tag.getInt("Supplies");
+        enabled=tag.getBoolean("Enabled");waterDay=tag.contains("WaterDay")?tag.getLong("WaterDay"):-1;waterUsed=tag.getInt("WaterUsed");flour=tag.getInt("Flour");supplies=tag.getInt("Supplies");practices.clear();var ptag=tag.getCompound("Practices");for(String key:ptag.getAllKeys())try{int bits=ptag.getInt(key);if(bits==1||bits==3)practices.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
         if(waterDay< -1||waterDay>now/WorkshopLedger.DAY||waterUsed<0||waterUsed>WATER_PER_DAY||flour<0||flour>FLOUR_CAP||supplies<0||supplies>SUPPLY_CAP)throw new IllegalStateException("Invalid agriculture stock");
         for(int i=0;i<PLOTS;i++){plots[i]=null;if(!tag.contains("Plot"+i))continue;var row=tag.getCompound("Plot"+i);var p=new Plot(row.getUUID("Owner"),Crop.valueOf(row.getString("Crop")),row.getLong("Ready"),row.getInt("Yield"),row.getBoolean("Raided"));if(!enabled||p.ready()>now+9600||secured(i)!=(p.crop()==Crop.FORTIFIED)||secured(i)&&p.raided())throw new IllegalStateException("Invalid cultivation plot");plots[i]=p;}
     }

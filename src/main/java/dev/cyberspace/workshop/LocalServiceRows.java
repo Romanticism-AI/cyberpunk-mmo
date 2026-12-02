@@ -78,6 +78,8 @@ final class LocalServiceRows {
             if(l.agriculture.enabled()){
                 var buy=l.agricultureCheck(id,inv,slots,true);var sell=l.agricultureCheck(id,inv,slots,false);
                 rows.add(FixerDesk.row("farm_kit","farm:kit","Kit de cultivo U02","4 cr · semilla, botella, carbón vegetal y 2 varas. Kits: "+l.agriculture.supplies()+"/6. "+buy,"Comprar",buy==WorkshopLedger.Trade.BOUGHT));
+                var refill=l.agricultureCheck(id,inv,slots,true,true);
+                rows.add(FixerDesk.row("farm_refill","farm:refill","Recarga de cultivo","2 cr · semilla y carbón; reutiliza tu botella. "+refill,"Comprar",refill==WorkshopLedger.Trade.BOUGHT));
                 rows.add(FixerDesk.row("flour_sell","farm:flour","Vender harina","2 cr · 1 XP de cocina · stock de harina "+l.agriculture.flour()+"/12. "+sell,"Vender",sell==WorkshopLedger.Trade.SOLD));
             }
             if(l.bioFood()){

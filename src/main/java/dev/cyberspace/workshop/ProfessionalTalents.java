@@ -42,7 +42,7 @@ final class ProfessionalTalents {
     }
     String status(WorkshopLedger l,UUID id,Node n){
         if(has(id,n))return "OWNED";
-        if(n.profession==WorkshopLedger.Profession.CHEMIST&&!l.chemicalTrained(id)||l.profession(id,n.profession).level()<n.rank||n.needs.stream().anyMatch(p->!has(id,p))||points(l,id,n.profession)==0)return "LOCKED";
+        if(n.profession==WorkshopLedger.Profession.CHEMIST&&!l.alchemistTrained(id)||l.profession(id,n.profession).level()<n.rank||n.needs.stream().anyMatch(p->!has(id,p))||points(l,id,n.profession)==0)return "LOCKED";
         return "UNLOCK";
     }
     boolean unlock(WorkshopLedger l,UUID id,Node n){
