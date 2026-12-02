@@ -25,6 +25,7 @@ public final class DistrictMapGameTests {
         // The native 'execute if loaded' predicate requires a fully loaded chunk, not merely a
         // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
         for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=0;x<4;x++)for(int z=2;z<4;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         // GameTest scheduled tick tasks may be revisited; building and marker conversion must be one-shot.
         // One callback registered before any phase starts. Never mutate GameTestInfo's
         // scheduled task map from within its iterator (fastutil may throw).
@@ -45,6 +46,14 @@ public final class DistrictMapGameTests {
                 h.assertTrue(!parse.getReader().canRead(),"Invalid vanilla map command: "+line);
                 level.getServer().getCommands().performPrefixedCommand(source,line);
             }
+            for(String line:Files.readAllLines(path.resolveSibling("housing_geometry.mcfunction"))){
+                if(line.isBlank()||line.startsWith("#"))continue;
+                var parse=level.getServer().getCommands().getDispatcher().parse(line,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid housing command: "+line);
+                level.getServer().getCommands().performPrefixedCommand(source,line);
+            }
+            for(int id=9;id<=HousingService.LAST;id++){var u=HousingService.unit(id);h.assertTrue(HousingService.ready(level,u)&&DistrictMap.walkable(level,u.entrance()),"New player home "+HousingService.label(id));}
+            for(int i=0;i<HousingExpansion.RESIDENTS;i++)h.assertTrue(HousingService.ready(level,HousingExpansion.residentUnit(i)),"Reserved NPC home "+i);
         }catch(java.io.IOException ex){throw new IllegalStateException("Missing external map source",ex);}
         String error=DistrictMap.validate(level);
         h.assertTrue(error==null,"Map binding validation: "+error);
