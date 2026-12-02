@@ -16,7 +16,7 @@ final class LinkPublicDirectory {
         LinkPersonalData.Contact.IVO,LinkPersonalData.Contact.VERA);
     private static String description(LinkPersonalData.Contact c){
         return switch(c){
-            case MARA->"Encargos de suministros, transporte y limpieza; intervenciones voluntarias. Un buen primer contacto.";
+            case MARA->"Encargos de suministros, transporte y limpieza; intervenciones voluntarias. Militech protege civiles; sólo objetivos autorizados. Un buen primer contacto.";
             case NELA->"Compra y venta de materiales, limpieza comercial y recogida o devolución de cargas.";
             case TARO->"Entrega de transporte, pedidos profesionales, fabricación personal, equipamiento y suministros.";
             case IVO->"Comedor comunitario: raciones subvencionadas para vecinos; agua y platos según existencias.";
@@ -96,7 +96,7 @@ final class LinkPublicDirectory {
                 if(state.getValue(RecoveryNodeBlock.DEPLETED))depleted++;else intact++;
             }
             result.add(extra(recovery,"Nodos sin agotar: "+intact+" · agotados: "+depleted+(unknown>0?" · sin señal: "+unknown:""),
-                "Recupera materiales de nodos oficiales. La presencia de recursos no garantiza una reserva: los habitantes y otros jugadores comparten los nodos.",x,y,z,tracking));
+                "N1: chatarra suelta a mano y electrónica con llave T1 de Taro. Los habitantes y jugadores comparten nodos; stock no equivale a reserva.",x,y,z,tracking));
         }
         var salvage=resolve(l,PREFIX+"SALVAGE");
         if(salvage!=null){
@@ -111,7 +111,7 @@ final class LinkPublicDirectory {
         var bio=resolve(l,PREFIX+"BIOFOOD");
         if(bio!=null){long left=l.cultureRemaining(1);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":!BioFoodService.tank(level,1)?"Cuba ausente":!l.workHours()?"Fuera de turno":left<0?"Disponible para iniciar":left==0?(l.cultureReservedForOther(owner)?"Cosecha reservada":l.cultureReservedFor(owner)?"Tu cosecha está lista":"Lista para cosecha pública"):"Cultivo: "+((left+19)/20)+" s activos"+(l.cultureReservedFor(owner)?" · tu reserva":"");result.add(extra(bio,status,"Inicia el cultivo público con sustrato de Ivo si hay excedente; tu cosecha tiene prioridad durante 60 s de atención tras madurar. Después queda disponible para cualquiera. Recoge cuatro bioproteínas y véndelas al comedor. Sin entrega remota.",x,y,z,tracking));}
         var sewer=resolve(l,PREFIX+"SEWER");
-        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" EL acumuladas. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/3. La cocina sostiene la colonia; entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
+        if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" EL acumuladas. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/3; heces T1: "+l.sewerEcology.dung()+"/6. N2 + herramienta T2: sustrato y chatarra; N3 + T3: electrónica industrial. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,"Asignación personal","Accede a tu cama y almacenamiento desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);

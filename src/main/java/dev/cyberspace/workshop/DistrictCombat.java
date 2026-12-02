@@ -42,7 +42,8 @@ public final class DistrictCombat {
     static Weapon held(ServerPlayer p){return CombatArsenal.weapon(p.getMainHandItem());}
     static boolean permitted(ServerPlayer p,Weapon w){return TaczCompatibility.playable(p.getMainHandItem(),w)&&WeaponProgression.mayUse(w,WeaponQuality.tier(p.getMainHandItem(),w),DistrictTalents.level(WorkshopLedger.get(p.serverLevel()),p.getUUID()));}
     static void fire(ServerPlayer p){
-        var w=held(p);if(w==null||!firingArea(p)){message(p,"Combate: calle pública o caza U01 habilitada");return;}
+        var w=held(p);if(w!=null&&!w.neuralLink()&&MilitechSecurity.blockAttack(p,aimedEntity(p,w.range)))return;
+        if(w==null||!firingArea(p)){message(p,"Combate: calle pública o caza U01 habilitada");return;}
         boolean hunt=hunting(p);
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=l.activeTicks();
         if(!permitted(p,w)){message(p,"Equipo no disponible o nivel RPG insuficiente para su tier");return;}
@@ -89,7 +90,7 @@ public final class DistrictCombat {
         if(focus&&w==Weapon.PRECISION&&perks.contains(Talent.OPTICAL_SYNC)&&CyberwareRuntime.profile(p).installed().containsKey(Cyberware.Slot.EYES))damage+=1;
         if(w.neuralLink()){DistrictTechnology.launch(p,target,w,damage);message(p,"SMART · pulso en tránsito");return;}
         boolean hit=hunt&&target instanceof SewerRat rat?rat.huntHit(p,damage):resolution!=null&&DistrictFactions.playerHit(p,resolution,damage,w.family,perks.contains(Talent.IMPACT_CONTROL)&&w.family==CombatRules.Family.BLUNT);
-        if(hit&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
+        if(hit&&resolution!=null&&resolution.route()!=dev.cyberspace.core.TechnologyRules.Route.DIRECT){var at=resolution.anchor();level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,8,.1,.1,.1,.02);}
         if(!w.melee()&&target!=null){
             var at=target.getBoundingBox().getCenter();
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,6,.1,.1,.1,.02);
@@ -100,6 +101,7 @@ public final class DistrictCombat {
         var profile=CyberwareRuntime.profile(p);return RpgNeuralInterface.installed(profile)&&profile.installed().containsKey(Cyberware.Slot.HANDS);
     }
     static boolean clear(ServerLevel l,LivingEntity p,Vec3 from,Vec3 to){return l.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS;}
+    static LivingEntity aimedEntity(ServerPlayer p,double range){var from=p.getEyePosition();var to=from.add(p.getLookAngle().scale(range));var hit=p.serverLevel().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return first(p.serverLevel(),p,from,hit.getType()==HitResult.Type.MISS?to:hit.getLocation());}
     static LivingEntity first(ServerLevel l,LivingEntity source,Vec3 a,Vec3 b){
         LivingEntity best=null;double distance=Double.POSITIVE_INFINITY;
         for(var e:l.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.5),v->v!=source&&v.isAlive()&&!v.isSpectator())){

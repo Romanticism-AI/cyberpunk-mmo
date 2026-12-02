@@ -31,7 +31,7 @@ public final class MilitechSecurity {
     }
     static boolean blockAttack(ServerPlayer p,Entity target){
         var l=p.serverLevel();var w=WorkshopLedger.get(l);
-        if(!active(l,w)||!SewerZone.playerArea(w,p.position())||!SewerZone.playerArea(w,target.position())||!protectedTarget(target,target instanceof StreetNpc n&&DistrictCombat.held(p)!=null&&DistrictFactions.canIntervene(p,n)))return false;
+        if(target==null||!active(l,w)||!SewerZone.playerArea(w,p.position())||!SewerZone.playerArea(w,target.position())||!protectedTarget(target,target instanceof StreetNpc n&&DistrictCombat.held(p)!=null&&DistrictFactions.canIntervene(p,n)))return false;
         if(!p.isCreative()&&!p.isSpectator())warn(p,w);
         return true;
     }

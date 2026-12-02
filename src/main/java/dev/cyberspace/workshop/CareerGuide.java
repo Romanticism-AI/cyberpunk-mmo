@@ -37,7 +37,7 @@ final class CareerGuide {
                 continue;
             }
             String unlocks=switch(skill){
-                case RECOVERY->"Extrae recursos de nodos y recoge residuos. N3: habilita limpieza tras incidentes.";
+                case RECOVERY->"N1: heces y chatarra suelta a mano; fabrica llave T1 con Taro para electrónica. N2: martillo T2, chatarra compactada y sustrato. N3: desmontador T3, electrónica industrial y limpieza de incidentes. Repara herramientas en W01.";
                 case LOGISTICS->"Entrega lotes y abastece a Mara. Capacidad máxima actual: "+l.deliveryLimit(id)+" CH; N3: 5, N5: 6.";
                 case MECHANIC->"Completa pedidos del taller. N3: pedidos de hasta dos kits según demanda.";
                 case RIPPERDOC,COOK,CHEMIST,TRADER->throw new IllegalStateException("Pilot handled separately");
