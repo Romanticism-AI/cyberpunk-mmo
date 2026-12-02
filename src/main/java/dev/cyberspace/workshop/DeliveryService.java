@@ -11,12 +11,12 @@ final class DeliveryService {
     private DeliveryService(){}
     enum Action { ACCEPT, PICKUP, DELIVER, RETURN, CANCEL }
     static WorkerNpc.Role attendant(Action a){return switch(a){
-        case ACCEPT,CANCEL -> WorkerNpc.Role.MARA;
+        case ACCEPT,CANCEL -> WorkerNpc.Role.TARO;
         case PICKUP,RETURN -> WorkerNpc.Role.NELA;
         case DELIVER -> WorkerNpc.Role.TARO;
     };}
     static BlockPos station(Action a,WorkerCycle.Layout g){return switch(a){
-        case ACCEPT,CANCEL -> g.fixer();
+        case ACCEPT,CANCEL -> g.mechanic();
         case PICKUP,RETURN -> g.merchant();
         case DELIVER -> g.mechanic();
     };}
@@ -28,7 +28,7 @@ final class DeliveryService {
     static int status(ServerPlayer p){
         var l=WorkshopLedger.get(p.serverLevel());var lot=l.activeDelivery(p.getUUID());
         if(!l.mapBound())return msg(p,"Encargos de transporte: solo Distrito 01.",false);
-        if(lot==null)return msg(p,"Mara · demanda disponible "+l.deliveryOffer(p.getUUID())+" CH. /district transport accept <cantidad>. Recoge con Nela y entrega a Taro. Recompensa: 2 cr por unidad.",true);
+        if(lot==null)return msg(p,"Taro · demanda disponible "+l.deliveryOffer(p.getUUID())+" CH. /district transport accept <cantidad>. Recoge con Nela y entrega a Taro. Consulta el salario del lote en el taller.",true);
         var g=WorkerCycle.layout(l);
         return msg(p,"Carga "+lot.id()+" · "+lot.quantity()+" CH · "+lot.state()+" · "+(lot.state()==DeliveryLot.State.RESERVED?"Nela "+g.merchant().toShortString():"Taro "+g.mechanic().toShortString())+" · "+l.deliveryRemaining(lot.id())/20+" s activos · /district transport pickup|deliver|return|cancel",true);
     }
