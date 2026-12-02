@@ -1020,15 +1020,52 @@ final class WorkshopLedger extends SavedData {
         return mapBound&&bioFood&&workHours()&&InventoryOps.exchange(inv,slots,new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get()),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)},new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.BUTCHER_KNIFE.get())});
     }
     boolean butcherPlayer(UUID id,Container inv,int slots){
-        if(!mapBound||!bioFood||!workHours()||profession(id,Profession.COOK).level()<2||InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())<1)return false;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.RAT_CARCASS.get())},new ItemStack[]{new ItemStack(WorkshopContent.SEWER_MEAT.get())}))return false;
+        if(!mapBound||!bioFood||!workHours()||InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())<1)return false;
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.RAT_CARCASS.get())},new ItemStack[]{ResourceQuality.harvested(WorkshopContent.SEWER_MEAT.get(),1,ResourceQuality.firstGrade(inv,slots,WorkshopContent.RAT_CARCASS.get()),1)}))return false;
         awardProfession(id,Profession.COOK,5);practiceXP(id,1,1);setDirty();return true;
     }
     boolean skewerPlayer(UUID id,Container inv,int slots){
-        if(!mapBound||!bioFood||!workHours()||profession(id,Profession.COOK).level()<2)return false;
+        if(!mapBound||!bioFood||!workHours())return false;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.SEWER_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)},new ItemStack[]{new ItemStack(WorkshopContent.RAT_SKEWER.get())}))return false;
         awardProfession(id,Profession.COOK,8);practiceXP(id,2,1);setDirty();return true;
     }
+    private int batBodies,batRaw,batMeals;
+    static final int BAT_MEAL_PRICE=42,BAT_FOOD_CAP=4;
+    int batMealStock(){return batMeals;}
+    int batRawStock(){return batBodies+batRaw;}
+    boolean canButcherBat(UUID id,Container inv,int slots){return mapBound&&bioFood&&workHours()&&ResourceAccess.butcher(DistrictTalents.level(this,id),profession(id,Profession.COOK).level(),2)&&InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())>0&&InventoryOps.count(inv,slots,WorkshopContent.BAT_CARCASS.get())>0;}
+    boolean butcherBat(UUID id,Container inv,int slots){
+        if(!canButcherBat(id,inv,slots))return false;
+        int grade=ResourceQuality.firstGrade(inv,slots,WorkshopContent.BAT_CARCASS.get());
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.BAT_CARCASS.get())},new ItemStack[]{ResourceQuality.harvested(WorkshopContent.BAT_MEAT.get(),1,grade,2)}))return false;
+        awardProfession(id,Profession.COOK,12,2);practiceXP(id,3,2);setDirty();return true;
+    }
+    boolean canCookBat(UUID id,Container inv,int slots){return mapBound&&bioFood&&workHours()&&ResourceAccess.butcher(DistrictTalents.level(this,id),profession(id,Profession.COOK).level(),2)&&InventoryOps.count(inv,slots,WorkshopContent.BAT_MEAT.get())>0&&InventoryOps.count(inv,slots,net.minecraft.world.item.Items.STICK)>0;}
+    boolean cookBat(UUID id,Container inv,int slots){
+        if(!canCookBat(id,inv,slots))return false;
+        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.BAT_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)},new ItemStack[]{new ItemStack(WorkshopContent.BAT_SKEWER.get())}))return false;
+        awardProfession(id,Profession.COOK,16,2);practiceXP(id,4,2);setDirty();return true;
+    }
+    Item batSupplyItem(boolean carcass){return carcass?WorkshopContent.BAT_CARCASS.get():WorkshopContent.BAT_MEAT.get();}
+    int batSupplyPay(Container inv,int slots,boolean carcass){return ResourceQuality.quote(inv,slots,batSupplyItem(carcass),1,carcass?16:24);}
+    Trade batSupplyCheck(UUID id,Container inv,int slots,boolean carcass){
+        if(!mapBound||!bioFood||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(batRawStock()+batMeals>=BAT_FOOD_CAP)return Trade.FULL;
+        int pay=batSupplyPay(inv,slots,carcass);
+        if(InventoryOps.count(inv,slots,batSupplyItem(carcass))<1)return Trade.NO_STOCK;
+        return foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;
+    }
+    Trade sellBatSupply(UUID id,Container inv,int slots,boolean carcass){
+        var check=batSupplyCheck(id,inv,slots,carcass);if(check!=Trade.SOLD)return check;
+        int pay=batSupplyPay(inv,slots,carcass);var item=batSupplyItem(carcass);boolean original=ResourceQuality.harvestedUnits(inv,slots,item,1)>0;
+        InventoryOps.take(inv,slots,item,1);inv.setChanged();if(carcass)batBodies++;else batRaw++;
+        foodBudget-=pay;balances.put(id,credits(id)+pay);if(original)awardProfession(id,Profession.TRADER,6,2);
+        receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,carcass?"Cuerpo de murciélago":"Carne de murciélago");setDirty();return Trade.SOLD;
+    }
+    boolean canProcessBatFood(){return mapBound&&bioFood&&workHours()&&kitchenJob==null&&rations>=6&&batRawStock()>0&&batMeals<BAT_FOOD_CAP&&foodPreparedPhase<FOOD_PHASE_CAP&&(batBodies>0||ingredients>0);}
+    boolean processBatFood(){if(!canProcessBatFood())return false;if(batBodies>0){batBodies--;batRaw++;}else{batRaw--;ingredients--;batMeals++;}foodPreparedPhase++;setDirty();return true;}
+    Trade batMealCheck(UUID id,Container inv,int slots){if(!mapBound||!bioFood||!workHours())return Trade.INVALID;if(batMeals==0)return Trade.NO_STOCK;if(credits(id)<BAT_MEAL_PRICE||foodBudget>Integer.MAX_VALUE-BAT_MEAL_PRICE-foodEscrow())return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,WorkshopContent.BAT_SKEWER.get(),1)==null?Trade.FULL:Trade.BOUGHT;}
+    Trade buyBatMeal(UUID id,Container inv,int slots){var check=batMealCheck(id,inv,slots);if(check!=Trade.BOUGHT)return check;var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BAT_SKEWER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);batMeals--;foodBudget+=BAT_MEAL_PRICE;balances.put(id,credits(id)-BAT_MEAL_PRICE);receipt(id,LinkReceipts.Kind.FOOD_BUY,BAT_MEAL_PRICE,"Brocheta de murciélago");setDirty();return Trade.BOUGHT;}
     private void consumeCookingStock(int quantity){if(bioFood)protein-=quantity;else ingredients-=quantity;}
 
     private long mealDay=-1,kitchenCompletedPhase=-1;
@@ -1101,10 +1138,11 @@ final class WorkshopLedger extends SavedData {
     boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
-    Item substrateItem(Container inv,int slots){return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0?WorkshopContent.SUBSTRATE.get():WorkshopContent.RAT_DUNG.get();}
+    Item substrateItem(Container inv,int slots){return InventoryOps.count(inv,slots,WorkshopContent.SUBSTRATE.get())>0?WorkshopContent.SUBSTRATE.get():InventoryOps.count(inv,slots,WorkshopContent.BAT_GUANO.get())>0?WorkshopContent.BAT_GUANO.get():WorkshopContent.RAT_DUNG.get();}
+    int substrateUnits(Container inv,int slots){return ResourceQuality.firstTier(inv,slots,substrateItem(inv,slots));}
     int substratePay(Container inv,int slots){var item=substrateItem(inv,slots);return ResourceQuality.quote(inv,slots,item,1,item==WorkshopContent.RAT_DUNG.get()?3:20);}
-    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;int pay=substratePay(inv,slots);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,substrateItem(inv,slots))>=1?Trade.SOLD:Trade.NO_STOCK;}
-    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;var item=substrateItem(inv,slots);int pay=substratePay(inv,slots);InventoryOps.take(inv,slots,item,1);inv.setChanged();ingredients++;foodBudget-=pay;balances.put(id,credits(id)+pay);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato recuperado");setDirty();return Trade.SOLD;}
+    Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;int units=substrateUnits(inv,slots);if(ingredients+units>INGREDIENT_CAP)return Trade.FULL;int pay=substratePay(inv,slots);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;return InventoryOps.count(inv,slots,substrateItem(inv,slots))>=1?Trade.SOLD:Trade.NO_STOCK;}
+    Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;var item=substrateItem(inv,slots);int pay=substratePay(inv,slots);int units=substrateUnits(inv,slots);InventoryOps.take(inv,slots,item,1);inv.setChanged();ingredients+=units;foodBudget-=pay;balances.put(id,credits(id)+pay);awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato recuperado");setDirty();return Trade.SOLD;}
     int mealDemand(){return mealDemand;}
     int mealServed(){return mealServed;}
     int foodPreparedPhase(){return foodPreparedPhase;}
@@ -1144,7 +1182,7 @@ final class WorkshopLedger extends SavedData {
     private void saveFood(CompoundTag tag){
         if(agriculture.enabled())tag.put("Agriculture",agriculture.save());
         tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());tag.put("CivicGarden",civicGarden.save());tag.put("MilitechSecurity",security.save());
-        var row=new CompoundTag();row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
+        var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putInt("MissedResidentMeals",missedResidentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
         if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());row.put("HuntOrder",hunt);}
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
@@ -1156,7 +1194,7 @@ final class WorkshopLedger extends SavedData {
         if(tag.contains("CivicGarden"))civicGarden.load(tag.getCompound("CivicGarden"),activeTicks);
         if(tag.contains("MilitechSecurity"))security.load(tag.getCompound("MilitechSecurity"),activeTicks);
         if(!tag.contains("FoodProduction"))return;
-        var row=tag.getCompound("FoodProduction");
+        var row=tag.getCompound("FoodProduction");var batFood=row.getIntArray("BatFood");if(batFood.length==3&&java.util.Arrays.stream(batFood).allMatch(n->n>=0&&n<=BAT_FOOD_CAP)&&java.util.Arrays.stream(batFood).sum()<=BAT_FOOD_CAP){batBodies=batFood[0];batRaw=batFood[1];batMeals=batFood[2];}
         bioFood=row.getBoolean("BioFood");if(row.contains("Protein"))protein=row.getInt("Protein");localCulturesHarvested=Math.max(0,row.getInt("LocalHarvests"));pizzaStock=row.getInt("PizzaStock");freshStock=row.getInt("FreshStock");freshIngredients=row.getInt("FreshIngredients");
         if(pizzaStock<0||pizzaStock>MenuFood.PIZZA.cap||freshStock<0||freshStock>MenuFood.FRESH.cap||freshIngredients<0||freshIngredients>2)throw new IllegalStateException("Invalid menu stock");
         if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
