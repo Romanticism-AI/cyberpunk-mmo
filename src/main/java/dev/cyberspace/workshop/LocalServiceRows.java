@@ -85,9 +85,9 @@ final class LocalServiceRows {
                 var order=l.community.order();
                 if(order!=null&&id.equals(order.owner())){
                     var check=l.communityDeliveryCheck(id,inv,slots);
-                    rows.add(FixerDesk.row("community_deliver",order.id().toString(),"Abastecimiento comunitario","4 bioproteínas · 10 cr. Plazo: "+Math.max(0,(order.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.CommunityResult.OK));
+                    rows.add(FixerDesk.row("community_deliver",order.id().toString(),"Abastecimiento comunitario","4 unidades proteicas (biomasa, carne o cuerpos de rata) · 10 cr. Plazo: "+Math.max(0,(order.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.CommunityResult.OK));
                     rows.add(FixerDesk.row("community_cancel",order.id().toString(),"Cancelar abastecimiento","Devuelve reserva al comedor. Sin pago.","Cancelar",true));
-                }else if(l.community.offer(l)&&!l.community.emergency(l))rows.add(FixerDesk.row("community_accept","food:local:"+l.community.shortage(),"Ivo solicita provisiones","Entrega 4 bioproteínas; 10 cr. Abierto a principiantes.","Aceptar",true));
+                }else if(l.community.offer(l)&&!l.community.emergency(l))rows.add(FixerDesk.row("community_accept","food:local:"+l.community.shortage(),"Ivo solicita provisiones","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata); 10 cr. Abierto a principiantes.","Aceptar",true));
                 var drink=l.drinkingCheck(id,inv,slots,false);var relief=l.drinkingCheck(id,inv,slots,true);
                 rows.add(FixerDesk.row("water_buy","water:buy","Agua potable","7 cr · agua sellada +8 hidratación. Reserva del comedor: "+l.agriculture.drinkingStock()+"/12.","Comprar",drink==WorkshopLedger.Trade.BOUGHT));
                 rows.add(FixerDesk.row("water_relief","water:relief","Asistencia comunitaria","1 botella y 1 ración · saldo inferior a 12 cr, personaje N1–4, una vez por día y con existencias.","Recoger",relief==WorkshopLedger.Trade.BOUGHT));

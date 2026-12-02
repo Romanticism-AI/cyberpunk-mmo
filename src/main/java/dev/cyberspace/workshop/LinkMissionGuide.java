@@ -28,7 +28,7 @@ final class LinkMissionGuide {
                     g.mechanic(), Math.max(0, (mechanic.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
         var community=ledger.community.order();
-        if(community!=null&&player.equals(community.owner()))result.add(new Objective("community","Abastecimiento comunitario","Entrega 4 bioproteínas a Ivo",g.food(),Math.max(0,(community.deadline()-ledger.activeTicks())/20),"s activos"));
+        if(community!=null&&player.equals(community.owner()))result.add(new Objective("community","Abastecimiento comunitario","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata) a Ivo",g.food(),Math.max(0,(community.deadline()-ledger.activeTicks())/20),"s activos"));
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.label()+" junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
         var hunt=ledger.huntOrder();

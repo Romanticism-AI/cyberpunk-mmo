@@ -21,7 +21,7 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> TAINTED_WHEAT=ITEMS.register("tainted_wheat",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_BEET=ITEMS.register("tainted_beet",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(1).saturationModifier(.1f).build())));
     public static final DeferredHolder<Item,Item> RAW_WATER=ITEMS.register("raw_water",()->new FilteredWaterItem(true));
-    public static final DeferredHolder<Item,Item> FILTERED_WATER=ITEMS.register("filtered_water",FilteredWaterItem::new);
+    public static final DeferredHolder<Item,Item> FILTERED_WATER=ITEMS.register("filtered_water",()->new FilteredWaterItem());
     public static final DeferredHolder<Item,Item> GROWTH_SERUM=ITEMS.register("growth_serum",()->new Item(new Item.Properties().stacksTo(16)));
     public static final DeferredHolder<Item,Item> MUTANT_GRAIN=ITEMS.register("mutant_grain",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> FORTIFIED_GRAIN=ITEMS.register("fortified_grain",()->new Item(new Item.Properties()));
@@ -33,6 +33,7 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> BIOPROTEIN=ITEMS.register("bioprotein",()->new Item(new Item.Properties().stacksTo(32)));
     public static final DeferredHolder<Item,Item> BIO_PIZZA=ITEMS.register("bio_pizza",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(5).saturationModifier(.4f).build())));
     public static final DeferredHolder<Item,Item> FRESH_MEAL=ITEMS.register("fresh_meal",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(8).saturationModifier(.8f).build())));
+    public static final DeferredHolder<Item,Item> AID_RATION=ITEMS.register("aid_ration",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(2).saturationModifier(.2f).build())));
     public static final DeferredHolder<Item,Item> RATION=ITEMS.register("ration",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(2).saturationModifier(.2f).build())));
     // Administrative fixture blocks only, intentionally no BlockItem or loot.
     private static BlockBehaviour.Properties fixture(){return BlockBehaviour.Properties.of().strength(-1,3600000).noLootTable();}

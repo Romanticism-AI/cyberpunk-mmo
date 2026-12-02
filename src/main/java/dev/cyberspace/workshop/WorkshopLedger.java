@@ -942,16 +942,27 @@ final class WorkshopLedger extends SavedData {
     CommunityResult communityDeliveryCheck(UUID id,Container inv,int slots){
         var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
         if(!workHours()||activeTicks>=j.deadline())return CommunityResult.CLOSED;
-        if(inv==null||slots<1||slots>inv.getContainerSize()||InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())<CommunitySupply.ORDER_QTY)return CommunityResult.NO_STOCK;
-        if(protein+CommunitySupply.ORDER_QTY>PROTEIN_CAP||credits(id)>Integer.MAX_VALUE-CommunitySupply.ORDER_PAY)return CommunityResult.FULL;
+        if(inv==null||slots<1||slots>inv.getContainerSize())return CommunityResult.NO_STOCK;
+        int cultured=Math.min(CommunitySupply.ORDER_QTY,InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get()));
+        int raw=CommunitySupply.ORDER_QTY-cultured;
+        if(huntStock(inv,slots)<raw)return CommunityResult.NO_STOCK;
+        if(protein+cultured>PROTEIN_CAP||sewerEcology.stored()+raw+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP||credits(id)>Integer.MAX_VALUE-CommunitySupply.ORDER_PAY)return CommunityResult.FULL;
         return CommunityResult.OK;
     }
     CommunityResult deliverCommunity(UUID id,Container inv,int slots){
         var check=communityDeliveryCheck(id,inv,slots);if(check!=CommunityResult.OK)return check;
-        InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),CommunitySupply.ORDER_QTY);inv.setChanged();protein+=CommunitySupply.ORDER_QTY;
+        int cultured=Math.min(CommunitySupply.ORDER_QTY,InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get()));
+        int raw=CommunitySupply.ORDER_QTY-cultured,meat=Math.min(raw,InventoryOps.count(inv,slots,WorkshopContent.SEWER_MEAT.get()));
+        int bodies=raw-meat;
+        if(cultured>0)InventoryOps.take(inv,slots,WorkshopContent.BIOPROTEIN.get(),cultured);
+        if(meat>0)InventoryOps.take(inv,slots,WorkshopContent.SEWER_MEAT.get(),meat);
+        if(bodies>0)InventoryOps.take(inv,slots,WorkshopContent.RAT_CARCASS.get(),bodies);
+        for(int i=0;i<meat;i++)if(!sewerEcology.acceptRaw())throw new IllegalStateException("Raw capacity changed");
+        for(int i=0;i<bodies;i++)if(!sewerEcology.acceptCarcass())throw new IllegalStateException("Body capacity changed");
+        inv.setChanged();protein+=cultured;
         balances.put(id,credits(id)+CommunitySupply.ORDER_PAY);community.finish(activeTicks/DAY);
         awardSupplyTrade(id,CommunitySupply.ORDER_QTY);awardProfession(id,Profession.COOK,4);recordDistrictJob(id);
-        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,CommunitySupply.ORDER_PAY,"Bioproteína ×4");setDirty();return CommunityResult.OK;
+        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,CommunitySupply.ORDER_PAY,"Bioproteína de abastecimiento ×4");setDirty();return CommunityResult.OK;
     }
     CommunityResult cancelCommunity(UUID id){
         var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
@@ -1118,14 +1129,14 @@ final class WorkshopLedger extends SavedData {
             if(credits(id)>=RELIEF_MAX_CREDITS||DistrictTalents.level(this,id)>RELIEF_MAX_LEVEL||!hydration.canRelief(id,activeTicks/DAY))return Trade.INVALID;
             if(rations<1)return Trade.NO_STOCK;
             var copy=new net.minecraft.world.SimpleContainer(slots);for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
-            return InventoryOps.exchange(copy,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.RATION.get())})?Trade.BOUGHT:Trade.FULL;
+            return InventoryOps.exchange(copy,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.AID_RATION.get())})?Trade.BOUGHT:Trade.FULL;
         }
         if(credits(id)<WATER_PRICE||foodBudget>Integer.MAX_VALUE-WATER_PRICE-foodEscrow())return Trade.NO_FUNDS;
         return InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1)==null?Trade.FULL:Trade.BOUGHT;
     }
     Trade drinkingTrade(UUID id,Container inv,int slots,boolean relief){
         var check=drinkingCheck(id,inv,slots,relief);if(check!=Trade.BOUGHT)return check;
-        if(relief){if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.RATION.get())}))return Trade.FULL;if(!hydration.relief(id,activeTicks/DAY))throw new IllegalStateException("Relief changed");rations--;}
+        if(relief){if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.AID_RATION.get())}))return Trade.FULL;if(!hydration.relief(id,activeTicks/DAY))throw new IllegalStateException("Relief changed");rations--;}
         else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-WATER_PRICE);foodBudget+=WATER_PRICE;receipt(id,LinkReceipts.Kind.FOOD_BUY,WATER_PRICE,"Agua potable");}
         if(!agriculture.takeDrink())throw new IllegalStateException("Water stock changed");setDirty();return Trade.BOUGHT;
     }

@@ -32,7 +32,7 @@ final class FixerDesk {
             rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 EL a Mara. Pago: "+WorkshopLedger.PAYMENT+" cr. Plazo: "+l.supplyRemaining()/20+" s.","Entregar",true));
             rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera el encargo sin cobrar ni entregar materiales.","Cancelar",true));
         }else rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),"Suministros",l.published()?"Entrega 3 CH y 1 EL. Pago: "+WorkshopLedger.PAYMENT+" cr.":"No hay una oferta publicada.","Aceptar",l.published()));
-        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Mara solicita 4 bioproteínas para Ivo. Pago 10 cr. No requiere profesión ni contacto anterior.","Aceptar",true));
+        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Mara solicita 4 unidades proteicas (biomasa, carne o cuerpos de rata) para Ivo. Pago 10 cr. No requiere profesión ni contacto anterior.","Aceptar",true));
         var lot=l.activeDelivery(id);
         if(lot!=null){
             String key=lot.id()+":"+lot.state();
