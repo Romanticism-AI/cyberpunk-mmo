@@ -15,9 +15,9 @@ final class ResourceGuide {
             var d=DangerZones.deposit(m.pos());int max=ResourceYield.max(RecoveryTiers.family(b),node.tier());String n=max==1?"1":"1–"+max;
             say(p,node.label()+" · T"+node.tier()+" · N"+ResourceAccess.level(node.tier())+"/R"+node.rank()+" · "+tool+" · "+node.ticks()/20.0+" s base · "+n+" u. · "+m.pos().toShortString()+(d!=null?" · permiso territorial":""));
         }
-        say(p,"U01: heces N1/R1 mano vacía (hasta 10); guano N6/R2 espátula (hasta 6). Aparecen cerca de cada animal, duran 5 minutos activos, 1 unidad por pila.");
+        say(p,"U01: heces N1/R1 mano vacía (hasta 10); guano a mano N1/R1 (18 s, contaminado), espátula N6/R2 (mejor calidad, más rápida; hasta 6 pilas). Aparecen cerca de cada animal, duran 5 minutos activos, 1 unidad por pila.");
         say(p,"U01: rata → cuerpo T1 → cuchillo, Cocinero R1 → carne T1.");
-        say(p,"U01: puedes abatir murciélagos desde N1; recuperar su cuerpo requiere N6 y cuchillo; despiezar requiere Cocinero R2.");
+        say(p,"U01: cuerpo de murciélago: se recoge sin herramienta desde N1; despiece con cuchillo, personaje N6/Cocinero R2.");
         say(p,"Q03: mutantes dañables con permiso territorial; recuperar muestra requiere N15 y muestreador sellado.");
         if(w.agriculture.enabled()){say(p,"U02 agua estancada: botella vacía, "+AgricultureService.WATER.toShortString()+" · 32 extracciones por día activo; purificación: "+AgricultureService.FILTER.toShortString()+" · 4 cr.");say(p,"Cultivos: semillas + agua; parcelas públicas "+AgricultureService.PLOTS.subList(0,2)+"; protegidas "+AgricultureService.PLOTS.subList(2,4)+" (acreditación y Químico R2). Molino "+AgricultureService.MILL.toShortString()+".");}
         if(w.bioFood())say(p,"B01: biocultivo industrial de Ivo, solo en escasez. Consume sustrato T1, agua y energía; no hay cosecha libre para jugadores.");

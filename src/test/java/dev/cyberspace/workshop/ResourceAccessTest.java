@@ -6,6 +6,8 @@ public final class ResourceAccessTest {
         int[] levels={0,1,6,15};
         for(int level=1;level<=30;level++)for(int tier=1;tier<=3;tier++){
             check(ResourceAccess.recover(level,tier)==(level>=levels[tier]),"sample recovery gate");
+            check(ResourceAccess.collectCarcass(level,tier)==(tier==2||level>=levels[tier]),"whole carcass versus qualified sample");
+            if(tier==2)check(ResourceAccess.carcassXp(level,tier)==(level<6?2:5),"early carcass XP is not T2 progression");
             for(int rank=1;rank<=5;rank++){
                 boolean allowed=level>=levels[tier]&&rank>=tier;
                 check(ResourceAccess.extract(level,rank,tier)==allowed,"extraction gate");

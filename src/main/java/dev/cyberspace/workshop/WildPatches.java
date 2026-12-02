@@ -89,7 +89,7 @@ final class WildPatches {
     private static int delay(ServerLevel l,Kind k){return FaunaCycle.delay(k.tier,l.getRandom().nextInt(FaunaCycle.spread(k.tier)+1));}
     boolean corpse(ServerLevel l,WorkshopLedger w,Entity animal,ServerPlayer killer,int tier){
         Kind kind=tier==2?Kind.BAT_BODY:Kind.MUTANT_BODY;
-        UUID claim=ResourceAccess.recover(DistrictTalents.level(w,killer.getUUID()),tier)?killer.getUUID():null;
+        UUID claim=ResourceAccess.collectCarcass(DistrictTalents.level(w,killer.getUUID()),tier)?killer.getUUID():null;
         boolean placed=place(l,w,kind,animal.position(),claim);
         killer.displayClientMessage(Component.literal(placed?(claim==null?"Animal abatido. Se requiere acreditación N"+ResourceAccess.level(tier)+" para recuperar la muestra intacta.":"Cuerpo disponible · recupera la muestra antes de que se deteriore."):"El cuerpo se perdió entre agua y residuos."),true);
         return placed;
@@ -109,12 +109,12 @@ final class WildPatches {
         var l=p.serverLevel();if(l!=l.getServer().overworld())return;var w=WorkshopLedger.get(l);var patch=patches.get(pos);
         if(patch==null||!patch.kind().corpse()||patch.expires()<=w.activeTicks()||!matches(pos,block)||!l.getBlockState(pos).is(block)||!p.isAlive()||p.isCreative()||p.isSpectator()||!RecoveryWork.visible(p,pos,4.5))return;
         int tier=patch.kind().tier;
-        if(!ResourceAccess.recover(DistrictTalents.level(w,p.getUUID()),tier)||tier==3&&!DangerZones.insideAllowed(p,DangerZones.Zone.DEEP)||tier==2&&!SewerZone.contains(p.position())){p.displayClientMessage(Component.literal("Manipulación biológica: requiere N"+ResourceAccess.level(tier)+" y acceso a la zona."),true);return;}
+        if(!ResourceAccess.collectCarcass(DistrictTalents.level(w,p.getUUID()),tier)||tier==3&&!DangerZones.insideAllowed(p,DangerZones.Zone.DEEP)||tier==2&&!SewerZone.contains(p.position())){p.displayClientMessage(Component.literal("Manipulación biológica: requiere N"+ResourceAccess.level(tier)+" y acceso a la zona."),true);return;}
         if(patch.owner()!=null&&!patch.owner().equals(p.getUUID())&&w.activeTicks()<patch.exclusive()){p.displayClientMessage(Component.literal("El cazador tiene prioridad temporal."),true);return;}
         var tool=p.getMainHandItem();
-        if(tier==2&&!tool.is(WorkshopContent.BUTCHER_KNIFE.get())||tier==3&&(!tool.is(WorkshopContent.RECOVERY_SAMPLER.get())||tool.getDamageValue()>=tool.getMaxDamage())){p.displayClientMessage(Component.literal(tier==2?"Usa un cuchillo para recuperar el cuerpo sin dañarlo.":"Usa un muestreador biológico sellado; evita contaminación."),true);return;}
+        if(tier==3&&(!tool.is(WorkshopContent.RECOVERY_SAMPLER.get())||tool.getDamageValue()>=tool.getMaxDamage())){p.displayClientMessage(Component.literal("Usa un muestreador biológico sellado; evita contaminación."),true);return;}
         var result=take(l,w,pos,patch,p.getInventory(),36,ResourceQuality.STANDARD);
-        if(result==RecoveryNodeBlock.Result.EXTRACTED){if(tier==3){RecoveryTiers.wear(tool);p.getInventory().setChanged();}w.practiceXP(p.getUUID(),tier==2?5:8,tier);}
+        if(result==RecoveryNodeBlock.Result.EXTRACTED){if(tier==3){RecoveryTiers.wear(tool);p.getInventory().setChanged();}int characterLevel=DistrictTalents.level(w,p.getUUID());w.practiceXP(p.getUUID(),ResourceAccess.carcassXp(characterLevel,tier),tier==2&&!ResourceAccess.recover(characterLevel,tier)?1:tier);}
         p.displayClientMessage(Component.literal(result==RecoveryNodeBlock.Result.EXTRACTED?"Muestra recuperada.":result==RecoveryNodeBlock.Result.FULL?"Inventario lleno.":"Muestra no disponible."),true);
     }
     CompoundTag save(){var t=new CompoundTag();t.putBoolean("Migrated",migrated);var rows=new CompoundTag();patches.forEach((p,a)->{var row=new CompoundTag();row.putString("Kind",a.kind().name());row.putLong("Expires",a.expires());row.putLong("Exclusive",a.exclusive());if(a.owner()!=null)row.putUUID("Owner",a.owner());rows.put(Long.toString(p.asLong()),row);});t.put("Patches",rows);var times=new CompoundTag();next.forEach((id,time)->times.putLong(id.toString(),time));t.put("Next",times);return t;}

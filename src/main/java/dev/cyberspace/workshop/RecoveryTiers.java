@@ -10,10 +10,10 @@ final class RecoveryTiers {
         WRENCH("Llave de desmontaje",1,1,2,0,80),
         CUTTER("Martillo de precisión",2,2,3,1,140),
         SCOOP("Espátula de guano",2,2,2,1,100),
-        DRILL("Cizalla hidráulica",3,3,4,2,220),
-        CIRCUIT("Extractor de circuitos",3,3,3,3,140),
-        CORER("Barrena de sustrato sellada",3,3,3,2,120),
-        SAMPLER("Muestreador biológico sellado",3,3,2,2,80);
+        DRILL("Cizalla hidráulica",3,3,20,10,220),
+        CIRCUIT("Extractor de circuitos",3,3,12,14,140),
+        CORER("Barrena de sustrato sellada",3,3,16,10,120),
+        SAMPLER("Muestreador biológico sellado",3,3,10,9,80);
         final String label;final int power,rank,scrap,electronics,durability;
         Tool(String label,int power,int rank,int scrap,int electronics,int durability){this.label=label;this.power=power;this.rank=rank;this.scrap=scrap;this.electronics=electronics;this.durability=durability;}
         Item item(){return switch(this){case WRENCH->WorkshopContent.RECOVERY_WRENCH.get();case CUTTER->WorkshopContent.RECOVERY_CUTTER.get();case SCOOP->WorkshopContent.RECOVERY_SCOOP.get();case DRILL->WorkshopContent.RECOVERY_DRILL.get();case CIRCUIT->WorkshopContent.RECOVERY_CIRCUIT.get();case CORER->WorkshopContent.RECOVERY_CORER.get();case SAMPLER->WorkshopContent.RECOVERY_SAMPLER.get();};}
@@ -39,7 +39,9 @@ final class RecoveryTiers {
             ?new Node("Chatarra",2,2,2,220,8)
             :new Node("Chatarra",1,1,0,140,5);
     }
+    static boolean manualGuano(Node node,ItemStack held){return node.required()==Tool.SCOOP&&node.label().startsWith("Guano de murciélago")&&held.isEmpty();}
     static boolean allowed(Node node,int rank,ItemStack held){
+        if(manualGuano(node,held))return rank>=1;
         Tool tool=Tool.of(held);
         if(rank<node.rank()||node.required()!=null&&tool!=node.required())return false;
         if(tool==null)return node.power()==0&&held.isEmpty();
@@ -48,9 +50,10 @@ final class RecoveryTiers {
         if(tool==Tool.DRILL&&!node.label().startsWith("Chatarra")||tool==Tool.CIRCUIT&&!node.label().startsWith("Componentes")||tool==Tool.CORER&&node.required()!=Tool.CORER)return false;
         return rank>=tool.rank&&tool.power>=node.power()&&held.getDamageValue()<held.getMaxDamage();
     }
-    static boolean allowedFor(Node node,int level,int rank,ItemStack held){var tool=Tool.of(held);return ResourceAccess.extract(level,rank,node.tier())&&allowed(node,rank,held)&&(tool==null||ResourceAccess.recover(level,tool.rank));}
+    static boolean allowedFor(Node node,int level,int rank,ItemStack held){var tool=Tool.of(held);return (manualGuano(node,held)?level>=1&&rank>=1:ResourceAccess.extract(level,rank,node.tier()))&&allowed(node,rank,held)&&(tool==null||ResourceAccess.recover(level,tool.rank));}
     static final int MAX_DURATION=600;
     static int duration(Node node,ItemStack held,int modifiers){
+        if(manualGuano(node,held))return 360;
         var tool=Tool.of(held);
         int reduction=tool==null?0:tool.power*10;
         // Scale existing cyberware and talent tick modifiers with longer deposits.
@@ -65,6 +68,7 @@ final class RecoveryTiers {
     static ResourceYield.Family family(RecoveryNodeBlock block){return block.organicKind()!=0?ResourceYield.Family.ORGANIC:block.electronic()?ResourceYield.Family.COMPONENT:ResourceYield.Family.SCRAP;}
     static int quantity(Node node,RecoveryNodeBlock block,ItemStack held,int rank,boolean precise,int roll){var t=Tool.of(held);return ResourceYield.roll(family(block),node.tier(),rank,t==null?0:t.power,precise,roll);}
     static int grade(Node node,ItemStack held,boolean precise,int rank,int roll){
+        if(manualGuano(node,held))return 0;
         var t=Tool.of(held);
         // Deposit access is independent of the quality roll.
         return ResourceQuality.roll(true,t!=null,precise,rank,Math.max(0,roll-(t==null?0:5*(t.power-1))));

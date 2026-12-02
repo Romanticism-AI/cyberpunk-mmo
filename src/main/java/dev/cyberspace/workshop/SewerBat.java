@@ -30,11 +30,22 @@ public final class SewerBat extends Bat {
     private boolean canHuntAtDeath(ServerPlayer p,ServerLevel l,WorkshopLedger w){return BatColony.habitat(position())&&p.serverLevel()==l&&SewerZone.contains(p.position())&&DistrictCombat.hunting(p);}
     @Override public void tick(){super.tick();if(level() instanceof ServerLevel l&&isAlive()){
         if(!canonical(l)){discard();return;}
+        if(tickCount%5==0)evadeNearby(l);
         if(!BatColony.habitat(position())||roost!=null&&distanceToSqr(Vec3.atCenterOf(roost))>100){
             if(roost!=null&&BatColony.safeRoost(l,roost)){setDeltaMovement(Vec3.ZERO);moveTo(roost.getX()+.5,roost.getY()+.1,roost.getZ()+.5,0,0);}
             else{var w=WorkshopLedger.get(l);w.batColony.lose(getUUID(),w.activeTicks());w.setDirty();discard();}
         }
     }}
+    // Flight, not melee immunity: a startled animal moves away and upward if there is room.
+    private void evadeNearby(ServerLevel l){
+        ServerPlayer nearest=null;double best=12.25;
+        for(var p:l.players()){if(!canHunt(p))continue;double d=distanceToSqr(p);if(d<best){best=d;nearest=p;}}
+        if(nearest==null)return;
+        Vec3 away=position().subtract(nearest.position());Vec3 horizontal=new Vec3(away.x,0,away.z).normalize();
+        Vec3 target=position().add(horizontal.scale(1.2)).add(0,.65,0);
+        if(!BatColony.habitat(target)||!l.hasChunkAt(BlockPos.containing(target))||!l.getBlockState(BlockPos.containing(target)).isAir())return;
+        setResting(false);setDeltaMovement(horizontal.scale(.23).add(0,.16,0));
+    }
     @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);if(roost!=null)t.putLong("Roost",roost.asLong());}
     @Override public void readAdditionalSaveData(CompoundTag t){super.readAdditionalSaveData(t);if(t.contains("Roost")){var p=BlockPos.of(t.getLong("Roost"));if(BatColony.ROOSTS.contains(p))assign(p);}}
 }
