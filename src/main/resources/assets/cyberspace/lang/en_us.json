@@ -1,7 +1,7 @@
 {
   "entity.cyberspace.npc": "Street laboratory NPC",
   "item.cyberspace.scrap": "Recovered scrap",
-  "item.cyberspace.electronics": "Recovered components",
+  "item.cyberspace.electronics": "Components",
   "block.cyberspace.scrap_node": "Scrap recovery node",
   "block.cyberspace.electronics_node": "Component recovery node",
   "block.cyberspace.workshop_terminal": "Workshop contract terminal",
@@ -91,11 +91,12 @@
   "item.cyberspace.tainted_wheat": "Contaminated wheat",
   "item.cyberspace.tainted_beet": "Contaminated beetroot",
   "item.cyberspace.aid_ration": "Relief ration · not for resale",
-  "item.cyberspace.nutrient_substrate": "Recovered nutrient substrate",
+  "item.cyberspace.nutrient_substrate": "Substrate",
   "item.cyberspace.recovery_wrench": "Dismantling wrench T1",
   "item.cyberspace.recovery_cutter": "Precision hammer T2",
   "item.cyberspace.recovery_drill": "Industrial dismantler T3",
   "item.cyberspace.rat_dung": "Rat droppings",
   "block.cyberspace.dung_node": "Droppings deposit T1",
-  "block.cyberspace.substrate_node": "Concentrated substrate T3"
+  "block.cyberspace.substrate_node": "Concentrated substrate T3",
+  "item.cyberspace.mutant_meat": "Mutant meat"
 }
