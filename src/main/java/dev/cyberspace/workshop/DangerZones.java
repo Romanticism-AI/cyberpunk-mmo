@@ -107,7 +107,7 @@ public final class DangerZones {
     static List<DistrictMap.Marker> markers(){return List.of(
         new DistrictMap.Marker(SCRAP,Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
         new DistrictMap.Marker(COMPONENTS,Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()),
-        new DistrictMap.Marker(SUBSTRATE,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.DUNG_NODE.get()));}
+        new DistrictMap.Marker(SUBSTRATE,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.CONDENSED_NODE.get()));}
     static int bind(CommandSourceStack source){
         var l=source.getLevel();var w=WorkshopLedger.get(l);var d=w.danger;
         if(l!=source.getServer().overworld()||!w.mapBound()||!w.agriculture.enabled()||!DistrictFactions.enabled(l)||d.installed)return fail(source,"Vincula distrito, U02 y organizaciones antes de instalar S03/Q03; una sola vez.");
@@ -134,7 +134,7 @@ public final class DangerZones {
         return false;
     }
     RecoveryNodeBlock.Result extract(WorkshopLedger w,ServerLevel level,BlockPos p,RecoveryNodeBlock block,Container inv,int slots,int grade){
-        var d=deposit(p);if(!installed||d==null||!level.getBlockState(p).is(block)||!markers().stream().anyMatch(m->m.pos().equals(p)&&m.replacement()==block))return RecoveryNodeBlock.Result.INVALID;
+        var d=deposit(p);if(!installed||d==null||!level.getBlockState(p).is(block)||!markers().stream().anyMatch(m->m.pos().equals(p)&&(m.replacement()==block||d==Deposit.SUBSTRATE&&block==WorkshopContent.DUNG_NODE.get())))return RecoveryNodeBlock.Result.INVALID;
         if(RecoveryWork.reserved(level,p))return RecoveryNodeBlock.Result.BUSY;
         int n=quantity(d);if(stock(d)<n)return RecoveryNodeBlock.Result.DEPLETED;
         var item=switch(d){case SCRAP->WorkshopContent.SCRAP.get();case COMPONENTS->WorkshopContent.ELECTRONICS.get();case SUBSTRATE->WorkshopContent.SUBSTRATE.get();};
