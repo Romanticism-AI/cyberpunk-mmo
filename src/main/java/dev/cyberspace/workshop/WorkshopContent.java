@@ -23,6 +23,10 @@ public final class WorkshopContent {
     public static final DeferredHolder<Item,Item> RECOVERY_CUTTER=ITEMS.register("recovery_cutter",()->new RecoveryToolItem(RecoveryTiers.Tool.CUTTER));
     public static final DeferredHolder<Item,Item> RECOVERY_DRILL=ITEMS.register("recovery_drill",()->new RecoveryToolItem(RecoveryTiers.Tool.DRILL));
     public static final DeferredHolder<Item,Item> RAT_DUNG=ITEMS.register("rat_dung",()->new Item(new Item.Properties()));
+    public static final DeferredHolder<Item,Item> BAT_GUANO=ITEMS.register("bat_guano",()->new Item(new Item.Properties()));
+    public static final DeferredHolder<Item,Item> BAT_CARCASS=ITEMS.register("bat_carcass",()->new Item(new Item.Properties().stacksTo(8)));
+    public static final DeferredHolder<Item,Item> BAT_MEAT=ITEMS.register("bat_meat",()->new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item,Item> RECOVERY_SCOOP=ITEMS.register("recovery_scoop",()->new RecoveryToolItem(RecoveryTiers.Tool.SCOOP));
     public static final DeferredHolder<Item,Item> SUBSTRATE=ITEMS.register("nutrient_substrate",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_WHEAT=ITEMS.register("tainted_wheat",()->new Item(new Item.Properties()));
     public static final DeferredHolder<Item,Item> TAINTED_BEET=ITEMS.register("tainted_beet",()->new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(1).saturationModifier(.1f).build())));
@@ -49,7 +53,9 @@ public final class WorkshopContent {
     public static final DeferredHolder<Block,Block> PURIFIER_CONTROL=BLOCKS.register("purifier_control",()->new Block(fixture()));
     public static final DeferredHolder<Block,Block> PURIFIER_DISPLAY=BLOCKS.register("purifier_display",()->new Block(fixture()));
     public static final DeferredHolder<Block,Block> PURIFIER_TANK=BLOCKS.register("purifier_tank",()->new Block(fixture().noOcclusion()));
-    public static final DeferredHolder<Block,RecoveryNodeBlock> DUNG_NODE=BLOCKS.register("dung_node",()->new RecoveryNodeBlock(fixture().noOcclusion(),false,1));
+    public static final DeferredHolder<Block,RecoveryNodeBlock> DUNG_NODE=BLOCKS.register("dung_node",()->new RecoveryNodeBlock(fixture().noOcclusion().noCollission(),false,1));
+    public static final DeferredHolder<Block,RecoveryNodeBlock> GUANO_NODE=BLOCKS.register("guano_node",()->new RecoveryNodeBlock(fixture().noOcclusion().noCollission(),false,3));
+    public static final DeferredHolder<Block,RecoveryNodeBlock> CONDENSED_NODE=BLOCKS.register("condensed_node",()->new RecoveryNodeBlock(fixture(),false,4));
     public static final DeferredHolder<Block,RecoveryNodeBlock> SUBSTRATE_NODE=BLOCKS.register("substrate_node",()->new RecoveryNodeBlock(fixture(),false,2));
     public static final DeferredHolder<Block,RecoveryNodeBlock> SCRAP_NODE=BLOCKS.register("scrap_node",()->new RecoveryNodeBlock(fixture(),false));
     public static final DeferredHolder<Block,RecoveryNodeBlock> ELECTRONICS_NODE=BLOCKS.register("electronics_node",()->new RecoveryNodeBlock(fixture(),true));
