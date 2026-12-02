@@ -78,12 +78,14 @@ final class RecoveryTiers {
         for(int i=0;i<slots;i++){var s=inv.getItem(i);if(s.is(t.item())&&s.getDamageValue()>=t.durability/4)return i;}
         return -1;
     }
+    static int repairScrap(Tool t){return t.power==3?(t.scrap+4)/5:1;}
+    static int repairElectronics(Tool t){return t.power==3?(t.electronics+4)/5:0;}
     static boolean canRepair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
-        return t!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.recover(DistrictTalents.level(l,id),t.rank)&&repairSlot(inv,slots,t)>=0&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=1&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=(t.power==3?1:0);
+        return t!=null&&l.mapBound()&&l.workHours()&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=t.rank&&ResourceAccess.recover(DistrictTalents.level(l,id),t.rank)&&repairSlot(inv,slots,t)>=0&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>=repairScrap(t)&&InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())>=repairElectronics(t);
     }
     static boolean repair(WorkshopLedger l,java.util.UUID id,Container inv,int slots,Tool t){
         if(!canRepair(l,id,inv,slots,t))return false;int slot=repairSlot(inv,slots,t);var s=inv.getItem(slot).copy();
-        InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),1);if(t.power==3)InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),1);
+        InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),repairScrap(t));if(repairElectronics(t)>0)InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),repairElectronics(t));
         s.setDamageValue(Math.max(0,s.getDamageValue()-t.durability/2));inv.setItem(slot,s);inv.setChanged();return true;
     }
     static void wear(ItemStack held){if(Tool.of(held)==null)return;held.setDamageValue(held.getDamageValue()+1);if(held.getDamageValue()>=held.getMaxDamage())held.shrink(1);}

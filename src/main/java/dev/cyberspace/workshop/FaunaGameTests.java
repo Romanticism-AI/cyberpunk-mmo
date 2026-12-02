@@ -36,7 +36,7 @@ public final class FaunaGameTests {
         var circuit=new ItemStack(WorkshopContent.RECOVERY_CIRCUIT.get());var corer=new ItemStack(WorkshopContent.RECOVERY_CORER.get());var shear=new ItemStack(WorkshopContent.RECOVERY_DRILL.get());
         var industrial=RecoveryTiers.node(DangerZones.SCRAP,WorkshopContent.SCRAP_NODE.get());var electronics=RecoveryTiers.node(DangerZones.COMPONENTS,WorkshopContent.ELECTRONICS_NODE.get());var substrate=RecoveryTiers.node(DangerZones.SUBSTRATE,WorkshopContent.CONDENSED_NODE.get());
         h.assertTrue(RecoveryTiers.allowedFor(industrial,15,3,shear)&&!RecoveryTiers.allowedFor(industrial,15,3,circuit)&&RecoveryTiers.allowedFor(electronics,15,3,circuit)&&!RecoveryTiers.allowedFor(electronics,15,3,shear)&&RecoveryTiers.allowedFor(substrate,15,3,corer)&&!RecoveryTiers.allowedFor(substrate,15,3,shear),"T3 tools are specialized, not interchangeable");
-        for(var tool:RecoveryTiers.Tool.values())if(tool.power==3){int cost=tool.scrap*DistrictBalance.resourceValue(0,1,1)+tool.electronics*DistrictBalance.resourceValue(1,1,1);h.assertTrue(cost>=220&&cost<=330,"Industrial tools have meaningful material cost");}
-        h.succeed();
+        for(var tool:RecoveryTiers.Tool.values())if(tool.power==3){int cost=tool.scrap*DistrictBalance.resourceValue(0,1,1)+tool.electronics*DistrictBalance.resourceValue(1,1,1);h.assertTrue(cost>=220&&cost<=330,"Industrial tools have meaningful material cost");int maintenance=RecoveryTiers.repairScrap(tool)*6+RecoveryTiers.repairElectronics(tool)*18;h.assertTrue(maintenance*5>=cost&&maintenance*4<=cost+36,"Maintenance follows industrial material cost");}
+        System.out.println("CV_GT_PASS district_fauna_tier_integration");h.succeed();
     }
 }
