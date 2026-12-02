@@ -1216,6 +1216,8 @@ public final class WorkshopGameTests {
     public static void districtStarterLease(GameTestHelper h){
         var l=new WorkshopLedger();l.bindMap();var a=UUID.randomUUID();var b=UUID.randomUUID();
         h.assertTrue(l.starterHome(a,5)&&l.credits(a)==0&&!l.starterHome(b,5)&&!l.starterHome(a,6),"Free exclusive starter allocation");
+        h.assertTrue(!l.starterHome(b,9),"No phantom annex allocation");
+        l.enableHousingExpansion();var third=UUID.randomUUID();h.assertTrue(l.starterHome(third,20)&&HousingService.label(20).equals("H03-06"),"Annex is opt-in and capacity is real");
         var stash=l.stash(a);var old=new SimpleContainer(27);old.setItem(0,new ItemStack(Items.STONE,9));
         h.assertTrue(stash.migrate(old)&&old.isEmpty()&&stash.getItem(0).getCount()==9&&l.stash(b).isEmpty(),"Owner storage and migration");
         var reg=h.getLevel().registryAccess();var saved=l.save(new CompoundTag(),reg);
@@ -1254,6 +1256,8 @@ public final class WorkshopGameTests {
         h.assertTrue(l.affinity.score(a,scrap)==60&&l.affinity.score(b,scrap)==0&&l.affinity.score(a,chem)==0,"Per-player and per-faction isolation");
         h.assertTrue(DangerZones.entryAllowed(l,a,DangerZones.Zone.YARD)&&!DangerZones.hostile(l,a)&&DangerZones.hostile(l,b),"Ally access independent of level and Mara");
         h.assertTrue(!DangerZones.meritAllowed(9,12)&&!DangerZones.meritAllowed(10,11)&&DangerZones.meritAllowed(10,12),"Both merit thresholds required");
+        for(int i=0;i<12;i++)l.recordMaraJob(b);
+        h.assertTrue(l.maraJobs(b)==12&&l.maraJobs(a)==0&&!DangerZones.entryAllowed(l,b,DangerZones.Zone.YARD),"Mara contracts count independently; level still needed");
         h.assertTrue(!l.professionalImplantAllowed(a,"os_scrap"),"Affinity alone does not authorize member implant");
         h.assertTrue(l.affinity.join(a,scrap,4)&&!l.affinity.join(a,mil,4),"Exclusive affiliation");
         h.assertTrue(l.professionalImplantAllowed(a,"os_scrap")&&!l.professionalImplantAllowed(a,"os_mil"),"Faction implant eligibility");
