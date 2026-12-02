@@ -14,6 +14,7 @@ final class SewerEcology {
     private long lastDung=-1;
     int dung(){return dung;}
     boolean produceDung(long now,int living){if(living<=0||organic<=2||dung>=6||lastDung>=0&&now-lastDung<1200)return false;int n=Math.min(Math.min(living,6-dung),organic-2);organic-=n;dung+=n;lastDung=now;return true;}
+    boolean produceCondensed(long now,int living){if(living<2||organic<5||dung>=3||lastDung>=0&&now-lastDung<3600)return false;organic-=3;dung++;lastDung=now;return true;}
     boolean takeDung(){if(dung<=0)return false;dung--;return true;}
     private final Map<UUID,Long> population=new LinkedHashMap<>();
     int organic(){return organic;}
