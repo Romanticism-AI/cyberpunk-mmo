@@ -99,7 +99,7 @@ final class WorkerCycle {
             if(go(ada,AgricultureService.CIVIC_APPROACH,"Cosechar huerto comunitario")&&l.civicGarden.harvest(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada harvested civic garden");
             return true;
         }
-        if(l.civicGarden.wantsFertilizer(l)&&at(nela,g.merchant())){
+        if(l.civicGarden.wantsFertilizer(l)&&at(nela,g.merchant())&&level.hasChunkAt(g.merchant().north())&&level.getBlockState(g.merchant().north()).is(WorkshopContent.MARKET.get())){
             if(go(ada,g.market(),"Comprar nutriente para huerto")&&l.purchaseCivicFertilizer())LogUtils.getLogger().info("CV_WORK Ada bought emergency garden fertilizer from Nela");
             return true;
         }
@@ -135,13 +135,13 @@ final class WorkerCycle {
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
             go(nela,g.merchant(),"Comercio");
-            boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood());
+            boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood()||l.canPrepareFresh());
             boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
                 if(l.agriculture.enabled()&&l.residentMealDue(Role.IVO))l.serveResident(Role.IVO);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
-                if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood())){if(l.processSewerMeat())LogUtils.getLogger().info("CV_WORK N02 processed U01 protein");else if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");else if(l.processBatFood())LogUtils.getLogger().info("CV_WORK N02 processed T2 bat food");}
+                if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood()||l.canPrepareFresh())){if(l.processSewerMeat())LogUtils.getLogger().info("CV_WORK N02 processed U01 protein");else if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");else if(l.processBatFood())LogUtils.getLogger().info("CV_WORK N02 processed T2 bat food");else if(l.prepareFresh())LogUtils.getLogger().info("CV_WORK N02 prepared fresh produce");}
             }else if(ivo!=null)ivo.readyAtBench(false);
         }else{home(nela,g);home(ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
         WorkerNpc mara=byRole.get(Role.MARA);

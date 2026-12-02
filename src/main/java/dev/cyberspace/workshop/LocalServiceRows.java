@@ -85,6 +85,8 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("buy_"+key,"menu:"+food.price,food.label,food.price+" cr · stock "+l.menuStock(food)+"/"+food.cap+" · "+check,"Comprar",check==WorkshopLedger.Trade.BOUGHT));
             }
             if(l.agriculture.enabled()){
+                var freshProduce=l.freshProduceCheck(id,inv,slots);int freshPay=l.freshProducePay(inv,slots);
+                rows.add(FixerDesk.row("fresh_produce_sell","farm:produce:"+freshPay,"Vender remolachas frescas ×3",(freshPay>0?freshPay+" cr":"12–18 cr según calidad")+" · Despensa de platos frescos "+(l.freshIngredients()+l.menuStock(MenuFood.FRESH))+"/2. Solo cosecha limpia y comedor estable. "+freshProduce,"Entregar",freshProduce==WorkshopLedger.Trade.SOLD));
                 var substrate=l.substrateCheck(id,inv,slots);rows.add(FixerDesk.row("substrate_sell","substrate:"+l.substratePay(inv,slots),"Vender heces de rata · T1",l.substratePay(inv,slots)+" cr · Insumo del biocultivo de emergencia. Nela compra fertilizantes T2/T3.","Entregar",substrate==WorkshopLedger.Trade.SOLD));
                 boolean interested=l.community.interested(id);
                 rows.add(FixerDesk.row(interested?"community_unsubscribe":"community_subscribe","food:interest:"+interested,"Avisos de abastecimiento",interested?"Recibes solicitudes de Ivo cuando faltan insumos. Puedes dejar de recibirlas.":"Activa avisos voluntarios de Ivo para ayudar al comedor cuando falten insumos.",interested?"Desactivar":"Activar",true));
@@ -127,7 +129,7 @@ final class LocalServiceRows {
             }else{
                 if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                     String key=food==MenuFood.PIZZA?"pizza":"fresh";boolean ready=l.specialOffer(id,food);
-                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 ingrediente fresco importado · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
+                    rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 porción de verduras frescas (local o importada) · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
                 }
                 int offer=l.kitchenOffer(id);
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
