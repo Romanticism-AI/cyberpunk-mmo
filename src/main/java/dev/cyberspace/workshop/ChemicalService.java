@@ -50,7 +50,7 @@ final class ChemicalService {
         }
         for(boolean board:new boolean[]{true,false}){
             var check=l.chemicalSupplyCheck(id,inv,slots,board);
-            rows.add(FixerDesk.row(board?"chemical_supply_board":"chemical_supply_casing","q01:supply:"+board,board?"Entregar 1 electrónica":"Entregar 2 chatarra","Mantenimiento de Q01 · "+(board?18:14)+" cr · favores distintos "+l.chemicalFavors(id)+"/2. "+check,"Entregar",check==WorkshopLedger.Trade.SOLD));
+            rows.add(FixerDesk.row(board?"chemical_supply_board":"chemical_supply_casing","q01:supply:"+board,board?"Entregar 1 componente":"Entregar 2 chatarra","Mantenimiento de Q01 · "+(board?18:14)+" cr · favores distintos "+l.chemicalFavors(id)+"/2. "+check,"Entregar",check==WorkshopLedger.Trade.SOLD));
         }
         var j=l.chemicalJob();
         if(j!=null&&j.owner().equals(id)){
