@@ -21,6 +21,7 @@ final class LinkReceipts {
         RETAIL_BUY("Nela","Compra en el mercado.",true,false),
         RETAIL_SELL("Nela","Venta en el mercado.",false,false),
         WATER_TREATMENT("U02","Servicio de agua.",true,false),
+        UTILITY_SUPPLY("U02","Insumo industrial recibido.",false,false),
         FOOD_BUY("Ivo","Compra de ración.",true,false),
         FOOD_SELL("Ivo","Venta de ración.",false,false),
         HOUSING_RENT("Vera","Asignación de vivienda.",true,false),

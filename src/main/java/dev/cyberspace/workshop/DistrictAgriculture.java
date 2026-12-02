@@ -36,7 +36,21 @@ final class DistrictAgriculture {
     boolean takeDrink(){if(drinkingStock==0)return false;drinkingStock--;return true;}
     int drinkRoom(){return 12-drinkingStock;}
     void importDrinks(int n){if(n<0||n>drinkRoom())throw new IllegalArgumentException("Water import");drinkingStock+=n;}
-    static final int FILTER_PRICE=4;
+    static final int FILTER_PRICE=FilterMedia.NORMAL_FEE;
+    private int filterCharges,filterDemand;
+    int filterCharges(){return filterCharges;}
+    int filterDemand(){return filterDemand;}
+    int filterFee(){return FilterMedia.fee(filterCharges);}
+    String filterStatus(){return "U02 · Tratamiento "+filterFee()+" cr · medio filtrante "+filterCharges+" usos · demanda de mantenimiento "+filterDemand+"/"+FilterMedia.DEMAND+".";}
+    Result supplyFilter(WorkshopLedger l,UUID owner,Container inv,int slots,int selected){
+        if(!enabled||!l.mapBound()||owner==null||!valid(inv,slots)||selected<0||selected>=DistrictInventory.usable(inv,slots))return Result.INVALID;
+        var sample=inv.getItem(selected);if(!sample.is(WorkshopContent.SUBSTRATE.get())||ResourceQuality.tier(sample)!=3||ResourceQuality.grade(sample)==0)return Result.NO_INPUT;
+        if(filterCharges>0||filterDemand<FilterMedia.DEMAND)return Result.BUSY;
+        int grade=ResourceQuality.grade(sample),pay=FilterMedia.price(grade);
+        if(!FilterMedia.mayBuy(filterCharges,filterDemand,utilityFunds,grade)||l.credits(owner)>Integer.MAX_VALUE-pay)return Result.NO_FUNDS;
+        boolean original=ResourceQuality.harvested(sample);var rest=sample.copy();rest.shrink(1);inv.setItem(selected,rest.isEmpty()?ItemStack.EMPTY:rest);inv.setChanged();
+        utilityFunds-=pay;filterCharges=FilterMedia.charges(grade);filterDemand=0;l.payFilterSupplier(owner,pay,original);l.setDirty();return Result.OK;
+    }
     int utilityFunds(){return utilityFunds;}
     boolean enabled(){return enabled;}
     void enable(){if(!enabled){enabled=true;supplies=4;drinkingStock=6;}}
@@ -62,9 +76,9 @@ final class DistrictAgriculture {
     Result filter(WorkshopLedger l,UUID owner,Container inv,int slots){
         if(!enabled||owner==null||!valid(inv,slots))return Result.INVALID;
         if(InventoryOps.count(inv,slots,WorkshopContent.RAW_WATER.get())<1)return Result.NO_INPUT;
-        if(l.credits(owner)<FILTER_PRICE||utilityFunds>Integer.MAX_VALUE-FILTER_PRICE)return Result.NO_FUNDS;
+        int fee=filterFee();if(l.credits(owner)<fee||utilityFunds>Integer.MAX_VALUE-fee)return Result.NO_FUNDS;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.RAW_WATER.get())},new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get())}))return Result.FULL;
-        l.payWaterTreatment(owner,FILTER_PRICE);utilityFunds+=FILTER_PRICE;
+        l.payWaterTreatment(owner,fee);utilityFunds+=fee;filterDemand=FilterMedia.nextDemand(filterCharges,filterDemand);if(filterCharges>0)filterCharges--;
         practices.merge(owner,1,(a,b)->a|b);
         l.setDirty();return Result.OK;
     }
@@ -143,13 +157,13 @@ final class DistrictAgriculture {
         l.setDirty();return Result.OK;
     }
     CompoundTag save(){
-        var tag=new CompoundTag();tag.putBoolean("Enabled",enabled);tag.putLong("WaterDay",waterDay);tag.putInt("WaterUsed",waterUsed);tag.putInt("Flour",flour);tag.putInt("Supplies",supplies);tag.putInt("UtilityFunds",utilityFunds);tag.putInt("DrinkingStock",drinkingStock);var ptag=new CompoundTag();practices.forEach((id,bits)->ptag.putInt(id.toString(),bits));tag.put("Practices",ptag);
+        var tag=new CompoundTag();tag.putBoolean("Enabled",enabled);tag.putLong("WaterDay",waterDay);tag.putInt("WaterUsed",waterUsed);tag.putInt("Flour",flour);tag.putInt("Supplies",supplies);tag.putInt("UtilityFunds",utilityFunds);tag.putInt("FilterCharges",filterCharges);tag.putInt("FilterDemand",filterDemand);tag.putInt("DrinkingStock",drinkingStock);var ptag=new CompoundTag();practices.forEach((id,bits)->ptag.putInt(id.toString(),bits));tag.put("Practices",ptag);
         for(int i=0;i<PLOTS;i++){var p=plots[i];if(p==null)continue;var row=new CompoundTag();row.putUUID("Owner",p.owner());row.putString("Crop",p.crop().name());row.putLong("Started",p.started());row.putLong("Ready",p.ready());row.putInt("Yield",p.yield());row.putBoolean("Raided",p.raided());row.putInt("Grade",p.grade());tag.put("Plot"+i,row);}
         return tag;
     }
     void load(CompoundTag tag,long now){
-        enabled=tag.getBoolean("Enabled");waterDay=tag.contains("WaterDay")?tag.getLong("WaterDay"):-1;waterUsed=tag.getInt("WaterUsed");flour=tag.getInt("Flour");supplies=tag.getInt("Supplies");utilityFunds=tag.getInt("UtilityFunds");drinkingStock=tag.contains("DrinkingStock")?tag.getInt("DrinkingStock"):enabled?6:0;practices.clear();var ptag=tag.getCompound("Practices");for(String key:ptag.getAllKeys())try{int bits=ptag.getInt(key);if(bits==1||bits==3)practices.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
-        if(waterDay< -1||waterDay>now/WorkshopLedger.DAY||waterUsed<0||waterUsed>WATER_PER_DAY||flour<0||flour>FLOUR_CAP||supplies<0||supplies>SUPPLY_CAP||utilityFunds<0||drinkingStock<0||drinkingStock>12)throw new IllegalStateException("Invalid agriculture stock");
+        enabled=tag.getBoolean("Enabled");waterDay=tag.contains("WaterDay")?tag.getLong("WaterDay"):-1;waterUsed=tag.getInt("WaterUsed");flour=tag.getInt("Flour");supplies=tag.getInt("Supplies");utilityFunds=tag.getInt("UtilityFunds");filterCharges=tag.getInt("FilterCharges");filterDemand=tag.getInt("FilterDemand");drinkingStock=tag.contains("DrinkingStock")?tag.getInt("DrinkingStock"):enabled?6:0;practices.clear();var ptag=tag.getCompound("Practices");for(String key:ptag.getAllKeys())try{int bits=ptag.getInt(key);if(bits==1||bits==3)practices.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
+        if(waterDay< -1||waterDay>now/WorkshopLedger.DAY||waterUsed<0||waterUsed>WATER_PER_DAY||flour<0||flour>FLOUR_CAP||supplies<0||supplies>SUPPLY_CAP||utilityFunds<0||filterCharges<0||filterCharges>FilterMedia.MAX_CHARGES||filterDemand<0||filterDemand>FilterMedia.DEMAND||filterCharges>0&&filterDemand!=0||drinkingStock<0||drinkingStock>12)throw new IllegalStateException("Invalid agriculture stock");
         for(int i=0;i<PLOTS;i++){plots[i]=null;if(!tag.contains("Plot"+i))continue;var row=tag.getCompound("Plot"+i);var crop=Crop.valueOf(row.getString("Crop"));long ready=row.getLong("Ready");long started=row.contains("Started")?row.getLong("Started"):Math.max(0,ready-crop.ticks);var p=new Plot(row.getUUID("Owner"),crop,started,ready,row.getInt("Yield"),row.getBoolean("Raided"),row.contains("Grade")?row.getInt("Grade"):ResourceQuality.STANDARD);if(!enabled||p.started()>now||p.ready()>now+9600||secured(i)!=p.crop().secure||secured(i)&&p.raided())throw new IllegalStateException("Invalid cultivation plot");plots[i]=p;}
     }
 }

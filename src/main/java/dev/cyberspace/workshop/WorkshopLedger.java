@@ -1357,6 +1357,7 @@ final class WorkshopLedger extends SavedData {
         else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-WATER_PRICE);foodBudget+=WATER_PRICE;receipt(id,LinkReceipts.Kind.FOOD_BUY,WATER_PRICE,"Agua potable");}
         if(!agriculture.takeDrink())throw new IllegalStateException("Water stock changed");setDirty();return Trade.BOUGHT;
     }
+    void payFilterSupplier(UUID id,int pay,boolean original){if(pay<=0||credits(id)>Integer.MAX_VALUE-pay)throw new IllegalStateException("Utility settlement invalid");balances.put(id,credits(id)+pay);if(original)awardProfession(id,Profession.TRADER,8,3);receipt(id,LinkReceipts.Kind.UTILITY_SUPPLY,pay,"Medio filtrante U02 · sustrato T3");setDirty();}
     void payWaterTreatment(UUID id,int fee){if(fee<=0||credits(id)<fee)throw new IllegalStateException("Water charge invalid");balances.put(id,credits(id)-fee);receipt(id,LinkReceipts.Kind.WATER_TREATMENT,fee,"Tratamiento U02");setDirty();}
     int credits(UUID id){return balances.getOrDefault(id,0);}
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}

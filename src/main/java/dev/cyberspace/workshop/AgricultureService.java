@@ -73,7 +73,7 @@ public final class AgricultureService {
             label=plot==null?"Sembrar · sostén fertilizante para usarlo; semilla de remolacha selecciona remolacha":"Cosechar · calidad "+plot.grade()+"/3";result=plot==null?a.plant(l,owner,index,inv,36,beet,fertilizer):a.harvest(l,owner,index,inv,36);
         }else if(pos.equals(ORGANIC_PROCESSOR)){p.sendSystemMessage(Component.literal("Reciclador U02: procesa residuos para el circuito ecológico. El guano T2 aparece donde vuelan los murciélagos."));return;
         }else if(pos.equals(WATER)){label="Agua de U02 · botella vacía";result=a.draw(l,inv,36);}
-        else if(pos.equals(FILTER)){label="Purificadora U02 · agua estancada + 4 cr";result=a.filter(l,owner,inv,36);}
+        else if(pos.equals(FILTER)){if(p.getMainHandItem().is(WorkshopContent.SUBSTRATE.get())){label="U02 · Entregar sustrato T3 al medio filtrante";result=a.supplyFilter(l,owner,inv,36,inv.selected);}else{label="Purificadora U02 · agua estancada + "+a.filterFee()+" cr";result=a.filter(l,owner,inv,36);}p.sendSystemMessage(Component.literal(a.filterStatus()));}
         else if(pos.equals(LAB)){label="Suero · agua tratada + sustrato T1 · práctica de filtración previa o acreditación";result=a.serum(l,owner,inv,36);}
         else{label="Molino · 2 trigos (granos antiguos compatibles)";result=a.mill(l,inv,36,p.getMainHandItem().is(WorkshopContent.FORTIFIED_GRAIN.get()));}
         if(index>=0&&result==DistrictAgriculture.Result.OK)renderPlot(level,pos,a.plot(index),l.activeTicks());

@@ -19,7 +19,7 @@ final class ResourceGuide {
         say(p,"U01: rata → cuerpo T1 → cuchillo, Cocinero R1 → carne T1.");
         say(p,"U01: cuerpo de murciélago: se recoge sin herramienta desde N1; despiece con cuchillo, personaje N6/Cocinero R2.");
         say(p,"Q03: mutantes dañables con permiso territorial; recuperar muestra requiere N15 y muestreador sellado.");
-        if(w.agriculture.enabled()){say(p,"U02 agua estancada: botella vacía, "+AgricultureService.WATER.toShortString()+" · 32 extracciones por día activo; purificación: "+AgricultureService.FILTER.toShortString()+" · 4 cr.");say(p,"Cultivos: semillas + agua; parcelas públicas "+AgricultureService.PLOTS.subList(0,2)+"; protegidas "+AgricultureService.PLOTS.subList(2,4)+" (acreditación y Químico R2). Molino "+AgricultureService.MILL.toShortString()+".");}
+        if(w.agriculture.enabled()){say(p,"U02 agua estancada: botella vacía, "+AgricultureService.WATER.toShortString()+" · 32 extracciones por día activo; purificación: "+AgricultureService.FILTER.toShortString()+" · "+w.agriculture.filterFee()+" cr.");say(p,w.agriculture.filterStatus()+" Entrega sustrato T3 limpio en la purificadora cuando solicite mantenimiento.");say(p,"Cultivos: semillas + agua; parcelas públicas "+AgricultureService.PLOTS.subList(0,2)+"; protegidas "+AgricultureService.PLOTS.subList(2,4)+" (acreditación y Químico R2). Molino "+AgricultureService.MILL.toShortString()+".");}
         if(w.bioFood())say(p,"B01: biocultivo industrial de Ivo, solo en escasez. Consume sustrato T1, agua y energía; no hay cosecha libre para jugadores.");
         return 1;
     }
