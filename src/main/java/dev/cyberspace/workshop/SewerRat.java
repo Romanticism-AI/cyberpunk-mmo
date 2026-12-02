@@ -58,7 +58,7 @@ public final class SewerRat extends PathfinderMob {
             if(colony.lost(getUUID(),ledger.activeTicks(),mutant())){
                 ledger.setDirty();
                 if(habitat()&&source.getEntity() instanceof ServerPlayer p&&sameHunt(p,l)){
-                    if(!mutant()||DistrictTalents.level(ledger,p.getUUID())>=DistrictBalance.FRONTIER_LEVEL){spawnAtLocation(mutant()?WorkshopContent.MUTANT_MEAT.get():WorkshopContent.RAT_CARCASS.get());ledger.practiceXP(p.getUUID(),mutant()?8:2,mutant()?3:1);}
+                    if(!mutant()||DistrictTalents.level(ledger,p.getUUID())>=DistrictBalance.FRONTIER_LEVEL){spawnAtLocation(ResourceQuality.harvested(mutant()?WorkshopContent.MUTANT_MEAT.get():WorkshopContent.RAT_CARCASS.get(),1,ResourceQuality.STANDARD,mutant()?3:1));ledger.practiceXP(p.getUUID(),mutant()?8:2,mutant()?3:1);}
                 }
             }
         }
