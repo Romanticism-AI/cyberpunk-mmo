@@ -777,9 +777,10 @@ final class WorkshopLedger extends SavedData {
     }
     private void expireChemical(){if(chemicalJob!=null&&activeTicks>=chemicalJob.deadline())releaseChemical(chemicalJob.owner(),CivilOutcomes.Reason.EXPIRED);}
 
+    int mutantPay(Container inv,int slots){return ResourceQuality.quote(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1,DistrictBalance.MUTANT_MEAT);}
+    boolean canSellMutant(UUID id,Container inv,int slots){int pay=mutantPay(inv,slots);return danger.installed()&&chemicalEligible(id)&&chemicalFunds>=pay&&chemicalRaw<CHEM_RAW_CAP&&credits(id)<=Integer.MAX_VALUE-pay&&InventoryOps.count(inv,slots,WorkshopContent.MUTANT_MEAT.get())>=1;}
     boolean sellMutantMeat(UUID id,Container inv,int slots){
-        int pay=ResourceQuality.quote(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1,DistrictBalance.MUTANT_MEAT);
-        if(!danger.installed()||!chemicalEligible(id)||chemicalFunds<pay||chemicalRaw>=CHEM_RAW_CAP||credits(id)>Integer.MAX_VALUE-pay||InventoryOps.count(inv,slots,WorkshopContent.MUTANT_MEAT.get())<1)return false;
+        int pay=mutantPay(inv,slots);if(!canSellMutant(id,inv,slots))return false;
         InventoryOps.take(inv,slots,WorkshopContent.MUTANT_MEAT.get(),1);inv.setChanged();chemicalRaw++;chemicalFunds-=pay;balances.put(id,credits(id)+pay);awardProfession(id,Profession.TRADER,10,3);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);setDirty();return true;
     }
     int chemicalFunds(){return chemicalFunds;}
