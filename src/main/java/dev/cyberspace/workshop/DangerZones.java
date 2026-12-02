@@ -50,12 +50,15 @@ public final class DangerZones {
     static boolean contains(WorkshopLedger l,Vec3 p){return l.danger.installed&&zone(p)!=null;}
     static boolean entryAllowed(WorkshopLedger l,UUID id,Zone zone){
         if(zone==null||!l.mapBound())return false;
-        int level=DistrictTalents.level(l,id);var c=l.combat.contract(id,l.activeTicks());
-        if(zone==Zone.YARD)return !l.security.flagged(id,l.activeTicks())&&l.affinity.score(id,MILITECH)>-12
-            &&level>=10&&l.trust(id)>=15;
-        return l.affinity.score(id,QUIMIOBARONES)>-12&&!l.affinity.rivalContract(id,QUIMIOBARONES,c)
-            &&level>=10&&l.trust(id)>=15&&(l.affinity.friendly(id,QUIMIOBARONES,c)||l.completedDistrictJobs(id)>=12);
+        var contract=l.combat.contract(id,l.activeTicks());
+        var faction=zone==Zone.YARD?CHATARREROS:QUIMIOBARONES;
+        if(l.affinity.friendly(id,faction,contract))return true;
+        if(l.affinity.score(id,faction)<=-12||l.affinity.rivalContract(id,faction,contract))return false;
+        if(zone==Zone.YARD&&(l.security.flagged(id,l.activeTicks())||l.affinity.score(id,MILITECH)<=-12))return false;
+        return meritAllowed(DistrictTalents.level(l,id),l.maraJobs(id));
     }
+    static final int MERIT_LEVEL=10, MERIT_JOBS=12;
+    static boolean meritAllowed(int level,int jobs){return level>=MERIT_LEVEL&&jobs>=MERIT_JOBS;}
     static boolean permitted(ServerPlayer p,Zone zone){
         var l=WorkshopLedger.get(p.serverLevel());
         return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&p.serverLevel()==p.serverLevel().getServer().overworld()&&l.danger.installed&&entryAllowed(l,p.getUUID(),zone);
@@ -153,7 +156,7 @@ public final class DangerZones {
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
         if(DistrictMap.walkable(l,exit))p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
-        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Nivel 10 y confianza de Mara 15.":"QUIMIOBARONES · No tienes nombre aquí. Gana afinidad o completa encargos."),true);
+        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N10 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N10 y 12 encargos de Mara."),true);
     }
     void step(ServerLevel l,WorkshopLedger w){
         if(!installed)return;long now=w.activeTicks();if(now%20!=0)return;
