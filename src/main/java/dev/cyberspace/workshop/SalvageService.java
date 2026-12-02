@@ -29,12 +29,12 @@ final class SalvageService {
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots){
         var rows=new ArrayList<FixerNet.Row>();
-        rows.add(FixerDesk.row("salvage_info","s02","Clasificación S02","Chatarra "+l.salvageRaw()+"/12 · electrónica "+l.salvageElectronics()+"/4 · caja "+l.salvageFunds()+" cr. Historial comercial propio: "+l.salvageStanding(id)+"/100. Seis unidades suministradas habilitan compra por lotes; no concede afiliación ni experiencia.","Consultar",false));
+        rows.add(FixerDesk.row("salvage_info","s02","Clasificación S02","Chatarra "+l.salvageRaw()+"/12 · componentes "+l.salvageElectronics()+"/4 · caja "+l.salvageFunds()+" cr. Historial comercial propio: "+l.salvageStanding(id)+"/100. Seis unidades suministradas habilitan compra por lotes; no concede afiliación ni experiencia.","Consultar",false));
         for(boolean buy:new boolean[]{false,true})for(int n:buy?new int[]{1,2}:new int[]{1,3}){
             int price=n*(buy?WorkshopLedger.SALVAGE_SELL_EL:WorkshopLedger.SALVAGE_BUY_RAW);
             var result=l.salvageCheck(id,inv,slots,buy,n);boolean ok=result==(buy?WorkshopLedger.Trade.BOUGHT:WorkshopLedger.Trade.SOLD);
             String reason=ok?"Disponible.":switch(result){case NO_STOCK->"Material insuficiente.";case NO_FUNDS->"Fondos insuficientes.";case FULL->"Sin espacio para el lote.";default->"Requiere acceso comercial o historial suficiente.";};
-            rows.add(FixerDesk.row("salvage_"+(buy?"buy_":"sell_")+n,"s02:"+price,(buy?"Comprar electrónica ×":"Entregar chatarra ×")+n,price+" cr en total. "+reason,buy?"Comprar":"Entregar",ok));
+            rows.add(FixerDesk.row("salvage_"+(buy?"buy_":"sell_")+n,"s02:"+price,(buy?"Comprar componentes ×":"Entregar chatarra ×")+n,price+" cr en total. "+reason,buy?"Comprar":"Entregar",ok));
         }
         return List.copyOf(rows);
     }
