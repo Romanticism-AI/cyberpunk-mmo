@@ -60,12 +60,14 @@ final class LocalServiceRows {
                 var hunt=l.huntOrder();
                 if(hunt!=null&&id.equals(hunt.owner())){
                     var check=l.huntDeliveryCheck(hunt.id(),id,inv,slots);
-                    rows.add(FixerDesk.row("hunt_deliver",hunt.id().toString(),"Abastecimiento U01 · entregar","Entrega 2 carnes sin procesar; 5 cr y hasta 8 XP. Plazo: "+Math.max(0,(hunt.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.HuntResult.OK));
+                    rows.add(FixerDesk.row("hunt_deliver",hunt.id().toString(),"Abastecimiento U01 · entregar","Entrega 2 cuerpos de rata o carnes; 5 cr y hasta 8 XP. Plazo: "+Math.max(0,(hunt.deadline()-l.activeTicks())/20)+" s activos. "+check,"Entregar",check==WorkshopLedger.HuntResult.OK));
                     rows.add(FixerDesk.row("hunt_cancel",hunt.id().toString(),"Abastecimiento U01 · cancelar","Libera presupuesto y espacio reservado. Sin pago.","Cancelar",true));
                 }else{
                     boolean ready=l.huntOffer(id,inv,slots);
-                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere Cocinero N2. Puedes vender carne y bioproteína para aprender.":ready?"Faltan proteínas. Reúne 2 carnes de U01 y entrégalas a Ivo por 5 cr y 8 XP.":"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
+                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere Cocinero N2. Puedes vender carne y bioproteína para aprender.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 5 cr y 8 XP.":"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
                 }
+                var body=l.sewerSupplyCheck(id,inv,slots,true);
+                rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","1 cr y 1 XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
                 var result=l.sewerMeatCheck(id,inv,slots);
                 rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01","1 cr y hasta 2 XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con sustrato antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }

@@ -133,6 +133,18 @@ public final class WorkshopGameTests {
         var rat=Cyberspace.SEWER_RAT.get().create(h.getLevel());
         h.assertTrue(rat!=null&&rat.getMaxHealth()==5,"Registered native rat entity");
         if(rat!=null)rat.discard();
+        var artisan=new WorkshopLedger();artisan.bindMap();artisan.enableSewer();artisan.enableBioFood();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)artisan.advance(true,false);
+        var parts=new SimpleContainer(4);parts.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),2));
+        h.assertTrue(!artisan.butcherPlayer(a,parts,4),"Novice cannot butcher");
+        artisan.awardProfession(a,WorkshopLedger.Profession.COOK,30);
+        h.assertTrue(!artisan.butcherPlayer(a,parts,4),"Knife required");
+        parts.setItem(1,new ItemStack(WorkshopContent.BUTCHER_KNIFE.get()));parts.setItem(2,new ItemStack(Items.STICK));
+        h.assertTrue(artisan.butcherPlayer(a,parts,4)&&artisan.skewerPlayer(a,parts,4)&&InventoryOps.count(parts,4,WorkshopContent.RAT_SKEWER.get())==1,"Physical carcass, knife, skewer recipe");
+        h.assertTrue(artisan.sellSewerSupply(a,parts,4,true)==WorkshopLedger.Trade.SOLD&&artisan.sewerEcology.carcasses()==1,"NPC buys body");
+        int proteinBefore=artisan.protein();
+        h.assertTrue(artisan.processSewerMeat()&&artisan.sewerEcology.raw()==1&&artisan.protein()==proteinBefore,"Separate NPC butchery");
+        h.assertTrue(artisan.processSewerMeat()&&artisan.sewerEcology.raw()==0&&artisan.protein()==proteinBefore+1,"Then NPC protein processing");
         var supply=new WorkshopLedger();supply.bindMap();supply.enableSewer();supply.enableBioFood();
         for(int i=0;i<WorkshopLedger.PHASE;i++)supply.advance(true,false);
         var stock=new SimpleContainer(2);stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));

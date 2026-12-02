@@ -37,6 +37,18 @@ final class InventoryOps {
         for(int i=0;i<plan.length;i++)if(!ItemStack.matches(inv.getItem(i),plan[i]))inv.setItem(i,plan[i]);
         inv.setChanged();
     }
+    static boolean exchange(Container inv,int slots,ItemStack[] inputs,ItemStack[] outputs){
+        if(inv==null||slots<1||slots>inv.getContainerSize())return false;
+        var copy=new net.minecraft.world.SimpleContainer(slots);
+        for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
+        for(var s:inputs){
+            if(s.isEmpty()||count(copy,slots,s.getItem())<s.getCount())return false;
+            take(copy,slots,s.getItem(),s.getCount());
+        }
+        for(var s:outputs){var plan=planAdd(copy,slots,s,s.getCount());if(plan==null)return false;apply(copy,plan);}
+        ItemStack[] plan=new ItemStack[slots];for(int i=0;i<slots;i++)plan[i]=copy.getItem(i).copy();
+        apply(inv,plan);return true;
+    }
     static boolean takeDelivery(Container inv,int slots){
         Item ch=WorkshopContent.SCRAP.get(),el=WorkshopContent.ELECTRONICS.get();
         if(count(inv,slots,ch)<3||count(inv,slots,el)<1)return false;

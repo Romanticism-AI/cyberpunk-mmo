@@ -46,7 +46,7 @@ public final class SewerRat extends PathfinderMob {
             if(ledger.sewerEcology.remove(getUUID())){
                 ledger.setDirty();
                 if(SewerZone.ratHabitat(position())&&source.getEntity() instanceof ServerPlayer p&&hunter(p,l))
-                    spawnAtLocation(WorkshopContent.SEWER_MEAT.get());
+                    spawnAtLocation(WorkshopContent.RAT_CARCASS.get());
             }
         }
         super.die(source);
