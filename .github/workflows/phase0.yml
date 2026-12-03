@@ -37,7 +37,7 @@ jobs:
       - name: Reject a false green if required tests were not executed
         run: |
           set -e
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded; do
+          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded workshop_loop workshop_restock workshop_market workshop_crafting workshop_production workshop_contract_expiry workshop_worker_cycle workshop_worker_absence workshop_scrap_supply district_map_geometry workshop_fixer_offers workshop_retail workshop_combined_cargo district_physical_day district_habitable_interiors district_clinical_sites district_install_preflight district_vertical_walk district_vertical_walk_75 district_vertical_walk_80; do
             grep -F "CV_GT_PASS $test" ci-evidence/gametest.log >/dev/null
           done
       - name: Resolve and inspect experimental profile
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon --console=plain -PpackProfile=experimental runGameTestServer --stacktrace 2>&1 | tee ci-evidence/pack-gametest.log
-          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded; do
+          for test in registered_entities wall_visibility actual_navigation damage_authorization runtime_shot_safety runtime_civil_flee runtime_pause_resume runtime_incident_warning runtime_cover_reservation runtime_pack_loaded workshop_loop workshop_restock workshop_market workshop_crafting workshop_production workshop_contract_expiry workshop_worker_cycle workshop_worker_absence workshop_scrap_supply district_map_geometry workshop_fixer_offers workshop_retail workshop_combined_cargo district_physical_day district_habitable_interiors district_clinical_sites district_install_preflight district_vertical_walk district_vertical_walk_75 district_vertical_walk_80; do
             grep -F "CV_GT_PASS $test" ci-evidence/pack-gametest.log >/dev/null
           done
           grep -F "CV_GT_PASS runtime_pack_loaded expected=framedblocks" ci-evidence/pack-gametest.log
@@ -58,6 +58,10 @@ jobs:
         run: |
           python3 tools/prepare_modpack.py baseline --export-jar build/libs/calleviva-0.1.0-spike.jar
           python3 tools/prepare_modpack.py experimental --export-jar build/libs/calleviva-0.1.0-spike.jar
+      - name: Export standalone vanilla district datapack
+        run: |
+          python3 world/district_01/export_pack.py
+          test -f build/world/district-01-vanilla.zip
       - name: Upload evidence, even on failure
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,5 +76,7 @@ jobs:
             build/modpack/*/resolved.json
             build/modpack/*/*.mrpack
             build/libs/*.jar
+            build/world/*.zip
+            world/district_01/layout.json
           if-no-files-found: warn
           retention-days: 7
