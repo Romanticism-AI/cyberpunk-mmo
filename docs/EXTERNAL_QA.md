@@ -29,3 +29,10 @@ https://circleci.com/pricing/price-list/
 https://circleci.com/docs/guides/orchestrate/pipeline-variables/
 https://circleci.com/docs/guides/integration/github-apps-integration/
 https://circleci.com/docs/guides/integration/status-updates/
+
+## Private result channel (issue #26)
+The GitHub connector returned HTTP 403 for combined commit status reads on 2026-12-06. A private QA issue now exists at https://github.com/Romanticism-AI/cyberpunk-mmo/issues/26. CircleCI calls tools/publish_qa.py after the validation step, even on ordinary step failure. The report is bound to the checked-out SHA and scope; incomplete or absent evidence is never a pass. If no token is configured, it only prints a report in CircleCI. The bridge cannot report machine allocation failure, cancellation or failures before checkout, and has not yet been exercised against the live CircleCI/GitHub API.
+
+Only after the Free pilot runs, and with explicit owner authorization, use a short-lived fine-grained GitHub personal access token restricted to this repository, Issues: read/write (plus mandatory Metadata read). Do not grant Contents, Actions, Administration or other write permissions. This permission does allow modifying other issues in this repository; not just #26. Save it directly in CircleCI Project Settings > Environment Variables as ND_QA_REPORT_TOKEN. Never share in chat, commit it, put it in a command line, or send screenshots of the token. Revoke if the integration is no longer needed. The QA command excludes the token from the validation subprocess; project configuration is still trusted code with access to CI secrets, so use only trusted main and do not enable fork secrets or PR jobs. Logs stay private; only bounded diagnostic excerpts are copied, with best-effort redaction, not a security guarantee. Avoid other credentials in the environment. No live token has been created, read or configured here.
+
+Local fixture tests of the exact reporter source: six tests pass (three scopes, partial/wrong SHA/nonzero exit/no evidence rejected, bounded redaction). No live POST test yet. Test command: python3 -m unittest discover -s tools -p 'test_publish_qa.py' -v.
