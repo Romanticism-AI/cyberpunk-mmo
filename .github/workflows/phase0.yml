@@ -1,82 +1,84 @@
 name: NEON DISTRICT - canonical NeoForge validation
+run-name: ND QA ${{ github.event_name == 'workflow_dispatch' && inputs.scope || (contains(github.event.head_commit.message, '[nd-qa-full]') && 'headless' || (contains(github.event.head_commit.message, '[nd-qa]') && 'baseline' || 'none')) }}
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Validation scope"
+        type: choice
+        options: [core, baseline, headless]
+        default: baseline
+      export:
+        description: "Export private baseline and FramedBlocks packs after full validation"
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: canonical-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: nd-validation-main
+  cancel-in-progress: false
 jobs:
   validate:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || (vars.ND_AUTO_QA == 'enabled' && (contains(github.event.head_commit.message, '[nd-qa]') || contains(github.event.head_commit.message, '[nd-qa-full]'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.scope == 'core') && 5 || ((github.event_name == 'workflow_dispatch' && inputs.scope == 'headless') || contains(github.event.head_commit.message, '[nd-qa-full]')) && 30 || 15 }}
+    env:
+      ND_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.scope || (contains(github.event.head_commit.message, '[nd-qa-full]') && 'headless' || (contains(github.event.head_commit.message, '[nd-qa]') && 'baseline' || 'none')) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enforce admission policy before dependency resolution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/qa_budget.py --scope "$ND_SCOPE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Independent Java policy tests
-        run: |
-          set -o pipefail
-          mkdir -p ci-evidence
-          python3 -m unittest discover -s tools -p 'test_*playtest_server.py' -v 2>&1 | tee ci-evidence/server-preflight.log
-          python3 -m unittest discover -s tools -p 'test_check_mod_parity.py' -v 2>&1 | tee ci-evidence/mod-parity.log
-          python3 -m unittest discover -s tools -p 'test_verify_gametest_markers.py' -v 2>&1 | tee ci-evidence/marker-policy.log
-          python3 -m unittest discover -s tools -p 'test_validate_local.py' -v 2>&1 | tee ci-evidence/local-driver.log
-          bash test-core.sh | tee ci-evidence/core.log
-          python3 tools/check_arsenal_assets.py | tee ci-evidence/arsenal-assets.log
-          python3 tools/audit_external_gunpack.py --self-test | tee ci-evidence/external-pack-audit.log
-          python3 tools/build_tacz_preview.py | tee ci-evidence/tacz-preview-assets.log
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.2.1'
-      - name: Compile and build the actual mod
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain build --stacktrace 2>&1 | tee ci-evidence/build.log
-      - name: Run Minecraft GameTest server (headless)
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain runGameTestServer --stacktrace 2>&1 | tee ci-evidence/gametest.log
-      - name: Reject a false green if required tests were not executed
-        run: |
-          set -e
-          python3 tools/verify_gametest_markers.py ci-evidence/gametest.log --profile baseline
-      - name: Resolve and inspect FramedBlocks compatibility profile
-        run: |
-          set -o pipefail
-          python3 -m py_compile tools/prepare_modpack.py
-          python3 tools/prepare_modpack.py baseline
-          python3 tools/prepare_modpack.py experimental | tee ci-evidence/pack-resolution.log
-      - name: Run the same Minecraft regressions with external mods
-        run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain -PpackProfile=experimental runGameTestServer --stacktrace 2>&1 | tee ci-evidence/pack-gametest.log
-          python3 tools/verify_gametest_markers.py ci-evidence/pack-gametest.log --profile framedblocks
+        if: env.ND_SCOPE != 'core'
+      - name: Validate exact official commit
+        run: python3 tools/validate_local.py --scope "$ND_SCOPE"
       - name: Export private launcher packs
+        if: github.event_name == 'workflow_dispatch' && inputs.export && env.ND_SCOPE == 'headless'
         run: |
           python3 tools/prepare_modpack.py baseline --export-jar build/libs/cyberspace-0.1.0-spike.jar
           python3 tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
-      - name: Export standalone vanilla district datapack
-        run: |
           python3 world/district_01/export_pack.py
           test -f build/world/district-01-vanilla.zip
-      - name: Upload evidence, even on failure
+      - name: Show bounded diagnostic tail
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          from collections import deque
+          from pathlib import Path
+          for p in Path('ci-evidence').glob('local-*/summary.json'):
+              print(p.read_text(encoding='utf-8'))
+              rows = json.loads(p.read_text(encoding='utf-8')).get('stages', [])
+              for row in rows:
+                  if row['status'] in ('failed', 'running'):
+                      log = p.parent / row['log']
+                      if log.is_file():
+                          with log.open(encoding='utf-8', errors='replace') as f:
+                              print(''.join(deque(f, maxlen=100)))
+          PY
+      - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: canonical-evidence-${{ github.run_id }}
           path: |
             ci-evidence/
-            runs/gametest/logs/
             runs/gametest/crash-reports/
-            runs/pack-experimental/gametest/logs/
             runs/pack-experimental/gametest/crash-reports/
+            runs/pack-tacz-evaluation/gametest/crash-reports/
             build/modpack/*/resolved.json
             build/modpack/*/*.mrpack
-            build/libs/*.jar
             build/world/*.zip
-            world/district_01/layout.json
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 3

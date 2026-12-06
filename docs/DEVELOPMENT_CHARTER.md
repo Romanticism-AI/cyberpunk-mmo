@@ -13,3 +13,7 @@
 
 ## Cuota y ejecución externa
 No activar compilaciones por cada commit. Mantener GitHub Actions de compilación y TaCZ manuales, presupuesto adicional cero y herramientas de validación independientes de proveedor. No usar CircleCI. No contratar servicios, instalar agentes en el PC del propietario ni convertir el repositorio en público. Antes de adoptar otro proveedor comprobar disponibilidad real, coste, seguridad y ejecución de NeoForge. No declarar pruebas aprobadas sin evidencia real del SHA.
+
+
+## Recuperación 2026-12-06
+Aplicar docs/QA_RECOVERY.md. Oracle descartado. No ejecutar workflows por cada commit. La automatización por hitos requiere ND_AUTO_QA=enabled y marca explícita, y queda desactivada por defecto. No utilizar marcas mientras Actions esté bloqueado. Mantener cero presupuesto. No reducir cobertura ni declarar estable sin ejecución del SHA.

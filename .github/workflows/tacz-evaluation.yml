@@ -9,10 +9,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tacz-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: nd-validation-main
+  cancel-in-progress: false
 jobs:
   inspect:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -110,3 +111,4 @@ jobs:
             build/modpack/tacz-evaluation/*.mrpack
             build/modpack/tacz-evaluation/neon-district-private-playtest.zip
           if-no-files-found: warn
+          retention-days: 3
