@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'private'
     runs-on: [self-hosted, Linux, nd-ci]
     timeout-minutes: 90
     steps:

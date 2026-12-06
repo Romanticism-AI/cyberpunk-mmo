@@ -12,8 +12,12 @@
 `ND_CORE_PASS` certifica solamente ejecución de las suites Java independientes. `ND_GAMETEST_PASS` exige el conjunto de marcadores del perfil y un proceso Gradle exitoso. Capturas, navegación, cliente y multiplayer necesitan sus propios controles. Nunca afirmar compilación ni funcionamiento de un mundo solo por comprobar hashes, inspeccionar código o ejecutar reglas puras.
 
 ## Cuota y ejecución externa
-No activar compilaciones por cada commit. Mantener GitHub Actions de compilación y TaCZ manuales, presupuesto adicional cero y herramientas de validación independientes de proveedor. No usar CircleCI. No contratar servicios, instalar agentes en el PC del propietario ni convertir el repositorio en público. Antes de adoptar otro proveedor comprobar disponibilidad real, coste, seguridad y ejecución de NeoForge. No declarar pruebas aprobadas sin evidencia real del SHA.
+No activar compilaciones por cada commit. Mantener GitHub Actions de compilación y TaCZ manuales, presupuesto adicional cero y herramientas de validación independientes de proveedor. No usar CircleCI. No contratar servicios ni instalar agentes en el PC del propietario. El propietario autorizó considerar la visibilidad pública temporal para desarrollo; la transición requiere auditoría y cambio administrativo por el propietario. No publicar paquetes ni conceder licencias nuevas sin autorización. Antes de adoptar otro proveedor comprobar disponibilidad real, coste, seguridad y ejecución de NeoForge. No declarar pruebas aprobadas sin evidencia real del SHA.
 
 
 ## Recuperación 2026-12-06
 Aplicar docs/QA_RECOVERY.md. Oracle descartado. No ejecutar workflows por cada commit. La automatización por hitos requiere ND_AUTO_QA=enabled y marca explícita, y queda desactivada por defecto. No utilizar marcas mientras Actions esté bloqueado. Mantener cero presupuesto. No reducir cobertura ni declarar estable sin ejecución del SHA.
+
+
+## Transición de visibilidad
+Ver docs/PUBLIC_QA.md. La política de cuota privada permanece intacta si el repositorio vuelve a privado. Para repositorio público, se admiten únicamente validaciones deliberadas de main, sin PR externas, sin runner propio, sin exportación canónica pública y sin publicación de artefactos descargables hasta revisar derechos. No afirmar que la transición se ha realizado hasta verificar visibilidad y runner.

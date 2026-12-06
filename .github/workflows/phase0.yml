@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || (vars.ND_AUTO_QA == 'enabled' && (contains(github.event.head_commit.message, '[nd-qa]') || contains(github.event.head_commit.message, '[nd-qa-full]'))))
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || ((github.event.repository.visibility == 'public' || vars.ND_AUTO_QA == 'enabled') && (contains(github.event.head_commit.message, '[nd-qa]') || contains(github.event.head_commit.message, '[nd-qa-full]'))))
     runs-on: ubuntu-latest
     timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.scope == 'core') && 5 || ((github.event_name == 'workflow_dispatch' && inputs.scope == 'headless') || contains(github.event.head_commit.message, '[nd-qa-full]')) && 30 || 15 }}
     env:
@@ -31,7 +31,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Enforce admission policy before dependency resolution
+      - name: Enforce private-repository admission policy before dependency resolution
+        if: github.event.repository.visibility != 'public'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/qa_budget.py --scope "$ND_SCOPE"
@@ -44,7 +45,7 @@ jobs:
       - name: Validate exact official commit
         run: python3 tools/validate_local.py --scope "$ND_SCOPE"
       - name: Export private launcher packs
-        if: github.event_name == 'workflow_dispatch' && inputs.export && env.ND_SCOPE == 'headless'
+        if: github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.export && env.ND_SCOPE == 'headless'
         run: |
           python3 tools/prepare_modpack.py baseline --export-jar build/libs/cyberspace-0.1.0-spike.jar
           python3 tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
@@ -67,8 +68,8 @@ jobs:
                           with log.open(encoding='utf-8', errors='replace') as f:
                               print(''.join(deque(f, maxlen=100)))
           PY
-      - name: Upload evidence
-        if: always()
+      - name: Upload private evidence only
+        if: always() && github.event.repository.visibility == 'private'
         uses: actions/upload-artifact@v4
         with:
           name: canonical-evidence-${{ github.run_id }}

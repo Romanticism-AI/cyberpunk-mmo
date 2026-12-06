@@ -6,7 +6,7 @@
 
 Identidad técnica: [IDENTITY.md](docs/IDENTITY.md). Los comandos `/district` y `/cyberware` corresponden al distrito; `/cyberspace` al laboratorio histórico. Usar mundos nuevos desechables. [Modpack y perfiles de compatibilidad](modpack/README.md): comparten el mismo código oficial, no son ramas del juego.
 
-Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gradle 9.2.1. Python 3.11+ para herramientas y pruebas. No se redistribuyen dependencias externas ni se publica un lanzamiento sin aprobación.
+Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gradle 9.2.1. Python 3.11+ para herramientas y pruebas. No se redistribuyen dependencias externas ni se publica un lanzamiento sin aprobación. El proyecto es un desarrollo fan no oficial, sin afiliación ni respaldo de los titulares de las franquicias mencionadas. Las licencias de terceros se mantienen; la visibilidad del código no declara una licencia general de código abierto.
 
 ## 1. Qué se entrega
 

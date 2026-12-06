@@ -1,7 +1,7 @@
 # Recuperación de QA sin servicios adicionales · 2026-12-06
 
 ## Decisión
-No usar Oracle ni CircleCI, no tarjetas, no servicios de pago, no runner personal, no repositorio público. No se ha provisionado un nuevo servidor. Las cuotas son reales; el presupuesto de GitHub debe permanecer en cero. Primero probar un entorno Codex Cloud incluido en Plus si está disponible en la cuenta; no comprar créditos. No se presume una VM persistente 24/7 ni capacidad ilimitada.
+No usar Oracle ni CircleCI, no tarjetas, no servicios de pago, no runner personal. La opción de visibilidad pública temporal fue autorizada después de este plan y se regula en PUBLIC_QA.md. No se ha provisionado un nuevo servidor. Las cuotas son reales; el presupuesto de GitHub debe permanecer en cero. Primero probar un entorno Codex Cloud incluido en Plus si está disponible en la cuenta; no comprar créditos. No se presume una VM persistente 24/7 ni capacidad ilimitada.
 
 ## Evidencia histórica
 GitHub registra 1038 runs creados 2026-12-01..2026-12-02 (incluye fallos, cancelaciones, ejecuciones redundantes; no equivale a minutos facturados). Run 46804261991 job validate 420s; build 100s, baseline GameTest 145s, FramedBlocks GameTest 147s. Run 46804261970 job inspect 314s; TaCZ headless 191s, client 80s. Run 46804255424 job validate 398s. Son pruebas de una versión anterior, no de HEAD. El entorno de este chat tiene Java21 pero carece de Gradle y no resuelve services.gradle.org.
@@ -23,3 +23,6 @@ tools/qa_plan.py --base SHA_VALIDADO compara ancestro comprobado con HEAD; docs/
 9 pruebas Python ejecutadas en el sandbox sobre qa_plan.py y qa_budget.py: todas aprobadas; incluye Git real en fixture temporal, eliminación de archivo, clasificación conservadora y conteo de IDs distintos. Los hashes locales de los cuatro archivos coinciden con los blobs antes de mover main. El workflow, su permiso actions:read, su consulta real y Codex Cloud requieren una primera ejecución; no se ha compilado el mod actual. No se modifica lógica de juego.
 
 Fuentes: https://learn.chatgpt.com/docs/environments/cloud-environments ; https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan ; https://docs.github.com/en/billing/concepts/product-billing/github-actions ; https://docs.cloud.google.com/shell/docs/quotas-limits (Cloud Shell no es servicio desatendido).
+
+
+La política de ejecución pública, si se completa la transición administrativa, sustituye únicamente el control de admisión de cómputo privado. Las instrucciones anteriores sobre cuota y Codex siguen siendo respaldo para un repositorio privado.

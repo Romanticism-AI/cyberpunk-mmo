@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -80,7 +82,7 @@ jobs:
           python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" --verify-only | tee -a build/tacz-api-audit/server-preflight.log
           grep -F "ND_SERVER_PREFLIGHT_PASS" build/tacz-api-audit/server-preflight.log
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event.repository.visibility == 'private'
         with:
           name: tacz-api-evaluation
           path: |
