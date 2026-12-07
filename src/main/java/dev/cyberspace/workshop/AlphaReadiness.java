@@ -45,7 +45,7 @@ final class AlphaReadiness {
     static int verifyClosed(CommandSourceStack source){
         var level=source.getLevel();var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
         if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()
-            ||ledger.activeTicks()!=0||!level.players().isEmpty()||inspect(level,ledger,factions.enabled).stream().anyMatch(c->!c.ready())){
+            ||ledger.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()||inspect(level,ledger,factions.enabled).stream().anyMatch(c->!c.ready())){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: requires complete unopened alpha and no connected players"));return 0;
         }
         if(!AlphaWorldRules.configured(level,ledger)){
