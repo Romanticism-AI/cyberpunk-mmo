@@ -263,6 +263,13 @@ public final class DistrictMapGameTests {
             }finally{barrel.clearContent();barrel.setChanged();}
             h.assertTrue(HousingExpansion.bind(source,ledger)==1&&ledger.housingExpansion()
                 &&HousingExpansion.bind(source,ledger)==0,"Housing expansion binds exactly once");
+            var checks=AlphaReadiness.inspect(level,ledger,false);
+            h.assertTrue(checks.size()==11&&checks.stream().filter(AlphaReadiness.Check::ready).count()==8
+                &&checks.stream().filter(c->!c.ready()).map(AlphaReadiness.Check::module).collect(java.util.stream.Collectors.toSet())
+                    .equals(java.util.Set.of("Inventario","Organizaciones","S03/Q03")),"Readiness distinguishes installed infrastructure from unactivated modules");
+            ledger.enableInventory();
+            h.assertTrue(AlphaReadiness.inspect(level,ledger,false).stream().filter(AlphaReadiness.Check::ready).count()==9,"Inventory activation changes only its own readiness gate");
+
 
             LogUtils.getLogger().info("ND_NATIVE_BIND_PASS workers=9 markers={}",markers.size());
         }finally{
