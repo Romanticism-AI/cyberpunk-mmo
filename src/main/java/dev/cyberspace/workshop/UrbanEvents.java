@@ -112,10 +112,16 @@ public final class UrbanEvents {
     static List<LinkInboxData.Notice> notices(WorkshopLedger l){
         var result=new ArrayList<LinkInboxData.Notice>();
         for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)result.add(new LinkInboxData.Notice(switch(k){case WATER->LinkInboxData.Channel.URBAN_WATER;case INDUSTRY->LinkInboxData.Channel.URBAN_INDUSTRY;case FOOD->LinkInboxData.Channel.URBAN_FOOD;},k.name()+":"+o.day(),"Red del distrito",k.title+" · "+area(l,k)+" · "+k.requirement()+" · "+k.pay+" cr. Consulta Distrito."));}
+        if(l.metroEnabled()&&l.alphaOpened()&&l.metroMeals.marketShortage(l.activeTicks()))result.add(new LinkInboxData.Notice(LinkInboxData.Channel.CALDERAS_SHORTAGE,"calderas:"+l.activeTicks()/WorkshopLedger.DAY,"Luma · Calderas",marketAlert(l)));
         return List.copyOf(result);
+    }
+    private static String marketAlert(WorkshopLedger l){
+        var r=MetroMeals.Route.CALDERAS;var s=l.metroMeals.shipment(r);
+        return "Calderas · escasez en el turno de comidas. "+l.metroMeals.stock(r)+"/"+MetroMeals.CAP+" raciones. "+(s!=null?(s.owner()==null?"Lote preparado con Ivo; busca transporte.":"Lote en tránsito; esperamos entrega."):"Cocina y logística: consulta la oferta real de reparto.")+" /district metro meals calderas.";
     }
     static String bulletin(WorkshopLedger l){
         var active=new ArrayList<String>();for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)active.add(k.title+(o.emergency()?" (escasez)":""));}
+        if(l.metroEnabled()&&l.metroMeals.marketShortage(l.activeTicks()))active.add("Escasez de comidas en Calderas");
         return active.isEmpty()?"No hay turno público con necesidad confirmada.":"Turnos activos: "+String.join(", ",active)+". Consulta Distrito.";
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
