@@ -1288,6 +1288,27 @@ public final class WorkshopGameTests {
         var inv=new SimpleContainer(1);inv.setItem(0,new ItemStack(Items.DIRT,64));h.assertTrue(!l.unequipBack(id,inv,1)&&!l.back(id).isEmpty(),"No space cannot delete equipped bag");
         inv.clearContent();h.assertTrue(l.unequipBack(id,inv,1)&&l.back(id).isEmpty()&&BackpackStorage.valid(inv.getItem(0)),"Unequip moves full item once");
         h.assertTrue(inv.getItem(0).get(net.minecraft.core.component.DataComponents.CONTAINER).stream().anyMatch(s->s.is(Items.STONE)&&s.getCount()==7),"Contents follow item");
+        var shop=new WorkshopLedger();shop.bindMap();shop.enableInventory();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)shop.advance(true,false);
+        var buyer=UUID.randomUUID();var courier=UUID.randomUUID();var shopTag=shop.save(new CompoundTag(),reg);
+        shopTag.getCompound("Balances").putInt(buyer.toString(),200);shop=WorkshopLedger.load(shopTag,reg);
+        var purchaseInv=new SimpleContainer(2);var reserved=UUID.randomUUID();int stock=shop.merchantScrap(),funds=shop.merchantBudget();
+        h.assertTrue(shop.reserveDelivery(reserved,courier,5)&&shop.backpackCheck(buyer,purchaseInv,2)==WorkshopLedger.Trade.NO_STOCK
+            &&!shop.buyBackpack(buyer,purchaseInv,2)&&shop.merchantScrap()==stock&&shop.credits(buyer)==200,
+            "Backpack purchases cannot consume reserved delivery materials");
+        h.assertTrue(LocalServiceRows.rows(shop,buyer,WorkerNpc.Role.VERA,purchaseInv,2,true,false).stream().anyMatch(row->row.id().equals("backpack_buy")&&!row.enabled()&&row.detail().contains("Material libre")),
+            "Housing desk reflects actual material shortage");
+        h.assertTrue(shop.cancelDeliveryReservation(reserved,courier),"Cancellation releases material");
+        purchaseInv.setItem(0,new ItemStack(Items.DIRT,64));purchaseInv.setItem(1,new ItemStack(Items.STONE,64));
+        h.assertTrue(shop.backpackCheck(buyer,purchaseInv,2)==WorkshopLedger.Trade.FULL&&!shop.buyBackpack(buyer,purchaseInv,2)&&shop.merchantScrap()==stock,
+            "No payment or materials lost when purchase cannot fit");
+        purchaseInv.clearContent();
+        h.assertTrue(shop.buyBackpack(buyer,purchaseInv,2)&&!shop.buyBackpack(buyer,purchaseInv,2)&&shop.merchantScrap()==stock-2
+            &&shop.merchantBudget()==funds+WorkshopLedger.BACKPACK_PRICE&&shop.credits(buyer)==200-WorkshopLedger.BACKPACK_PRICE,
+            "A real purchase conserves money, materials and bag ownership");
+        shop=WorkshopLedger.load(shop.save(new CompoundTag(),reg),reg);
+        h.assertTrue(shop.linkReceipts(buyer).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.RETAIL_BUY&&x.credits()==WorkshopLedger.BACKPACK_PRICE)&&shop.linkReceipts(courier).isEmpty(),
+            "Backpack expense persists only for its buyer");
         LogUtils.getLogger().info("CV_GT_PASS district_backpack_storage");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
