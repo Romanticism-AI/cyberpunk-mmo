@@ -1472,7 +1472,7 @@ public final class WorkshopGameTests {
             &&shop.merchantBudget()==funds+WorkshopLedger.BACKPACK_PRICE&&shop.credits(buyer)==200-WorkshopLedger.BACKPACK_PRICE,
             "A real purchase conserves money, materials and bag ownership");
         shop=WorkshopLedger.load(shop.save(new CompoundTag(),reg),reg);
-        h.assertTrue(shop.linkReceipts(buyer).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.RETAIL_BUY&&x.credits()==WorkshopLedger.BACKPACK_PRICE)&&shop.linkReceipts(courier).isEmpty(),
+        h.assertTrue(shop.linkReceipts(buyer).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.BACKPACK_BUY&&x.credits()==WorkshopLedger.BACKPACK_PRICE&&x.notice().sender().equals("Vera"))&&shop.linkReceipts(courier).isEmpty(),
             "Backpack expense persists only for its buyer");
         LogUtils.getLogger().info("CV_GT_PASS district_backpack_storage");h.succeed();
     }
