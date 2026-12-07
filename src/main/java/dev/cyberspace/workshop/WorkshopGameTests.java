@@ -521,7 +521,9 @@ public final class WorkshopGameTests {
         var dungBag=new SimpleContainer(2);h.assertTrue(garden.agriculture.recoverDung(garden,dungBag,2)==DistrictAgriculture.Result.OK&&InventoryOps.count(dungBag,2,WorkshopContent.RAT_DUNG.get())==1,"Real manure item");
         garden=WorkshopLedger.load(garden.save(new CompoundTag(),reg),reg);h.assertTrue(garden.sewerEcology.dung()==1,"Dung stock persists");
         var security=garden.security;long now=garden.activeTicks();var trouble=UUID.randomUUID();
-        h.assertTrue(MilitechSecurity.CORE_POSTS==6&&MilitechSecurity.POSTS.size()==10&&MilitechSecurity.ENDS.size()==10,"Six core and four urban security slots");
+        h.assertTrue(MilitechSecurity.CORE_POSTS==6&&MilitechSecurity.LEGACY_POSTS==10&&MilitechSecurity.POSTS.size()==17&&MilitechSecurity.ENDS.size()==17,"Six core, four V6 and seven metro security slots");
+        h.assertTrue(MilitechSecurity.POSTS.subList(10,14).equals(MetroDistrict.GATES),"Metro exterior patrols cover all four physical gates");
+        h.assertTrue(new java.util.HashSet<>(MilitechSecurity.POSTS).size()==17,"Security anchors remain distinct");
         var oldSecurity=new CompoundTag();var oldGuard=UUID.randomUUID();oldSecurity.putUUID("Guard0",oldGuard);
         security.load(oldSecurity,now);
         h.assertTrue(security.owns(oldGuard)&&security.save().getUUID("Guard0").equals(oldGuard),"Two-slot saves migrate without losing identity");
