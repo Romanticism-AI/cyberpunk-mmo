@@ -33,7 +33,7 @@ final class MetroFreight {
         var r=route(lot);if(r==null)throw new IllegalArgumentException("Not freight");
         boolean pickup=lot.state()==DeliveryLot.State.RESERVED,checked=l.freightInspected(lot);
         var pos=pickup?r.pickup:checked?DEST:r.inspect;
-        String action=pickup?"Retira el lote en "+r.label+" · /district metro freight pickup":checked?"Entrega en Fundición · /district metro freight deliver":"Registra el manifiesto en la báscula · /district metro freight inspect";
+        String action=pickup?"Retira el lote en "+r.label+" · /district metro freight pickup":checked?"Entrega al almacén local de Fundición · /district metro freight deliver":"Registra el manifiesto en la báscula · /district metro freight inspect";
         return new LinkMissionGuide.Objective("transport","Carga metropolitana · "+lot.quantity()+" CH",action,pos,l.deliveryRemaining(lot.id())/20,"s activos");
     }
     static int status(ServerPlayer p,WorkshopLedger l,DeliveryLot lot){

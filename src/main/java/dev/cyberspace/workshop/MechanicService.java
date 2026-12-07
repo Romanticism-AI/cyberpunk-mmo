@@ -61,6 +61,6 @@ public final class MechanicService {
         }
     }
     static void pause(ServerLevel level){working.remove(level);}
-    public static void stopped(ServerStoppedEvent e){working.clear();MetroWorksService.clear();MetroSalvageWork.clear();KitchenService.clear();ChemicalService.clear();ClinicService.clear();EquipmentCommission.clear();EquipmentNet.clear();}
+    public static void stopped(ServerStoppedEvent e){working.clear();MetroFoundryService.clear();MetroWorksService.clear();MetroSalvageWork.clear();KitchenService.clear();ChemicalService.clear();ClinicService.clear();EquipmentCommission.clear();EquipmentNet.clear();}
     private static int msg(ServerPlayer p,String text,boolean success){p.sendSystemMessage(Component.literal(text));return success?1:0;}
 }

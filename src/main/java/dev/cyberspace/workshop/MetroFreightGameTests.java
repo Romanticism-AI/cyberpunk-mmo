@@ -24,7 +24,7 @@ public final class MetroFreightGameTests {
     @GameTest(template="lab_flat",timeoutTicks=100)
     public static void metroFreightCustody(GameTestHelper h){
         var a=UUID.randomUUID();var b=UUID.randomUUID();var lot=UUID.randomUUID();var l=fixture(h,a,b);
-        var r=MetroFreight.Route.WEST;int cash=l.budget(),stock=l.merchantScrap(),dest=l.scrap(),merchant=l.merchantBudget();
+        var r=MetroFreight.Route.WEST;int cash=l.budget(),stock=l.merchantScrap(),dest=l.metroFoundry.scrap(),core=l.scrap(),merchant=l.merchantBudget();
         h.assertTrue(l.reserveDelivery(lot,a,2,r)&&l.reservedDeliveryBudget()==12+r.wage(2),"Real stock and budget reservation");
         h.assertTrue(!l.reserveDelivery(UUID.randomUUID(),a,1,MetroFreight.Route.EAST)&&!l.canAcceptJob(a,false),"One ordinary reservation");
         h.assertTrue(!l.pickUpDelivery(lot,a,"merchant")&&!l.pickUpDelivery(lot,b,r.origin)&&l.pickUpDelivery(lot,a,r.origin),"Correct account and physical route origin");
@@ -33,7 +33,7 @@ public final class MetroFreightGameTests {
         l=reload(h,l);var restored=l.activeDelivery(a);
         h.assertTrue(MetroFreight.route(restored)==r&&l.freightInspected(restored)&&!l.inspectFreight(lot,a,r),"Persisted route and inspection");
         h.assertTrue(!l.completeDelivery(lot,a,"workshop")&&l.completeDelivery(lot,a,r.destination)&&!l.completeDelivery(lot,a,r.destination),"No old station or replay");
-        h.assertTrue(l.budget()==cash-12-r.wage(2)&&l.scrap()==dest+2&&l.merchantBudget()==merchant+12&&l.credits(a)==r.wage(2)&&l.daily(a).ordinary()==1,"Conserved treasury, goods and quota");
+        h.assertTrue(l.budget()==cash-12-r.wage(2)&&l.metroFoundry.scrap()==dest+2&&l.scrap()==core&&l.merchantBudget()==merchant+12&&l.credits(a)==r.wage(2)&&l.daily(a).ordinary()==1,"Conserved treasury, goods and quota");
         var second=UUID.randomUUID();h.assertTrue(l.reserveDelivery(second,b,1,MetroFreight.Route.EAST)&&l.pickUpDelivery(second,b,MetroFreight.Route.EAST.origin),"Second itinerary");
         int after=l.merchantScrap();
         h.assertTrue(!l.returnDelivery(second,b,"merchant",1)&&l.returnDelivery(second,b,MetroFreight.Route.EAST.origin,1)&&l.merchantScrap()==after+1,"Return only to original route");
@@ -53,6 +53,21 @@ public final class MetroFreightGameTests {
         var bag=new SimpleContainer(9);int cash=l.budget();h.assertTrue(!l.repairMetroPump(a,bag,9),"No free repair");
         bag.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get()));h.assertTrue(l.repairMetroPump(a,bag,9)&&bag.isEmpty()&&l.budget()==cash-MetroUtility.PAY&&l.credits(a)==MetroUtility.PAY,"Repair consumes kit and existing budget");
         l=reload(h,l);h.assertTrue(!l.metroUtility.degraded()&&!l.repairMetroPump(a,bag,9),"Repair persisted, no duplicate");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFoundryProduction(GameTestHelper h){
+        var a=UUID.randomUUID();var l=fixture(h,a);
+        l.welcome.start(a);l.welcome.complete(a,WelcomeContract.Path.TECHNICAL);l.welcome.claim(a);l.welcome.chooseFocus(a,WorkshopLedger.Profession.MECHANIC);
+        var bag=new SimpleContainer(9);int core=l.scrap(),cash=l.budget();
+        h.assertTrue(!l.acceptFoundry(a,1)&&l.buyFoundryKit(a,bag,9)==WorkshopLedger.Trade.NO_STOCK,"No production or retail without physical stock");
+        l.metroFoundry.receive(2,1);
+        h.assertTrue(l.acceptFoundry(a,1)&&l.budget()==cash-MetroFoundry.PAY&&!l.canAcceptJob(a,false)&&l.metroFoundry.scrap()==2,"Stock and wages reserved");
+        var job=l.metroFoundry.job();l=reload(h,l);
+        h.assertTrue(l.metroFoundry.job().equals(job)&&l.completeFoundry(a,job.id())&&!l.completeFoundry(a,job.id()),"Persisted reservation settles once");
+        h.assertTrue(l.scrap()==core&&l.metroFoundry.scrap()==0&&l.metroFoundry.electronics()==0&&l.metroFoundry.kits()==1&&l.credits(a)==MetroFoundry.PAY,"Inputs transformed locally, no duplicate core stock");
+        l=reload(h,l);h.assertTrue(l.metroFoundry.kits()==1&&l.buyFoundryKit(a,bag,9)==WorkshopLedger.Trade.NO_FUNDS,"Output persisted; retail cannot mint credit");
         h.succeed();
     }
 }

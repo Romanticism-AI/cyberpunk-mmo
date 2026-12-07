@@ -159,9 +159,9 @@ INFRA += STREET_PARCELS
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
-UTILITIES += IMPORTS
+UTILITIES += IMPORTS+[(352,300,"foundry_bench")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
-STAFF += [(481,104,486,104),(481,48,485,48)]
+STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300)]
 SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
@@ -433,9 +433,12 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
-            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "LOGISTICA"
-            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "supply" if label=="IMPORTACION" else "freight"
+            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "FUNDICION" if k=="foundry_bench" else "LOGISTICA"
+            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "supply" if label=="IMPORTACION" else "foundry" if label=="FUNDICION" else "freight"
             r += [sign(sx+2,65,sz,[label,k.replace("_"," "),"/district metro",action]),setb(sx+2,67,sz,"sea_lantern")]
+    if x<=352<=X and z<=300<=Z:
+        # Covered machining station on the loading lane; clear pedestrian approach at south.
+        r += [fill(348,69,298,358,69,302,"waxed_cut_copper"),fill(348,65,298,348,68,298,"iron_block"),fill(358,65,302,358,68,302,"iron_block"),setb(350,65,299,"smithing_table"),setb(350,65,298,"blast_furnace")]
     if x<=-288<=X and z<=-150<=Z:
         r += [setb(-288,65,-150,"smithing_table"),sign(-291,65,-152,["CLINICA","IRIS VEGA","IMPLANTES","STOCK C01"]),
               fill(-300,65,-147,-294,67,-147,"white_concrete"),fill(-300,65,-147,-300,67,-141,"white_concrete"),fill(-300,68,-147,-294,68,-141,"sea_lantern")]
@@ -468,7 +471,7 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V11 regional economy and civil network"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V12 physical regional supply and manufacturing"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
         "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
