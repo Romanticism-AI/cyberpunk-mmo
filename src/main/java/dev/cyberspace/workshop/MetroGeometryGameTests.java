@@ -68,8 +68,8 @@ public final class MetroGeometryGameTests {
                     }
                 }
                 h.assertTrue(MetroPassage.validateEast(level,false)==null&&MetroLife.fixture(level,MetroCollective.TERMINAL),"Physical closed passage and relay console");
-                h.assertTrue(MetroPassage.reconcile(level,2)&&MetroPassage.validateEast(level,1)==null,"Only first section cleared and reinforced");
-                h.assertTrue(MetroPassage.reconcile(level,8)&&MetroPassage.validateEast(level,true)==null&&MetroPassage.reconcile(level,8),"All four physical sections clear idempotently");
+                h.assertTrue(MetroPassage.reconcile(level,MetroCollective.PER_SECTION)&&MetroPassage.validateEast(level,1)==null,"Only first section cleared and reinforced");
+                h.assertTrue(MetroPassage.reconcile(level,MetroCollective.PACKAGES)&&MetroPassage.validateEast(level,true)==null&&MetroPassage.reconcile(level,MetroCollective.PACKAGES),"All four physical sections clear idempotently");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_EAST_NATIVE_PASS closed=1 opened=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
             finally{for(int x=12;x<=19;x++)for(int z=0;z<=3;z++)level.setChunkForced(x,z,false);}

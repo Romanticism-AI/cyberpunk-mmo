@@ -1506,7 +1506,8 @@ final class WorkshopLedger extends SavedData {
         int export=materialLots.exportOne(limit,reserve);limit-=export;
         merchantBudget+=allowance-limit;
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
-        if(budget<600)budget+=Math.min(120,600-budget);
+        if(metroEnabled&&story.frontierOpen()&&!metroCollective.open())budget+=metroCollective.allocate(budget,true);
+        else if(budget<600)budget+=Math.min(120,600-budget);
         if(foodBudget<100)foodBudget+=Math.min(30,100-foodBudget);
         if(mapBound){
             // Import raw portions, not finished rations. No external debt or infinite refill.
@@ -1683,11 +1684,11 @@ final class WorkshopLedger extends SavedData {
     // Full package funding leaves existing delivery/supply reservations and essential cash intact.
     boolean canFundWorks(UUID id,int amount,int immediate){
         return metroEnabled&&id!=null&&amount>=immediate&&immediate>0&&credits(id)<=Integer.MAX_VALUE-immediate
-            &&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-MetroCollective.OPERATING_RESERVE>=amount;
+            &&amount==MetroCollective.PACKAGE_COST&&metroCollective.capital()>=amount;
     }
     void fundWorks(UUID id,int amount,int immediate){
         if(!canFundWorks(id,amount,immediate))throw new IllegalStateException("Project funding changed");
-        budget-=amount;payWorks(id,immediate,Profession.RECOVERY,35,95);
+        if(!metroCollective.spend(amount))throw new IllegalStateException("Capital debit failed");payWorks(id,immediate,Profession.RECOVERY,35,95);
     }
     boolean canPayWorks(UUID id,int amount){return id!=null&&amount>0&&credits(id)<=Integer.MAX_VALUE-amount;}
     void payWorks(UUID id,int amount,Profession skill,int xp,int character){

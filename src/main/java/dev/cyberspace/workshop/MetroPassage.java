@@ -11,7 +11,7 @@ final class MetroPassage {
     static final int EAST_WEST=240,EAST_EAST=274,EAST_Z=32;
     static final int[] SECTIONS={246,254,262,270};
     static List<BlockPos> workstations(){return java.util.Arrays.stream(SECTIONS).mapToObj(x->new BlockPos(x-2,59,EAST_Z-2)).toList();}
-    static BlockPos workstation(int installed){return workstations().get(Math.min(SECTIONS.length-1,installed/2));}
+    static BlockPos workstation(int installed){return workstations().get(Math.min(SECTIONS.length-1,installed/MetroCollective.PER_SECTION));}
     static List<BlockPos> section(int index){
         var result=new ArrayList<BlockPos>();
         for(int y=58;y<=61;y++)for(int z=EAST_Z-1;z<=EAST_Z+1;z++)result.add(new BlockPos(SECTIONS[index],y,z));
@@ -41,7 +41,7 @@ final class MetroPassage {
     }
     static boolean reconcile(ServerLevel level,int installed){
         boolean complete=true;
-        for(int i=0;i<Math.min(SECTIONS.length,installed/2);i++){
+        for(int i=0;i<Math.min(SECTIONS.length,installed/MetroCollective.PER_SECTION);i++){
             var cells=section(i);var beam=new BlockPos(SECTIONS[i],62,EAST_Z);
             if(!level.hasChunkAt(beam)||cells.stream().anyMatch(p->!level.hasChunkAt(p)||!(level.getBlockState(p).isAir()||level.getBlockState(p).is(Blocks.COBBLED_DEEPSLATE)))||!(level.getBlockState(beam).is(Blocks.DEEPSLATE_BRICKS)||level.getBlockState(beam).is(Blocks.IRON_BLOCK))){complete=false;continue;}
             for(var p:cells)if(!level.getBlockState(p).isAir())level.setBlockAndUpdate(p,Blocks.AIR.defaultBlockState());

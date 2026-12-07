@@ -48,6 +48,7 @@ public final class MetroLife {
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
         }
+        var capital=MetroCapital.validate(level);if(capital!=null)return capital;
         var freight=MetroFreight.validate(level);if(freight!=null)return freight;var utility=MetroUtility.validate(level);if(utility!=null)return utility;var passage=MetroPassage.validate(level);return passage!=null?passage:MetroPassage.validateEast(level,false);
     }
     static int execute(ServerPlayer p,String action,String item){
@@ -91,7 +92,10 @@ public final class MetroLife {
         new Employee("LB_ARMORY","Kira · Armería",ARMORY,p(-159,-28),p(-153,-28)),
         new Employee("CAL_TRADE","Tess · Comercio",MARKET,p(-351,100),p(-351,108)),
         new Employee("BP_ADMIN","Yara · Administración",DESKS.get(1),p(-285,-160),p(-279,-160)),
-        new Employee("PS_ADMIN","Dax · Administración",DESKS.get(2),p(483,32),p(489,32)));
+        new Employee("PS_ADMIN","Dax · Administración",DESKS.get(2),p(483,32),p(489,32)),
+        new Employee("WORKS_WEST","Inez · Inventario de demolición",MetroCapital.DEPOTS.get(0),p(-287,416),p(-282,416)),
+        new Employee("WORKS_NORTH","Noa · Inventario corporativo",MetroCapital.DEPOTS.get(1),p(353,-96),p(358,-96)),
+        new Employee("WORKS_EAST","León · Carga industrial",MetroCapital.DEPOTS.get(2),p(481,96),p(486,96)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
         var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
@@ -115,7 +119,7 @@ public final class MetroLife {
         int i=employeeIndex(n.districtIdentity());if(i<0)return false;
         if(canonical(n)){
             var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
-            String detail=e.terminal.equals(FOOD)?"/district metro food":e.terminal.equals(ARMORY)?"/district metro armory":e.terminal.equals(MARKET)?"/district metro market o sell":"/district housing y /district rent <unidad>";
+            String detail=MetroCapital.DEPOTS.contains(e.terminal)?l.metroCollective.detail(l)+" · Consulta el almacén y los bastidores señalizados.":e.terminal.equals(FOOD)?"/district metro food":e.terminal.equals(ARMORY)?"/district metro armory":e.terminal.equals(MARKET)?"/district metro market o sell":"/district housing y /district rent <unidad>";
             say(p,e.name+" · "+(l.workHours()?"Atiendo en mi puesto. "+detail:"Mi turno ha terminado. Regresa de día."),true);
         }
         return true;
@@ -157,7 +161,10 @@ public final class MetroLife {
         new Address("WORKS_SCALE","Patio de Agujas · control de obras",MetroCollective.SCALE,"Inspección de lotes de construcción"),
         new Address("DEMOLITION","Patio de Desmontaje",MetroDistrict.p(-224,352),"Residuos metálicos y chatarra avanzada · acceso por portones"),
         new Address("TRANSFORMERS","Estación de Transformadores",MetroDistrict.p(288,-160),"Componentes T2 · acceso por recinto industrial"),
-        new Address("CROSSDOCK","Patio de Transbordo",MetroDistrict.p(416,32),"Almacenamiento de mercancías y recuperación de componentes"));
+        new Address("CROSSDOCK","Patio de Transbordo",MetroDistrict.p(416,32),"Almacenamiento de mercancías y recuperación de componentes"),
+        new Address("FRAME_WEST","Desguace de estructuras",MetroCapital.DEPOTS.get(0),"Inez · 8 bastidores finitos; recogida de paquetes de obra"),
+        new Address("FRAME_NORTH","Almacén de equipos retirados",MetroCapital.DEPOTS.get(1),"Noa · 8 bastidores finitos; recogida de paquetes de obra"),
+        new Address("FRAME_EAST","Depósito de carga abandonada",MetroCapital.DEPOTS.get(2),"León · 8 bastidores finitos; recogida de paquetes de obra"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;

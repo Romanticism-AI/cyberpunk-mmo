@@ -148,11 +148,27 @@ INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpwor
 SUBZONES=[(-224,352,"Patio Desmontaje"),(288,-160,"Transformadores"),(416,32,"Patio Transbordo")]
 UTILITIES=[(32,-92,"pump"),(242,34,"east_relay"),(480,44,"works_depot"),(416,228,"works_scale")]
 WORK_SECTIONS=(246,254,262,270)
+CAPITAL_DEPOTS=[(-288,416),(352,-96),(480,96)]
+CAPITAL_STAFF=[(-287,416,-282,416),(353,-96,358,-96),(481,96,486,96)]
+CAPITAL_FRAMES=[(x+dx,z+dz) for x,z in CAPITAL_DEPOTS for dz in (-18,14) for dx in (-24,-14,12,22)]
 UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
+INFRA += [(x-32,z-32,"capital_yard") for x,z in CAPITAL_DEPOTS]
+UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
+STAFF += CAPITAL_STAFF
+
 def infrastructure(x,z,kind):
     r=[]
-    if kind=="aqueduct_interchange":
+    if kind=="capital_yard":
+        # Three differentiated finite-stock yards; aisles, fenced sides, no renewable frame nodes.
+        for a,b in ((5,25),(39,59)):
+            r += [fill(x+a,64,z+5,x+b,64,z+24,"polished_andesite"),fill(x+a,64,z+39,x+b,64,z+58,"polished_andesite"),
+                  fill(x+a,65,z+5,x+b,68,z+5,"iron_bars"),fill(x+a,65,z+58,x+b,68,z+58,"iron_bars")]
+        r += [fill(x+24,72,z+27,x+39,72,z+37,"waxed_weathered_cut_copper"),fill(x+24,65,z+27,x+24,71,z+27,"iron_block"),fill(x+39,65,z+37,x+39,71,z+37,"iron_block")]
+        for i,(u,v) in enumerate(CAPITAL_FRAMES):
+            if not x<=u<=x+63 or not z<=v<=z+63:continue
+            r += [setb(u,65,v,"lodestone"),fill(u-1,65,v+2,u-1,67,v+2,"iron_block"),fill(u+1,65,v+2,u+1,67,v+2,"iron_block"),fill(u-1,68,v+2,u+1,68,v+2,"iron_block"),sign(u+2,65,v,["BASTIDOR",f"ND-{i+1:02}","LOTE FINITO","NO REPUESTO"])]
+    elif kind=="aqueduct_interchange":
         # Broad freight arch with sidewalk and covered scales; pedestrian alleys remain open.
         for u in (x+18,x+46):
             r += [fill(u,65,z+8,u+3,76,z+25,"deepslate_bricks"),
@@ -413,7 +429,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V10 public works and freight"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -483,6 +499,8 @@ def verify_routes(files):
     assert west>=200 and east>=180,(west,east)
     print(f"METRO_DETOUR_STATIC west={west} east={east}")
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
+    for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
+    assert len(CAPITAL_FRAMES)==24 and len(set(CAPITAL_FRAMES))==24
     west_cargo=distance(-352,105,-160,161)+distance(-160,161,352,293)
     east_cargo=distance(480,41,416,225)+distance(416,225,352,293)
     assert west_cargo>=850 and east_cargo>=300,(west_cargo,east_cargo)
