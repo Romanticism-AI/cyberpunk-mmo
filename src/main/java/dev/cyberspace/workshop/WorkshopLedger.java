@@ -1512,7 +1512,7 @@ final class WorkshopLedger extends SavedData {
         int reserve=civicGarden.needsNutrient(this)?civicFertilizerKey():-1;
         int export=materialLots.exportOne(limit,reserve);limit-=export;
         merchantBudget+=allowance-limit;
-        if(metroEnabled){merchantBudget-=metroRecovery.replenish(merchantBudget);merchantBudget-=metroResidues.procure(merchantBudget);}
+        if(metroEnabled){merchantBudget-=metroResidues.procure(merchantBudget);merchantBudget-=metroRecovery.replenish(merchantBudget);}
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
         if(metroEnabled&&story.frontierOpen()&&!metroCollective.open())budget+=metroCollective.allocate(budget,true);
         else if(budget<600)budget+=Math.min(120,600-budget);
