@@ -427,14 +427,14 @@ final class WorkshopLedger extends SavedData {
         if(!specialist(id,Profession.RIPPERDOC))return Clinic.PROFESSION_LOCKED;
         int bit=clinicalPracticeBit(part);if(bit==0||slots<1||slots>inv.getContainerSize())return Clinic.UNKNOWN;
         if((clinicalPractice.getOrDefault(id,0)&bit)!=0)return Clinic.OCCUPIED;
-        if(clinicStock(part)>=2)return Clinic.FULL;
+        // Full shelves permit a supervised assembly/disassembly exercise, never extra stock.
         if(InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<2||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<1)return Clinic.NO_MATERIALS;
         return Clinic.OK;
     }
     Clinic completeClinicalPractice(UUID id,String part,Container inv,int slots){
         var result=clinicalPracticeCheck(id,part,inv,slots);if(result!=Clinic.OK)return result;
-        InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),2);InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),1);inv.setChanged();
-        clinicStock.put(part,clinicStock(part)+1);clinicalPractice.merge(id,clinicalPracticeBit(part),(a,b)->a|b);
+        if(clinicStock(part)<2){InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),2);InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),1);inv.setChanged();clinicStock.put(part,clinicStock(part)+1);}
+        clinicalPractice.merge(id,clinicalPracticeBit(part),(a,b)->a|b);
         awardProfession(id,Profession.RIPPERDOC,15);practiceXP(id,30,1);setDirty();return Clinic.OK;
     }
     private net.minecraft.core.BlockPos clinicStation;

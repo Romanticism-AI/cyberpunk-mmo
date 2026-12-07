@@ -60,7 +60,7 @@ final class CyberwareScreen extends Screen {
         activate=addRenderableWidget(Button.builder(Component.literal("Activar"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("activate:"+p.id()));}).bounds(left+panelW-actionW-7,footer,actionW,17).build());
         surgery=addRenderableWidget(Button.builder(Component.literal("Instalar"),b->surgery()).bounds(left+panelW-2*actionW-10,footer,actionW,17).build());
         collaborate=addRenderableWidget(Button.builder(Component.literal("Atención a terceros"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new dev.cyberspace.workshop.ClinicalCollaborationNet.Request("open","",p.id(),""));}).bounds(left+panelW-119,top+2,112,15).build());
-        practice=addRenderableWidget(Button.builder(Component.literal("Práctica C01 · 2 CH + 1 EL"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("practice:"+p.id()));}).bounds(left+7,top+28,panelW-14,16).build());
+        practice=addRenderableWidget(Button.builder(Component.literal("Práctica C01 · requiere 2 CH + 1 EL"),b->{var p=chosen();if(p!=null&&!LocalUiSmoke.active())PacketDistributor.sendToServer(new CyberwareNet.Request("practice:"+p.id()));}).bounds(left+7,top+28,panelW-14,16).build());
         refreshButtons();
     }
     private String request(Cyberware.Part p){
@@ -135,7 +135,7 @@ final class CyberwareScreen extends Screen {
         activate.setMessage(Component.literal(System.currentTimeMillis()<ready?"Recargando":"Activar"));
         previous.active=next.active=variants().size()>1;
         collaborate.visible=clinic.present();collaborate.active=clinic.open()&&p!=null;
-        practice.visible=clinic.present();practice.active=clinic.open()&&p!=null&&Set.of("arm_r1","eye_scrap").contains(p.id())&&clinic.stock().getOrDefault(p.id(),2)<2;
+        practice.visible=clinic.present();practice.active=clinic.open()&&p!=null&&Set.of("arm_r1","eye_scrap").contains(p.id());
         surgery.visible=clinic.present();
         surgery.active=p!=null&&clinic.allowed(profile,p)&&System.currentTimeMillis()>=ready;
         if(p!=null&&clinic.present()){

@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class FixerScreen extends Screen {
     private FixerNet.View view;private String token,selected="";
     private int x,y,w,h,page,rows,poll,body,footer,listW,detailScroll,maxScroll,pendingTicks;
-    private String filter="all",pendingToken="";
+    private String filter="all",pendingToken="",armedDecision="";
     private final java.util.ArrayList<Button> filters=new java.util.ArrayList<>();
     private record Filter(String id,String label){}
     private java.util.List<Filter> categories(){return switch(view.desk()){
@@ -71,7 +71,7 @@ public final class FixerScreen extends Screen {
                     boolean deskChanged=!current.view.desk().equals(v.desk());
                     if(!current.pendingToken.equals(packet.token())){current.pendingToken="";current.pendingTicks=0;}
                     current.view=v;current.token=packet.token();
-                    if(deskChanged){current.filter="all";current.selected="";current.page=0;current.detailScroll=0;current.rebuild();}else current.buttons();
+                    if(deskChanged){current.filter="all";current.selected="";current.armedDecision="";current.page=0;current.detailScroll=0;current.rebuild();}else current.buttons();
                 }else if(packet.open()&&v.accessible()&&mc.screen==null)mc.setScreen(new FixerScreen(v,packet.token()));
             }catch(RuntimeException invalid){if(mc.screen instanceof FixerScreen current)current.onClose();}
         });
@@ -83,14 +83,16 @@ public final class FixerScreen extends Screen {
         w=Math.min(448,width-8);h=Math.min(246,height-8);x=(width-w)/2;y=(height-h)/2;
         listW=Math.max(86,(w-20)*46/100);body=y+65;footer=y+h-25;rows=Math.max(1,(footer-body-4)/20);
         entries.clear();filters.clear();var cats=categories();int fw=(w-16)/cats.size();
-        for(int i=0;i<cats.size();i++){var cat=cats.get(i);filters.add(addRenderableWidget(Button.builder(Component.literal(cat.label()),b->{filter=cat.id();selected="";page=0;detailScroll=0;buttons();}).bounds(x+8+i*fw,y+35,fw-2,18).build()));}
-        for(int i=0;i<rows;i++){int n=i;entries.add(addRenderableWidget(Button.builder(Component.empty(),b->{int at=page*rows+n;var list=visibleRows();if(at<list.size()){selected=list.get(at).id();detailScroll=0;buttons();}}).bounds(x+8,body+i*20,listW,18).build()));}
+        for(int i=0;i<cats.size();i++){var cat=cats.get(i);filters.add(addRenderableWidget(Button.builder(Component.literal(cat.label()),b->{filter=cat.id();selected="";armedDecision="";page=0;detailScroll=0;buttons();}).bounds(x+8+i*fw,y+35,fw-2,18).build()));}
+        for(int i=0;i<rows;i++){int n=i;entries.add(addRenderableWidget(Button.builder(Component.empty(),b->{int at=page*rows+n;var list=visibleRows();if(at<list.size()){selected=list.get(at).id();armedDecision="";detailScroll=0;buttons();}}).bounds(x+8,body+i*20,listW,18).build()));}
         prev=addRenderableWidget(Button.builder(Component.literal("<"),b->{page--;selected="";detailScroll=0;buttons();}).bounds(x+8,footer,28,18).build());
         next=addRenderableWidget(Button.builder(Component.literal(">"),b->{page++;selected="";detailScroll=0;buttons();}).bounds(x+40,footer,28,18).build());
         int dx=x+listW+16;
-        confirm=addRenderableWidget(Button.builder(Component.literal("Confirmar"),b->{var r=chosen();if(r!=null&&r.enabled()&&pendingToken.isEmpty()){pendingToken=token;pendingTicks=0;send(r.id(),r.key());buttons();}}).bounds(dx,footer,x+w-8-dx,18).build());
+        confirm=addRenderableWidget(Button.builder(Component.literal("Confirmar"),b->{var r=chosen();if(r!=null&&r.enabled()&&pendingToken.isEmpty()){if(irreversible(r)&&!armedDecision.equals(decision(r))){armedDecision=decision(r);buttons();return;}armedDecision="";pendingToken=token;pendingTicks=0;send(r.id(),r.key());buttons();}}).bounds(dx,footer,x+w-8-dx,18).build());
         buttons();
     }
+    private static boolean irreversible(FixerNet.Row r){return r.id().startsWith("focus_")||r.id().equals("story_public")||r.id().equals("story_private");}
+    private static String decision(FixerNet.Row r){return r.id()+":"+r.key();}
     private void buttons(){
         if(confirm==null)return;
         var list=visibleRows();var cats=categories();
@@ -103,7 +105,7 @@ public final class FixerScreen extends Screen {
             if(b.visible){var r=list.get(at);String prefix=(r.id().equals(selected)?"› ":"")+(r.enabled()?"+ ":"· ");b.setMessage(Component.literal(font.plainSubstrByWidth(prefix+r.title(),listW-8)));}
         }
         prev.active=page>0;next.active=(page+1)*rows<list.size();
-        var r=chosen();confirm.active=r!=null&&r.enabled()&&pendingToken.isEmpty();confirm.setMessage(Component.literal(!pendingToken.isEmpty()?"Confirmando…":r==null?"Sin oferta":r.button()));
+        var r=chosen();if(r==null||!r.enabled()||!armedDecision.equals(decision(r)))armedDecision="";confirm.active=r!=null&&r.enabled()&&pendingToken.isEmpty();confirm.setMessage(Component.literal(!pendingToken.isEmpty()?"Confirmando…":r==null?"Sin oferta":!armedDecision.isEmpty()?"Confirmar elección":r.button()));
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         g.fill(0,0,width,height,0xaa071014);g.fill(x,y,x+w,y+h,0xff10191e);g.renderOutline(x,y,x+w,y+h,0xff38535a);
@@ -117,6 +119,7 @@ public final class FixerScreen extends Screen {
             int yy=body-detailScroll;
             for(var line:font.split(Component.literal(r.title()),dw)){g.drawString(font,line,dx,yy,0xff68d8c7,false);yy+=11;}
             yy+=6;for(var line:font.split(Component.literal(r.detail()),dw)){g.drawString(font,line,dx,yy,0xffd3e7e6,false);yy+=11;}
+            if(!armedDecision.isEmpty()){yy+=6;for(var line:font.split(Component.literal("Decisión definitiva. Pulsa confirmar otra vez o cambia de selección."),dw)){g.drawString(font,line,dx,yy,0xffe4b66a,false);yy+=11;}}
             yy+=6;g.drawString(font,r.enabled()?"Disponible":"No disponible",dx,yy,r.enabled()?0xff68d8c7:0xffe4b66a,false);yy+=12;
             g.disableScissor();maxScroll=Math.max(0,yy+detailScroll-(footer-5));detailScroll=Math.min(detailScroll,maxScroll);
         }else{g.drawString(font,"Sin opciones en esta categoría.",dx,body,0xff98b1b8,false);maxScroll=detailScroll=0;}

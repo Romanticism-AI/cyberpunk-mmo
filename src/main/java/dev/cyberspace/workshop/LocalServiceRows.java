@@ -48,7 +48,7 @@ final class LocalServiceRows {
                 rows.add(FixerDesk.row("mechanic_cancel",job.id().toString(),"Cancelar fabricación","Libera el pedido sin liquidar una fabricación incompleta.","Cancelar",true));
             }else{
                 int offer=l.mechanicOffer(id);
-                if(offer==0)rows.add(FixerDesk.row("mechanic_1","none","Pedido profesional",l.canAcceptJob(id,false)?"Sin demanda disponible.":l.jobBlockReason(id,false),"Aceptar",false));
+                if(offer==0)rows.add(FixerDesk.row("mechanic_1","none","Pedido profesional",!l.trialJob(id,WorkshopLedger.Profession.MECHANIC)?"Requiere especialización de mecánico.":l.canAcceptJob(id,false)?"Sin demanda disponible.":l.jobBlockReason(id,false),"Aceptar",false));
                 for(int n=1;n<=offer;n++)rows.add(FixerDesk.row("mechanic_"+n,"mechanic:"+n,"Fabricación · "+n+" kits","Pedido del taller con materiales del taller. Pago: "+(n*MechanicJob.PAY)+" cr.","Aceptar",true));
             }
             for(var t:RecoveryTiers.Tool.values())rows.add(FixerDesk.row("tool_"+t.name().toLowerCase(java.util.Locale.ROOT),"tool:"+t.name(),t.label+" · T"+t.power,"Personaje N"+ResourceAccess.level(t.rank)+" · Recolector R"+t.rank+" · "+RecoveryTiers.recipeText(t)+" · "+t.durability+" usos.","Fabricar",RecoveryTiers.canMake(l,id,inv,slots,t)));

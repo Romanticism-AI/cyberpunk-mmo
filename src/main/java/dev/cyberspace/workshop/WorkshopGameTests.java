@@ -1094,6 +1094,15 @@ public final class WorkshopGameTests {
         h.assertTrue(InventoryOps.count(bag,4,WorkshopContent.SCRAP.get())==0&&InventoryOps.count(bag,4,WorkshopContent.ELECTRONICS.get())==0&&l.profession(a,WorkshopLedger.Profession.RIPPERDOC).xp()==30&&l.credits(a)==0,"Stock and XP not free credits");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.clinicalPractice(a)==2&&l.clinicalQualified(a,"arm_r1")&&!l.clinicalQualified(b,"arm_r1"),"Persistent accreditation");
+        // More trainees than storage spaces can still obtain their distinct accreditations.
+        var fullTag=l.save(new CompoundTag(),reg);var stockTag=fullTag.getCompound("ClinicStock");
+        stockTag.putInt("arm_r1",2);stockTag.putInt("eye_scrap",2);fullTag.put("ClinicStock",stockTag);
+        var full=WorkshopLedger.load(fullTag,reg);var training=new SimpleContainer(4);
+        training.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),2));training.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(full.clinicStock("arm_r1")==2&&full.completeClinicalPractice(b,"arm_r1",training,4)==WorkshopLedger.Clinic.OK
+            &&full.completeClinicalPractice(b,"eye_scrap",training,4)==WorkshopLedger.Clinic.OK&&full.clinicalQualified(b,"arm_r1")
+            &&full.clinicStock("arm_r1")==2&&full.clinicStock("eye_scrap")==2&&training.getItem(0).getCount()==2&&training.getItem(1).getCount()==1
+            &&full.completeClinicalPractice(b,"arm_r1",training,4)==WorkshopLedger.Clinic.OCCUPIED,"Full stock allows one-time reversible training without creating items");
         LogUtils.getLogger().info("CV_GT_PASS district_clinical_apprenticeship");h.succeed();
     }
 

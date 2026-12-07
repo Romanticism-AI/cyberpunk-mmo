@@ -22,7 +22,7 @@ public final class ClinicService {
         var result=l.clinicalPracticeCheck(p.getUUID(),part,p.getInventory(),36);
         if(result!=WorkshopLedger.Clinic.OK)return msg(p,"Práctica clínica: "+result,false);
         training.put(level,new Training(p.getUUID(),part,level.getGameTime(),0));
-        return msg(p,"Fabricación supervisada por protocolo C01: permanece junto al banco. Se consumirán 2 CH y 1 EL al completar; la pieza abastece la clínica.",true);
+        return msg(p,"Fabricación supervisada por protocolo C01: permanece junto al banco. Requiere 2 CH y 1 EL. Si hay espacio, la pieza abastece la clínica; con stock lleno, se desmonta la práctica y conservas los materiales.",true);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
         var t=training.get(level);if(t==null)return;
