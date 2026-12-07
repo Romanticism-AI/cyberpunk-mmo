@@ -28,6 +28,7 @@ final class AlphaInstall {
         String error=preflight(source,ledger,factions);
         if(error!=null)return fail(source,error);
         // All validation happens before the first mutation. Runtime spawn failure stops the sequence.
+        ledger.beginAlphaProvisioning();
         if(DistrictMap.bind(source,ledger)!=1)return 0;
         if(HousingExpansion.bind(source,ledger)!=1)return 0;
         if(DistrictFactions.enable(source,ledger,factions)!=1)return 0;
