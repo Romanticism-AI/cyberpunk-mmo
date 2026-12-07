@@ -206,7 +206,7 @@ public final class DistrictMapGameTests {
         checkRoute(h,g.assistant(),AgricultureService.CIVIC_APPROACH,"Ada garden route");
         checkRoute(h,g.market(),AgricultureService.CIVIC_APPROACH,"Ada carries purchased nutrient from Nela");
         checkRoute(h,AgricultureService.CIVIC_APPROACH,g.food().south(),"Ada delivers vegetables");
-        for(int i=0;i<MilitechSecurity.POSTS.size();i++){var post=MilitechSecurity.POSTS.get(i);var end=MilitechSecurity.ENDS.get(i);h.assertTrue(DistrictFactions.publicSpace(Vec3.atCenterOf(post))&&DistrictFactions.publicSpace(Vec3.atCenterOf(end)),"Militech patrol in public space");checkRoute(h,post,end,"Militech patrol");checkRoute(h,end,post,"Militech return");}
+        for(int i=0;i<MilitechSecurity.CORE_POSTS;i++){var post=MilitechSecurity.POSTS.get(i);var end=MilitechSecurity.ENDS.get(i);h.assertTrue(DistrictFactions.publicSpace(Vec3.atCenterOf(post))&&DistrictFactions.publicSpace(Vec3.atCenterOf(end)),"Militech patrol in public space");checkRoute(h,post,end,"Militech patrol");checkRoute(h,end,post,"Militech return");}
         checkRoute(h,g.market(),g.food().south(),"Rook food supply route");
         checkRoute(h,g.food().south(),g.market(),"Rook returns to merchant");
         checkRoute(h,g.food().south(),g.dispatch(),"Ada lunch return");

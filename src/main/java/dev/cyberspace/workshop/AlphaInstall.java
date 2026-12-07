@@ -31,7 +31,7 @@ final class AlphaInstall {
         String baseError=preflight(source,ledger,factions);if(baseError!=null)return fail(source,baseError);
         String urbanError=UrbanDistrict.validate(level);if(urbanError!=null)return fail(source,"Distrito urbano: "+urbanError);
         int result=bind(source,ledger,factions);
-        if(result==1){ledger.enableUrban();AlphaWorldRules.configure(level);}
+        if(result==1){UrbanDistrict.bind(level);ledger.enableUrban();AlphaWorldRules.configure(level);}
         return result;
     }
     static int bind(CommandSourceStack source,WorkshopLedger ledger,DistrictFactions.State factions){

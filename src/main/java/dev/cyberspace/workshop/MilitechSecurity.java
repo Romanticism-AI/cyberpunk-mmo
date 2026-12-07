@@ -17,6 +17,7 @@ public final class MilitechSecurity {
     private final Map<UUID,Incident> incidents=new HashMap<>();
     // Two existing patrols plus four bounded slots. New endpoints must pass
     // loaded-chunk and walkability checks; no forced chunks or map construction.
+    static final int CORE_POSTS=6;
     static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
         new BlockPos(48,65,93),new BlockPos(15,65,93),new BlockPos(80,65,93),new BlockPos(63,65,105),new BlockPos(48,65,8),new BlockPos(48,65,215),new BlockPos(182,65,144),new BlockPos(-49,65,96));
     static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),

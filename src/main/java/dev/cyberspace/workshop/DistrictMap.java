@@ -26,7 +26,7 @@ final class DistrictMap {
         new Marker(at(42,11),Blocks.WAXED_CUT_COPPER,WorkshopContent.MARKET.get()),
         new Marker(at(54,11),Blocks.HAY_BLOCK,WorkshopContent.FOOD_STALL.get()));}
     static List<Marker> recoveryMarkers(WorkshopLedger ledger){
-        var list=new ArrayList<Marker>(markers());if(ledger.sewerEnabled())list.addAll(SewerZone.markers());if(ledger.agriculture.enabled())list.addAll(ledger.wild.markers());if(ledger.danger.installed())list.addAll(DangerZones.markers());return List.copyOf(list);
+        var list=new ArrayList<Marker>(markers());if(ledger.sewerEnabled())list.addAll(SewerZone.markers());if(ledger.agriculture.enabled())list.addAll(ledger.wild.markers());if(ledger.danger.installed())list.addAll(DangerZones.markers());if(ledger.urbanEnabled())list.addAll(UrbanDistrict.recoveryMarkers());return List.copyOf(list);
     }
     static boolean walkable(ServerLevel level,BlockPos p){
         return level.hasChunkAt(p)&&level.getBlockState(p).isAir()&&level.getBlockState(p.above()).isAir()

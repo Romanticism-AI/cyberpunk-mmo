@@ -1004,3 +1004,16 @@ setblock 34 69 20 minecraft:sea_lantern keep
 fill 79 65 19 79 69 19 minecraft:polished_blackstone keep
 setblock 79 69 20 minecraft:sea_lantern keep
 setblock 48 64 144 minecraft:lodestone replace
+# Operational street terminals and scattered recovery deposits.
+setblock 50 65 16 minecraft:lodestone keep
+setblock 50 65 184 minecraft:lodestone keep
+setblock -28 65 96 minecraft:lodestone keep
+setblock 51 65 16 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"AGUA"}','{"text":"06-10"}','{"text":"CONSULTAR"}','{"text":"AGACHADO: ENTREGA"}']}} keep
+setblock 51 65 184 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"REPUESTOS"}','{"text":"12-17"}','{"text":"CONSULTAR"}','{"text":"AGACHADO: ENTREGA"}']}} keep
+setblock -27 65 96 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"COMEDOR NOCTURNO"}','{"text":"18-23"}','{"text":"CONSULTAR"}','{"text":"AGACHADO: ENTREGA"}']}} keep
+setblock -36 65 96 minecraft:raw_iron_block keep
+setblock -15 65 143 minecraft:raw_iron_block keep
+setblock 37 65 183 minecraft:raw_iron_block keep
+setblock 143 65 143 minecraft:raw_iron_block keep
+setblock 42 65 176 minecraft:redstone_block keep
+setblock 166 65 116 minecraft:redstone_block keep

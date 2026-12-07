@@ -24,6 +24,14 @@ final class UrbanDistrict {
     static final List<BlockPos> GATES=List.of(new BlockPos(48,65,8),new BlockPos(48,65,215),new BlockPos(182,65,144),new BlockPos(-49,65,96));
     static final List<BlockPos> OUTER=List.of(new BlockPos(48,66,0),new BlockPos(48,66,223),new BlockPos(191,66,144),new BlockPos(-64,66,96));
     private UrbanDistrict(){}
+    static List<DistrictMap.Marker> recoveryMarkers(){return List.of(
+        new DistrictMap.Marker(new BlockPos(-36,65,96),Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
+        new DistrictMap.Marker(new BlockPos(-15,65,143),Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
+        new DistrictMap.Marker(new BlockPos(37,65,183),Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
+        new DistrictMap.Marker(new BlockPos(143,65,143),Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
+        new DistrictMap.Marker(new BlockPos(42,65,176),Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()),
+        new DistrictMap.Marker(new BlockPos(166,65,116),Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()));}
+    static void bind(ServerLevel level){for(var m:recoveryMarkers())level.setBlockAndUpdate(m.pos(),m.replacement().defaultBlockState());}
     static boolean horizontal(double x,double z){return x>=MIN_X&&x<MAX_X+1&&z>=MIN_Z&&z<MAX_Z+1;}
     static boolean contains(Vec3 p){return horizontal(p.x,p.z)&&p.y>=56&&p.y<101;}
     static boolean extension(Vec3 p){return contains(p)&&(!WorkerCycle.DISTRICT_AREA.contains(p));}
@@ -45,6 +53,11 @@ final class UrbanDistrict {
         while(!q.isEmpty()){
             var p=q.remove();int d=distance.get(p);
             for(var dir:Direction.Plane.HORIZONTAL){var next=p.relative(dir);if(!horizontal(next.getX(),next.getZ())||distance.containsKey(next)||!DistrictMap.walkable(level,next))continue;distance.put(next,d+1);q.add(next);}
+        }
+        for(var k:UrbanEvents.Kind.values())if(!UrbanEvents.physical(level,k))return "Terminal de turno ausente: "+k.area;
+        for(var m:recoveryMarkers()){
+            var state=level.getBlockState(m.pos());if(!state.is(m.vanilla())&&!state.is(m.replacement()))return "Nodo urbano ausente: "+m.pos().toShortString();
+            if(java.util.stream.Stream.of(m.pos().north(),m.pos().south(),m.pos().east(),m.pos().west()).noneMatch(distance::containsKey))return "Nodo urbano sin acceso: "+m.pos().toShortString();
         }
         for(var site:SITES)if(distance.getOrDefault(site.pos(),0)<60)return "Recorrido urbano ausente o demasiado corto: "+site.label();
         for(var gate:GATES)if(!distance.containsKey(gate))return "Control sin recorrido: "+gate.toShortString();
