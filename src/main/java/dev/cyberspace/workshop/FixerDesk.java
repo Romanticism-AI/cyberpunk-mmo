@@ -38,10 +38,13 @@ final class FixerDesk {
         };
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite){
+        return rows(l,id,combatEnabled,cleanupSite,null,0);
+    }
+    static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite,net.minecraft.world.Container inv,int slots){
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         rows.add(quotaRow(l,id));rows.add(profile(WorkerNpc.Role.MARA));
-        rows.addAll(supplyRows(l,id,true));
+        rows.addAll(supplyRows(l,id,true,inv,slots));
         if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente. "+l.jobBlockReason(id,true),"Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
         if(incident!=null&&id.equals(incident.owner())){
@@ -73,13 +76,14 @@ final class FixerDesk {
         }
         return List.copyOf(rows);
     }
-    static List<FixerNet.Row> supplyRows(WorkshopLedger l,UUID id,boolean urgent){
+    static List<FixerNet.Row> supplyRows(WorkshopLedger l,UUID id,boolean urgent,net.minecraft.world.Container inv,int slots){
         if(l.supplyPriority()!=urgent)return List.of();var rows=new ArrayList<FixerNet.Row>();
         String issuer=urgent?"Mara":"Taro";
         if(id.equals(l.owner())){String key="supply:"+l.supplyContractId();
-            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 componente a "+issuer+". Pago "+l.supplyPay()+" cr. Plazo "+l.supplyRemaining()/20+" s.","Entregar",true));
+            var check=l.supplyDeliveryCheck(id,inv,slots);
+            rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 componente a "+issuer+". Pago "+l.supplyPay()+" cr. Plazo "+l.supplyRemaining()/20+" s. "+(check==WorkshopLedger.Result.INSUFFICIENT?"Faltan materiales accesibles.":check==WorkshopLedger.Result.DELIVERED?"Entrega lista.":"Entrega no disponible."),"Entregar",check==WorkshopLedger.Result.DELIVERED));
             rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera reserva sin cobrar.","Cancelar",true));
-        }else if(l.published())rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),urgent?"Emergencia industrial":"Abastecimiento del taller","Entrega 3 CH y 1 componente. Pago "+l.supplyPay()+" cr.","Aceptar",l.canAcceptJob(id,urgent)));
+        }else if(l.published())rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),urgent?"Emergencia industrial":"Abastecimiento del taller","Entrega 3 CH y 1 componente. Pago "+l.supplyPay()+" cr. "+l.jobBlockReason(id,urgent),"Aceptar",l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED));
         return rows;
     }
     static List<FixerNet.Row> transportRows(WorkshopLedger l,UUID id){
@@ -96,7 +100,7 @@ final class FixerDesk {
     }
     static List<FixerNet.Row> rows(ServerPlayer p,WorkerNpc.Role role){
         var l=WorkshopLedger.get(p.serverLevel());
-        if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p)&&DistrictFactions.emergency(p.serverLevel()),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT));
+        if(role==WorkerNpc.Role.MARA)return rows(l,p.getUUID(),DistrictCombat.eligible(p)&&DistrictFactions.emergency(p.serverLevel()),CleanupService.physical(p.serverLevel(),CleanupJob.Kind.INCIDENT),p.getInventory(),36);
         return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
             CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
             role==WorkerNpc.Role.IVO?KitchenService.busy(p.serverLevel()):MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
