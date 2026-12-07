@@ -28,6 +28,10 @@ public final class HousingService {
             &&l.getBlockState(u.bed()).is(Blocks.CYAN_BED)&&l.getBlockState(u.bed().north()).is(Blocks.CYAN_BED)
             &&l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity&&l.getBlockState(u.entrance()).isAir()&&l.getBlockState(u.entrance().above()).isAir();
     }
+    /** Empty legacy barrel is required before allocating a new owner. */
+    static boolean allocatable(ServerLevel level,Unit unit){
+        return ready(level,unit)&&level.getBlockEntity(unit.storage()) instanceof BarrelBlockEntity barrel&&barrel.isEmpty();
+    }
     static int status(ServerPlayer p){
         var ledger=WorkshopLedger.get(p.serverLevel());
         if(!ledger.mapBound()){p.sendSystemMessage(Component.literal("Viviendas solo en Distrito 01."));return 0;}
@@ -35,7 +39,7 @@ public final class HousingService {
         int home=ledger.home(p.getUUID());
         if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: "+label(home)+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
         for(int i=FIRST;i<=LAST;i++){
-            if(!available(ledger,i))continue;Unit u=unit(i);String state=ledger.occupant(i)!=null?"ocupada":ready(p.serverLevel(),u)?"libre":"no habilitada";
+            if(!available(ledger,i))continue;Unit u=unit(i);String state=ledger.occupant(i)!=null?"ocupada":allocatable(p.serverLevel(),u)?"libre":"no habilitada o pendiente de reconciliación";
             p.sendSystemMessage(Component.literal(label(i)+" · "+state));
         }
         return 1;
@@ -46,7 +50,7 @@ public final class HousingService {
                 ||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16){
             p.sendSystemMessage(Component.literal("Acércate a Vera durante su horario; unidad construida requerida."));return 0;
         }
-        if(!(l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b)||!b.isEmpty()){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
+        if(!allocatable(l,u)){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
         if(ledger.starterHome(p.getUUID(),id)){p.sendSystemMessage(Component.literal("Vivienda inicial gratuita · "+label(id)));return 1;}
         var result=ledger.rent(p.getUUID(),id);
         p.sendSystemMessage(Component.literal("Vivienda · "+result+(result==WorkshopLedger.Housing.RENTED?" · entrada "+u.entrance().toShortString():"")));
@@ -81,7 +85,7 @@ public final class HousingService {
             }
         }
         for(var p:l.players())if(p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&(WorkerCycle.DISTRICT_AREA.contains(p.position())||HousingExpansion.contains(w,p.position()))&&w.starterEligible(p.getUUID())){
-            for(int i=FIRST;i<=LAST;i++){var u=unit(i);if(available(w,i)&&w.occupant(i)==null&&ready(l,u)&&l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b&&b.isEmpty()&&w.starterHome(p.getUUID(),i)){
+            for(int i=FIRST;i<=LAST;i++){var u=unit(i);if(available(w,i)&&w.occupant(i)==null&&allocatable(l,u)&&w.starterHome(p.getUUID(),i)){
                 p.sendSystemMessage(Component.literal("Vera · Te asignamos "+label(i)+" gratis hasta N5. Stash privado en "+u.storage().toShortString()));break;
             }}
         }
