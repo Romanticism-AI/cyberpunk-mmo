@@ -27,4 +27,4 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash ./gradlew --no-daemon compileJava
+      - run: bash gradle-local.sh --no-daemon --console=plain compileJava

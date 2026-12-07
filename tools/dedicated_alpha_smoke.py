@@ -118,7 +118,9 @@ class Console:
         self.log.close()
 
 
-def smoke(directory, logs):
+def smoke(directory, logs, metro_pack=None):
+    from metro_install import load_contract, install as install_metro, load_activation, verify as verify_metro
+    metro=load_contract(metro_pack) if metro_pack else None
     logs.mkdir(parents=True, exist_ok=True)
     if (directory / "world/level.dat").exists():
         raise ValueError("Dedicated QA requires an unused world")
@@ -132,6 +134,11 @@ def smoke(directory, logs):
         raise ValueError("Dedicated QA requires loopback and authenticated whitelist")
     if "eula=true" not in (directory / "eula.txt").read_text().splitlines():
         raise ValueError("Test EULA must be accepted explicitly by caller")
+    if metro:
+        import shutil
+        datapacks=directory/"world/datapacks"
+        datapacks.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(metro_pack,datapacks/"nd-metro-v7.zip")
     first = Console(directory, logs / "dedicated-first.log")
     try:
         first.expect(DONE, 180)
@@ -142,6 +149,7 @@ def smoke(directory, logs):
             first.barrier(name, 120)
         first.send("execute positioned 48 65 96 run district alpha_bind")
         first.expect(re.compile(r"ALFA · 11/11 módulos vinculados\."), 60)
+        if metro:install_metro(first,metro)
         before = first.snapshot()
         first.stop()
     finally:
@@ -158,6 +166,9 @@ def smoke(directory, logs):
     try:
         second.expect(DONE, 180)
         second.wait_chunks()
+        if metro:
+            load_activation(second,metro)
+            verify_metro(second)
         after = second.snapshot()
         if before != after:
             raise RuntimeError("Population or opening stocks changed during restart")
@@ -182,8 +193,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("logs", type=Path)
+    parser.add_argument("--metro-pack",type=Path,help="Generated V7 pack; fresh disposable installation only")
     args = parser.parse_args()
-    smoke(args.directory.resolve(), args.logs.resolve())
+    smoke(args.directory.resolve(), args.logs.resolve(),args.metro_pack.resolve() if args.metro_pack else None)
 
 
 if __name__ == "__main__":

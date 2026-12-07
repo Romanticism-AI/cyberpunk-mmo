@@ -149,8 +149,8 @@ def geometry(id,b):
     if Z-z==63:
         # Varied parcels: two opposite buildings, an open yard and a covered public stall.
         # Dedicated road shoulders at offsets 6 and 38 are reserved for landmarks/nodes.
-        lots=[(x+8,x+23,z+9,z+23),(x+42,x+55,z+41,z+55),
-              (x+8,x+23,z+41,z+55),(x+42,x+55,z+9,z+23)]
+        lots=[(x+4,x+24,z+5,z+24),(x+40,x+59,z+40,z+59),
+              (x+5,x+24,z+40,z+59),(x+40,x+59,z+5,z+24)]
         n=int(id[1:3])+int(id[4:])
         special=next((s[0] for s in SITES if x<=s[1]<=X and z<=s[2]<=Z),None)
         for k,(a,b0,c,d) in enumerate(lots):
@@ -262,6 +262,10 @@ def verify_routes(files):
     for x,z,_ in NODES+EVENTS:
         assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
     for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
+    for x in range(MIN_X,MAX_X+1):
+        assert layers[2][idx(x,MIN_Z)] and layers[2][idx(x,MAX_Z)]
+    for z in range(MIN_Z,MAX_Z+1):
+        assert layers[2][idx(MIN_X,z)] and layers[2][idx(MAX_X,z)]
     for x,z,ix,iz in GATES:
         assert seen[idx(ix,iz)],("gate",ix,iz)
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]

@@ -97,5 +97,13 @@ final class MetroDistrict {
         source.sendSuccess(()->Component.literal("V7 · 9 sectores, 8 nodos y 3 turnos vinculados. Retira tickets de instalación antes de abrir la alfa."),true);
         return 1;
     }
+    static int verifyClosed(CommandSourceStack source){
+        var world=source.getLevel();var l=WorkshopLedger.get(world);
+        if(source.getEntity()!=null||world!=source.getServer().overworld()||!l.metroEnabled()||l.metroProvisioning()||l.alphaOpened()||l.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty())
+            return fail(source,"ND_METRO_FAIL: invalid closed state");
+        var error=validate(world,true);
+        if(error!=null)return fail(source,"ND_METRO_FAIL: "+error);
+        source.sendSuccess(()->Component.literal("ND_METRO_PASS sites=9 nodes=8 events=3 gates=4"),false);return 1;
+    }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
 }
