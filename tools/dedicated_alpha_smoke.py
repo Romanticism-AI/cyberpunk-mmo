@@ -78,9 +78,23 @@ class Console:
             time.sleep(0.5)
         raise RuntimeError("Installation chunks never became loaded")
 
-    def snapshot(self):
-        self.send("district alpha_verify_closed")
-        return self.expect(CLOSED, 45).groups()
+    def snapshot(self, timeout=90):
+        # Chunk block readiness and asynchronous entity restoration are separate.
+        # Never accept a partial snapshot or rebuild the missing entities.
+        deadline = time.monotonic() + timeout
+        outcome = re.compile(r"ND_CLOSED_ALPHA_(?:PASS|FAIL|PENDING) .*")
+        last = "no response"
+        while time.monotonic() < deadline:
+            self.send("district alpha_verify_closed")
+            last = self.expect(outcome, min(30, max(1, deadline - time.monotonic()))).group()
+            match = CLOSED.fullmatch(last)
+            if match:
+                print(last, flush=True)
+                return match.groups()
+            if last.startswith("ND_CLOSED_ALPHA_FAIL"):
+                raise RuntimeError(last)
+            time.sleep(0.5)
+        raise RuntimeError("Closed alpha never became ready: " + last)
 
     def stop(self):
         self.send("save-all flush")
