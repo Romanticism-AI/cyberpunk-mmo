@@ -163,6 +163,8 @@ UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,1
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
 STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112),(-93,-96,-87,-96)]
 STAFF += [(80,-166,84,-166),(95,-158,95,-152),(99,-158,99,-152),(-354,96,-358,96),(476,104,476,108)]
+CIVIL_ROUTES=[(-160,-16,-160,-8,-163,-19),(-164,-16,-164,-8,-157,-18),(-96,-78,-96,-74,-93,-80),(-288,-140,-288,-144,-291,-143),(-352,80,-352,76,-354,79),(-288,368,-288,372,-291,368),(32,432,32,436,29,431),(288,-176,288,-180,285,-176),(352,276,352,272,349,274),(480,16,480,12,477,16)]
+STAFF += [(x,z,X,Z) for x,z,X,Z,_,_ in CIVIL_ROUTES]
 GALLERY_GATE=[(x,-169) for x in range(78,81)]
 GALLERY_INTERIOR_STAFF=[(80,-177),(84,-177)]
 SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
@@ -552,7 +554,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V15 collective regulation gallery"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -601,6 +603,8 @@ def verify_routes(files):
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
     for x,z,X,Z in STAFF+PATROLS:
         assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
+    assert all(seen[idx(u,v)] for *_,u,v in CIVIL_ROUTES),"Civilian social destinations"
+    assert len({(a,b) for x,z,X,Z,u,v in CIVIL_ROUTES for a,b in ((x,z),(X,Z),(u,v))})==3*len(CIVIL_ROUTES),"Distinct civilian schedule endpoints"
     assert seen[idx(79,-165)] and not seen[idx(79,-176)],"Gallery closed with reachable survey"
     assert all(walk[idx(x,z)] and not seen[idx(x,z)] for x,z in GALLERY_INTERIOR_STAFF),"Gallery interior staff positions"
     assert all(not walk[idx(x,z)] and layers[2][idx(x,z)] for x,z in GALLERY_GATE),"Gallery shutter"
