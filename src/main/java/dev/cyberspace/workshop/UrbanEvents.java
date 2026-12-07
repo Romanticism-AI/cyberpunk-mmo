@@ -113,6 +113,11 @@ public final class UrbanEvents {
         var result=new ArrayList<LinkInboxData.Notice>();
         for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)result.add(new LinkInboxData.Notice(switch(k){case WATER->LinkInboxData.Channel.URBAN_WATER;case INDUSTRY->LinkInboxData.Channel.URBAN_INDUSTRY;case FOOD->LinkInboxData.Channel.URBAN_FOOD;},k.name()+":"+o.day(),"Red del distrito",k.title+" · "+area(l,k)+" · "+k.requirement()+" · "+k.pay+" cr. Consulta Distrito."));}
         if(l.metroEnabled()&&l.alphaOpened()&&l.metroMeals.marketShortage(l.activeTicks()))result.add(new LinkInboxData.Notice(LinkInboxData.Channel.CALDERAS_SHORTAGE,"calderas:"+l.activeTicks()/WorkshopLedger.DAY,"Luma · Calderas",marketAlert(l)));
+        if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.metroSubstation.open()){
+            long day=l.activeTicks()/WorkshopLedger.DAY;
+            if(!l.metroSubstation.operational())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.SUBSTATION_MAINTENANCE,"maintenance:"+day,"Iria · Subestación 09","Calibración agotada tras seis lotes entregados. Mecánico R2: un kit, 65 cr; el acceso público sigue abierto."));
+            else if(l.substationDemand()||l.metroSubstation.prepared()&&l.metroSubstation.carrier()==null)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.SUBSTATION_DEMAND,"components:"+day,"Iria · Subestación 09",l.metroSubstation.prepared()?"Lote certificado en espera de repartidor. 40 cr al entregar en Fundición tras báscula.":"Fundición necesita componentes: comerciante, 3 EL T1 originales estándar por 60 cr."));
+        }
         return List.copyOf(result);
     }
     private static String marketAlert(WorkshopLedger l){
@@ -122,6 +127,8 @@ public final class UrbanEvents {
     static String bulletin(WorkshopLedger l){
         var active=new ArrayList<String>();for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)active.add(k.title+(o.emergency()?" (escasez)":""));}
         if(l.metroEnabled()&&l.metroMeals.marketShortage(l.activeTicks()))active.add("Escasez de comidas en Calderas");
+        if(l.metroEnabled()&&l.workHours()&&l.metroSubstation.open()&&!l.metroSubstation.operational())active.add("Calibración eléctrica agotada");
+        else if(l.workHours()&&l.substationDemand())active.add("Demanda de componentes certificados");
         return active.isEmpty()?"No hay turno público con necesidad confirmada.":"Turnos activos: "+String.join(", ",active)+". Consulta Distrito.";
     }
     public static void interact(PlayerInteractEvent.RightClickBlock event){
