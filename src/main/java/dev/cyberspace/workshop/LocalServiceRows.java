@@ -135,7 +135,11 @@ final class LocalServiceRows {
                 for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
             }
         }else if(role==WorkerNpc.Role.VERA){
-            if(l.inventoryLimited())rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · "+WorkshopLedger.BACKPACK_PRICE+" cr","Equipable en espalda; nueve espacios propios. No amplía el inventario normal.","Comprar",l.workHours()&&l.credits(id)>=WorkshopLedger.BACKPACK_PRICE&&l.back(id).isEmpty()&&InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())==0));
+            if(l.inventoryLimited()){
+                var quote=l.backpackCheck(id,inv,slots);
+                String why=switch(quote){case NO_STOCK->"Material libre insuficiente.";case NO_FUNDS->"Saldo o caja insuficiente.";case FULL->"Necesitas espacio en el inventario.";case INVALID->"No disponible o ya tienes una mochila.";default->"Disponible.";};
+                rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · "+WorkshopLedger.BACKPACK_PRICE+" cr","Nueve espacios propios. Consume 2 CH libres del mercado. "+why,"Comprar",quote==WorkshopLedger.Trade.BOUGHT));
+            }
             int home=l.home(id);
             if(home>0){
                 var unit=HousingService.unit(home);
