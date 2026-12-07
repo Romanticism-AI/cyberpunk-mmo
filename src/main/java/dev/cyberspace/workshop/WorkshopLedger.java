@@ -182,7 +182,8 @@ final class WorkshopLedger extends SavedData {
     }
     CleanupResult collectWaste(CleanupJob.Kind kind,UUID player,Container inv,int slots){
         var job=cleanup(kind);if(!mapBound||job==null||job.remaining()==0)return CleanupResult.NO_JOB;
-        if(!player.equals(job.owner()))return CleanupResult.NOT_OWNER;
+        if(player==null||!player.equals(job.owner()))return CleanupResult.NOT_OWNER;
+        if(inv==null||slots<1||slots>inv.getContainerSize())return CleanupResult.FULL;
         if(activeTicks>=job.deadline())return CleanupResult.CLOSED;
         // Fixed finite salvage distribution; some rubbish contains no usable components.
         Item salvage=job.remaining()==2?WorkshopContent.SCRAP.get():kind==CleanupJob.Kind.INCIDENT&&job.remaining()==4?WorkshopContent.ELECTRONICS.get():null;
@@ -210,7 +211,14 @@ final class WorkshopLedger extends SavedData {
         setDirty();return CleanupResult.OK;
     }
     private void expireCleanup(){
-        for(var kind:CleanupJob.Kind.values()){var job=cleanup(kind);if(job!=null&&job.owner()!=null&&job.remaining()>0&&activeTicks>=job.deadline())settleCleanup(kind,job.owner(),true,CivilOutcomes.Reason.EXPIRED);}
+        for(var kind:CleanupJob.Kind.values()){
+            var job=cleanup(kind);
+            if(job==null||job.owner()==null||activeTicks<job.deadline())continue;
+            // Fully executed work cannot hold a public service hostage indefinitely.
+            // Pay the same completed-work reward at the deadline; unfinished work
+            // receives only its accrued wages and releases the remaining waste.
+            settleCleanup(kind,job.owner(),job.remaining()>0,CivilOutcomes.Reason.EXPIRED);
+        }
     }
     private void saveCleanup(CompoundTag tag){
         tag.putLong("LastMarketWasteDay",lastMarketWasteDay);tag.putLong("LastCleanupIncident",lastCleanupIncident);
@@ -224,7 +232,6 @@ final class WorkshopLedger extends SavedData {
         lastCleanupIncident=tag.contains("LastCleanupIncident")?tag.getLong("LastCleanupIncident"):-1;
         var jobs=tag.getCompound("CleanupJobs");
         for(var kind:CleanupJob.Kind.values())if(jobs.contains(kind.name())){var row=jobs.getCompound(kind.name());cleanupJobs.put(kind,new CleanupJob(kind,row.getLong("Source"),row.getInt("Remaining"),row.hasUUID("Owner")?row.getUUID("Owner"):null,row.getInt("Assigned"),row.getLong("Deadline")));}
-        expireCleanup();
     }
     enum UniformResult { OK, NOT_BOUND, LOCKED, CLAIMED, FULL }
     private final Map<UUID,Integer> uniformClaims=new HashMap<>();
@@ -1700,6 +1707,9 @@ final class WorkshopLedger extends SavedData {
         if(ledger.legacyProgress){var oldXp=new HashMap<UUID,Integer>();ledger.completedDistrictJobs.forEach((id,n)->oldXp.put(id,25*n));for(String skill:new String[]{"Recovery","Logistics","Mechanic","Ripperdoc","Cook","Chemist","Trader"}){var rows=tag.getCompound(skill+"Progress");for(String k:rows.getAllKeys())try{oldXp.merge(UUID.fromString(k),Math.clamp(rows.getCompound(k).getInt("XP"),0,300),Integer::sum);}catch(IllegalArgumentException ignored){}}
             var combatRows=tag.getCompound("Combat");for(String k:combatRows.getAllKeys())try{var id=UUID.fromString(k);oldXp.putIfAbsent(id,0);}catch(IllegalArgumentException ignored){}
             oldXp.forEach((id,x)->{int old=Math.min(30,1+(x+ledger.combat.xp(id))/50);ledger.characterXp.put(id,DistrictBalance.threshold(old));});ledger.setDirty();}
-        ledger.legacyProgress=false;return ledger;
+        ledger.legacyProgress=false;
+        // Settlement may award affinity, progression and receipts: restore them first.
+        ledger.expireCleanup();ledger.expireCommunityOrder();
+        return ledger;
     }
 }
