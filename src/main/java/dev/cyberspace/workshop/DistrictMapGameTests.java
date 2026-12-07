@@ -120,6 +120,16 @@ public final class DistrictMapGameTests {
         }
         for(var p:java.util.List.of(new BlockPos(6,66,84),new BlockPos(37,66,84),new BlockPos(37,66,107),new BlockPos(68,66,108)))
             h.assertTrue(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity,"Native wayfinding sign");
+        for(int id=5;id<=8;id++){
+            var unit=HousingService.unit(id);
+            h.assertTrue(HousingService.ready(level,unit)&&HousingService.allocatable(level,unit),"Physical vacant apartment "+id);
+            var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)level.getBlockEntity(unit.storage());
+            try{
+                barrel.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
+                h.assertTrue(HousingService.ready(level,unit)&&!HousingService.allocatable(level,unit),"Legacy storage contents block allocation "+id);
+            }finally{barrel.clearContent();barrel.setChanged();}
+            h.assertTrue(HousingService.allocatable(level,unit),"Reconciled unit can be assigned "+id);
+        }
         LogUtils.getLogger().info("CV_GT_PASS district_habitable_interiors units=6 stairs=3 signs=4");
         // New neutral service bays are placed by the actual source map, not an isolated mock.
         var surgery=new BlockPos(40,65,84);
