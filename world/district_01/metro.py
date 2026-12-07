@@ -155,18 +155,35 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
 STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
-INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard")]
+INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery")]
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
 UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,112,"meals_dock")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
 STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112),(-93,-96,-87,-96)]
+STAFF += [(80,-166,84,-166),(95,-158,95,-152),(99,-158,99,-152),(-350,96,-347,96),(476,104,476,108)]
+GALLERY_GATE=[(x,-169) for x in range(78,81)]
+GALLERY_INTERIOR_STAFF=[(80,-177),(84,-177)]
 SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
     r=[]
-    if kind.startswith("capital_"):
+    if kind=="regulation_gallery":
+        # Sealed water reserve: roof, solid enclosure and one irreversible shutter.
+        r += [fill(70,64,-181,88,64,-169,"smooth_stone"),fill(70,65,-181,88,68,-181,"deepslate_bricks"),
+              fill(70,65,-169,88,68,-169,"deepslate_bricks"),fill(70,65,-181,70,68,-169,"deepslate_bricks"),
+              fill(88,65,-181,88,68,-169,"deepslate_bricks"),fill(70,69,-181,88,69,-169,"waxed_cut_copper"),
+              fill(78,65,-169,80,68,-169,"iron_block"),fill(72,65,-179,75,67,-172,"waxed_oxidized_cut_copper"),
+              fill(86,65,-179,86,67,-172,"light_blue_stained_glass"),setb(79,68,-175,"sea_lantern"),
+              setb(79,65,-177,"lodestone"),setb(79,65,-166,"lodestone"),
+              sign(77,65,-166,["GALERIA","CLAUSURADA","LAZARO","DIAGNOSTICO"]),
+              sign(77,65,-177,["RESERVA","AGUA POTABLE","ELENA","REPARTO"]),
+              fill(92,70,-159,102,70,-151,"waxed_weathered_cut_copper"),fill(92,65,-159,92,69,-159,"iron_block"),
+              fill(102,65,-151,102,69,-151,"iron_block"),fill(93,64,-158,101,64,-152,"polished_andesite"),
+              setb(96,69,-155,"sea_lantern"),fill(106,65,-180,117,71,-171,"gray_concrete"),
+              fill(108,72,-178,115,74,-173,"waxed_cut_copper"),fill(110,75,-176,113,77,-175,"iron_bars")]
+    elif kind.startswith("capital_"):
         # Finite-stock yards: separate demolition, corporate retirement and cargo identities.
         for a,b in ((5,25),(39,59)):
             r += [fill(x+a,64,z+5,x+b,64,z+24,"polished_andesite"),fill(x+a,64,z+39,x+b,64,z+58,"polished_andesite"),
@@ -533,9 +550,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V12 physical regional supply and manufacturing"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V15 collective regulation gallery"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -584,6 +601,18 @@ def verify_routes(files):
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
     for x,z,X,Z in STAFF+PATROLS:
         assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
+    assert seen[idx(79,-165)] and not seen[idx(79,-176)],"Gallery closed with reachable survey"
+    assert all(walk[idx(x,z)] and not seen[idx(x,z)] for x,z in GALLERY_INTERIOR_STAFF),"Gallery interior staff positions"
+    assert all(not walk[idx(x,z)] and layers[2][idx(x,z)] for x,z in GALLERY_GATE),"Gallery shutter"
+    opened=bytearray(walk)
+    for x,z in GALLERY_GATE:opened[idx(x,z)]=1
+    inside=idx(79,-176);q=deque([inside]);reach={inside};linked=False
+    while q and not linked:
+        k=q.popleft()
+        if seen[k]:linked=True;break
+        for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
+            if 0<=n<size and opened[n] and n not in reach:reach.add(n);q.append(n)
+    assert linked,"Gallery reachable only after shutter removal"
     # Sumidero patrol uses the western lateral street, not the import reception lane.
     assert all(seen[idx(x,352)] for x in range(-300,-291)),"Sumidero patrol lane"
     assert min(abs(x+288)+abs(352-341) for x in range(-300,-291))>=15,"Sumidero reception separation"
