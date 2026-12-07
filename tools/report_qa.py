@@ -27,6 +27,22 @@ def select(lines, limit=90):
         ordered = ordered[:limit//2] + ordered[-(limit-limit//2):]
     return [redact(lines[i])[:1600] for i in ordered]
 
+# Only the known numeric telemetry schema is emitted, not arbitrary log content.
+DAY = re.compile(r"\bND_ENDURANCE_DAY day=[1-3] ticks=\d+ food=\d+ protein=\d+ substrate=\d+ served=\d+ resident=\d+ missedPrevious=\d+ water=\d+ merchant=\d+ workshop=\d+ incidents=\d+ gardenStock=\d+ gardenCargo=\d+\s*$")
+NPC = re.compile(r"\bND_ENDURANCE_NPC role=(?:SIMA|ROOK|TARO|NELA|IVO|LIO|MARA|VERA|ADA) samples=\d+ home=\d+ panic=\d+ blocked=\d+ longestBlockedTicks=\d+\s*$")
+
+def endurance_telemetry(lines):
+    seen = set()
+    result = []
+    for line in lines:
+        match = DAY.search(line) or NPC.search(line)
+        if match:
+            value = match.group().strip()
+            if value not in seen:
+                seen.add(value)
+                result.append(value)
+    return result[:12]
+
 def main():
     for p in sorted(Path('ci-evidence').glob('local-*/summary.json')):
         report = json.loads(p.read_text(encoding='utf-8'))
@@ -41,6 +57,9 @@ def main():
                 manifest = json.loads(Path('tools/gametest-markers.json').read_text(encoding='utf-8'))
                 print('Observed common markers:', len(observed.intersection(manifest['common'])))
                 print('Missing common markers:', ', '.join(n for n in manifest['common'] if n not in observed))
+                print('Endurance telemetry profile:', row['stage'])
+                for observation in endurance_telemetry(lines):
+                    print(observation)
             if row['status'] in ('failed', 'running'):
                 print('Diagnostics:', row['stage'])
                 failures = [redact(s)[:1600] for s in lines if 'LogTestReporter' in s and 'failed' in s.lower()]
