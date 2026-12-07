@@ -83,6 +83,8 @@ final class LinkMissionGuide {
                     finished ? (kind == CleanupJob.Kind.MARKET ? g.merchant() : g.fixer()) : CleanupService.bin(kind),
                     Math.max(0, (job.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
+        var narrative=DistrictStory.objective(ledger,player,inventory,slots);
+        if(narrative!=null)result.add(narrative);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}

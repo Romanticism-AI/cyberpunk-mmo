@@ -21,7 +21,7 @@ final class LocalServiceRows {
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots,boolean marketSite,boolean busy,java.util.function.IntPredicate readyUnit){
         if(!l.mapBound()||!l.workHours())return List.of();
-        var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));rows.add(FixerDesk.profile(role));
+        var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));rows.add(FixerDesk.profile(role));rows.addAll(DistrictStory.rows(l,id,role));
         var lot=l.activeDelivery(id);
         if(role==WorkerNpc.Role.NELA){
             if(lot!=null){

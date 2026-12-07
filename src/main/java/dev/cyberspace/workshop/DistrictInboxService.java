@@ -112,6 +112,7 @@ public final class DistrictInboxService {
             }));
         if(ledger.welcomeEnabled(player)&&ledger.welcome.stage(player)==WelcomeContract.Stage.READY)
             result.add(new Notice(Channel.WELCOME_READY,"welcome:ready","Mara","Trabajo confirmado. Regresa a mi oficina para reclamar tu mochila de nueve espacios. No se entrega por teléfono."));
+        var story=DistrictStory.notice(ledger,player);if(story!=null)result.add(story);
         // Routine expenses remain in the journal; they do not flood the phone or discover contacts.
         ledger.linkReceipts(player).stream().filter(receipt->receipt.kind().notifies()).reduce((first,last)->last)
             .ifPresent(receipt->result.add(receipt.notice()));
@@ -123,7 +124,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY, STORY -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -383,7 +384,7 @@ public final class DistrictInboxService {
             inbox.observe(id,n);
             personal.record(id,n,ledger.activeTicks());
             var reply=replies.reply(id,n);
-            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.WELCOME_READY?"Recompensa pendiente":n.channel()==Channel.RECEIPT?"Movimiento confirmado":(n.channel()==Channel.INTERVENTION_RESULT||n.channel()==Channel.DELIVERY_RESULT||n.channel()==Channel.CIVIL_RESULT)?"Resultado confirmado":"Encargo activo",
+            messages.add(new LinkPhoneView.Row(n.channel().name(),n.key(),n.sender(),LinkReplies.offer(n.channel())?"Oferta disponible":n.channel()==Channel.STORY?"Historia del distrito":n.channel()==Channel.WELCOME_READY?"Recompensa pendiente":n.channel()==Channel.RECEIPT?"Movimiento confirmado":(n.channel()==Channel.INTERVENTION_RESULT||n.channel()==Channel.DELIVERY_RESULT||n.channel()==Channel.CIVIL_RESULT)?"Resultado confirmado":"Encargo activo",
                     n.body(),inbox.unread(id,n),LinkReplies.offer(n.channel()),reply==null?"":reply.choice().name()));
         }
         var contacts=new ArrayList<LinkPhoneView.Row>();

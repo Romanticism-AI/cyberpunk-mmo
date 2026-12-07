@@ -40,7 +40,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots);
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
@@ -60,6 +60,9 @@ final class StarterGuide {
             return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
         if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
             return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
+        var narrative=DistrictStory.objective(l,id,inv,slots);
+        if(narrative!=null)return goal(narrative.title(),narrative.action(),narrative.target());
+        if(DistrictStory.canBegin(l,id))return goal("Historias · expediente de Mara","Mara tiene un asunto personal del distrito. Consulta su mesa de encargos.",g.fixer());
         var offers=ordinary(l,id,inv,slots);
         var focus=l.welcome.focus(id);
         if(stage==WelcomeContract.Stage.CLAIMED&&focus!=null){
