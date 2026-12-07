@@ -297,7 +297,7 @@ final class WorkshopLedger extends SavedData {
         if(backpackCheck(id,inv,slots)!=Trade.BOUGHT)return false;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1);if(plan==null)return false;
         InventoryOps.apply(inv,plan);balances.put(id,credits(id)-BACKPACK_PRICE);merchantBudget+=BACKPACK_PRICE;merchantScrap-=2;
-        receipt(id,LinkReceipts.Kind.RETAIL_BUY,BACKPACK_PRICE,"Mochila de 9 espacios · recepción");setDirty();return true;
+        receipt(id,LinkReceipts.Kind.BACKPACK_BUY,BACKPACK_PRICE,"Mochila de 9 espacios · recepción");setDirty();return true;
     }
     String progression(UUID id){
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
