@@ -232,10 +232,10 @@ public final class WorkshopGameTests {
         h.assertTrue(importLedger.community.rawImportNeed(importLedger)==6,"Initial kitchen stock reduces raw import demand");
         for(int i=0;i<WorkshopLedger.DAY;i++)importLedger.advance(true,false);
         h.assertTrue(importLedger.ingredients()==12&&importLedger.community.depot()==6&&importLedger.community.rawImportNeed(importLedger)==0
-            &&importLedger.foodBudget()==74&&importLedger.agriculture.drinkingStock()==10,"Pay exactly for water, seeds and missing substrate");
+            &&importLedger.foodBudget()==62&&importLedger.freshIngredients()==1&&importLedger.agriculture.drinkingStock()==10,"Pay exactly for water, seeds, missing substrate and one fresh parcel");
         for(int i=0;i<WorkshopLedger.DAY;i++)importLedger.advance(true,false);
-        h.assertTrue(importLedger.community.depot()==6&&importLedger.ingredients()==12&&importLedger.foodBudget()==94
-            &&importLedger.agriculture.drinkingStock()==12,"No unnecessary raw imports on the next day");
+        h.assertTrue(importLedger.community.depot()==6&&importLedger.ingredients()==12&&importLedger.foodBudget()==86
+            &&importLedger.agriculture.drinkingStock()==12,"No unnecessary raw or fresh imports on the next day");
         var transitTag=importLedger.save(new CompoundTag(),reg);
         var transitSupply=transitTag.getCompound("CommunitySupply");
         transitSupply.putInt("Depot",0);transitSupply.putInt("Cargo",6);transitTag.put("CommunitySupply",transitSupply);
