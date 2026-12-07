@@ -18,6 +18,18 @@ public final class WorkshopClock {
         if(!mapped&&!legacy)return;
         WorkshopLedger ledger=WorkshopLedger.get(level);
         if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        if(ledger.alphaInstalled()){
+            for(var p:level.players()){
+                if(!p.isAlive()||p.isCreative()||p.isSpectator()||!SewerZone.playerArea(ledger,p.position()))continue;
+                if(ledger.alphaArrival(p.getUUID())){
+                    p.sendSystemMessage(net.minecraft.network.chat.Component.literal("NEON DISTRICT // Bienvenido al Distrito 01. Pulsa J para abrir District Link y P para consultar atributos y talentos."));
+                    p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Visita a Mara, Nela o Ivo para comenzar. Los encargos son voluntarios; no recibes créditos gratuitos. Vera gestiona tu vivienda inicial y el almacén privado."));
+                    p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Inventario: nueve espacios. Agua y comida tienen existencias reales; consulta el comedor. La frontera requiere reputación o progreso."));
+                }
+            }
+            // Keep the initial finite stocks intact before the very first genuine arrival.
+            if(!ledger.alphaOpened())return;
+        }
         HousingService.tick(level,ledger);
         AABB area=ledger.mapBound()?WorkerCycle.DISTRICT_AREA:ACTIVE;
         boolean active=level.players().stream().anyMatch(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&(ledger.mapBound()?SewerZone.playerArea(ledger,p.position()):area.contains(p.position())));
