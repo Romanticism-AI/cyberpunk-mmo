@@ -893,8 +893,18 @@ final class WorkshopLedger extends SavedData {
     // The public batch is leased to its starter until one minute of service time after maturity.
     private UUID cultureOwner;
     private long industrialCultureDay=-1;
+    private int industrialCultureBatches;
     static final int CULTURE_POWER_COST=4;
-    boolean canStartIndustrialCulture(){return mapBound&&bioFood&&workHours()&&cultureReady[0]<0&&industrialCultureDay!=activeTicks/DAY&&rations<=8&&protein<=2&&sewerEcology.stored()==0&&ingredients>=2&&foodBudget>=CULTURE_POWER_COST&&(!agriculture.enabled()||agriculture.drinkingStock()>2);}
+    int industrialBatchesToday(){return industrialCultureDay==activeTicks/DAY?industrialCultureBatches:0;}
+    boolean canStartIndustrialCulture(){
+        if(!mapBound||!bioFood||!workHours()||cultureReady[0]>=0||rations>8||protein>2||sewerEcology.stored()!=0||ingredients<2||foodBudget<CULTURE_POWER_COST||agriculture.enabled()&&agriculture.drinkingStock()<=2)return false;
+        int batches=industrialBatchesToday();
+        if(batches==0)return true;
+        // A second paid batch is exceptional: acute staple shortage, future resident
+        // meals still due and enough time to mature before the kitchen closes.
+        return batches==1&&agriculture.enabled()&&rations<=2&&protein==0
+            &&residentRationReserve()>rations&&activeTicks%DAY<=3L*PHASE-CULTURE_GROW-200;
+    }
     static final int CULTURE_CLAIM=1200;
     static final int PROTEIN_CAP=24,CULTURE_GROW=3600,CULTURE_YIELD=4,PROTEIN_PRICE=2;
     boolean bioFood(){return bioFood;}
@@ -920,7 +930,7 @@ final class WorkshopLedger extends SavedData {
     boolean feedCulture(int tank,UUID owner){
         if(tank!=0||owner!=null||!canStartIndustrialCulture())return false;
         if(agriculture.enabled()&&!agriculture.takeDrink())return false;
-        ingredients-=2;foodBudget-=CULTURE_POWER_COST;industrialCultureDay=activeTicks/DAY;cultureReady[0]=activeTicks+CULTURE_GROW;setDirty();return true;
+        ingredients-=2;foodBudget-=CULTURE_POWER_COST;industrialCultureBatches=industrialBatchesToday()+1;industrialCultureDay=activeTicks/DAY;cultureReady[0]=activeTicks+CULTURE_GROW;setDirty();return true;
     }
     boolean harvestCulture(int tank,UUID owner,Container inv,int slots){
         if(tank==0&&(owner!=null||inv!=null)||tank==1&&(owner==null||inv==null||cultureReservedForOther(owner)))return false;
@@ -1272,7 +1282,7 @@ final class WorkshopLedger extends SavedData {
     private void saveFood(CompoundTag tag){
         if(agriculture.enabled())tag.put("Agriculture",agriculture.save());
         tag.put("Hydration",hydration.save());tag.put("CommunitySupply",community.save());tag.put("CivicGarden",civicGarden.save());tag.put("MilitechSecurity",security.save());
-        var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);row.putLong("IndustrialCultureDay",industrialCultureDay);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
+        var row=new CompoundTag();row.putIntArray("BatFood",new int[]{batBodies,batRaw,batMeals});row.putInt("Ingredients",ingredients);row.putInt("PreparedPhase",foodPreparedPhase);row.putBoolean("BioFood",bioFood);row.putInt("Protein",protein);row.putInt("LocalHarvests",localCulturesHarvested);row.putInt("PizzaStock",pizzaStock);row.putInt("FreshStock",freshStock);row.putInt("FreshIngredients",freshIngredients);row.putLongArray("CultureReady",cultureReady);row.putLong("IndustrialCultureDay",industrialCultureDay);row.putInt("IndustrialCultureBatches",industrialCultureBatches);if(cultureOwner!=null)row.putUUID("CultureOwner",cultureOwner);
         row.putInt("Demand",mealDemand);row.putInt("Served",mealServed);row.putInt("ResidentMeals",residentMeals);row.putInt("MissedResidentMeals",missedResidentMeals);row.putLong("Day",mealDay);row.putLong("CompletedPhase",kitchenCompletedPhase);row.putLong("HuntCompletedDay",huntCompletedDay);
         if(huntOrder!=null){var hunt=new CompoundTag();hunt.putUUID("Id",huntOrder.id());hunt.putUUID("Owner",huntOrder.owner());hunt.putLong("Deadline",huntOrder.deadline());hunt.putInt("Pay",huntOrder.pay());row.put("HuntOrder",hunt);}
         if(kitchenJob!=null){var j=new CompoundTag();j.putUUID("Id",kitchenJob.id());j.putUUID("Owner",kitchenJob.owner());j.putInt("Quantity",kitchenJob.quantity());j.putString("Recipe",kitchenJob.recipe().name());j.putLong("Deadline",kitchenJob.deadline());row.put("Job",j);}tag.put("FoodProduction",row);
@@ -1289,6 +1299,8 @@ final class WorkshopLedger extends SavedData {
         if(pizzaStock<0||pizzaStock>MenuFood.PIZZA.cap||freshStock<0||freshStock>MenuFood.FRESH.cap||freshIngredients<0||freshIngredients>2)throw new IllegalStateException("Invalid menu stock");
         if(row.contains("CultureReady")){long[] ready=row.getLongArray("CultureReady");if(ready.length!=2)throw new IllegalStateException("Invalid cultures");for(int i=0;i<2;i++){if(ready[i]< -1||ready[i]>activeTicks+CULTURE_GROW)throw new IllegalStateException("Invalid culture deadline");cultureReady[i]=ready[i];}}
         industrialCultureDay=row.contains("IndustrialCultureDay")?Math.clamp(row.getLong("IndustrialCultureDay"),-1,activeTicks/DAY):cultureReady[0]>=0?activeTicks/DAY:-1;
+        industrialCultureBatches=row.contains("IndustrialCultureBatches")?row.getInt("IndustrialCultureBatches"):industrialCultureDay>=0?1:0;
+        if(industrialCultureBatches<0||industrialCultureBatches>2||(industrialCultureDay<0)!=(industrialCultureBatches==0))throw new IllegalStateException("Invalid industrial culture quota");
         // Legacy batches had no owner and remain public; never invent a claim on migration.
         if(cultureReady[1]>=0&&row.hasUUID("CultureOwner"))cultureOwner=row.getUUID("CultureOwner");
         if(protein<0||protein>PROTEIN_CAP)throw new IllegalStateException("Invalid protein");
