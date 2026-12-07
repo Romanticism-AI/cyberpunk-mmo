@@ -438,6 +438,7 @@ public final class DistrictMapGameTests {
             WorkerCycle.step(level,l,g,java.util.List.of(ivo,ada),true);
             h.assertTrue(l.civicGarden.cargo()==0&&l.civicGarden.stock()==2&&l.rations()==0
                 &&l.residentMealDue(WorkerNpc.Role.ADA),"Unload existing crop before meal, no manufactured rations");
+            communityReturnRegression(h,g,ivo,l);
             // Infrastructure is shared by command, native screen, directory and NPC activity.
             var markers=java.util.Map.of(WorkerNpc.Role.NELA,g.merchant().north(),WorkerNpc.Role.MARA,g.fixer().north(),WorkerNpc.Role.TARO,g.mechanic().south());
             for(var entry:markers.entrySet()){
@@ -452,6 +453,41 @@ public final class DistrictMapGameTests {
         }finally{
             level.setBlockAndUpdate(station,stall);
             ada.discard();
+        }
+    }
+
+    /** Verify the controller itself returns an existing load at the real depot, not only the ledger API. */
+    private static void communityReturnRegression(GameTestHelper h,WorkerCycle.Layout g,WorkerNpc ivo,WorkshopLedger base){
+        var level=h.getLevel();var reg=level.registryAccess();
+        var snapshot=base.save(new net.minecraft.nbt.CompoundTag(),reg);
+        var supply=snapshot.getCompound("CommunitySupply");
+        supply.putInt("Depot",0);supply.putInt("Cargo",4);snapshot.put("CommunitySupply",supply);
+        var l=WorkshopLedger.load(snapshot,reg);
+        var nela=Cyberspace.WORKER.get().create(level);var rook=Cyberspace.WORKER.get().create(level);
+        h.assertTrue(nela!=null&&rook!=null,"Freight return workers created");
+        nela.assign(WorkerNpc.Role.NELA);rook.assign(WorkerNpc.Role.ROOK);
+        var merchant=g.merchant();var depot=g.market();
+        nela.moveTo(merchant.getX()+.5,merchant.getY(),merchant.getZ()+.5,0,0);
+        rook.moveTo(depot.getX()+.5,depot.getY(),depot.getZ()+.5,0,0);
+        var station=g.food().north();var stall=level.getBlockState(station);
+        try{
+            h.assertTrue(level.addFreshEntity(nela)&&level.addFreshEntity(rook),"Freight return workers spawned");
+            var workers=java.util.List.of(ivo,nela,rook);
+            int raw=l.ingredients(),cash=l.foodBudget();
+            level.setBlockAndUpdate(station,Blocks.AIR.defaultBlockState());
+            WorkerCycle.step(level,l,g,workers,true);
+            h.assertTrue(l.community.cargo()==0&&l.community.depot()==4&&l.ingredients()==raw&&l.foodBudget()==cash,
+                "Rook returns undeliverable goods at staffed Nela, with no payment or teleport to kitchen");
+            for(int i=0;i<20;i++)l.advance(true,false);
+            WorkerCycle.step(level,l,g,workers,true);
+            h.assertTrue(l.community.cargo()==0&&l.community.depot()==4,"Broken destination does not create repeated pickup loop");
+            level.setBlockAndUpdate(station,stall);
+            for(int i=0;i<20;i++)l.advance(true,false);
+            WorkerCycle.step(level,l,g,workers,true);
+            h.assertTrue(l.community.cargo()==4&&l.community.depot()==0&&l.ingredients()==raw,
+                "Restored kitchen permits real collection again");
+        }finally{
+            level.setBlockAndUpdate(station,stall);nela.discard();rook.discard();
         }
     }
 
