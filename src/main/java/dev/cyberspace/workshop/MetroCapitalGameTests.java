@@ -38,7 +38,15 @@ public final class MetroCapitalGameTests {
         var restored=new MetroRecovery();restored.load(stocks.save(),9000);
         h.assertTrue(restored.stock(pos)==0&&restored.replenish(200)==0&&restored.stock(pos)==0,"Persisted depletion and protected commercial reserve");
         int cost=restored.replenish(272);
-        h.assertTrue(cost>0&&cost<=72&&restored.stock(pos)==2&&restored.available(pos,9000)==2,"Paid delivery restores only bounded units");
+        h.assertTrue(cost>0&&cost<=120&&restored.stock(pos)==0&&restored.pending()>0,"Paid procurement does not teleport resources");
+        var route=MetroRecovery.Route.WASTE;var shipment=restored.shipment(route);h.assertTrue(shipment!=null,"Depleted west stock ordered");
+        var a=java.util.UUID.randomUUID();var b=java.util.UUID.randomUUID();
+        h.assertTrue(restored.pickup(route,a,9000)&&!restored.pickup(route,b,9000)&&!restored.deliver(route,a,9000),"One manifest, inspection required");
+        var reload=new MetroRecovery();reload.load(restored.save(),9000);
+        h.assertTrue(reload.carrying(a)&&!reload.inspect(route,b,9000)&&reload.inspect(route,a,9000),"Custody persists and is owner bound");
+        h.assertTrue(reload.deliver(route,a,9000)&&!reload.deliver(route,a,9000)&&reload.stock(pos)==shipment.a(),"Only delivery restores exact stock");
+        var local=MetroRecovery.Route.DOCK;
+        if(reload.shipment(local)!=null){int pending=reload.pending(),escrow=reload.escrow();h.assertTrue(reload.pickup(local,b,9000)&&reload.expire(9000+MetroRecovery.CUSTODY)&&!reload.carrying(b)&&reload.pending()==pending&&reload.escrow()==escrow,"Expiry returns same funded lot");}
         h.succeed();
     }
 }

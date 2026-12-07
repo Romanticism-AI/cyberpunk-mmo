@@ -83,7 +83,7 @@ final class WorkshopLedger extends SavedData {
         boolean incident=cleanup(CleanupJob.Kind.INCIDENT)!=null&&id.equals(cleanup(CleanupJob.Kind.INCIDENT).owner());
         var food=community.order();
         if(urgent)return !incident&&(food==null||!food.emergency()||!id.equals(food.owner()))&&combat.contract(id,activeTicks)==null&&!(id.equals(owner)&&supplyPriority);
-        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null&&!metroCollective.carrying(id)
+        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null&&!metroCollective.carrying(id)&&!metroRecovery.carrying(id)
             &&(mechanicJob==null||!id.equals(mechanicJob.owner()))&&(chemicalJob==null||!id.equals(chemicalJob.owner()))
             &&(huntOrder==null||!id.equals(huntOrder.owner()))&&(kitchenJob==null||!id.equals(kitchenJob.owner()))
             &&(food==null||food.emergency()||!id.equals(food.owner()))
@@ -1474,7 +1474,7 @@ final class WorkshopLedger extends SavedData {
         activeTicks++;
         story.expire(this);
         combat.expire(activeTicks);
-        expireDeliveries();metroCollective.expire(this);
+        expireDeliveries();metroCollective.expire(this);if(metroEnabled&&metroRecovery.expire(activeTicks))setDirty();
         expireCleanup();
         expireMechanic();expireKitchen();expireHunt();expireChemical();
         if(mapBound){if(!criticalSupply())criticalSupplySince=-1;else if(criticalSupplySince<0&&published()&&!supplyPriority)criticalSupplySince=activeTicks;}
@@ -1696,6 +1696,21 @@ final class WorkshopLedger extends SavedData {
         if(!metroEnabled||!story.frontierOpen()||!DistrictStory.eligible(this,id)||amount!=MetroCollective.DONATION||credits(id)<amount||!metroCollective.acceptDonation(amount))return false;
         balances.put(id,credits(id)-amount);receipt(id,LinkReceipts.Kind.WORKS_DONATION,amount,"Aporte voluntario de capital");setDirty();return true;
     }
+    boolean pickupRegionalSupply(UUID id,MetroRecovery.Route r){
+        if(!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||!metroRecovery.pickup(r,id,activeTicks))return false;
+        setDirty();return true;
+    }
+    boolean inspectRegionalSupply(UUID id,MetroRecovery.Route r){
+        if(!metroEnabled||!welcomeEnabled(id)||!workHours()||!metroRecovery.inspect(r,id,activeTicks))return false;
+        setDirty();return true;
+    }
+    boolean deliverRegionalSupply(UUID id,MetroRecovery.Route r){
+        int pay=metroRecovery.deliveryPay(r,id,activeTicks);
+        if(!metroEnabled||!welcomeEnabled(id)||!specialist(id,Profession.LOGISTICS)||!workHours()||!daily(id).can(false)||!canPayWorks(id,pay)||!metroRecovery.deliver(r,id,activeTicks))return false;
+        balances.put(id,credits(id)+pay);awardProfession(id,Profession.LOGISTICS,25,2);settleJob(id,false,90,2);
+        receipt(id,LinkReceipts.Kind.REGIONAL_IMPORT,pay,r.label);setDirty();return true;
+    }
+    boolean returnRegionalSupply(UUID id){if(!metroEnabled||!metroRecovery.release(id))return false;setDirty();return true;}
     boolean canPayWorks(UUID id,int amount){return id!=null&&amount>0&&credits(id)<=Integer.MAX_VALUE-amount;}
     void payWorks(UUID id,int amount,Profession skill,int xp,int character){
         if(!canPayWorks(id,amount))throw new IllegalStateException("Project payment overflow");
@@ -1958,7 +1973,7 @@ final class WorkshopLedger extends SavedData {
         ledger.legacyProgress=false;
         // Settlement may award affinity, progression and receipts: restore them first.
         ledger.expireCleanup();ledger.expireCommunityOrder();
-        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled)ledger.metroCollective.validateParticipants(ledger);}
+        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled){ledger.metroCollective.validateParticipants(ledger);for(var route:MetroRecovery.Route.values()){var shipment=ledger.metroRecovery.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid regional supply owner");}}}
         return ledger;
     }
 }

@@ -158,7 +158,10 @@ STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"f
 INFRA += STREET_PARCELS
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
+IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,344,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
+UTILITIES += IMPORTS
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
+STAFF += [(481,104,486,104),(481,48,485,48)]
 SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
@@ -430,8 +433,8 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
-            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "LOGISTICA"
-            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "freight"
+            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "LOGISTICA"
+            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "supply" if label=="IMPORTACION" else "freight"
             r += [sign(sx+2,65,sz,[label,k.replace("_"," "),"/district metro",action]),setb(sx+2,67,sz,"sea_lantern")]
     if x<=-288<=X and z<=-150<=Z:
         r += [setb(-288,65,-150,"smithing_table"),sign(-291,65,-152,["CLINICA","IRIS VEGA","IMPLANTES","STOCK C01"]),
@@ -554,6 +557,11 @@ def verify_routes(files):
         assert route>=400,(i,route)
         capital_routes.append(route)
     print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo} works={works} capital={capital_routes}")
+    import_routes=[]
+    for x,z,sx,sz in [(-288,344,-160,168),(32,424,416,232),(352,-100,416,232),(480,48,480,104)]:
+        d=distance(480,105,sx,sz+1)+distance(sx,sz+1,x,z+1);import_routes.append(d)
+    assert min(import_routes[:3])>=450 and 40<=import_routes[3]<=180,import_routes
+    print(f"METRO_IMPORT_ROUTES {import_routes}")
     # Strict surface graph excludes ladders; verify the separately authored lower passage below.
     verify_underpass(files)
     verify_underpass(files,EAST_UNDERPASS,WORK_SECTIONS)
