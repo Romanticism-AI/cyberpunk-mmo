@@ -1200,20 +1200,37 @@ final class WorkshopLedger extends SavedData {
         if(!canPrepareFood())return false;
         consumeRecipe(MenuFood.HOTDOG,2);rations+=2;foodPreparedPhase+=2;setDirty();return true;
     }
+    /** Reserve existing staple stock for upcoming resident breaks, not for expired ones.
+     * The civic garden is an alternative local food source, never sold to outside demand.
+     * This is a dispatch priority, not a new inventory or a guarantee of meals.
+     */
+    int residentRationReserve(){
+        if(!mapBound||!agriculture.enabled()||!workHours()||mealDay!=activeTicks/DAY)return 0;
+        long t=activeTicks%DAY;
+        int pending=0;
+        for(var role:WorkerNpc.Role.values()){
+            int bit=mealBit(role);
+            if(bit!=0&&(residentMeals&bit)==0&&t<Math.min(18000,mealStart(role)+1400))pending++;
+        }
+        return Math.max(0,pending-civicGarden.stock());
+    }
     /** Explicit aggregate outside purchase; not a fabricated visit by an individual NPC. */
     boolean serveNeighborhood(){
-        if(!mapBound||!workHours()||mealDemand==0||rations==0||foodBudget>Integer.MAX_VALUE-3-foodEscrow())return false;
+        if(!mapBound||!workHours()||mealDemand==0||rations<=residentRationReserve()||foodBudget>Integer.MAX_VALUE-3-foodEscrow())return false;
         rations--;mealDemand--;mealServed++;foodBudget+=3;if(sewerEnabled&&bioFood)sewerEcology.waste(1);setDirty();return true;
     }
-    // Two named residents receive a finite 3-credit meal allowance each active day.
+    // Named residents have staggered breaks and a finite daily meal allowance (Ivo eats at cost).
     // Mask is keyed by stable roles, not entity instance/UUID; duplicate identities cannot buy twice.
     private int mealBit(WorkerNpc.Role role){return switch(role){case VERA->1;case ADA->2;case SIMA->agriculture.enabled()?4:0;case ROOK->agriculture.enabled()?8:0;case TARO->agriculture.enabled()?16:0;case NELA->agriculture.enabled()?32:0;case IVO->agriculture.enabled()?64:0;case LIO->agriculture.enabled()?128:0;case MARA->agriculture.enabled()?256:0;};}
     int residentMealTarget(){return agriculture.enabled()?9:2;}
     boolean residentHungry(WorkerNpc.Role role){return (missedResidentMeals&mealBit(role))!=0;}
     int residentMissed(){return Integer.bitCount(missedResidentMeals);}
+    private static int mealStart(WorkerNpc.Role role){
+        return switch(role){case SIMA->7200;case LIO->8400;case NELA->9600;case TARO->10800;case ROOK->12000;case VERA->12900;case ADA->14500;case MARA->15900;case IVO->17000;};
+    }
     boolean residentMealDue(WorkerNpc.Role role){
         int bit=mealBit(role);long t=activeTicks%DAY;
-        int start=switch(role){case SIMA->7200;case LIO->8400;case NELA->9600;case TARO->10800;case ROOK->12000;case VERA->12900;case ADA->14500;case MARA->15900;case IVO->17000;};
+        int start=mealStart(role);
         return mapBound&&workHours()&&mealDay==activeTicks/DAY&&bit!=0&&(residentMeals&bit)==0&&t>=start&&t<Math.min(18000,start+1400);
     }
     int residentMealsServed(){return Integer.bitCount(residentMeals);}
