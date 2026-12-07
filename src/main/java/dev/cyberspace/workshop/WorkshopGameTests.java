@@ -141,6 +141,23 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.PHASE;i++)artisan.advance(true,false);
         var parts=new SimpleContainer(4);parts.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),2));
         h.assertTrue(!artisan.butcherPlayer(a,parts,4),"A carcass without a knife cannot be butchered");
+        var personalKitchen=new WorkshopLedger();personalKitchen.bindMap();personalKitchen.enableSewer();personalKitchen.enableBioFood();for(int tick=0;tick<WorkshopLedger.PHASE;tick++)personalKitchen.advance(true,false);
+        var crowded=new SimpleContainer(3);
+        crowded.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),2));
+        crowded.setItem(1,new ItemStack(WorkshopContent.BUTCHER_KNIFE.get()));
+        crowded.setItem(2,new ItemStack(Items.STONE,64));
+        h.assertTrue(!personalKitchen.canPersonalFood(a,crowded,3,WorkshopLedger.PersonalFood.RAT_BUTCHER)
+            &&!personalKitchen.butcherPlayer(a,crowded,3)&&crowded.getItem(0).getCount()==2
+            &&personalKitchen.profession(a,WorkshopLedger.Profession.COOK).xp()==0,"A full bag cannot consume a body or grant XP without output capacity");
+        crowded.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),1));
+        h.assertTrue(personalKitchen.canPersonalFood(a,crowded,3,WorkshopLedger.PersonalFood.RAT_BUTCHER)
+            &&personalKitchen.butcherPlayer(a,crowded,3)&&crowded.getItem(0).is(WorkshopContent.SEWER_MEAT.get()),"Recipe may reuse the exact input slot it frees");
+        var crowdedKnife=new SimpleContainer(2);
+        crowdedKnife.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),2));
+        crowdedKnife.setItem(1,new ItemStack(Items.STICK,2));
+        h.assertTrue(!personalKitchen.canPersonalFood(a,crowdedKnife,2,WorkshopLedger.PersonalFood.KNIFE)
+            &&!personalKitchen.knifePlayer(a,crowdedKnife,2)&&crowdedKnife.getItem(0).getCount()==2&&crowdedKnife.getItem(1).getCount()==2,"Knife output requires a complete exchange plan");
+
         artisan.awardProfession(a,WorkshopLedger.Profession.COOK,30);
         h.assertTrue(!artisan.butcherPlayer(a,parts,4),"Knife required");
         parts.setItem(1,new ItemStack(WorkshopContent.BUTCHER_KNIFE.get()));parts.setItem(2,new ItemStack(Items.STICK));
