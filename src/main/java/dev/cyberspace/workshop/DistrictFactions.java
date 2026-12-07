@@ -209,11 +209,19 @@ public final class DistrictFactions {
         State s=State.get(level);if(!s.enabled)return;
         LIVE.computeIfAbsent(level,l->new DistrictFactions(l,s)).step(now,workers);
     }
-    static int enable(CommandSourceStack source){
+    static String validateInfrastructure(ServerLevel l){
+        for(Person p:Person.values())if(java.util.stream.Stream.of(p.home,p.gate(),p.patrol(),p.patrolOuter(),p.relief(),p.scoutGate(),p.center(),p.briefing()).anyMatch(pos->!DistrictMap.walkable(l,pos)))return "Estación inaccesible: "+p.id;
+        return null;
+    }
+    static String validateUnbound(ServerLevel l,State s){
+        if(s.enabled||!s.identities.isEmpty()||!l.getEntitiesOfClass(StreetNpc.class,AREA,n->!n.districtIdentity().isEmpty()).isEmpty())return "Las identidades ya existen; no se duplican.";
+        return validateInfrastructure(l);
+    }
+    static int enable(CommandSourceStack source){return enable(source,WorkshopLedger.get(source.getLevel()),State.get(source.getLevel()));}
+    static int enable(CommandSourceStack source,WorkshopLedger ledger,State s){
         ServerLevel l=source.getLevel();
-        if(l!=source.getServer().overworld()||!inside(source.getPosition())||!WorkshopLedger.get(l).mapBound())return fail(source,"Vincula primero el mapa del distrito.");
-        State s=State.get(l);if(s.enabled||!s.identities.isEmpty()||!l.getEntitiesOfClass(StreetNpc.class,AREA,n->!n.districtIdentity().isEmpty()).isEmpty())return fail(source,"Las identidades ya existen; no se duplican.");
-        for(Person p:Person.values())if(java.util.stream.Stream.of(p.home,p.gate(),p.patrol(),p.patrolOuter(),p.relief(),p.scoutGate(),p.center(),p.briefing()).anyMatch(pos->!DistrictMap.walkable(l,pos)))return fail(source,"Estación inaccesible: "+p.id);
+        if(l!=source.getServer().overworld()||!inside(source.getPosition())||!ledger.mapBound())return fail(source,"Vincula primero el mapa del distrito.");
+        String error=validateUnbound(l,s);if(error!=null)return fail(source,error);
         var spawned=new ArrayList<StreetNpc>();
         for(Person p:Person.values()){
             StreetNpc n=spawn(l,p,p.home);if(n==null){spawned.forEach(StreetNpc::discard);return fail(source,"No se pudo crear "+p.id);}
