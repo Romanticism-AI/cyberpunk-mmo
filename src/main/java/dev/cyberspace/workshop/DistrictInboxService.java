@@ -324,7 +324,7 @@ public final class DistrictInboxService {
         LinkConversations.get(level).reply(p.getUUID(),notice,choice,ledger.activeTicks());
         if(choice==LinkReplies.Choice.INTERESTED){
             p.sendSystemMessage(Component.literal("Tú: Me interesa."));
-            p.sendSystemMessage(Component.literal(notice.sender()+": Perfecto. Pásate por mi puesto "+LinkReplies.issuer(channel).toShortString()+". Si sigue disponible, hablamos."));
+            p.sendSystemMessage(Component.literal(notice.sender()+": Perfecto. Pásate por mi puesto "+LinkReplies.issuer(notice).toShortString()+". Si sigue disponible, hablamos."));
         }else{
             p.sendSystemMessage(Component.literal("Tú: Ahora no."));
             p.sendSystemMessage(Component.literal(notice.sender()+": Entendido. Lo ofreceré a quien pueda venir."));
@@ -338,7 +338,7 @@ public final class DistrictInboxService {
             var reply=replies.reply(p.getUUID(),n);return reply!=null&&reply.choice()==LinkReplies.Choice.INTERESTED;
         }).toList();
         p.sendSystemMessage(Component.literal("[District Link] Oportunidades guardadas: "+selected.size()));
-        for(var n:selected)p.sendSystemMessage(Component.literal(n.sender()+" · "+n.body()+" · Visita "+LinkReplies.issuer(n.channel()).toShortString()));
+        for(var n:selected)p.sendSystemMessage(Component.literal(n.sender()+" · "+n.body()+" · Visita "+LinkReplies.issuer(n).toShortString()));
         if(!selected.isEmpty())p.sendSystemMessage(Component.literal("El interés no reserva trabajos. Confirma disponibilidad presencialmente."));
         return 1;
     }
