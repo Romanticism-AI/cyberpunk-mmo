@@ -39,7 +39,7 @@ public final class MetroLife {
     static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
         if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
-        var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET));
+        var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET,MetroCollective.TERMINAL));
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
         for(var pos:sites)if(!fixture(level,pos))return "Falta puesto V8: "+pos.toShortString();
         for(var e:EMPLOYEES)if(!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))return "Ruta laboral V8 incompleta: "+e.name;
@@ -47,7 +47,7 @@ public final class MetroLife {
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
         }
-        var freight=MetroFreight.validate(level);if(freight!=null)return freight;var utility=MetroUtility.validate(level);return utility!=null?utility:MetroPassage.validate(level);
+        var freight=MetroFreight.validate(level);if(freight!=null)return freight;var utility=MetroUtility.validate(level);if(utility!=null)return utility;var passage=MetroPassage.validate(level);return passage!=null?passage:MetroPassage.validateEast(level,false);
     }
     static int execute(ServerPlayer p,String action,String item){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
@@ -55,6 +55,7 @@ public final class MetroLife {
         switch(action){
             case "freight" -> {return MetroFreight.execute(p,item);}
             case "pump" -> {return MetroUtility.execute(p,item);}
+            case "relay" -> {return MetroCollective.execute(p,item);}
             case "food" -> {if(!at(p,FOOD)||l.workHours()&&!staffed(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
                 var r=l.buyRation(id,p.getInventory(),36);return say(p,"Comedor satélite · "+r,r==WorkshopLedger.Trade.BOUGHT);}
             case "aid","water" -> {if(!staffed(p,FOOD))return say(p,"Visita el comedor de Los Bloques durante atención.",false);
@@ -79,7 +80,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro freight|pump|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro freight|pump|relay|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
@@ -149,21 +150,23 @@ public final class MetroLife {
         new Address("FREIGHT_WEIGH","Intercambiador del Acueducto",MetroFreight.Route.WEST.inspect,"Báscula de tránsito oeste"),
         new Address("FREIGHT_SWITCH","Patio de Agujas",MetroFreight.Route.EAST.inspect,"Báscula de tránsito este"),
         new Address("FREIGHT_WORKS","Fundición · recepción de carga",MetroFreight.DEST,"Recepción de mercancía del taller"),
-        new Address("PUMPWORKS","Planta de Bombeo",MetroUtility.PUMP,"Mantenimiento de agua · /district metro pump"));
+        new Address("PUMPWORKS","Planta de Bombeo",MetroUtility.PUMP,"Mantenimiento de agua · /district metro pump"),
+        new Address("EAST_RELAY","Paso oriental · compuerta de servicio",MetroCollective.TERMINAL,"Proyecto del distrito · /district metro relay"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
-        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():a.key.equals("EAST_RELAY")?l.metroCollective.detail(l):o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
     }
     public static void interactTerminal(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
         var l=WorkshopLedger.get(level);var pos=event.getPos();
-        if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP))return;
+        if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP)&&!pos.equals(MetroCollective.TERMINAL))return;
         event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
         if(event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!at(p,pos))return;
+        if(pos.equals(MetroCollective.TERMINAL)){MetroCollective.execute(p,p.isShiftKeyDown()?"contribute":"status");return;}
         if(pos.equals(MetroUtility.PUMP)){MetroUtility.execute(p,p.isShiftKeyDown()?"repair":"status");return;}
         MetroFreight.interact(p,pos,p.isShiftKeyDown());
     }

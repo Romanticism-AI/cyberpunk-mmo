@@ -472,6 +472,22 @@ public final class DistrictMapGameTests {
             var late=java.util.UUID.randomUUID();h.assertTrue(branch.alphaArrival(late)&&branch.story.frontierOpen()
                 &&branch.story.route()==route&&branch.story.voteCount()==3&&DistrictStory.notice(branch,late).key().equals(DistrictStory.notice(branch,player).key())
                 &&!branch.story.advance(branch,late,DistrictStory.Action.MARKET)&&branch.credits(late)==0,"Late arrival inherits world history but not personal rewards");
+            // Branch isolated world after the pact, preserving the original story proof.
+            var metroTag=branch.save(new net.minecraft.nbt.CompoundTag(),reg);metroTag.putBoolean("UrbanEnabled",true);metroTag.putBoolean("MetroEnabled",true);
+            metroTag.putInt("MerchantScrap",8);metroTag.putInt("Scrap",2);metroTag.putInt("Budget",600);
+            var city=WorkshopLedger.load(metroTag,reg);storyResident(h,city,late,WorkshopLedger.Profession.RECOVERY);
+            var materials=new net.minecraft.world.SimpleContainer(9);
+            materials.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.STANDARD,1));
+            materials.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,1));
+            h.assertTrue(!city.metroCollective.contribute(city,mechanic,materials,9)&&city.metroCollective.contribute(city,late,materials,9)&&materials.isEmpty(),"Only recovery specialist contributes real material");
+            materials.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get()));
+            h.assertTrue(!city.metroCollective.open()&&!city.metroCollective.contribute(city,mechanic,materials,9),"No installation before freight");
+            var regional=java.util.UUID.randomUUID();var itinerary=MetroFreight.Route.EAST;
+            h.assertTrue(city.reserveDelivery(regional,other,1,itinerary)&&city.pickUpDelivery(regional,other,itinerary.origin)&&city.inspectFreight(regional,other,itinerary)&&city.completeDelivery(regional,other,itinerary.destination),"Regional freight advances only at actual settlement");
+            city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+            h.assertTrue(!city.metroCollective.contribute(city,other,materials,9)&&city.metroCollective.contribute(city,mechanic,materials,9)&&city.metroCollective.open()&&materials.isEmpty(),"Third distinct profession opens shared passage");
+            city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+            h.assertTrue(city.metroCollective.open()&&!city.metroCollective.contribute(city,mechanic,materials,9),"Permanent collective opening survives reload");
         }
         LogUtils.getLogger().info("CV_GT_PASS district_story_cases");
     }

@@ -86,6 +86,7 @@ final class LinkMissionGuide {
         }
         var narrative=DistrictStory.objective(ledger,player,inventory,slots);
         if(narrative!=null)result.add(narrative);
+        var metro=MetroCollective.objective(ledger,player,inventory,slots);if(metro!=null)result.add(metro);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
