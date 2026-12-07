@@ -155,7 +155,8 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,"capital_yard") for x,z in CAPITAL_DEPOTS]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
-STAFF += CAPITAL_STAFF
+STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
+SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
     r=[]
@@ -397,7 +398,12 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
-            r += [sign(sx+2,65,sz,["LOGISTICA",k.replace("_"," "),"/district metro","freight"]),setb(sx+2,67,sz,"sea_lantern")]
+            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "LOGISTICA"
+            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "freight"
+            r += [sign(sx+2,65,sz,[label,k.replace("_"," "),"/district metro",action]),setb(sx+2,67,sz,"sea_lantern")]
+    if x<=-288<=X and z<=-150<=Z:
+        r += [setb(-288,65,-150,"smithing_table"),sign(-291,65,-152,["CLINICA","IRIS VEGA","IMPLANTES","STOCK C01"]),
+              fill(-300,65,-147,-294,67,-147,"white_concrete"),fill(-300,65,-147,-300,67,-141,"white_concrete"),fill(-300,68,-147,-294,68,-141,"sea_lantern")]
     r += [setb(x+1,55,z+1,"lodestone"),f"scoreboard players set {id} nd_metro 1"]
     return r
 def make():
@@ -429,7 +435,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V10 public works and freight"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -500,6 +506,7 @@ def verify_routes(files):
     print(f"METRO_DETOUR_STATIC west={west} east={east}")
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
+    assert seen[idx(-288,-149)],"Bajo Puente clinic approach"
     assert len(CAPITAL_FRAMES)==24 and len(set(CAPITAL_FRAMES))==24
     west_cargo=distance(-352,105,-160,161)+distance(-160,161,352,293)
     east_cargo=distance(480,41,416,225)+distance(416,225,352,293)

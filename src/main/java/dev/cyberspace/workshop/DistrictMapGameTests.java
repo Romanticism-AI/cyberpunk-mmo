@@ -493,7 +493,7 @@ public final class DistrictMapGameTests {
             h.assertTrue(!city.metroCollective.deposit(city,late,materials,9,0)&&materials.getItem(0).getCount()==10&&city.budget()==cash,"Premium stock not accidentally charged at standard rate");materials.setItem(1,wrong);
             h.assertTrue(!city.metroCollective.deposit(city,mechanic,materials,9,0)&&city.metroCollective.deposit(city,late,materials,9,0)&&materials.isEmpty(),"Original mixed-tier package consumed");
             h.assertTrue(city.budget()==cash&&city.metroCollective.capital()==MetroCollective.PACKAGE_COST&&city.credits(late)==oldPay+MetroCollective.RECOVERY_PAY&&city.metroCollective.escrow()==MetroCollective.COURIER_PAY+MetroCollective.INSTALL_PAY&&city.metroCollective.frameUsed(0),"Entire package funded once");
-            h.assertTrue(city.metroCollective.pickup(city,other,0)&&!city.canAcceptJob(other,false)&&!city.metroCollective.deliver(city,other)&&!city.metroCollective.inspect(city,late),"Custody blocks other jobs and requires inspection");
+            h.assertTrue(!city.metroCollective.pickup(city,other,1)&&city.metroCollective.pickup(city,other,0)&&!city.canAcceptJob(other,false)&&!city.metroCollective.deliver(city,other)&&!city.metroCollective.inspect(city,late),"Custody blocks other jobs and requires inspection");
             city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
             h.assertTrue(city.metroCollective.carrying(other)&&city.metroCollective.inspect(city,other)&&city.metroCollective.deliver(city,other)&&!city.metroCollective.deliver(city,other)&&city.credits(other)==courierPay+MetroCollective.COURIER_PAY&&city.metroCollective.escrow()==MetroCollective.INSTALL_PAY,"Persisted real project cargo pays once");
             materials.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get(),MetroCollective.KITS));
@@ -501,7 +501,7 @@ public final class DistrictMapGameTests {
             // Ledger settlement is invoked by the live timed service only after the work session.
             h.assertTrue(city.metroCollective.install(city,mechanic,materials,9)&&materials.isEmpty()&&!city.metroCollective.open()&&city.metroCollective.installed()==1&&city.credits(mechanic)==mechanicPay+MetroCollective.INSTALL_PAY&&city.metroCollective.escrow()==0,"One module cannot open public infrastructure");
             city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
-            h.assertTrue(city.metroCollective.installed()==1&&!city.metroCollective.open()&&!city.metroCollective.install(city,mechanic,materials,9),"Partial progress persists without replay");
+            h.assertTrue(city.metroCollective.installed()==1&&!city.metroCollective.open()&&!city.metroCollective.install(city,mechanic,materials,9)&&city.metroCollective.frameUsed(0),"Partial progress and irreversible structure serial persist without replay");
         }
         LogUtils.getLogger().info("CV_GT_PASS district_story_cases");
     }

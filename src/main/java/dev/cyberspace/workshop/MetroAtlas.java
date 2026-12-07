@@ -1,0 +1,39 @@
+package dev.cyberspace.workshop;
+
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Canonical public atlas: describes only implemented services, not speculative reward sources. */
+final class MetroAtlas {
+    record District(String id,String name,BlockPos pos,String lore,String people,String play,String access){}
+    static final List<District> ALL=List.of(
+        new District("RESIDENTIAL","Los Bloques",MetroLife.SPAWN,"Megacomplejo de antiguos trabajadores del corredor; el alquiler sostiene la vivienda.","Lena, Omar, Kira.","24 viviendas, raciones y agua según existencias, asistencia, encargos de armas.","Atrio, escaleras y dos conductos verticales; refugio civil."),
+        new District("CLINIC","Bajo Puente",MetroDistrict.p(-288,-160),"Refugio reconvertido en vivienda de emergencia y clínica de barrio.","Mina e Iris Vega.","4 viviendas y banco C01 satélite: implantes, práctica de matasanos y tratamiento consentido; stock único.","Pasajes al oeste del acueducto. Sin acceso clínico fuera del turno."),
+        new District("EXCHANGE","Calderas",MetroDistrict.p(-352,96),"Mercado de productores de subsistencia; los cargadores redistribuyen material hacia la industria.","Tess; patrulla Militech.","Comercio, flete oeste, turno nocturno de alimentos, depósito expuesto a robo; CH T1.","Puestos y cruces de carga; no se puede atravesar todos los recintos."),
+        new District("SUMP","Sumidero",MetroDistrict.p(-288,352),"Demolición y depósitos de residuos bajo las antiguas instalaciones.","Vico e Inez en el desguace cercano; Militech.","CH y EL, patio de desmontaje T2 y ocho bastidores de capital finitos en el desguace sur; saqueo nocturno.","Patios cercados y cámaras bajas; T2 exige N6/R2 y martillo."),
+        new District("WASTE","Vertedero de Escorias",MetroDistrict.p(32,416),"El corredor descarga metal que todavía puede volver a la producción.","Fenn.","CH T1/T2 para herramientas, mantenimiento y armamento. No es fuente de alimentos.","Cercas y pilas de residuos; no construir ni romper a voluntad."),
+        new District("WORKS","Fundición Este",MetroDistrict.p(352,288),"Antigua industria pesada que sigue recibiendo repuestos pese al cierre de líneas.","Rhea; Taro permanece en el taller original.","Recepción de fletes, turno industrial, CH/EL recuperables. Kits y armas se fabrican en el taller original o armería autorizada.","Corredores de carga y conexión hacia Patio de Agujas."),
+        new District("DOCKS","Puerto Seco",MetroDistrict.p(480,32),"Almacenes y viviendas de estibadores cerca de los accesos de Militech.","Dax, León en depósito de carga, Oren en Agujas.","4 viviendas, EL T1/T2, flete este, ocho bastidores finitos al sur y depósito susceptible de robo.","Recintos ferroviarios, almacenes y accesos diferenciados."),
+        new District("CORPORATE","Cordón Corporativo",MetroDistrict.p(288,-160),"Infraestructura empresarial retirada tras la crisis. El control de equipos útiles sigue siendo estratégico.","Noa en equipos retirados; Militech controla el exterior.","EL T1/T2 en transformadores y ocho bastidores finitos al sureste.","Portones y recintos eléctricos; no hay libre acceso al exterior."),
+        new District("RESERVOIR","Reservorio",MetroDistrict.p(32,-160),"Agua escasa y redes deterioradas abastecen al distrito.","Sira y Niko en bombeo.","Turno de agua, alertas por escasez, mantenimiento de bomba, CH/EL residuales; no brota agua infinita.","Acueducto separa barrios; cruces físicos y conductos de servicio."),
+        new District("CORE","Núcleo histórico",MetroDistrict.p(48,96),"La antigua calle obrera sobrevivió al colapso y conserva la primera red cívica.","Mara, Nela, Taro, Ivo, Vera, Sima, Lio, Rook, Ada; Bronce, Selene y sus organizaciones.","Introducción, encargos, taller, comercio, clínica C01, comida, alcantarillas, agricultura, reputación, Folio 17 y T3 de frontera.","Cruces del antiguo muro; zonas de facciones con permisos reales."),
+        new District("INTERCHANGE","Intercambiador del Acueducto",MetroFreight.Route.WEST.inspect,"Los puentes conservan el control del agua y del tránsito de carga.","Control industrial por terminal.","Báscula de flete occidental y control de obras occidental; atajo de mantenimiento oeste explorable.","Tres cruces por el acueducto; no teletransporte."),
+        new District("SWITCHYARD","Patio de Agujas",MetroFreight.Route.EAST.inspect,"Patio ferroviario detenido donde se pesan los manifiestos que van a Fundición y a obras.","Oren.","Control de flete este y de paquetes de construcción. No hay transporte ferroviario de pasajeros todavía.","Vagones estacionarios, vías, andenes y corredores peatonales."),
+        new District("PUMP","Planta de Bombeo",MetroUtility.PUMP,"Tanques y válvulas conservan una red hidráulica al límite.","Niko.","Mantenimiento mecánico R2 cuando el desgaste de importaciones alcanza su límite; agua de emergencia por turno.","Acceso a consola en la planta; sin fuente de agua gratis."),
+        new District("RELAY","Paso oriental",MetroCollective.TERMINAL,"Conducto industrial colapsado tras el abandono de la línea de servicio.","Inez, Noa, León y Oren en sus instalaciones; especialistas de jugadores.","Obra pública tras Folio 17: bastidores finitos, lotes de materiales, transporte y montaje por tramos.","La superficie permanece transitable; la obra no elimina todos los límites de la ciudad.")
+    );
+    static District byId(String key){return ALL.stream().filter(d->d.id.equalsIgnoreCase(key)).findFirst().orElse(null);}
+    static String description(String id){var d=byId(id);return d==null?"Sector del distrito.":d.lore+" "+d.people+" "+d.play+" "+d.access;}
+    static int execute(ServerPlayer p,String key){
+        if(key==null||key.isBlank()){
+            p.sendSystemMessage(Component.literal("ATLAS DEL DISTRITO · /district metro district <id>"));
+            for(var d:ALL)p.sendSystemMessage(Component.literal(d.id.toLowerCase(Locale.ROOT)+" · "+d.name+" · "+d.pos.toShortString()));
+            return 1;
+        }
+        var d=byId(key);if(d==null){p.sendSystemMessage(Component.literal("Sector desconocido. Consulta /district metro district."));return 0;}
+        p.sendSystemMessage(Component.literal(d.name+" · "+d.pos.toShortString()+"\n"+description(d.id)));return 1;
+    }
+}

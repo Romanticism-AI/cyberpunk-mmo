@@ -18,6 +18,7 @@ public final class MetroLife {
     static BlockPos p(int x,int z){return new BlockPos(x,65,z);}
     static final BlockPos SPAWN=p(-160,-24);
     static final BlockPos FOOD=p(-160,-36),ARMORY=p(-160,-28),MARKET=p(-352,100);
+    static final BlockPos CLINIC_DESK=p(-288,-152),CLINIC_BENCH=p(-288,-150),WASTE_DESK=p(32,420),SUMP_DESK=p(-288,348);
     static final List<BlockPos> DESKS=List.of(p(-158,-32),p(-286,-160),p(482,32));
     static Residence residence(int id){return HOMES.stream().filter(h->id>=h.first&&id<h.first+4*h.floors).findFirst().orElse(null);}
     static String label(int id){var h=residence(id);return h==null?"?":h.label+"-"+(id-h.first+1);}
@@ -40,8 +41,9 @@ public final class MetroLife {
     static String validate(ServerLevel level,boolean bound){
         for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
         if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
-        var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET));sites.addAll(MetroCollective.terminals());
+        var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET,CLINIC_DESK,WASTE_DESK,SUMP_DESK));sites.addAll(MetroCollective.terminals());
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
+        if(!level.hasChunkAt(CLINIC_BENCH)||!level.getBlockState(CLINIC_BENCH).is(Blocks.SMITHING_TABLE)||!DistrictMap.walkable(level,CLINIC_BENCH.south()))return "Clínica de Bajo Puente incompleta.";
         for(var pos:sites)if(!fixture(level,pos))return "Falta puesto V8: "+pos.toShortString();
         for(var e:EMPLOYEES)if(!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))return "Ruta laboral V8 incompleta: "+e.name;
         for(int id=21;id<=HousingService.MAX;id++){
@@ -55,6 +57,7 @@ public final class MetroLife {
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return say(p,"Servicios metropolitanos no disponibles.",false);
         switch(action){
+            case "district" -> {return MetroAtlas.execute(p,item);}
             case "freight" -> {return MetroFreight.execute(p,item);}
             case "pump" -> {return MetroUtility.execute(p,item);}
             case "relay" -> {return MetroCollective.execute(p,item);}
@@ -82,7 +85,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro freight|pump|relay|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro district|freight|pump|relay|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
@@ -91,11 +94,18 @@ public final class MetroLife {
         new Employee("LB_FOOD","Omar · Comedor",FOOD,p(-159,-36),p(-153,-36)),
         new Employee("LB_ARMORY","Kira · Armería",ARMORY,p(-159,-28),p(-153,-28)),
         new Employee("CAL_TRADE","Tess · Comercio",MARKET,p(-351,100),p(-351,108)),
-        new Employee("BP_ADMIN","Yara · Administración",DESKS.get(1),p(-285,-160),p(-279,-160)),
+        new Employee("BP_ADMIN","Mina · Administración",DESKS.get(1),p(-285,-160),p(-279,-160)),
         new Employee("PS_ADMIN","Dax · Administración",DESKS.get(2),p(483,32),p(489,32)),
         new Employee("WORKS_WEST","Inez · Inventario de demolición",MetroCapital.DEPOTS.get(0),p(-287,416),p(-282,416)),
         new Employee("WORKS_NORTH","Noa · Inventario corporativo",MetroCapital.DEPOTS.get(1),p(353,-96),p(358,-96)),
-        new Employee("WORKS_EAST","León · Carga industrial",MetroCapital.DEPOTS.get(2),p(481,96),p(486,96)));
+        new Employee("WORKS_EAST","León · Carga industrial",MetroCapital.DEPOTS.get(2),p(481,96),p(486,96)),
+        new Employee("BP_CLINIC","Iris Vega · Clínica de barrio",CLINIC_DESK,p(-287,-152),p(-282,-152)),
+        new Employee("WATER_DISPATCH","Sira · Distribución de agua",MetroDistrict.eventTerminal(UrbanEvents.Kind.WATER),p(35,-160),p(39,-160)),
+        new Employee("PUMP_MAINT","Niko · Bombas y válvulas",MetroUtility.PUMP,p(33,-92),p(38,-92)),
+        new Employee("FOUNDRY_SHIFT","Rhea · Jefa de turno",MetroDistrict.eventTerminal(UrbanEvents.Kind.INDUSTRY),p(355,288),p(359,288)),
+        new Employee("WEIGH_EAST","Oren · Control de carga",MetroCollective.SCALE,p(417,228),p(422,228)),
+        new Employee("WASTE_GUIDE","Fenn · Clasificación",WASTE_DESK,p(33,420),p(36,420)),
+        new Employee("SUMP_GUIDE","Vico · Recuperador",SUMP_DESK,p(-287,348),p(-282,348)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
         var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
@@ -119,7 +129,20 @@ public final class MetroLife {
         int i=employeeIndex(n.districtIdentity());if(i<0)return false;
         if(canonical(n)){
             var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
-            String detail=MetroCapital.DEPOTS.contains(e.terminal)?l.metroCollective.detail(l)+" · Consulta el almacén y los bastidores señalizados.":e.terminal.equals(FOOD)?"/district metro food":e.terminal.equals(ARMORY)?"/district metro armory":e.terminal.equals(MARKET)?"/district metro market o sell":"/district housing y /district rent <unidad>";
+            String detail=switch(e.key){
+                case "WORKS_WEST","WORKS_NORTH","WORKS_EAST"->l.metroCollective.detail(l)+" · Consulta el almacén y los bastidores señalizados.";
+                case "LB_FOOD"->"Agua, asistencia y raciones según existencias. /district metro food|aid|water";
+                case "LB_ARMORY"->"Encargos de armas y planos compatibles con el taller. /district metro armory";
+                case "CAL_TRADE"->"Compra y venta del inventario compartido. /district metro market|sell";
+                case "BP_CLINIC"->"Banco clínico al sur de la recepción. Clic en la mesa para abrir el terminal de implantes; compartimos el stock C01.";
+                case "WATER_DISPATCH"->UrbanEvents.state(l,UrbanEvents.Kind.WATER)+" · "+UrbanEvents.Kind.WATER.requirement()+" · entrega en la terminal.";
+                case "PUMP_MAINT"->l.metroUtility.detail();
+                case "FOUNDRY_SHIFT"->UrbanEvents.state(l,UrbanEvents.Kind.INDUSTRY)+" · "+UrbanEvents.Kind.INDUSTRY.requirement()+" · recepción de carga en Fundición.";
+                case "WEIGH_EAST"->"Registra el manifiesto en la báscula que corresponde a tu ruta. No se crea carga en tránsito.";
+                case "WASTE_GUIDE"->"Chatarra compacta T2 en el vertedero. N6, R2 y martillo T2. Las placas sirven para herramientas y obra; espera la reposición del nodo.";
+                case "SUMP_GUIDE"->"Chatarra suelta y electrónica recuperable. La chatarra T2 del patio requiere martillo; no confundas estos nodos con bastidores de obra irrepetibles.";
+                default->"/district housing y /district rent <unidad>";
+            };
             say(p,e.name+" · "+(l.workHours()?"Atiendo en mi puesto. "+detail:"Mi turno ha terminado. Regresa de día."),true);
         }
         return true;
@@ -164,14 +187,15 @@ public final class MetroLife {
         new Address("CROSSDOCK","Patio de Transbordo",MetroDistrict.p(416,32),"Almacenamiento de mercancías y recuperación de componentes"),
         new Address("FRAME_WEST","Desguace de estructuras",MetroCapital.DEPOTS.get(0),"Inez · 8 bastidores finitos; recogida de paquetes de obra"),
         new Address("FRAME_NORTH","Almacén de equipos retirados",MetroCapital.DEPOTS.get(1),"Noa · 8 bastidores finitos; recogida de paquetes de obra"),
-        new Address("FRAME_EAST","Depósito de carga abandonada",MetroCapital.DEPOTS.get(2),"León · 8 bastidores finitos; recogida de paquetes de obra"));
+        new Address("FRAME_EAST","Depósito de carga abandonada",MetroCapital.DEPOTS.get(2),"León · 8 bastidores finitos; recogida de paquetes de obra"),
+        new Address("BP_CLINIC","Bajo Puente · clínica de barrio",CLINIC_BENCH,"Iris Vega · implantes y formación con stock C01 compartido"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
-        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():a.key.equals("EAST_RELAY")?l.metroCollective.detail(l):o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():a.key.equals("EAST_RELAY")?l.metroCollective.detail(l):a.key.equals("BP_CLINIC")?"Iris · horario laboral. Banco compartido C01; atención entre jugadores con consentimiento. Caja clínica "+l.clinicFunds()+" cr.":o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
     }
     public static void interactTerminal(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;

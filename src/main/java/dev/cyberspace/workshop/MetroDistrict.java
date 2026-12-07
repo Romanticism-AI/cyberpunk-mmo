@@ -26,7 +26,7 @@ final class MetroDistrict {
         new Site("WORKS","Fundición Este",p(352,288),"Turno de repuestos y componentes."),
         new Site("DOCKS","Puerto Seco",p(480,32),"Recuperación de componentes."),
         new Site("CORPORATE","Cordón Corporativo",p(288,-160),"Recuperación de componentes; recinto industrial."),
-        new Site("CLINIC","Bajo Puente",p(-288,-160),"Refugio y viviendas secundarias; sin clínica operativa nueva."));
+        new Site("CLINIC","Bajo Puente",p(-288,-160),"Refugio, vivienda y clínica de barrio con stock compartido."));
     static final List<BlockPos> GATES=List.of(p(48,-248),p(48,503),p(-440,96),p(567,144));
     static final List<BlockPos> OUTER=List.of(p(48,-256),p(48,511),p(-448,96),p(575,144));
     static final List<BlockPos> INNER=List.of(p(48,0),p(48,223),p(-64,96),p(191,144));
@@ -57,7 +57,7 @@ final class MetroDistrict {
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
-        return SITES.stream().map(s->{var o=objective(LinkPublicDirectory.PREFIX+"METRO_"+s.id());return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),o.action()+" · "+o.target().toShortString(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+        return SITES.stream().map(s->{var o=objective(LinkPublicDirectory.PREFIX+"METRO_"+s.id());return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),MetroAtlas.description(s.id())+" · "+o.target().toShortString(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
     }
     static String validate(ServerLevel level,boolean bound){
         if(!completionMarker(level))return "Falta el marcador de finalización V7.";

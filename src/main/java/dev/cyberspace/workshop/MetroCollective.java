@@ -31,8 +31,9 @@ final class MetroCollective {
         return Math.min(120-earmark,need);
     }
     int allocate(int operating,boolean active){
-        int regular=operatingGrant(operating,capital,active);
-        if(active)capital+=Math.min(120-regular,CAPITAL_CAP-capital);
+        int cap=Math.min(CAPITAL_CAP,(PACKAGES-lots.size())*PACKAGE_COST);
+        int regular=operatingGrant(operating,capital+CAPITAL_CAP-cap,active);
+        if(active)capital+=Math.min(120-regular,cap-capital);
         return regular;
     }
     boolean spend(int amount){if(amount!=PACKAGE_COST||capital<amount)return false;capital-=amount;return true;}
@@ -139,7 +140,7 @@ final class MetroCollective {
         var skill=l.welcome.focus(id);int i=c.custody(id);
         if(i>=0){var x=c.lots.get(i);return new LinkMissionGuide.Objective(ID,"Obra oriental · carga "+(i+1),x.phase==Phase.CHECKED?"Entrega el paquete en obra":"Registra el paquete en la báscula",x.phase==Phase.CHECKED?TERMINAL:MetroCapital.scale(MetroCapital.site(x.frame)),Math.max(0,(x.deadline-l.activeTicks())/20),"s activos");}
         if(!l.canAcceptJob(id,false))return null;
-        if(skill==WorkshopLedger.Profession.RECOVERY){for(int frame=0;frame<PACKAGES;frame++)if(c.depositable(l,id,inv,slots,frame))return new LinkMissionGuide.Objective(ID,"Obra oriental · recuperación","Desmonta un bastidor industrial con martillo T2 y materiales originales",MetroCapital.marker(frame),-1,"");}
+        if(skill==WorkshopLedger.Profession.RECOVERY&&materialPlan(inv,slots)!=null){for(int frame=0;frame<PACKAGES;frame++)if(c.depositable(l,id,inv,slots,frame))return new LinkMissionGuide.Objective(ID,"Obra oriental · recuperación","Desmonta un bastidor industrial con martillo T2 y materiales originales",MetroCapital.marker(frame),-1,"");}
         if(skill==WorkshopLedger.Profession.LOGISTICS)for(int site=0;site<MetroCapital.DEPOTS.size();site++)if(c.storedAt(site)>=0)
             return new LinkMissionGuide.Objective(ID,"Obra oriental · transporte","Retira un paquete de obra en "+MetroCapital.NAMES.get(site),MetroCapital.DEPOTS.get(site),-1,"");
         if(skill==WorkshopLedger.Profession.MECHANIC&&c.installable(l,id,inv,slots))
@@ -182,7 +183,7 @@ final class MetroCollective {
         if(!t.contains("Schema")){if(!t.isEmpty())throw new IllegalStateException("V9 prototype project cannot migrate; fresh alpha required");return;}
         if(t.getInt("Schema")!=3)throw new IllegalStateException("Invalid public works schema; V11 requires fresh alpha");
         capital=t.getInt("Capital");if(capital<0||capital>CAPITAL_CAP)throw new IllegalStateException("Invalid capital account");
-        var list=t.getList("Lots",10);if(list.size()>PACKAGES)throw new IllegalStateException("Too many works packages");
+        var list=t.getList("Lots",10);if(list.size()>PACKAGES||capital>(PACKAGES-list.size())*PACKAGE_COST)throw new IllegalStateException("Too many works packages or excess capital");
         var inTransit=new java.util.HashSet<UUID>();var frames=new java.util.HashSet<Integer>();
         for(int i=0;i<list.size();i++){
             var row=list.getCompound(i);var x=new Lot(row.getInt("Frame"),row.getUUID("Supplier"),row.hasUUID("Courier")?row.getUUID("Courier"):null,row.hasUUID("Installer")?row.getUUID("Installer"):null,Phase.valueOf(row.getString("Phase")),row.getLong("Deadline"),row.getLong("ReadyAt"));
