@@ -93,4 +93,28 @@ public final class MetroFreightGameTests {
         var restored=new MetroMeals();restored.load(m.save(),WorkshopLedger.DAY);h.assertTrue(restored.stock(r)==2&&restored.missed(r)==1,"Local stock and history persist");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPumpKitChain(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var m=UUID.randomUUID();var l=fixture(h,a,b,m);
+        for(var courier:new UUID[]{a,b}){
+            l.welcome.start(courier);l.welcome.complete(courier,WelcomeContract.Path.LOGISTICS);l.welcome.claim(courier);l.welcome.chooseFocus(courier,WorkshopLedger.Profession.LOGISTICS);
+        }
+        l.welcome.start(m);l.welcome.complete(m,WelcomeContract.Path.TECHNICAL);l.welcome.claim(m);l.welcome.chooseFocus(m,WorkshopLedger.Profession.MECHANIC);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(2));row.putLong("Day",DistrictBalance.day());tag.getCompound("MechanicProgress").put(m.toString(),row);
+        var wear=new CompoundTag();wear.putInt("Wear",12);tag.put("MetroUtility",wear);
+        tag.getCompound("MetroFoundry").putInt("Kits",2);l=WorkshopLedger.load(tag,reg);
+        int cash=l.budget();
+        h.assertTrue(l.pumpKitOffer(a)&&StarterGuide.ordinary(l,a,new SimpleContainer(9),9).stream().anyMatch(o->o.title().equals("Repuesto de bombeo")),"Discoverable genuine demand");
+        h.assertTrue(l.pickupPumpKit(a)&&l.metroFoundry.kits()==1&&l.budget()==cash-MetroKitFreight.WAGE&&l.credits(a)==0&&!l.canAcceptJob(a,false),"One kit removed, paid only on delivery");
+        h.assertTrue(!l.pickupPumpKit(b)&&!l.deliverPumpKit(b),"Custody cannot be stolen by another account");
+        l=reload(h,l);
+        h.assertTrue(l.metroKitFreight.carrying(a)&&l.returnPumpKit(a)&&l.pickupPumpKit(b)&&l.metroFoundry.kits()==1&&l.budget()==cash-MetroKitFreight.WAGE,"Persisted and returned lot never repurchased");
+        h.assertTrue(l.deliverPumpKit(b)&&!l.deliverPumpKit(b)&&l.metroKitFreight.stocked()&&l.credits(b)==MetroKitFreight.WAGE,"Single settlement and destination stock");
+        l=reload(h,l);var bag=new SimpleContainer(9);
+        h.assertTrue(l.repairMetroPump(m,bag,9)&&!l.metroKitFreight.stocked()&&!l.metroUtility.degraded()&&bag.isEmpty()&&l.credits(m)==MetroKitFreight.LABOR&&l.budget()==cash-MetroKitFreight.WAGE-MetroKitFreight.LABOR,"Local industrial kit consumed by independent mechanic");
+        l=reload(h,l);h.assertTrue(!l.repairMetroPump(m,bag,9)&&!l.metroKitFreight.stocked(),"No repair replay after restart");
+        h.succeed();
+    }
 }
