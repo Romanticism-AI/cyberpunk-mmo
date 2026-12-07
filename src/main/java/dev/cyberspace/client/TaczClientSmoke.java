@@ -62,6 +62,7 @@ public final class TaczClientSmoke {
             }
             if(count!=5)throw new IllegalStateException("Incomplete client catalogue "+count);
             validated=true;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
             // Equip one real item on the integrated server, then wait for the rendered client.
             var server=mc.getSingleplayerServer();var id=mc.player.getUUID();equipping=true;
             server.execute(()->{
@@ -76,6 +77,7 @@ public final class TaczClientSmoke {
     @SubscribeEvent public static void render(RenderGuiEvent.Post event){
         if(done||!validated||!equipping||capturing||heldTicks<40)return;
         var mc=Minecraft.getInstance();if(mc.player==null||mc.screen!=null||!TaczCompatibility.matchesManaged(mc.player.getMainHandItem(),"sidearm"))return;
+        if(mc.options.getCameraType()!=(firstSaved?CameraType.THIRD_PERSON_BACK:CameraType.FIRST_PERSON))return;
         try{
             var api=Class.forName("com.tacz.guns.api.TimelessAPI");
             var display=(Optional<?>)api.getMethod("getGunDisplay",net.minecraft.world.item.ItemStack.class).invoke(null,mc.player.getMainHandItem());
@@ -84,6 +86,8 @@ public final class TaczClientSmoke {
             if(!firstSaved&&(machine==null||!(Boolean)machine.getClass().getMethod("isInitialized").invoke(machine)))return;
             capturing=true;
             String filename=firstSaved?"nd-tacz-stock-third.png":"nd-tacz-stock-first.png";
+            // Never accept a screenshot left by a previous disposable client run.
+            Files.deleteIfExists(mc.gameDirectory.toPath().resolve("screenshots/"+filename));
             Screenshot.grab(mc.gameDirectory,filename,mc.getMainRenderTarget(),message->mc.execute(()->{
                 try{
                     var path=mc.gameDirectory.toPath().resolve("screenshots/"+filename);
@@ -93,7 +97,7 @@ public final class TaczClientSmoke {
                     equipping=false;LocalUiSmoke.start(mc);
                 }catch(java.io.IOException ex){finish(mc,false,"Screenshot verification failed: "+ex);}
             }));
-        }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){finish(mc,false,"Held model probe failed: "+ex);}
+        }catch(ReflectiveOperationException|java.io.IOException|RuntimeException|LinkageError ex){finish(mc,false,"Held model probe failed: "+ex);}
     }
     static void finish(Minecraft mc,boolean success,String message){
         done=true;
