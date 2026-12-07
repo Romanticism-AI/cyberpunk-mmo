@@ -91,6 +91,7 @@ final class LinkMissionGuide {
         var foundry=MetroFoundryService.objective(ledger,player);if(foundry!=null)result.add(foundry);
         var meal=MetroMealService.objective(ledger,player);if(meal!=null)result.add(meal);
         var kit=MetroKitFreight.objective(ledger,player);if(kit!=null)result.add(kit);
+        var gallery=MetroMicrozones.objective(ledger,player);if(gallery!=null)result.add(gallery);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
