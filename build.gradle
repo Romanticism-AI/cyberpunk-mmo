@@ -27,7 +27,9 @@ def taczPresentation = packProfile == 'tacz-evaluation'
 def assetBindings = ['sidearm','precision','repeater','compact','scatter','tech_lance','ion_driver','smart_link'].collectEntries { id -> [(id):providers.gradleProperty("taczAsset.${id}").orElse('').get()] }.findAll { k,v -> !v.isBlank() }
 if (assetBindings && !taczPresentation) throw new GradleException('External asset bindings are evaluation-only')
 def taczClientSmoke = providers.gradleProperty('taczClientSmoke').orElse('false').get() == 'true'
-if (taczClientSmoke && !taczPresentation) throw new GradleException('Client smoke requires the isolated TaCZ profile')
+def alphaOpeningSmoke = providers.gradleProperty('alphaOpeningSmoke').orElse('false').get() == 'true'
+if ((taczClientSmoke || alphaOpeningSmoke) && !taczPresentation) throw new GradleException('Client smoke requires the isolated TaCZ profile')
+if (taczClientSmoke && alphaOpeningSmoke) throw new GradleException('Choose exactly one client smoke scenario')
 
 neoForge {
     version = '21.1.267'
@@ -39,6 +41,11 @@ neoForge {
             if (taczClientSmoke) {
                 systemProperty 'cyberspace.tacz.clientSmoke', 'true'
                 programArgument '--quickPlaySingleplayer'; programArgument 'nd-tacz-smoke'
+                programArgument '--width'; programArgument '1000'; programArgument '--height'; programArgument '700'
+            }
+            if (alphaOpeningSmoke) {
+                systemProperty 'cyberspace.alpha.openingSmoke', 'true'
+                programArgument '--quickPlaySingleplayer'; programArgument 'nd-alpha-opening'
                 programArgument '--width'; programArgument '1000'; programArgument '--height'; programArgument '700'
             }
         }
