@@ -38,6 +38,7 @@ final class WorkshopLedger extends SavedData {
     final MetroKitFreight metroKitFreight=new MetroKitFreight();
     final MetroMicrozones metroMicrozones=new MetroMicrozones();
     final MetroSorting metroSorting=new MetroSorting();
+    final MetroSubstation metroSubstation=new MetroSubstation();
     final UUID[] metroEmployees=new UUID[MetroLife.EMPLOYEES.size()];
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
@@ -89,7 +90,7 @@ final class WorkshopLedger extends SavedData {
         boolean incident=cleanup(CleanupJob.Kind.INCIDENT)!=null&&id.equals(cleanup(CleanupJob.Kind.INCIDENT).owner());
         var food=community.order();
         if(urgent)return !incident&&(food==null||!food.emergency()||!id.equals(food.owner()))&&combat.contract(id,activeTicks)==null&&!(id.equals(owner)&&supplyPriority);
-        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null&&!metroCollective.carrying(id)&&!metroRecovery.carrying(id)&&!metroFoundry.hasJob(id)&&!metroMeals.carrying(id)&&!metroKitFreight.carrying(id)&&!metroMicrozones.carrying(id)
+        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null&&!metroCollective.carrying(id)&&!metroRecovery.carrying(id)&&!metroFoundry.hasJob(id)&&!metroMeals.carrying(id)&&!metroKitFreight.carrying(id)&&!metroMicrozones.carrying(id)&&!metroSubstation.carrying(id)
             &&(mechanicJob==null||!id.equals(mechanicJob.owner()))&&(chemicalJob==null||!id.equals(chemicalJob.owner()))
             &&(huntOrder==null||!id.equals(huntOrder.owner()))&&(kitchenJob==null||!id.equals(kitchenJob.owner()))
             &&(food==null||food.emergency()||!id.equals(food.owner()))
@@ -1483,7 +1484,7 @@ final class WorkshopLedger extends SavedData {
         activeTicks++;
         story.expire(this);
         combat.expire(activeTicks);
-        expireDeliveries();metroCollective.expire(this);if(metroEnabled&&metroRecovery.expire(activeTicks))setDirty();if(metroEnabled&&metroMeals.expire(activeTicks))setDirty();if(metroEnabled&&metroKitFreight.expire(activeTicks))setDirty();if(metroEnabled&&metroMicrozones.expire(activeTicks))setDirty();
+        expireDeliveries();metroCollective.expire(this);if(metroEnabled&&metroRecovery.expire(activeTicks))setDirty();if(metroEnabled&&metroMeals.expire(activeTicks))setDirty();if(metroEnabled&&metroKitFreight.expire(activeTicks))setDirty();if(metroEnabled&&metroMicrozones.expire(activeTicks))setDirty();if(metroEnabled&&metroSubstation.expire(activeTicks))setDirty();
         expireCleanup();
         expireMechanic();expireFoundry();expireKitchen();expireHunt();expireChemical();
         if(mapBound){if(!criticalSupply())criticalSupplySince=-1;else if(criticalSupplySince<0&&published()&&!supplyPriority)criticalSupplySince=activeTicks;}
@@ -1736,6 +1737,47 @@ final class WorkshopLedger extends SavedData {
         if(!metroMeals.consume(route))return Trade.NO_STOCK;
         InventoryOps.apply(inv,plan);budget+=RATION_BUY;balances.put(id,credits(id)-RATION_BUY);receipt(id,LinkReceipts.Kind.FOOD_BUY,RATION_BUY,route.label);setDirty();return Trade.BOUGHT;
     }
+    boolean inspectSubstation(UUID id){
+        if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||!specialist(id,Profession.RECOVERY)||profession(id,Profession.RECOVERY).level()<2||!metroSubstation.survey(id))return false;
+        setDirty();return true;
+    }
+    private boolean substationFunds(UUID id,int cost,int pay){
+        return canPayWorks(id,pay)&&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-MetroSubstation.RESERVE>=cost;
+    }
+    boolean supplySubstation(UUID id,Container inv,int slots){
+        if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||!specialist(id,Profession.TRADER)||!canAcceptJob(id,false)||!metroSubstation.surveyed()||metroSubstation.supplied()||!substationFunds(id,MetroSubstation.PARTS_PAY,MetroSubstation.PARTS_PAY))return false;
+        var plan=MetroSubstation.parts(inv,slots);if(plan==null||!metroSubstation.supply(id))return false;
+        InventoryOps.apply(inv,plan);budget-=MetroSubstation.PARTS_PAY;balances.put(id,credits(id)+MetroSubstation.PARTS_PAY);
+        awardProfession(id,Profession.TRADER,25,2);settleJob(id,false,100,2);receipt(id,LinkReceipts.Kind.SUBSTATION_PARTS,MetroSubstation.PARTS_PAY,"Calibradores y blindaje");setDirty();return true;
+    }
+    boolean substationInstallable(UUID id,Container inv,int slots){
+        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.MECHANIC)&&profession(id,Profession.MECHANIC).level()>=2&&canAcceptJob(id,false)&&metroSubstation.supplied()&&!metroSubstation.open()&&substationFunds(id,MetroSubstation.INSTALL_PAY,MetroSubstation.INSTALL_PAY)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()&&InventoryOps.planExchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.REPAIR_KIT.get(),2)},new ItemStack[0])!=null;
+    }
+    boolean installSubstation(UUID id,Container inv,int slots){
+        if(!substationInstallable(id,inv,slots))return false;var plan=InventoryOps.planExchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.REPAIR_KIT.get(),2)},new ItemStack[0]);
+        if(plan==null||!metroSubstation.install(id))return false;
+        InventoryOps.apply(inv,plan);budget-=MetroSubstation.INSTALL_PAY;balances.put(id,credits(id)+MetroSubstation.INSTALL_PAY);
+        awardProfession(id,Profession.MECHANIC,35,2);settleJob(id,false,120,2);receipt(id,LinkReceipts.Kind.SUBSTATION_INSTALL,MetroSubstation.INSTALL_PAY,"Subestación puesta en servicio");setDirty();return true;
+    }
+    boolean substationLotOffer(UUID id,Container inv,int slots){
+        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.TRADER)&&canAcceptJob(id,false)&&metroSubstation.open()&&!metroSubstation.prepared()&&metroFoundry.electronics()<=3&&substationFunds(id,MetroSubstation.SUPPLIER_PAY+MetroSubstation.FREIGHT_PAY,MetroSubstation.SUPPLIER_PAY)&&MetroSubstation.lot(inv,slots)!=null;
+    }
+    boolean certifySubstationLot(UUID id,Container inv,int slots){
+        if(!substationLotOffer(id,inv,slots))return false;var plan=MetroSubstation.lot(inv,slots);
+        if(plan==null||!metroSubstation.prepare())return false;
+        InventoryOps.apply(inv,plan);budget-=MetroSubstation.SUPPLIER_PAY+MetroSubstation.FREIGHT_PAY;balances.put(id,credits(id)+MetroSubstation.SUPPLIER_PAY);
+        awardProfession(id,Profession.TRADER,15,1);settleJob(id,false,70,1);receipt(id,LinkReceipts.Kind.SUBSTATION_CERTIFY,MetroSubstation.SUPPLIER_PAY,"3 EL T1 certificados; flete reservado");setDirty();return true;
+    }
+    boolean substationFreightOffer(UUID id){
+        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.LOGISTICS)&&canAcceptJob(id,false)&&deliveryLimit(id)>=MetroSubstation.PACK&&metroSubstation.prepared()&&metroSubstation.carrier()==null;
+    }
+    boolean pickupSubstation(UUID id){if(!substationFreightOffer(id)||!metroSubstation.pickup(id,activeTicks))return false;setDirty();return true;}
+    boolean inspectSubstationFreight(UUID id){if(!metroEnabled||!workHours()||!welcomeEnabled(id)||!metroSubstation.inspect(id,activeTicks))return false;setDirty();return true;}
+    boolean deliverSubstation(UUID id){
+        if(!metroEnabled||!workHours()||!welcomeEnabled(id)||!specialist(id,Profession.LOGISTICS)||!daily(id).can(false)||!canPayWorks(id,MetroSubstation.FREIGHT_PAY)||metroFoundry.electronics()+MetroSubstation.PACK>MetroFoundry.EL_CAP||!metroSubstation.deliver(id,activeTicks))return false;
+        metroFoundry.receive(0,MetroSubstation.PACK);balances.put(id,credits(id)+MetroSubstation.FREIGHT_PAY);awardProfession(id,Profession.LOGISTICS,25,2);settleJob(id,false,90,2);receipt(id,LinkReceipts.Kind.SUBSTATION_FREIGHT,MetroSubstation.FREIGHT_PAY,"3 EL recibidos en Fundición");setDirty();return true;
+    }
+    boolean returnSubstation(UUID id){if(!metroEnabled||!metroSubstation.release(id))return false;setDirty();return true;}
     boolean inspectSorting(UUID id){
         if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||!specialist(id,Profession.RECOVERY)||profession(id,Profession.RECOVERY).level()<2||!metroSorting.survey(id))return false;
         setDirty();return true;
@@ -1908,7 +1950,7 @@ final class WorkshopLedger extends SavedData {
         if(kind==null)return false;
         return switch(kind){
             case WATER->agriculture.enabled()&&agriculture.drinkingStock()<=8&&agriculture.drinkRoom()>=2&&foodBudget>=kind.pay;
-            case INDUSTRY->(metroEnabled?metroFoundry.needsReplacements(reservedFoundryDeliveryUnits()):(scrap<=6||electronics<=2)&&scrap+carrierScrap+reservedScrap()+2<=12&&electronics+carrierElectronics+reservedElectronics()+1<=6)&&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()>=kind.pay;
+            case INDUSTRY->(metroEnabled?metroFoundry.needsReplacements(reservedFoundryDeliveryUnits())&&metroFoundry.electronics()+metroSubstation.reserved()+1<=MetroFoundry.EL_CAP:(scrap<=6||electronics<=2)&&scrap+carrierScrap+reservedScrap()+2<=12&&electronics+carrierElectronics+reservedElectronics()+1<=6)&&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()>=kind.pay;
             case FOOD->bioFood&&sewerEnabled&&(rations<=12||sewerEcology.stored()<=2)&&freeRawFoodRoom()>=2&&foodBudget>=kind.pay;
         };
     }
@@ -1951,7 +1993,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());tag.put("MetroRecovery",metroRecovery.save());tag.put("MetroResidues",metroResidues.save());tag.put("MetroFoundry",metroFoundry.save());tag.put("MetroMeals",metroMeals.save());tag.put("MetroKitFreight",metroKitFreight.save());tag.put("MetroMicrozones",metroMicrozones.save());tag.put("MetroSorting",metroSorting.save());var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
+        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());tag.put("MetroRecovery",metroRecovery.save());tag.put("MetroResidues",metroResidues.save());tag.put("MetroFoundry",metroFoundry.save());tag.put("MetroMeals",metroMeals.save());tag.put("MetroKitFreight",metroKitFreight.save());tag.put("MetroMicrozones",metroMicrozones.save());tag.put("MetroSorting",metroSorting.save());tag.put("MetroSubstation",metroSubstation.save());var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());tag.put("UrbanEvents",urbanEvents.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -2021,6 +2063,7 @@ final class WorkshopLedger extends SavedData {
         if(ledger.metroEnabled&&tag.contains("MetroKitFreight"))ledger.metroKitFreight.load(tag.getCompound("MetroKitFreight"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroMicrozones"))ledger.metroMicrozones.load(tag.getCompound("MetroMicrozones"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroSorting"))ledger.metroSorting.load(tag.getCompound("MetroSorting"),ledger.activeTicks);
+        if(ledger.metroEnabled&&tag.contains("MetroSubstation"))ledger.metroSubstation.load(tag.getCompound("MetroSubstation"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroFoundry"))ledger.metroFoundry.load(tag.getCompound("MetroFoundry"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroRecovery"))ledger.metroRecovery.load(tag.getCompound("MetroRecovery"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroResidues"))ledger.metroResidues.load(tag.getCompound("MetroResidues"),ledger.activeTicks);
@@ -2143,7 +2186,7 @@ final class WorkshopLedger extends SavedData {
         ledger.legacyProgress=false;
         // Settlement may award affinity, progression and receipts: restore them first.
         ledger.expireCleanup();ledger.expireCommunityOrder();
-        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled){ledger.metroCollective.validateParticipants(ledger);ledger.metroMicrozones.validateParticipants(ledger);ledger.metroSorting.validateParticipants(ledger);var kitOwner=ledger.metroKitFreight.owner();if(kitOwner!=null&&(!ledger.welcomeEnabled(kitOwner)||!ledger.specialist(kitOwner,Profession.LOGISTICS)||ledger.activeDelivery(kitOwner)!=null||ledger.metroRecovery.carrying(kitOwner)||ledger.metroCollective.carrying(kitOwner)||ledger.metroMeals.carrying(kitOwner)))throw new IllegalStateException("Invalid pump kit owner");for(var route:MetroMeals.Route.values()){var shipment=ledger.metroMeals.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroRecovery.carrying(shipment.owner())||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid meal cargo owner");}var foundryJob=ledger.metroFoundry.job();if(foundryJob!=null&&(!ledger.welcomeEnabled(foundryJob.owner())||!ledger.specialist(foundryJob.owner(),Profession.MECHANIC)||ledger.mechanicJob()!=null&&ledger.mechanicJob().owner().equals(foundryJob.owner())||ledger.activeDelivery(foundryJob.owner())!=null))throw new IllegalStateException("Invalid foundry work owner");for(var route:MetroRecovery.Route.values()){var shipment=ledger.metroRecovery.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid regional supply owner");}}}
+        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled){ledger.metroCollective.validateParticipants(ledger);ledger.metroMicrozones.validateParticipants(ledger);ledger.metroSorting.validateParticipants(ledger);ledger.metroSubstation.validateParticipants(ledger);var kitOwner=ledger.metroKitFreight.owner();if(kitOwner!=null&&(!ledger.welcomeEnabled(kitOwner)||!ledger.specialist(kitOwner,Profession.LOGISTICS)||ledger.activeDelivery(kitOwner)!=null||ledger.metroRecovery.carrying(kitOwner)||ledger.metroCollective.carrying(kitOwner)||ledger.metroMeals.carrying(kitOwner)))throw new IllegalStateException("Invalid pump kit owner");for(var route:MetroMeals.Route.values()){var shipment=ledger.metroMeals.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroRecovery.carrying(shipment.owner())||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid meal cargo owner");}var foundryJob=ledger.metroFoundry.job();if(foundryJob!=null&&(!ledger.welcomeEnabled(foundryJob.owner())||!ledger.specialist(foundryJob.owner(),Profession.MECHANIC)||ledger.mechanicJob()!=null&&ledger.mechanicJob().owner().equals(foundryJob.owner())||ledger.activeDelivery(foundryJob.owner())!=null))throw new IllegalStateException("Invalid foundry work owner");for(var route:MetroRecovery.Route.values()){var shipment=ledger.metroRecovery.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid regional supply owner");}}}
         return ledger;
     }
 }
