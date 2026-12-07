@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dedicated_alpha_smoke import CLOSED, smoke
+from dedicated_alpha_smoke import CLOSED, Console, smoke
 
 
 class FakeConsole:
@@ -100,6 +100,25 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
         self.props.write_text(self.props.read_text() + "online-mode=true\n")
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             self.run_fixture()
+
+    def test_restore_retries_only_pending_then_returns_exact_snapshot(self):
+        from unittest.mock import Mock
+        console = Console.__new__(Console)
+        console.send = Mock()
+        good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks="+",".join(["1"]*24)+" census=12345678-1234-1234-1234-123456789abc"
+        console.expect = Mock(side_effect=[Mock(group=Mock(return_value="ND_CLOSED_ALPHA_PENDING: Habitantes")), Mock(group=Mock(return_value=good))])
+        with patch("dedicated_alpha_smoke.time.sleep"), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(console.snapshot(), CLOSED.fullmatch(good).groups())
+        self.assertEqual(console.send.call_count, 2)
+
+    def test_persistent_state_failure_is_not_retried(self):
+        from unittest.mock import Mock
+        console = Console.__new__(Console)
+        console.send = Mock()
+        console.expect = Mock(return_value=Mock(group=Mock(return_value="ND_CLOSED_ALPHA_FAIL: state installed=false")))
+        with self.assertRaisesRegex(RuntimeError, "installed=false"):
+            console.snapshot()
+        self.assertEqual(console.send.call_count, 1)
 
     def test_marker_requires_all_checks(self):
         good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=8,4,10,100,200,0,3,1,100,8,2,1,8,4,0,6,3,2,0,0,2,1,0,2 census=12345678-1234-1234-1234-123456789abc"
