@@ -1031,15 +1031,16 @@ final class WorkshopLedger extends SavedData {
         if(buy){
             if(agriculture.supplies()==0)return Trade.NO_STOCK;
             int price=refill?1:2;if(credits(id)<price||foodBudget>Integer.MAX_VALUE-price-foodEscrow())return Trade.NO_FUNDS;
-            return Trade.BOUGHT;
+            return InventoryOps.planExchange(inv,slots,new ItemStack[]{},cultivationPack(refill))==null?Trade.FULL:Trade.BOUGHT;
         }
         return flourCheck(id,inv,slots,1);
     }
+    private static ItemStack[] cultivationPack(boolean refill){return refill?new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS)}:new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS),new ItemStack(net.minecraft.world.item.Items.STICK,2)};}
     Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy){return agricultureTrade(id,inv,slots,buy,false);}
     Trade agricultureTrade(UUID id,Container inv,int slots,boolean buy,boolean refill){
         var check=agricultureCheck(id,inv,slots,buy,refill);
         if(buy&&check==Trade.BOUGHT){
-            var items=refill?new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS)}:new ItemStack[]{new ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS),new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE),new ItemStack(net.minecraft.world.item.Items.BEETROOT_SEEDS),new ItemStack(net.minecraft.world.item.Items.STICK,2)};
+            var items=cultivationPack(refill);
             if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},items))return Trade.FULL;
             if(!agriculture.takeSupply())throw new IllegalStateException("Supply quote changed");
             int price=refill?1:2;foodBudget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.FOOD_BUY,price,refill?"Recarga de cultivo":"Kit de cultivo");setDirty();
@@ -1396,15 +1397,15 @@ final class WorkshopLedger extends SavedData {
         if(relief){
             if(credits(id)>=RELIEF_MAX_CREDITS||DistrictTalents.level(this,id)>RELIEF_MAX_LEVEL||!hydration.canRelief(id,activeTicks/DAY))return Trade.INVALID;
             if(rations<1)return Trade.NO_STOCK;
-            var copy=new net.minecraft.world.SimpleContainer(slots);for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
-            return InventoryOps.exchange(copy,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.AID_RATION.get())})?Trade.BOUGHT:Trade.FULL;
+            return InventoryOps.planExchange(inv,slots,new ItemStack[]{},reliefPack())==null?Trade.FULL:Trade.BOUGHT;
         }
         if(credits(id)<WATER_PRICE||foodBudget>Integer.MAX_VALUE-WATER_PRICE-foodEscrow())return Trade.NO_FUNDS;
         return InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1)==null?Trade.FULL:Trade.BOUGHT;
     }
+    private static ItemStack[] reliefPack(){return new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.AID_RATION.get())};}
     Trade drinkingTrade(UUID id,Container inv,int slots,boolean relief){
         var check=drinkingCheck(id,inv,slots,relief);if(check!=Trade.BOUGHT)return check;
-        if(relief){if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get()),new ItemStack(WorkshopContent.AID_RATION.get())}))return Trade.FULL;if(!hydration.relief(id,activeTicks/DAY))throw new IllegalStateException("Relief changed");rations--;}
+        if(relief){if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},reliefPack()))return Trade.FULL;if(!hydration.relief(id,activeTicks/DAY))throw new IllegalStateException("Relief changed");rations--;}
         else{var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.FILTERED_WATER.get(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);balances.put(id,credits(id)-WATER_PRICE);foodBudget+=WATER_PRICE;receipt(id,LinkReceipts.Kind.FOOD_BUY,WATER_PRICE,"Agua potable");}
         if(!agriculture.takeDrink())throw new IllegalStateException("Water stock changed");setDirty();return Trade.BOUGHT;
     }
