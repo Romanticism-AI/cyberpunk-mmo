@@ -1314,6 +1314,36 @@ public final class WorkshopGameTests {
         bag.setItem(0,ItemStack.EMPTY);
         h.assertTrue(l.collectWaste(incident,a,bag,1)==WorkshopLedger.CleanupResult.OK&&bag.getItem(0).is(WorkshopContent.ELECTRONICS.get()),"Incident yields limited electronics");
         h.assertTrue(l.settleCleanup(incident,a,true)==WorkshopLedger.CleanupResult.OK&&l.cleanup(incident).remaining()==3&&l.cleanup(incident).owner()==null&&l.credits(a)==18,"Partial pay, refund and residual waste");
+        // A player who actually removed all refuse cannot monopolize the next day's public work.
+        var finished=new WorkshopLedger();finished.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)finished.advance(true,false);
+        var owner=UUID.randomUUID();var nextOwner=UUID.randomUUID();var reg=h.getLevel().registryAccess();
+        var wasteBag=new SimpleContainer(2);
+        h.assertTrue(finished.publishCleanup(market,0)&&finished.acceptCleanup(market,owner)==WorkshopLedger.CleanupResult.OK,"Reserve complete cleanup fixture");
+        h.assertTrue(finished.collectWaste(market,owner,null,0)==WorkshopLedger.CleanupResult.FULL&&finished.cleanup(market).remaining()==3,"Invalid inventory cannot remove rubbish");
+        for(int i=0;i<3;i++)h.assertTrue(finished.collectWaste(market,owner,wasteBag,2)==WorkshopLedger.CleanupResult.OK,"Collect all physical waste");
+        long deadline=finished.cleanup(market).deadline();
+        while(finished.activeTicks()<deadline-1)finished.advance(true,false);
+        finished=WorkshopLedger.load(finished.save(new CompoundTag(),reg),reg);
+        h.assertTrue(finished.cleanup(market)!=null&&finished.credits(owner)==0,"No settlement before deadline");
+        var dueSnapshot=finished.save(new CompoundTag(),reg);dueSnapshot.putLong("ActiveTicks",deadline);
+        var loadedDue=WorkshopLedger.load(dueSnapshot,reg);
+        h.assertTrue(loadedDue.cleanup(market)==null&&loadedDue.credits(owner)==12
+            &&loadedDue.completedDistrictJobs(owner)==1&&loadedDue.profession(owner,WorkshopLedger.Profession.RECOVERY).xp()==12
+            &&loadedDue.linkReceipts(owner).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.MARKET),
+            "Restoring a due complete cleanup settles exactly once after progression is loaded");
+        finished.advance(true,false);
+        h.assertTrue(finished.cleanup(market)==null&&finished.credits(owner)==12&&finished.completedDistrictJobs(owner)==1
+            &&finished.civilOutcome(owner)==null&&finished.settleCleanup(market,owner,false)==WorkshopLedger.CleanupResult.NO_JOB,
+            "Automatic completion grants actual wages and bonus, not a false cancellation");
+        finished=WorkshopLedger.load(finished.save(new CompoundTag(),reg),reg);
+        h.assertTrue(finished.credits(owner)==12&&finished.publishCleanup(market,1)&&finished.acceptCleanup(market,nextOwner)==WorkshopLedger.CleanupResult.OK,
+            "Next player can take the next causal cleanup");
+        h.assertTrue(finished.collectWaste(market,nextOwner,wasteBag,2)==WorkshopLedger.CleanupResult.OK,"Partial second job");
+        long nextDeadline=finished.cleanup(market).deadline();
+        while(finished.activeTicks()<nextDeadline)finished.advance(true,false);
+        h.assertTrue(finished.cleanup(market).remaining()==2&&finished.cleanup(market).owner()==null&&finished.credits(nextOwner)==4
+            &&finished.civilOutcome(nextOwner).reason()==CivilOutcomes.Reason.EXPIRED&&finished.completedDistrictJobs(nextOwner)==0,
+            "Partial expiry pays only earned wages and releases residue");
         LogUtils.getLogger().info("CV_GT_PASS district_cleanup_jobs");h.succeed();
     }
 
