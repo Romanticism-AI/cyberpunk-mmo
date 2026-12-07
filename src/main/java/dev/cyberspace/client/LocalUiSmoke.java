@@ -33,15 +33,15 @@ public final class LocalUiSmoke {
             com.mojang.logging.LogUtils.getLogger().info("ND_UI_STAGE index={} file={}",index,FILES[index]);
             var gson=new com.google.gson.Gson();
             expected=switch(index){
-                case 0,1,2,3,4->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk(new String[]{"MARA","NELA","TARO","IVO","VERA"}[index]))));
+                case 0,1,2,3,4->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.desk(new String[]{"MARA","NELA","TARO","IVO","VERA"}[index]).encode()));
                 case 5->EquipmentScreen.fixture(EquipmentNet.View.decode(gson.toJson(UiFixtureViews.equipment())));
                 case 6->new LinkPhoneScreen(LinkPhoneView.decode(UiFixtureViews.phone().encode()));
                 case 7->LinkPhoneScreen.careerFixture(LinkPhoneView.decode(UiFixtureViews.careers().encode()));
                 case 8->CyberwareScreen.clinicFixture();
                 case 9->new RpgScreen(UiFixtureViews.rpg());
                 case 10->ClinicCollaborationScreen.fixture();
-                case 11->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk("S02"))));
-                case 12->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk("Q01"))));
+                case 11->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.desk("S02").encode()));
+                case 12->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.desk("Q01").encode()));
                 case 13->new ProfessionalTreeScreen(LinkPhoneView.decode(UiFixtureViews.cookTree().encode()),"COOK",null);
                 default->throw new IllegalStateException("Unexpected UI stage");
             };
