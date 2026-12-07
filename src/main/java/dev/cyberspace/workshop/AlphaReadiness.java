@@ -45,8 +45,14 @@ final class AlphaReadiness {
     static int verifyClosed(CommandSourceStack source){
         var level=source.getLevel();var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
         if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()
-            ||ledger.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()||inspect(level,ledger,factions.enabled).stream().anyMatch(c->!c.ready())){
-            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: requires complete unopened alpha and no connected players"));return 0;
+            ||ledger.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()){
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: state installed="+ledger.alphaInstalled()+" opened="+ledger.alphaOpened()+" provisioning="+ledger.alphaProvisioning()+" ticks="+ledger.activeTicks()+" players="+source.getServer().getPlayerList().getPlayers().size()));return 0;
+        }
+        var checks=inspect(level,ledger,factions.enabled);
+        var pending=checks.stream().filter(c->!c.ready()).toList();
+        if(!pending.isEmpty()){
+            // Fully loaded blocks do not imply that asynchronous entity storage has finished loading.
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: "+pending.stream().map(c->c.module()+" ("+c.detail()+")").collect(java.util.stream.Collectors.joining("; "))));return 0;
         }
         if(!AlphaWorldRules.configured(level,ledger)){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
@@ -56,7 +62,7 @@ final class AlphaReadiness {
         if(workers.size()!=9||members.size()!=8||factions.identities.size()!=8
             ||members.stream().map(n->n.districtIdentity()).distinct().count()!=8
             ||members.stream().anyMatch(n->!n.getUUID().equals(factions.identities.get(DistrictFactions.Person.of(n.districtIdentity()))))){
-            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent physical population"));return 0;
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: physical population workers="+workers.size()+" members="+members.size()+" saved="+factions.identities.size()));return 0;
         }
         var ids=new ArrayList<String>();
         for(var w:workers)ids.add(w.role().name()+":"+w.getUUID());
