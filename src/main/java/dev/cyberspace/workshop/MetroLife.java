@@ -158,7 +158,7 @@ public final class MetroLife {
                 case "CAL_TRADE"->"Compra y venta del inventario compartido. /district metro market|sell";
                 case "BP_CLINIC"->"Banco clínico al sur de la recepción. Clic en la mesa para abrir el terminal de implantes; compartimos el stock C01.";
                 case "WATER_DISPATCH"->UrbanEvents.state(l,UrbanEvents.Kind.WATER)+" · "+UrbanEvents.Kind.WATER.requirement()+" · entrega en la terminal.";
-                case "PUMP_MAINT"->l.metroUtility.detail(l.metroCollective.open());
+                case "PUMP_MAINT"->l.metroUtility.detail(l.metroCollective.open())+" · "+l.metroKitFreight.status(l.metroUtility)+" · /district metro kits";
                 case "FOUNDRY_SHIFT"->UrbanEvents.state(l,UrbanEvents.Kind.INDUSTRY)+" · "+UrbanEvents.Kind.INDUSTRY.requirement()+" · recepción de carga en Fundición.";
                 case "FOUNDRY_MEALS"->l.metroMeals.status(MetroMeals.Route.FOUNDRY);
                 case "DOCK_MEALS"->l.metroMeals.status(MetroMeals.Route.DOCK);
