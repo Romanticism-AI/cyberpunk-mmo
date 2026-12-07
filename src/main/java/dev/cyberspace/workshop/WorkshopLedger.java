@@ -1114,9 +1114,16 @@ final class WorkshopLedger extends SavedData {
                 Item body=bat?WorkshopContent.BAT_CARCASS.get():WorkshopContent.RAT_CARCASS.get();
                 if(InventoryOps.count(inv,slots,body)<1)return null;
                 inputs=new ItemStack[]{new ItemStack(body)};
-                output=ResourceQuality.harvested(bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get(),1,ResourceQuality.firstGrade(inv,slots,body),bat?2:1);
+                Item meat=bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get();
+                int grade=ResourceQuality.firstGrade(inv,slots,body),tier=bat?2:1;
+                output=ResourceQuality.firstHarvested(inv,slots,body)?ResourceQuality.harvested(meat,1,grade,tier):ResourceQuality.retail(meat,1,grade,tier);
             }
-            case RAT_SKEWER,BAT_SKEWER->{inputs=new ItemStack[]{new ItemStack(bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)};output=new ItemStack(bat?WorkshopContent.BAT_SKEWER.get():WorkshopContent.RAT_SKEWER.get());}
+            case RAT_SKEWER,BAT_SKEWER->{
+                Item meat=bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get();
+                if(ResourceQuality.firstGrade(inv,slots,meat)==ResourceQuality.CONTAMINATED)return null;
+                inputs=new ItemStack[]{new ItemStack(meat),new ItemStack(net.minecraft.world.item.Items.STICK)};
+                output=new ItemStack(bat?WorkshopContent.BAT_SKEWER.get():WorkshopContent.RAT_SKEWER.get());
+            }
             default->throw new IllegalStateException("Unknown cooking recipe");
         }
         return InventoryOps.planExchange(inv,slots,inputs,new ItemStack[]{output});
