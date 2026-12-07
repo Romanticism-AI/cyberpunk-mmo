@@ -149,9 +149,11 @@ final class LocalServiceRows {
             }else for(int n=HousingService.FIRST;n<=HousingService.LAST;n++){
                 if(!HousingService.available(l,n))continue;
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
+                var quote=l.rentCheck(id,n,true);
+                String terms=l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.";
                 rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · "+HousingService.label(n),
-                    occupied?"Ocupada.":!ready?"Unidad no habilitada o sin información de construcción.":(l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.")+" Planta "+unit.entrance().getY()+".",
-                    "Asignar",!occupied&&ready&&(l.starterEligible(id)||l.credits(id)>=l.entryPrice(id))));
+                    occupied?"Ocupada.":!ready?"Unidad no habilitada o almacenamiento pendiente de reconciliación.":terms+" Planta "+unit.entrance().getY()+"."+(quote==WorkshopLedger.Housing.NO_FUNDS?" Saldo o caja insuficiente.":""),
+                    "Asignar",ready&&quote==WorkshopLedger.Housing.RENTED));
             }
         }
         return List.copyOf(rows.subList(0,Math.min(rows.size(),64)));
