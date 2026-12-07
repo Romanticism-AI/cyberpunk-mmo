@@ -291,6 +291,8 @@ final class WorkshopLedger extends SavedData {
     /** Only actual survival arrivals call this, never loading or opening an administrative menu. */
     boolean alphaArrival(UUID id){
         if(!alphaInstalled||id==null||!alphaArrivals.add(id))return false;
+        // Start just before the first commercial shift, without simulating five idle minutes.
+        if(!alphaOpened&&activeTicks==0)activeTicks=PHASE-1;
         alphaOpened=true;setDirty();return true;
     }
     boolean inventoryLimited(){return inventoryLimited;}
