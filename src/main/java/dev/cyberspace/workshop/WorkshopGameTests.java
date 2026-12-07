@@ -305,6 +305,23 @@ public final class WorkshopGameTests {
         h.assertTrue(freight.community.depot()>0&&freight.ingredients()==6,"Raw imports remain physically at depot");
         int depot=freight.community.depot();h.assertTrue(freight.loadCommunityCargo()&&freight.community.cargo()==6&&freight.community.depot()==depot-6&&freight.ingredients()==6,"Loading does not teleport raw stock to kitchen");
         freight=WorkshopLedger.load(freight.save(new CompoundTag(),reg),reg);
+        h.assertTrue(freight.community.cargo()==6&&!freight.canLoadScrap()&&!freight.canLoadElectronics()&&!freight.canLoadKits()
+            &&!freight.loadSupplies(),"Existing food shipment excludes competing NPC cargo");
+        // Branch a full-kitchen snapshot without changing the normal delivery fixture.
+        var fullState=freight.save(new CompoundTag(),reg);
+        var fullFood=fullState.getCompound("FoodProduction");fullFood.putInt("Ingredients",WorkshopLedger.INGREDIENT_CAP);fullState.put("FoodProduction",fullFood);
+        var blockedFreight=WorkshopLedger.load(fullState,reg);
+        int blockedCash=blockedFreight.foodBudget();
+        h.assertTrue(!blockedFreight.deliverCommunityCargo()&&blockedFreight.community.cargo()==6,"Full kitchen retains undelivered shipment");
+        h.assertTrue(blockedFreight.returnCommunityCargo()&&!blockedFreight.returnCommunityCargo()
+            &&blockedFreight.community.depot()==depot&&blockedFreight.community.cargo()==0
+            &&blockedFreight.ingredients()==WorkshopLedger.INGREDIENT_CAP&&blockedFreight.foodBudget()==blockedCash,
+            "Return restores original depot stock without payment or duplicate");
+        blockedFreight=WorkshopLedger.load(blockedFreight.save(new CompoundTag(),reg),reg);
+        h.assertTrue(blockedFreight.community.depot()==depot&&blockedFreight.community.cargo()==0,"Returned cargo survives reload");
+        var nightFreight=WorkshopLedger.load(freight.save(new CompoundTag(),reg),reg);
+        while(nightFreight.workHours())nightFreight.advance(true,false);
+        h.assertTrue(!nightFreight.deliverCommunityCargo()&&!nightFreight.returnCommunityCargo()&&nightFreight.community.cargo()==6,"Closed shifts preserve custody");
         h.assertTrue(freight.community.cargo()==6&&freight.deliverCommunityCargo()&&freight.ingredients()==12&&!freight.deliverCommunityCargo(),"Persistent cargo settles once");
         var farmer=new WorkshopLedger();farmer.bindMap();farmer.enableSewer();farmer.enableBioFood();farmer.enableAgriculture();
         var beetBag=new SimpleContainer(5);beetBag.setItem(0,new ItemStack(Items.BEETROOT_SEEDS));beetBag.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));
