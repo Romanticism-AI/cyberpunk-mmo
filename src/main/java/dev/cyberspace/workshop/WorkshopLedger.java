@@ -29,6 +29,7 @@ final class WorkshopLedger extends SavedData {
     final MarketProcurement procurement=new MarketProcurement();
     final UrbanEvents urbanEvents=new UrbanEvents();
     final MetroCrime metroCrime=new MetroCrime();
+    final UUID[] metroEmployees=new UUID[MetroLife.EMPLOYEES.size()];
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
@@ -1646,7 +1647,7 @@ final class WorkshopLedger extends SavedData {
         setDirty();return check;
     }
     /** Actual public need, including competing reservations and the existing treasury. */
-    boolean metroTheft(UUID id,Container inv,int slots,MetroCrime.Site site){
+    boolean metroTheft(UUID id,Container inv,int slots,MetroCrime.Site site,boolean witnessed){
         if(!metroEnabled||!alphaOpened||!welcomeEnabled(id)||phase()!=3||!metroCrime.available(id,site,activeTicks/DAY))return false;
         var item=site.item();int quantity=site.quantity;
         if(tradeStock(item)<quantity)return false;
@@ -1657,7 +1658,7 @@ final class WorkshopLedger extends SavedData {
         else if(item==WorkshopContent.SCRAP.get())merchantScrap-=quantity;
         else merchantElectronics-=quantity;
         // Stolen items use retail provenance; no extraction XP or fabricated money.
-        security.record(id,activeTicks);factionPenalty(id,FactionAffinity.Faction.MILITECH,8);setDirty();return true;
+        security.recordTheft(id,activeTicks,witnessed);factionPenalty(id,FactionAffinity.Faction.MILITECH,witnessed?12:8);setDirty();return true;
     }
     boolean urbanDemand(UrbanEvents.Kind kind){
         if(kind==null)return false;
@@ -1706,7 +1707,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        if(metroEnabled)tag.put("MetroCrime",metroCrime.save());tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
+        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());tag.put("UrbanEvents",urbanEvents.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -1771,6 +1772,7 @@ final class WorkshopLedger extends SavedData {
         if(ledger.alphaInstalled&&tag.contains("WelcomeContract"))ledger.welcome.load(tag.getCompound("WelcomeContract"));
         if(ledger.alphaInstalled&&tag.contains("DistrictStory"))ledger.story.load(tag.getCompound("DistrictStory"));
         if(ledger.alphaInstalled&&tag.contains("MarketProcurement"))ledger.procurement.load(tag.getCompound("MarketProcurement"));
+        if(ledger.metroEnabled){var staff=tag.getCompound("MetroStaff");var ids=new HashSet<UUID>();for(int i=0;i<ledger.metroEmployees.length;i++){String key=MetroLife.EMPLOYEES.get(i).key();if(staff.hasUUID(key)){var id=staff.getUUID(key);if(!ids.add(id))throw new IllegalStateException("Duplicate metro employee");ledger.metroEmployees[i]=id;}}}
         if(ledger.metroEnabled&&tag.contains("MetroCrime"))ledger.metroCrime.load(tag.getCompound("MetroCrime"),ledger.activeTicks/DAY);
         if(ledger.urbanEnabled&&tag.contains("UrbanEvents"))ledger.urbanEvents.load(tag.getCompound("UrbanEvents"),ledger.activeTicks);
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");

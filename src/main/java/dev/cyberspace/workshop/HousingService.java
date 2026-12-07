@@ -60,7 +60,7 @@ public final class HousingService {
     static int rent(ServerPlayer p,int id){
         var l=p.serverLevel();var ledger=WorkshopLedger.get(l);var u=unit(id);
         if(!(id>LAST?MetroLife.atHousing(p,id):atReception(p,ledger))||!available(ledger,id)||!ready(l,u)){
-            p.sendSystemMessage(Component.literal("Acércate a Vera durante su horario; unidad construida requerida."));return 0;
+            p.sendSystemMessage(Component.literal(id>LAST?"Acércate a la administración del edificio durante su horario.":"Acércate a Vera durante su horario; unidad construida requerida."));return 0;
         }
         if(!allocatable(l,u)){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
         if(ledger.starterHome(p.getUUID(),id)){p.sendSystemMessage(Component.literal("Vivienda inicial gratuita · "+label(id)));return 1;}
@@ -93,7 +93,7 @@ public final class HousingService {
             if(!w.stash(id).migrate(b))continue; // never transfer another tenant's contents
             if(w.evict(id,i)&&p!=null){
                 p.sendSystemMessage(Component.literal("Vera · Renta vencida. Has perdido "+label(i)+". Tu stash queda sellado."));
-                if(p.serverLevel()==l&&p.position().distanceToSqr(Vec3.atBottomCenterOf(u.bed()))<64){var exit=i>LAST?MetroLife.reception(i):new BlockPos(48,65,96);p.teleportTo(exit.getX()+.5,65,exit.getZ()+.5);}
+                if(p.serverLevel()==l&&p.position().distanceToSqr(Vec3.atBottomCenterOf(u.bed()))<64){var exit=i>LAST?MetroLife.reception(i).west():new BlockPos(48,65,96);p.teleportTo(exit.getX()+.5,65,exit.getZ()+.5);}
             }
         }
         for(var p:l.players())if(p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&(WorkerCycle.DISTRICT_AREA.contains(p.position())||HousingExpansion.contains(w,p.position())||w.metroEnabled()&&MetroLife.nearResidence(p.position()))&&w.starterEligible(p.getUUID())){

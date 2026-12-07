@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import dev.cyberspace.core.CombatRules.Weapon;
 
 /** Satellite services share existing ledgers; no second copy of municipal stocks. */
-final class MetroLife {
+public final class MetroLife {
     private MetroLife(){}
     record Residence(int x,int z,int first,int floors,String label){}
     static final List<Residence> HOMES=List.of(new Residence(-192,-64,21,6,"LB"),new Residence(-320,-192,45,1,"BP"),new Residence(448,0,49,1,"PS"));
@@ -34,12 +34,13 @@ final class MetroLife {
         var level=player.serverLevel();var ledger=WorkshopLedger.get(level);
         return ledger.metroEnabled()&&ledger.alphaOpened()&&!ledger.metroProvisioning()&&DistrictTalentRuntime.eligible(player)&&fixture(level,p)&&RecoveryWork.visible(player,p,4.5);
     }
-    static boolean atHousing(ServerPlayer p,int id){return at(p,reception(id))&&WorkshopLedger.get(p.serverLevel()).workHours();}
-    static boolean atArmory(ServerPlayer p){return at(p,ARMORY)&&WorkshopLedger.get(p.serverLevel()).workHours()&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
+    static boolean atHousing(ServerPlayer p,int id){return staffed(p,reception(id));}
+    static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
         var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET));
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
         for(var pos:sites)if(!fixture(level,pos))return "Falta puesto V8: "+pos.toShortString();
+        for(var e:EMPLOYEES)if(!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))return "Ruta laboral V8 incompleta: "+e.name;
         for(int id=21;id<=HousingService.MAX;id++){
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
@@ -50,13 +51,13 @@ final class MetroLife {
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return say(p,"Servicios metropolitanos no disponibles.",false);
         switch(action){
-            case "food" -> {if(!at(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
+            case "food" -> {if(!at(p,FOOD)||l.workHours()&&!staffed(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
                 var r=l.buyRation(id,p.getInventory(),36);return say(p,"Comedor satélite · "+r,r==WorkshopLedger.Trade.BOUGHT);}
-            case "market" -> {if(!at(p,MARKET)||!l.workHours())return say(p,"Acércate a Calderas durante el turno.",false);
+            case "market" -> {if(!staffed(p,MARKET))return say(p,"Acércate a Calderas durante el turno.",false);
                 var selected=switch(item){case "scrap"->WorkshopContent.SCRAP.get();case "electronics"->WorkshopContent.ELECTRONICS.get();case "repair"->WorkshopContent.REPAIR_KIT.get();default->null;};
                 if(selected==null)return say(p,"/district metro market scrap|electronics|repair · compra del inventario comercial compartido.",true);
                 var r=l.buyMaterial(id,p.getInventory(),36,selected);return say(p,"Mercado · "+r,r==WorkshopLedger.Trade.BOUGHT);}
-            case "sell" -> {if(!at(p,MARKET)||!l.workHours())return say(p,"Acércate a Calderas durante el turno.",false);
+            case "sell" -> {if(!staffed(p,MARKET))return say(p,"Acércate a Calderas durante el turno.",false);
                 var r=l.sell(id,p.getInventory(),36,p.getMainHandItem().getItem());return say(p,"Mercado · "+r,r==WorkshopLedger.Trade.SOLD);}
             case "armory" -> {if(!atArmory(p))return say(p,"Armería de Los Bloques: horario de trabajo, sin alerta activa.",false);
                 if(item.isBlank())return say(p,"Encargos de equipo: "+java.util.Arrays.stream(Weapon.values()).map(w->w.id).toList()+" · /district metro armory <id>. Planos, materiales, nivel y precio del taller.",true);
@@ -64,11 +65,66 @@ final class MetroLife {
                 return EquipmentCommission.start(p,w);}
             case "raid" -> {
                 for(var site:MetroCrime.Site.values())if(at(p,site.pos)){
-                    boolean ok=l.metroTheft(id,p.getInventory(),36,site);
-                    return say(p,ok?"Mercancía sustraída. El distrito pierde existencias; Militech registra la infracción.":"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
+                    boolean witnessed=p.serverLevel().getEntitiesOfClass(MilitechGuard.class,p.getBoundingBox().inflate(12),g->g.isAlive()&&g.distanceToSqr(p)<=144&&g.hasLineOfSight(p)).size()>0;
+                    boolean ok=l.metroTheft(id,p.getInventory(),36,site,witnessed);
+                    return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
             default -> {return say(p,"/district metro food|market|sell|armory|raid · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+        }
+    }
+    record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
+    static final List<Employee> EMPLOYEES=List.of(
+        new Employee("LB_ADMIN","Lena · Administración",DESKS.get(0),p(-157,-32),p(-151,-32)),
+        new Employee("LB_FOOD","Omar · Comedor",FOOD,p(-159,-36),p(-153,-36)),
+        new Employee("LB_ARMORY","Kira · Armería",ARMORY,p(-159,-28),p(-153,-28)),
+        new Employee("CAL_TRADE","Tess · Comercio",MARKET,p(-351,100),p(-351,108)),
+        new Employee("BP_ADMIN","Yara · Administración",DESKS.get(1),p(-285,-160),p(-279,-160)),
+        new Employee("PS_ADMIN","Dax · Administración",DESKS.get(2),p(483,32),p(489,32)));
+    static boolean staffed(ServerPlayer p,BlockPos terminal){
+        if(!at(p,terminal))return false;
+        var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
+        for(int i=0;i<EMPLOYEES.size();i++){
+            var e=EMPLOYEES.get(i);if(!terminal.equals(e.terminal))continue;
+            var id=l.metroEmployees[i];if(id==null)return false;
+            var npc=p.serverLevel().getEntity(id);
+            return npc instanceof dev.cyberspace.game.StreetNpc n&&n.isAlive()&&n.position().distanceToSqr(Vec3.atBottomCenterOf(e.station))<=2.25&&p.distanceToSqr(n)<=36&&p.hasLineOfSight(n);
+        }
+        return false;
+    }
+    private static int employeeIndex(String key){
+        for(int i=0;i<EMPLOYEES.size();i++)if(("METRO-"+EMPLOYEES.get(i).key).equals(key))return i;return -1;
+    }
+    public static boolean canonical(dev.cyberspace.game.StreetNpc n){
+        if(!(n.level() instanceof ServerLevel level)||level!=level.getServer().overworld())return false;
+        var l=WorkshopLedger.get(level);int i=employeeIndex(n.districtIdentity());
+        return l.metroEnabled()&&i>=0&&n.getUUID().equals(l.metroEmployees[i]);
+    }
+    public static boolean interact(dev.cyberspace.game.StreetNpc n,ServerPlayer p){
+        int i=employeeIndex(n.districtIdentity());if(i<0)return false;
+        if(canonical(n)){
+            var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
+            String detail=e.terminal.equals(FOOD)?"/district metro food":e.terminal.equals(ARMORY)?"/district metro armory":e.terminal.equals(MARKET)?"/district metro market o sell":"/district housing y /district rent <unidad>";
+            say(p,e.name+" · "+(l.workHours()?"Atiendo en mi puesto. "+detail:"Mi turno ha terminado. Regresa de día."),true);
+        }
+        return true;
+    }
+    static void step(ServerLevel level,WorkshopLedger l){
+        if(!l.metroEnabled()||l.activeTicks()%20!=0)return;
+        for(int i=0;i<EMPLOYEES.size();i++){
+            var e=EMPLOYEES.get(i);
+            if(!fixture(level,e.terminal)||!level.isPositionEntityTicking(e.station)||!level.isPositionEntityTicking(e.rest)||!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))continue;
+            if(l.metroEmployees[i]==null){
+                if(level.players().stream().noneMatch(p->!p.isSpectator()&&!p.isCreative()&&p.position().distanceToSqr(Vec3.atBottomCenterOf(e.station))<64*64))continue;
+                var n=dev.cyberspace.Cyberspace.NPC.get().create(level);if(n==null)continue;
+                n.assignResidence("METRO-"+e.key,e.name);var pos=l.workHours()?e.station:e.rest;n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+                if(level.addFreshEntity(n)){l.metroEmployees[i]=n.getUUID();l.setDirty();}
+            }
+            // A missing persisted UUID is not replaced blindly: its chunk may be unloaded.
+            var id=l.metroEmployees[i];if(id==null||!(level.getEntity(id) instanceof dev.cyberspace.game.StreetNpc n)||!canonical(n)||!n.isAlive())continue;
+            var target=l.workHours()?e.station:e.rest;
+            if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){n.getNavigation().stop();continue;}
+            if(n.getNavigation().isDone())n.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.8);
         }
     }
     record Address(String key,String label,BlockPos marker,String detail){}

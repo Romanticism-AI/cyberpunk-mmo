@@ -139,6 +139,8 @@ HOUSING=[(-192,-64,21,6),(-320,-192,45,1),(448,0,49,1)]
 SERVICES=[(-158,-32,"housing"),(-160,-36,"food"),(-160,-28,"armory"),
           (-286,-160,"housing"),(482,32,"housing"),(-352,100,"market"),
           (-288,356,"cache"),(480,36,"cache"),(-352,92,"cache")]
+STAFF=[(-157,-32,-151,-32),(-159,-36,-153,-36),(-159,-28,-153,-28),(-351,100,-351,108),(-285,-160,-279,-160),(483,32,489,32)]
+PATROLS=[(48,-248,48,-240),(48,503,48,495),(-440,96,-432,96),(567,144,559,144),(-288,352,-288,344),(480,32,480,24),(-352,96,-352,88)]
 BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
 def homes():
     for x,z,first,floors in HOUSING:
@@ -294,7 +296,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V8 metropolitan superblocks"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -338,6 +340,8 @@ def verify_routes(files):
     for x,z,ix,iz in GATES:
         assert seen[idx(ix,iz)],("gate",ix,iz)
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
+    for x,z,X,Z in STAFF+PATROLS:
+        assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
     for wall,crossings in BARRIERS:
         for z in range(MIN_Z+1,MAX_Z):
             if any(abs(z-c)<=4 for c in crossings):assert seen[idx(wall,z)],("crossing",wall,z)

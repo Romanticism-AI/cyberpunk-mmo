@@ -17,11 +17,15 @@ public final class MilitechSecurity {
     private final Map<UUID,Incident> incidents=new HashMap<>();
     // Two existing patrols plus four bounded slots. New endpoints must pass
     // loaded-chunk and walkability checks; no forced chunks or map construction.
-    static final int CORE_POSTS=6;
+    static final int CORE_POSTS=6,LEGACY_POSTS=10;
     static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
-        new BlockPos(48,65,93),new BlockPos(15,65,93),new BlockPos(80,65,93),new BlockPos(63,65,105),new BlockPos(48,65,8),new BlockPos(48,65,215),new BlockPos(182,65,144),new BlockPos(-49,65,96));
+        new BlockPos(48,65,93),new BlockPos(15,65,93),new BlockPos(80,65,93),new BlockPos(63,65,105),new BlockPos(48,65,8),new BlockPos(48,65,215),new BlockPos(182,65,144),new BlockPos(-49,65,96),
+        MetroDistrict.p(48,-248),MetroDistrict.p(48,503),MetroDistrict.p(-440,96),MetroDistrict.p(567,144),
+        MetroDistrict.p(-288,352),MetroDistrict.p(480,32),MetroDistrict.p(-352,96));
     static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),
-        new BlockPos(48,65,99),new BlockPos(15,65,99),new BlockPos(80,65,99),new BlockPos(63,65,113),new BlockPos(48,65,12),new BlockPos(48,65,211),new BlockPos(178,65,144),new BlockPos(-45,65,96));
+        new BlockPos(48,65,99),new BlockPos(15,65,99),new BlockPos(80,65,99),new BlockPos(63,65,113),new BlockPos(48,65,12),new BlockPos(48,65,211),new BlockPos(178,65,144),new BlockPos(-45,65,96),
+        MetroDistrict.p(48,-240),MetroDistrict.p(48,495),MetroDistrict.p(-432,96),MetroDistrict.p(559,144),
+        MetroDistrict.p(-288,344),MetroDistrict.p(480,24),MetroDistrict.p(-352,88));
     private final UUID[] guards=new UUID[POSTS.size()];
     int strikes(UUID id,long now){var x=incidents.get(id);return x==null||now-x.last()>WINDOW?0:x.count();}
     boolean flagged(UUID id,long now){var x=incidents.get(id);return x!=null&&now<x.until();}
@@ -30,6 +34,11 @@ public final class MilitechSecurity {
         int count=Math.min(3,strikes(id,now)+1);long until=count>=3?now+ALERT:x==null?0:x.until();
         incidents.put(id,new Incident(count,now,until));return true;
     }
+    void recordTheft(UUID id,long now,boolean witnessed){
+        if(witnessed){incidents.put(id,new Incident(3,now,now+ALERT));return;}
+        record(id,now);
+    }
+    private static boolean metroPatrol(BlockPos p,int slot){return slot>=LEGACY_POSTS&&(POSTS.get(slot).distManhattan(p)<=16||ENDS.get(slot).distManhattan(p)<=16);}
     static boolean active(ServerLevel l,WorkshopLedger w){return l==l.getServer().overworld()&&w.mapBound()&&UrbanDistrict.signal(l,w);}
     static boolean protectedTarget(Entity target,boolean authorizedFaction){
         return target instanceof WorkerNpc||target instanceof MilitechGuard||target instanceof StreetNpc&&!authorizedFaction;
@@ -47,13 +56,13 @@ public final class MilitechSecurity {
     // An authored marker or service station must not become an occupied post.
     // Resolve extra patrol anchors to nearby loaded street cells, deterministically.
     private static BlockPos patrolCell(ServerLevel level,BlockPos anchor,int slot){
-        if(level.isPositionEntityTicking(anchor)&&DistrictMap.walkable(level,anchor)&&(DistrictFactions.publicSpace(Vec3.atCenterOf(anchor))||slot>=6&&UrbanDistrict.gatePatrol(anchor)))return anchor;
+        if(level.isPositionEntityTicking(anchor)&&DistrictMap.walkable(level,anchor)&&(DistrictFactions.publicSpace(Vec3.atCenterOf(anchor))||slot>=6&&UrbanDistrict.gatePatrol(anchor)||metroPatrol(anchor,slot)))return anchor;
         if(slot<2)return null;
         var stations=DistrictMap.stations();
         for(int radius=1;radius<=2;radius++)for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
             if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
             var p=anchor.offset(dx,0,dz);
-            if(stations.contains(p)||!DistrictFactions.publicSpace(Vec3.atCenterOf(p))||!level.isPositionEntityTicking(p)||!DistrictMap.walkable(level,p))continue;
+            if(stations.contains(p)||!(DistrictFactions.publicSpace(Vec3.atCenterOf(p))||metroPatrol(p,slot))||!level.isPositionEntityTicking(p)||!DistrictMap.walkable(level,p))continue;
             return p;
         }
         return null;
@@ -62,7 +71,8 @@ public final class MilitechSecurity {
         long now=w.activeTicks();if(now%20!=0||!active(l,w))return;
         if(now%200==0&&incidents.entrySet().removeIf(e->now-e.getValue().last()>WINDOW&&now>=e.getValue().until()))w.setDirty();
         for(int i=0;i<guards.length;i++){
-            if(i>=6&&!w.urbanEnabled())continue;
+            if(i>=6&&!w.urbanEnabled()||i>=LEGACY_POSTS&&!w.metroEnabled())continue;
+            final int slot=i;
             var post=patrolCell(l,POSTS.get(i),i);var end=patrolCell(l,ENDS.get(i),i);if(post==null||end==null||post.equals(end))continue;
             if(guards[i]==null){
                 if(!l.getEntitiesOfClass(MilitechGuard.class,new net.minecraft.world.phys.AABB(post).inflate(1)).isEmpty())continue;
@@ -71,7 +81,7 @@ public final class MilitechSecurity {
                 if(!l.addFreshEntity(g))continue;guards[i]=g.getUUID();w.setDirty();
             }
             if(!(l.getEntity(guards[i]) instanceof MilitechGuard g)||!g.isAlive())continue;
-            var suspect=l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&flagged(p.getUUID(),now)&&(DistrictFactions.publicSpace(p.position())||UrbanDistrict.gatePatrol(g.blockPosition())&&UrbanDistrict.gatePatrol(p.blockPosition()))&&p.distanceToSqr(g)<18*18).min(Comparator.comparingDouble(p->p.distanceToSqr(g))).orElse(null);
+            var suspect=l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&flagged(p.getUUID(),now)&&(DistrictFactions.publicSpace(p.position())||UrbanDistrict.gatePatrol(g.blockPosition())&&UrbanDistrict.gatePatrol(p.blockPosition())||metroPatrol(g.blockPosition(),slot)&&metroPatrol(p.blockPosition(),slot))&&p.distanceToSqr(g)<18*18).min(Comparator.comparingDouble(p->p.distanceToSqr(g))).orElse(null);
             BlockPos goal=(now+i*67)/400%2==0?post:end;String activity="Patrulla";
             if(suspect!=null){var pos=suspect.blockPosition();if(pos.getY()==65&&DistrictMap.walkable(l,pos)){goal=pos;activity="Vigilancia";}}
             g.activity(activity);
