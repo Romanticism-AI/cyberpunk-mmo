@@ -326,14 +326,18 @@ final class WorkshopLedger extends SavedData {
     UUID occupant(int unit){return occupants.get(unit);}
     int home(UUID id){return occupants.entrySet().stream().filter(e->e.getValue().equals(id)).mapToInt(Map.Entry::getKey).findFirst().orElse(0);}
     int housingFunds(){return housingFunds;}
-    Housing rent(UUID id,int unit){
+    Housing rentCheck(UUID id,int unit,boolean allowSubsidy){
         if(!mapBound)return Housing.NOT_BOUND;
         if(!workHours())return Housing.CLOSED;
-        if(!HousingService.available(this,unit))return Housing.INVALID;
+        if(id==null||!HousingService.available(this,unit))return Housing.INVALID;
         if(home(id)!=0)return Housing.ALREADY_HOUSED;
         if(occupants.containsKey(unit))return Housing.OCCUPIED;
-        int fee=entryPrice(id);if(credits(id)<fee||housingFunds>Integer.MAX_VALUE-fee)return Housing.NO_FUNDS;
-        int next=housingFunds+fee;
+        if(allowSubsidy&&starterEligible(id))return Housing.RENTED;
+        int fee=entryPrice(id);return credits(id)<fee||housingFunds>Integer.MAX_VALUE-fee?Housing.NO_FUNDS:Housing.RENTED;
+    }
+    Housing rent(UUID id,int unit){
+        var check=rentCheck(id,unit,false);if(check!=Housing.RENTED)return check;
+        int fee=entryPrice(id),next=housingFunds+fee;
         balances.put(id,credits(id)-fee);housingDebt.remove(id);occupants.put(unit,id);starterHousingUsed.add(id);rentDue.put(id,wallNow()+RENT_PERIOD);housingFunds=next;receipt(id,LinkReceipts.Kind.HOUSING_RENT,fee,"Unidad "+HousingService.label(unit));setDirty();
         return Housing.RENTED;
     }
