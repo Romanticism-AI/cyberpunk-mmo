@@ -16,8 +16,13 @@ final class LinkMissionGuide {
         var result = new ArrayList<Objective>();
         var g = WorkerCycle.Layout.district();
         if (player.equals(ledger.owner())) {
-            result.add(new Objective("supply", ledger.supplyPriority()?"Emergencia de Mara":"Suministros de Taro", "Entregar 3 CH y 1 EL al emisor",
-                    ledger.supplyPriority()?g.fixer():g.mechanic(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
+            boolean known=inventory!=null&&slots>=1&&slots<=inventory.getContainerSize();
+            int ch=known?Math.min(3,InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())):0;
+            int el=known?Math.min(1,InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())):0;
+            boolean gathering=known&&(ch<3||el<1);
+            String action=gathering?"Consigue materiales en el depósito o mercado · CH "+ch+"/3 · EL "+el+"/1":"Entregar 3 CH y 1 EL al emisor";
+            result.add(new Objective("supply", ledger.supplyPriority()?"Emergencia de Mara":"Suministros de Taro",action,
+                    gathering?g.depot():ledger.supplyPriority()?g.fixer():g.mechanic(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
         }
         var lot = ledger.activeDelivery(player);
         if (lot != null) {
@@ -31,7 +36,15 @@ final class LinkMissionGuide {
                     g.mechanic(), Math.max(0, (mechanic.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
         var community=ledger.community.order();
-        if(community!=null&&player.equals(community.owner()))result.add(new Objective("community","Abastecimiento comunitario","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata) a Ivo",g.food(),Math.max(0,(community.deadline()-ledger.activeTicks())/20),"s activos"));
+        if(community!=null&&player.equals(community.owner())){
+            boolean known=inventory!=null&&slots>=1&&slots<=inventory.getContainerSize();
+            int carried=known?Math.min(CommunitySupply.ORDER_QTY,InventoryOps.count(inventory,slots,WorkshopContent.BIOPROTEIN.get())
+                +InventoryOps.count(inventory,slots,WorkshopContent.RAT_CARCASS.get())+InventoryOps.count(inventory,slots,WorkshopContent.SEWER_MEAT.get())):0;
+            boolean gathering=known&&carried<CommunitySupply.ORDER_QTY&&ledger.sewerEnabled();
+            String action=gathering?"Reúne provisiones en U01 · "+carried+"/"+CommunitySupply.ORDER_QTY:
+                "Entrega "+CommunitySupply.ORDER_QTY+" unidades proteicas (biomasa, carne o cuerpos de rata) a Ivo"+(known?" · "+carried+"/"+CommunitySupply.ORDER_QTY:"");
+            result.add(new Objective("community","Abastecimiento comunitario",action,gathering?SewerZone.APPROACH:g.food(),Math.max(0,(community.deadline()-ledger.activeTicks())/20),"s activos"));
+        }
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.label()+" junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
         var hunt=ledger.huntOrder();
