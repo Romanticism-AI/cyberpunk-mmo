@@ -20,13 +20,13 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
         var level=h.getLevel();
-        for(int x=-12;x<=-9;x++)for(int z=-4;z<=-1;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t04_03.mcfunction");
                 h.assertTrue(entry!=null,"Megabuilding geometry entry");
                 var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-160,65,-32)).withPermission(4).withSuppressedOutput();
-                String content=new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                String content=new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8)+"\n"+new String(zip.getInputStream(zip.getEntry("data/cyberspace_metro/function/build/t03_03.mcfunction")).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
                 for(String line:content.split("\\R")){
                     if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
                     var parse=level.getServer().getCommands().getDispatcher().parse(line,src);
@@ -39,9 +39,10 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(DistrictMap.walkable(level,MetroLife.SPAWN)&&MetroLife.fixture(level,MetroLife.FOOD)&&MetroLife.fixture(level,MetroLife.ARMORY),"Native arrival and services");
                 for(int y=65;y<100;y++)for(var pos:new BlockPos[]{new BlockPos(-164,y,-39),new BlockPos(-156,y,-25)})
                     h.assertTrue(level.getBlockState(pos).is(Blocks.LADDER),"Continuous physical shaft "+pos);
-                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_PASS apartments=24 shafts=2");
+                h.assertTrue(MetroPassage.validate(level)==null,"Native passage under the divider");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_PASS apartments=24 shafts=2 underpass=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-12;x<=-9;x++)for(int z=-4;z<=-1;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++)level.setChunkForced(x,z,false);}
             h.succeed();
         });
     }

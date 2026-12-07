@@ -47,7 +47,7 @@ public final class MetroLife {
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
         }
-        var freight=MetroFreight.validate(level);return freight!=null?freight:MetroUtility.validate(level);
+        var freight=MetroFreight.validate(level);if(freight!=null)return freight;var utility=MetroUtility.validate(level);return utility!=null?utility:MetroPassage.validate(level);
     }
     static int execute(ServerPlayer p,String action,String item){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
@@ -157,6 +157,15 @@ public final class MetroLife {
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
         return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+    }
+    public static void interactTerminal(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
+        if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
+        var l=WorkshopLedger.get(level);var pos=event.getPos();
+        if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP))return;
+        event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        if(event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!at(p,pos))return;
+        if(pos.equals(MetroUtility.PUMP)){MetroUtility.execute(p,p.isShiftKeyDown()?"repair":"status");return;}
+        MetroFreight.interact(p,pos,p.isShiftKeyDown());
     }
     private static int say(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
 }

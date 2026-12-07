@@ -146,6 +146,7 @@ BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
 FREIGHT=[(-352,104,"dispatch_west"),(480,40,"dispatch_east"),(-160,160,"weigh_west"),(416,224,"weigh_east"),(352,292,"receiving")]
 INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpworks")]
 UTILITIES=[(32,-92,"pump")]
+UNDERPASS=(-208,-180,-32)
 def infrastructure(x,z,kind):
     r=[]
     if kind=="aqueduct_interchange":
@@ -178,6 +179,31 @@ def infrastructure(x,z,kind):
               fill(x+10,76,z+48,x+53,76,z+49,"iron_bars")]
     for u,v in ((x+25,z+25),(x+39,z+39)):
         r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
+    return r
+def underpass(x,X,z,Z):
+    west,east,v=UNDERPASS
+    if not z<=v-2<=v+2<=Z or X<west-1 or x>east+1:return []
+    r=[]
+    def clip(a,y,c,b,Y,d,block):
+        lo,hi=max(x,a),min(X,b)
+        if lo<=hi:r.append(fill(lo,y,c,hi,Y,d,block))
+    # Maintenance culvert, closed dry conduit, no external connection or teleport.
+    clip(west-1,57,v-2,east+1,57,v+2,"deepslate_tiles")
+    clip(west-1,58,v-2,east+1,62,v-2,"deepslate_bricks")
+    clip(west-1,58,v+2,east+1,62,v+2,"deepslate_bricks")
+    clip(west-1,62,v-1,east+1,62,v+1,"deepslate_bricks")
+    clip(west,58,v-1,east,61,v+1,"air")
+    clip(west-1,58,v-1,west-1,61,v+1,"deepslate_bricks")
+    clip(east+1,58,v-1,east+1,61,v+1,"deepslate_bricks")
+    for u in (west,east):
+        if x<=u<=X:
+            r += [fill(u-1,58,v,u-1,65,v,"deepslate_bricks"),
+                  fill(u,58,v,u,65,v,"ladder[facing=east]"),
+                  setb(u,66,v,"air"),setb(u,67,v,"air"),
+                  setb(u,64,v+1,"waxed_cut_copper"),
+                  sign(u,65,v+2,["SERVICIO","PASO INFERIOR","MANTENIMIENTO",""])]
+    for u in range(west+3,east,6):
+        if x<=u<=X:r.append(setb(u,61,v+1,"sea_lantern"))
     return r
 def homes():
     for x,z,first,floors in HOUSING:
@@ -287,6 +313,7 @@ def geometry(id,b):
         for u,v in [(x+26,z+26),(x+40,z+26),(x+26,z+40),(x+40,z+40)]:
             r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
     r+=v8_barriers(x,X,z,Z)
+    r+=underpass(x,X,z,Z)
     # Physical outer ring: retaining walls on west/south, concrete security wall elsewhere.
     if x==MIN_X:r.append(fill(x,55,z,x,77,Z,"deepslate_bricks"))
     if X==MAX_X:r.append(fill(X,55,z,X,77,Z,"gray_concrete"))
@@ -340,7 +367,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V9 metropolitan freight and infrastructure"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -411,9 +438,34 @@ def verify_routes(files):
     east_cargo=distance(480,41,416,225)+distance(416,225,352,293)
     assert west_cargo>=850 and east_cargo>=300,(west_cargo,east_cargo)
     print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo}")
+    # Strict surface graph excludes ladders; verify the separately authored lower passage below.
+    verify_underpass(files)
     assert count>=350000, count
     return count
 
+def verify_underpass(files):
+    west,east,z=UNDERPASS
+    blocks={}
+    for id,b in TILES.items():
+        if b[1]<west-1 or b[0]>east+1 or not b[2]<=z<=b[3]:continue
+        for line in files[f"data/{NS}/function/build/{id}.mcfunction"].splitlines():
+            t=line.split()
+            if t[0]=="fill":x,y,v,X,Y,V=map(int,t[1:7]);block=t[7]
+            elif t[0]=="setblock":x,y,v=map(int,t[1:4]);X,Y,V=x,y,v;block=t[4]
+            else:continue
+            for u in range(max(west-1,x),min(east+1,X)+1):
+                for h in range(max(57,y),min(66,Y)+1):
+                    for w in range(max(z-2,v),min(z+2,V)+1):blocks[u,h,w]=block
+    def get(x,y,z):return blocks.get((x,y,z),"minecraft:air").split("[")[0].split("{")[0]
+    for u in range(west,east+1):
+        assert get(u,57,z)=="minecraft:deepslate_tiles"
+        # South lane avoids ladder supports at each end.
+        assert get(u,58,z+1)=="minecraft:air" and get(u,59,z+1)=="minecraft:air"
+        assert get(u,57,z+1)=="minecraft:deepslate_tiles"
+    for u in (west,east):
+        for y in range(58,66):
+            assert get(u,y,z)=="minecraft:ladder" and get(u-1,y,z)=="minecraft:deepslate_bricks"
+    print(f"METRO_UNDERPASS_STATIC width={east-west+1} lower_y=58")
 def verify(files):
     assert len(TILES)==180
     area=sum((X-x+1)*(Z-z+1) for x,X,z,Z in TILES.values())

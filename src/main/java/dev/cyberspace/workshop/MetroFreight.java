@@ -65,5 +65,20 @@ final class MetroFreight {
         if(ok){status(p,l,l.activeDelivery(id));return msg(p,"Manifiesto · "+action+" confirmado.",true);}
         return msg(p,"Operación rechazada: acércate al puesto correcto y comprueba estado, plazo y horario.",false);
     }
+    static void interact(ServerPlayer p,BlockPos pos,boolean confirm){
+        var l=WorkshopLedger.get(p.serverLevel());var lot=l.activeDelivery(p.getUUID());var r=route(lot);
+        if(lot==null){
+            for(var offer:Route.values())if(offer.pickup.equals(pos)){
+                int n=Math.min(2,Math.min(offer.max,l.deliveryOffer(p.getUUID())));
+                if(confirm&&n>0){execute(p,Integer.toString(n));return;}
+                msg(p,"Expedición "+offer.label+" · "+(n>0?"agáchate y pulsa para reservar "+n+" CH por "+offer.wage(n)+" cr":"sin demanda o cupo")+" · cantidades manuales: /district metro freight 1–"+offer.max,false);return;
+            }
+            msg(p,"Puesto de tránsito. Primero recoge una carga en Calderas o Puerto Seco.",false);return;
+        }
+        if(r==null){msg(p,"Ya tienes un transporte del taller.",false);return;}
+        String action=lot.state()==DeliveryLot.State.RESERVED&&pos.equals(r.pickup)?"pickup":lot.state()==DeliveryLot.State.PICKED_UP&&!l.freightInspected(lot)&&pos.equals(r.inspect)?"inspect":lot.state()==DeliveryLot.State.PICKED_UP&&l.freightInspected(lot)&&pos.equals(DEST)?"deliver":"";
+        if(confirm&&!action.isEmpty())execute(p,action);
+        else{status(p,l,lot);if(!action.isEmpty())msg(p,"Agáchate y pulsa para confirmar esta etapa.",true);}
+    }
     private static int msg(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
 }

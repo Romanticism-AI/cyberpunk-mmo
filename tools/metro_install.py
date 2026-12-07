@@ -35,6 +35,8 @@ def activation_points(layout):
     points.extend((x,z) for _,x,z,_,_ in layout["sites"])
     points.extend((x,z) for x,z,_ in layout["nodes"]+layout["events"]+layout["services"]+layout.get("freight",[])+layout.get("utilities",[]))
     points.extend((x,z+1) for x,z,_ in layout.get("freight",[])+layout.get("utilities",[]))
+    if "underpass" in layout:
+        west,east,z=layout["underpass"];points.extend((x,z) for x in range(west-1,east+1))
     for x,z,X,Z in layout["staff"]+layout["patrols"]:points.extend([(x,z),(X,Z)])
     for _,bx,by,bz,sx,sy,sz,ex,ey,ez in layout["housing"]:
         points.extend([(bx,bz),(sx,sz),(ex,ez)])
