@@ -35,7 +35,8 @@ final class AlphaInstall {
         ledger.enableInventory();
         var checks=AlphaReadiness.inspect(source.getLevel(),ledger,factions.enabled);
         if(checks.stream().anyMatch(c->!c.ready()))return fail(source,"Vinculación parcial: revisa /district alpha_status. No admitas jugadores.");
-        source.sendSuccess(()->Component.literal("ALFA · 11/11 módulos vinculados. Inventario limitado activo. Distrito listo para la primera prueba de juego."),true);
+        if(!ledger.activateAlpha())return fail(source,"No se pudo activar el inicio de la alfa.");
+        source.sendSuccess(()->Component.literal("ALFA · 11/11 módulos vinculados. Inventario limitado activo. La economía espera al primer jugador en supervivencia."),true);
         return 1;
     }
     private static int fail(CommandSourceStack source,String message){source.sendFailure(Component.literal(message));return 0;}
