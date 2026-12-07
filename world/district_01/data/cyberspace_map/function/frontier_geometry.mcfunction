@@ -20,7 +20,7 @@ fill 102 65 101 103 67 101 minecraft:polished_blackstone keep
 fill 102 68 93 104 68 101 minecraft:gray_concrete keep
 setblock 103 67 94 minecraft:sea_lantern keep
 setblock 103 67 100 minecraft:sea_lantern keep
-setblock 103 65 94 minecraft:oak_sign[rotation=12]{front_text:{messages:['{"text":"S03"}','{"text":"DESGUACE"}','{"text":"MILITECH"}','{"text":"N6 / PERMISO"}']}} keep
+setblock 103 65 94 minecraft:oak_sign[rotation=12]{front_text:{messages:['{"text":"S03"}','{"text":"DESGUACE"}','{"text":"MILITECH"}','{"text":"N15 / ALIADO"}']}} keep
 # Makeshift shacks: scrap metal walls, tarp roof, sleeping corners and workbenches.
 fill 108 65 88 113 65 88 minecraft:weathered_cut_copper keep
 fill 108 66 88 113 66 88 minecraft:exposed_cut_copper keep
