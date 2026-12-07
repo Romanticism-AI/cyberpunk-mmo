@@ -18,6 +18,7 @@ public final class WorkshopCommands {
         var root=event.getDispatcher().register(Commands.literal("district")
                 .then(Commands.literal("setup").requires(s->s.hasPermission(2)).executes(c->setup(c.getSource())))
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
+                .then(Commands.literal("alpha_status").requires(s->s.hasPermission(2)).executes(c->AlphaReadiness.show(c.getSource())))
                 .then(Commands.literal("bind_fauna").requires(s->s.hasPermission(2)).executes(c->SewerZone.bindFauna(c.getSource())))
                 .then(Commands.literal("bind_housing").requires(s->s.hasPermission(2)).executes(c->HousingExpansion.bind(c.getSource())))
                 .then(Commands.literal("bind_frontier").requires(s->s.hasPermission(2)).executes(c->DangerZones.bind(c.getSource())))
