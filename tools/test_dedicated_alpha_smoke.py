@@ -24,6 +24,8 @@ class FakeConsole:
         type(self).instances.append(self)
 
     def expect(self, pattern, timeout):
+        if "ND_ALPHA_TICKETS_" in pattern.pattern:
+            return pattern.search("ND_ALPHA_TICKETS_PASS forcedChunks=0")
         return None
 
     def send(self, command):
@@ -81,7 +83,7 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
         self.assertFalse(any("function cyberspace_map:" in c for c in second.commands))
         self.assertTrue(any("district alpha_bind" in c for c in second.commands))
         self.assertIn("forcedChunks=0", result)
-        self.assertLess(second.commands.index("forceload remove all"), second.commands.index("forceload query"))
+        self.assertLess(second.commands.index("forceload remove all"), second.commands.index("district alpha_verify_tickets"))
         self.assertNotIn("forceload remove all", first.commands)
 
     def test_changed_census_rejected(self):

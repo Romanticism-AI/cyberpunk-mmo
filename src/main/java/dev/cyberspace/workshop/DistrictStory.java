@@ -12,7 +12,7 @@ import net.minecraft.world.Container;
 /** Private authored narrative over real work and physical desks. No second economy or global world mutation. */
 final class DistrictStory {
     static final String OBJECTIVE="story:case";
-    enum Stage { NEW, NELA, TARO, IVO, PROOF, DECISION, VERA, NELA_PRIVATE, FIRST_DONE, WITNESS, SECOND_PROOF, FINAL, DONE }
+    enum Stage { NEW, NELA, TARO, FILTER, IVO, PROOF, DECISION, VERA, NELA_PRIVATE, FIRST_DONE, WITNESS, SECOND_PROOF, FINAL, DONE }
     enum Route { NONE, PUBLIC, PRIVATE }
     enum Action {
         START(WorkerNpc.Role.MARA,Stage.NEW), MARKET(WorkerNpc.Role.NELA,Stage.NELA),
@@ -42,12 +42,16 @@ final class DistrictStory {
         if(!allowed(l,id,a))return false;
         var route=route(id);
         Stage next=switch(a){
-            case START->Stage.NELA;case MARKET->Stage.TARO;case WORKSHOP->Stage.IVO;case FOOD->Stage.PROOF;
+            case START->Stage.NELA;case MARKET->Stage.TARO;case WORKSHOP->Stage.FILTER;case FOOD->Stage.PROOF;
             case PUBLIC->Stage.VERA;case PRIVATE->Stage.NELA_PRIVATE;case REGISTER,SEAL->Stage.FIRST_DONE;
             case NEXT->Stage.WITNESS;case WITNESS_VERA,WITNESS_NELA->Stage.SECOND_PROOF;case CLOSE->Stage.DONE;
         };
         if(a==Action.PUBLIC)route=Route.PUBLIC;if(a==Action.PRIVATE)route=Route.PRIVATE;
         accounts.put(id,new Case(next,route));return true;
+    }
+    boolean inspectFilter(WorkshopLedger l,UUID id){
+        if(!eligible(l,id)||!l.agriculture.enabled()||stage(id)!=Stage.FILTER)return false;
+        accounts.put(id,new Case(Stage.IVO,Route.NONE));return true;
     }
     void practice(UUID id){if(stage(id)==Stage.PROOF)accounts.put(id,new Case(Stage.DECISION,Route.NONE));}
     void work(UUID id){
@@ -58,7 +62,7 @@ final class DistrictStory {
     static String result(WorkshopLedger l,UUID id,Action a){return switch(a){
         case START->"Mara · Folio 17. No busques a un culpable todavía. Habla con Nela.";
         case MARKET->"Nela · La factura llevaba la dirección antigua de un bloque residencial. Taro conservó el anexo.";
-        case WORKSHOP->"Taro · El anexo corresponde a un filtro de agua. Ivo sabe a quién afectó el cierre.";
+        case WORKSHOP->"Taro · El anexo corresponde a un filtro de agua. Inspecciona la purificadora de U02 y después habla con Ivo.";
         case FOOD->"Ivo · Había residentes que nadie contaba. Haz algo que ayude de verdad; luego decide con Mara.";
         case PUBLIC->"Mara · Lleva el informe a Vera. Sin nombres de los informantes.";
         case PRIVATE->"Mara · Nela custodiará la copia privada. No prometas que todo se arreglará hoy.";
@@ -91,7 +95,7 @@ final class DistrictStory {
             String detail=switch(a){
                 case START->"Mara: antes de la apertura hubo un corte de agua. Un antiguo folio de suministros dejó fuera a varios residentes. Nela guardó una copia. Investiga sin acusar a nadie.";
                 case MARKET->"Nela: la factura llegó con una dirección residencial obsoleta. No era mercancía robada; era una entrega que nadie sabía registrar. Hoy tenemos "+l.merchantScrap()+" CH y "+l.merchantElectronics()+" componentes. Taro tiene el anexo.";
-                case WORKSHOP->"Taro: el papel menciona un filtro, no un arma. Cuando falla el suministro, alguien acaba pagando la reparación. Hoy el taller registra "+l.scrap()+" CH y "+l.electronics()+" componentes. Pregunta a Ivo.";
+                case WORKSHOP->"Taro: el papel menciona un filtro, no un arma. Cuando falla el suministro, alguien acaba pagando la reparación. Hoy el taller registra "+l.scrap()+" CH y "+l.electronics()+" componentes. Inspecciona la purificadora de U02 (agáchate y haz clic derecho con la mano vacía).";
                 case FOOD->"Ivo: durante el corte hubo gente sin agua ni cena. No eran números. Hoy quedan "+l.rations()+" raciones. Realiza una acción que aporte a tu oficio o completa un encargo ordinario. Después habla con Mara.";
                 case PUBLIC->"Entrega el resumen sin nombres a Vera para dejar constancia en recepción. La ruta se conserva en tu historia personal.";
                 case PRIVATE->"Resguarda las declaraciones en el comercio de Nela; prioriza la confianza de los testigos. La ruta se conserva en tu historia personal.";
@@ -118,6 +122,7 @@ final class DistrictStory {
             case NEW,FIRST_DONE,DONE->null;
             case NELA->goal("Folio 17 · Manifiesto","Consulta el expediente en el comercio de Nela.",g.merchant());
             case TARO->goal("Folio 17 · Anexo","Consulta el expediente en el taller.",g.mechanic());
+            case FILTER->goal("Folio 17 · Inspección U02","Baja por la escalera U01. En la purificadora de U02, agáchate y pulsa clic derecho con la mano vacía. No hace falta pagar ni consumir agua.",AgricultureService.FILTER);
             case IVO->goal("Folio 17 · Testimonio","Consulta a Ivo en el comedor.",g.food());
             case PROOF,SECOND_PROOF->{
                 var offers=StarterGuide.ordinary(l,id,inv,slots);
@@ -143,6 +148,7 @@ final class DistrictStory {
             case NEW->"Tengo un expediente para ti: Folio 17. Ven a mi oficina.";
             case NELA->"Nela conserva un manifiesto. Consulta Encargos para seguir el expediente.";
             case TARO->"El manifiesto señala a Taro. Habla con él.";
+            case FILTER->"El anexo señala la purificadora U02. Inspección física: agáchate y pulsa clic derecho con la mano vacía.";
             case IVO->"Consulta a Ivo sobre el corte de agua.";
             case PROOF->"Ayuda con una acción profesional válida o un encargo ordinario. Después vuelve conmigo.";
             case DECISION->"Ya tienes el testimonio y la contribución. Decide conmigo quién conservará el informe.";

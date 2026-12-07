@@ -168,8 +168,10 @@ def smoke(directory, logs):
         # Installation-only tickets must never accompany a real opening save.
         second.send("forceload remove all")
         second.barrier("tickets_removed")
-        second.send("forceload query")
-        second.expect(re.compile(r"No force loaded chunks were found in minecraft:overworld\.?$"), 30)
+        second.send("district alpha_verify_tickets")
+        ticket = second.expect(re.compile(r"ND_ALPHA_TICKETS_(?:PASS |FAIL: ).*$"), 30).group()
+        if ticket != "ND_ALPHA_TICKETS_PASS forcedChunks=0":
+            raise RuntimeError("Installation ticket check failed: " + ticket)
         second.stop()
     finally:
         second.close()

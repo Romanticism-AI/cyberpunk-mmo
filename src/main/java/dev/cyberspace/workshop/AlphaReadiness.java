@@ -82,6 +82,17 @@ final class AlphaReadiness {
         source.sendSuccess(()->Component.literal("ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks="+stocks+" census="+fingerprint),false);
         return 1;
     }
+    /** Authoritative nonlocalized console marker after installation-only force-load removal. */
+    static int verifyTickets(CommandSourceStack source){
+        var level=source.getLevel();var ledger=WorkshopLedger.get(level);
+        if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()
+            ||!source.getServer().getPlayerList().getPlayers().isEmpty()){
+            source.sendFailure(Component.literal("ND_ALPHA_TICKETS_FAIL: invalid closed world"));return 0;
+        }
+        int count=level.getForcedChunks().size();
+        if(count!=0){source.sendFailure(Component.literal("ND_ALPHA_TICKETS_FAIL: forcedChunks="+count));return 0;}
+        source.sendSuccess(()->Component.literal("ND_ALPHA_TICKETS_PASS forcedChunks=0"),false);return 1;
+    }
     static int show(CommandSourceStack source){
         var level=source.getLevel();if(level!=source.getServer().overworld()){source.sendFailure(Component.literal("Consulta la instalación desde Overworld."));return 0;}
         var checks=inspect(level,WorkshopLedger.get(level),DistrictFactions.enabled(level));

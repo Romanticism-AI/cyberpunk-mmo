@@ -69,6 +69,9 @@ public final class AgricultureService {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
         if(event.getHand()!=InteractionHand.MAIN_HAND||!present(level)||(index==CivicGarden.PLOT?(!civicPresent(level)||!DistrictHydration.eligible(p)):!SewerRat.hunter(p,level))||!RecoveryWork.visible(p,pos,4.5))return;
         var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
+        if(pos.equals(FILTER)&&p.isShiftKeyDown()&&p.getMainHandItem().isEmpty()&&l.story.inspectFilter(l,owner)){
+            l.setDirty();p.sendSystemMessage(Component.literal("Folio 17 · Inspección registrada: "+a.filterStatus()+". El equipo existe y su estado se registra sin alterar suministros. Habla con Ivo."));return;
+        }
         if(index>=0){
             var plot=a.plot(index);
             if(index==CivicGarden.PLOT&&(plot==null||!plot.owner().equals(owner))){p.sendSystemMessage(Component.literal("Huerto comunitario de Ada · reserva vecinal; usa las parcelas públicas de U02."));return;}

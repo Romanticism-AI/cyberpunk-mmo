@@ -374,7 +374,9 @@ public final class DistrictMapGameTests {
             &&DistrictStory.rows(l,player,WorkerNpc.Role.NELA).stream().anyMatch(r->r.id().equals("story_market")&&r.enabled())
             &&DistrictStory.rows(l,other,WorkerNpc.Role.NELA).isEmpty(),"Correct physical desk and owner");
         h.assertTrue(story.advance(l,player,DistrictStory.Action.MARKET)&&story.advance(l,player,DistrictStory.Action.WORKSHOP)
-            &&story.advance(l,player,DistrictStory.Action.FOOD)&&story.stage(player)==DistrictStory.Stage.PROOF,"Witness sequence");
+            &&story.stage(player)==DistrictStory.Stage.FILTER&&!story.advance(l,player,DistrictStory.Action.FOOD)
+            &&!story.inspectFilter(l,other)&&story.inspectFilter(l,player)&&!story.inspectFilter(l,player)
+            &&story.advance(l,player,DistrictStory.Action.FOOD)&&story.stage(player)==DistrictStory.Stage.PROOF,"Witness and physical filter evidence sequence");
         var snapshot=DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96, DistrictStory.OBJECTIVE,inv,9);
         h.assertTrue(LinkPhoneView.decode(snapshot.encode()).jobs().stream().anyMatch(r->r.id().equals(DistrictStory.OBJECTIVE)&&r.choice().equals("TRACKED")),"Story tracking survives wire");
         int xp=l.profession(player,WorkshopLedger.Profession.TRADER).xp();

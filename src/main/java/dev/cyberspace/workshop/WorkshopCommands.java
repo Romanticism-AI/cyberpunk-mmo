@@ -20,6 +20,7 @@ public final class WorkshopCommands {
                 .then(Commands.literal("bind_map").requires(s->s.hasPermission(2)).executes(c->DistrictMap.bind(c.getSource())))
                 .then(Commands.literal("alpha_status").requires(s->s.hasPermission(2)).executes(c->AlphaReadiness.show(c.getSource())))
                 .then(Commands.literal("alpha_verify_closed").requires(s->s.hasPermission(4)&&s.getEntity()==null).executes(c->AlphaReadiness.verifyClosed(c.getSource())))
+                .then(Commands.literal("alpha_verify_tickets").requires(s->s.hasPermission(4)&&s.getEntity()==null).executes(c->AlphaReadiness.verifyTickets(c.getSource())))
                 .then(Commands.literal("alpha_bind").requires(s->s.hasPermission(2)).executes(c->AlphaInstall.bind(c.getSource())))
                 .then(Commands.literal("bind_fauna").requires(s->s.hasPermission(2)).executes(c->SewerZone.bindFauna(c.getSource())))
                 .then(Commands.literal("bind_housing").requires(s->s.hasPermission(2)).executes(c->HousingExpansion.bind(c.getSource())))
