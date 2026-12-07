@@ -22,16 +22,16 @@ final class MetroUtility {
     }
     boolean repair(){if(!degraded())return false;wear=0;half=0;return true;}
     String detail(){return detail(false);}
-    String detail(boolean redundant){return "Desgaste "+wear+"/"+MAX+" · "+(degraded()?"Bomba degradada: "+importLimit(redundant)+" botellas/día como máximo. Mecánico R2: 1 kit por "+PAY+" cr para restablecer.":"Próxima importación: hasta "+importLimit(redundant)+" botellas/día según fondos y espacio.")+(redundant?" · Alimentación redundante restaurada: menor desgaste por unidad.":" · Alimentación auxiliar desconectada en el conducto oriental.")+" · Entregas voluntarias disponibles.";}
+    String detail(boolean redundant){return "Desgaste "+wear+"/"+MAX+" · "+(degraded()?"Bomba degradada: "+importLimit(redundant)+" botellas/día como máximo. Mecánico R2: 1 kit propio por "+PAY+" cr o repuesto local por "+MetroKitFreight.LABOR+" cr.":"Próxima importación: hasta "+importLimit(redundant)+" botellas/día según fondos y espacio.")+(redundant?" · Alimentación redundante restaurada: menor desgaste por unidad.":" · Alimentación auxiliar desconectada en el conducto oriental.")+" · Entregas voluntarias disponibles.";}
     CompoundTag save(){var t=new CompoundTag();t.putInt("Wear",wear);t.putInt("Half",half);return t;}
     void load(CompoundTag t){int value=t.getInt("Wear"),partial=t.getInt("Half");if(value<0||value>MAX||partial<0||partial>1||value==MAX&&partial!=0)throw new IllegalStateException("Invalid pump wear");wear=value;half=partial;}
     static String validate(ServerLevel level){return MetroLife.fixture(level,PUMP)&&DistrictMap.walkable(level,PUMP.south())?null:"Planta de Bombeo V9 incompleta.";}
     static int execute(ServerPlayer p,String action){
         var l=WorkshopLedger.get(p.serverLevel());
         if(!MetroLife.at(p,PUMP))return msg(p,"Acércate a la consola de la Planta de Bombeo.",false);
-        if(!"repair".equals(action))return msg(p,l.metroUtility.detail(l.metroCollective.open())+" · /district metro pump repair",true);
+        if(!"repair".equals(action))return msg(p,l.metroUtility.detail(l.metroCollective.open())+" · "+l.metroKitFreight.status(l.metroUtility)+" · /district metro pump repair",true);
         boolean ok=l.repairMetroPump(p.getUUID(),p.getInventory(),36);
-        return msg(p,ok?"Bomba reparada. Se consumió un kit y se pagó el trabajo. Próxima importación recuperada.":"No hay avería o faltan rango, kit, horario, fondos o cupo.",ok);
+        return msg(p,ok?"Bomba reparada. Se consumió un kit local o propio y se pagó el trabajo. Próxima importación recuperada.":"No hay avería o faltan rango, kit, horario, fondos o cupo.",ok);
     }
     private static int msg(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
 }
