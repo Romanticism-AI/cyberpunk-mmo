@@ -45,7 +45,10 @@ public final class MetroLife {
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
         if(!level.hasChunkAt(CLINIC_BENCH)||!level.getBlockState(CLINIC_BENCH).is(Blocks.SMITHING_TABLE)||!DistrictMap.walkable(level,CLINIC_BENCH.south()))return "Clínica de Bajo Puente incompleta.";
         for(var pos:sites)if(!fixture(level,pos))return "Falta puesto V8: "+pos.toShortString();
-        for(var e:EMPLOYEES)if(!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))return "Ruta laboral V8 incompleta: "+e.name;
+        for(var e:EMPLOYEES){
+            var routine=MetroPopulation.byKey(e.key);
+            if(!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest)||routine!=null&&!DistrictMap.walkable(level,routine.social()))return "Ruta de habitante incompleta: "+e.name;
+        }
         for(int id=21;id<=HousingService.MAX;id++){
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
@@ -125,7 +128,17 @@ public final class MetroLife {
         new Employee("GALLERY_PIPE","Rita · Operaria de tuberías",MetroMicrozones.SURVEY,p(95,-158),p(95,-152)),
         new Employee("GALLERY_CIVIL","Gael · Vecino del Reservorio",MetroMicrozones.SURVEY,p(99,-158),p(99,-152)),
         new Employee("CAL_PORTER","Simón · Mozo de Calderas",MARKET,p(-354,96),p(-358,96)),
-        new Employee("DOCK_PORTER","Yara · Estibadora",MetroRecovery.ORIGIN,p(476,104),p(476,108)));
+        new Employee("DOCK_PORTER","Yara · Estibadora",MetroRecovery.ORIGIN,p(476,104),p(476,108)),
+        new Employee("CIV_LB_1","Jano · Vecino de Los Bloques",DESKS.get(0),p(-160,-16),p(-160,-8)),
+        new Employee("CIV_LB_2","Nuri · Vecina de Los Bloques",DESKS.get(0),p(-164,-16),p(-164,-8)),
+        new Employee("CIV_COURT","Mael · Vecino de Ventilación",DESKS.get(3),p(-96,-78),p(-96,-74)),
+        new Employee("CIV_CLINIC","Eloísa · Vecina de Bajo Puente",CLINIC_DESK,p(-288,-140),p(-288,-144)),
+        new Employee("CIV_CAL","Bastián · Clasificador de carga",MARKET,p(-352,80),p(-352,76)),
+        new Employee("CIV_SUMP","Silas · Desmontador",SUMP_DESK,p(-288,368),p(-288,372)),
+        new Employee("CIV_WASTE","Runa · Clasificadora",WASTE_DESK,p(32,432),p(32,436)),
+        new Employee("CIV_CORP","Vera Sol · Operaria eléctrica",MetroCapital.DEPOTS.get(1),p(288,-176),p(288,-180)),
+        new Employee("CIV_FOUNDRY","Dima · Auxiliar de Fundición",MetroFoundryService.BENCH,p(352,276),p(352,272)),
+        new Employee("CIV_DOCK","Tadeo · Estibador",MetroRecovery.ORIGIN,p(480,16),p(480,12)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
         var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
@@ -159,6 +172,8 @@ public final class MetroLife {
         int i=employeeIndex(n.districtIdentity());if(i<0)return false;
         if(canonical(n)){
             var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
+            var routine=MetroPopulation.byKey(e.key);
+            if(routine!=null){say(p,e.name+" · "+routine.activity(l.activeTicks())+" · "+routine.detail(),true);return true;}
             String detail=switch(e.key){
                 case "WORKS_WEST","WORKS_NORTH","WORKS_EAST"->l.metroCollective.detail(l)+" · Consulta el almacén y los bastidores señalizados.";
                 case "LB_FOOD"->"Agua, asistencia y raciones según existencias. /district metro food|aid|water";
@@ -192,17 +207,20 @@ public final class MetroLife {
         for(int i=0;i<EMPLOYEES.size();i++){
             var e=EMPLOYEES.get(i);
             if(e.key.equals("GALLERY_WATER")&&!l.metroMicrozones.open())continue;
+            var routine=MetroPopulation.byKey(e.key);
+            var scheduled=routine==null?(l.workHours()?e.station:e.rest):routine.target(e,l.activeTicks());
+            if(!level.isPositionEntityTicking(scheduled)||!DistrictMap.walkable(level,scheduled))continue;
             if(!fixture(level,e.terminal)||!level.isPositionEntityTicking(e.station)||!level.isPositionEntityTicking(e.rest)||!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))continue;
             if(l.metroEmployees[i]==null){
                 if(level.players().stream().noneMatch(p->!p.isSpectator()&&!p.isCreative()&&p.position().distanceToSqr(Vec3.atBottomCenterOf(e.station))<64*64))continue;
                 var n=dev.cyberspace.Cyberspace.NPC.get().create(level);if(n==null)continue;
-                n.assignResidence("METRO-"+e.key,e.name);var pos=l.workHours()?e.station:e.rest;n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+                n.assignResidence("METRO-"+e.key,e.name);var pos=scheduled;n.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
                 if(level.addFreshEntity(n)){l.metroEmployees[i]=n.getUUID();l.setDirty();}
             }
             // A missing persisted UUID is not replaced blindly: its chunk may be unloaded.
             var id=l.metroEmployees[i];if(id==null||!(level.getEntity(id) instanceof dev.cyberspace.game.StreetNpc n)||!canonical(n)||!n.isAlive())continue;
             var meal=l.metroMeals.due(e.key,l.activeTicks());
-            var target=meal!=null&&level.isPositionEntityTicking(meal.seat())&&DistrictMap.walkable(level,meal.seat())?meal.seat():l.workHours()?e.station:e.rest;
+            var target=meal!=null&&level.isPositionEntityTicking(meal.seat())&&DistrictMap.walkable(level,meal.seat())?meal.seat():scheduled;
             if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){n.getNavigation().stop();if(meal!=null&&target.equals(meal.seat())&&employeePresent(level,l,meal.route.terminal)&&l.metroMeals.serve(meal,l.activeTicks()))l.setDirty();continue;}
             if(n.getNavigation().isDone())n.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.8);
         }
