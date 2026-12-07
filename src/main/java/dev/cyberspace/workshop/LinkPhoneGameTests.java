@@ -79,7 +79,15 @@ public final class LinkPhoneGameTests {
             &&supplyLedger.accept(supplier)==WorkshopLedger.Result.ACCEPTED,"Authoritative ordinary offer and acceptance agree");
         supplyBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),3));
         var supplyRoute=LinkMissionGuide.objectives(supplyLedger,supplier,supplyBag,4).stream().filter(o->o.id().equals("supply")).findFirst().orElseThrow();
-        h.assertTrue(supplyRoute.target().equals(WorkerCycle.Layout.district().depot())&&supplyRoute.action().contains("EL 0/1"),"Missing material routes to recovery depot");
+        h.assertTrue(supplyRoute.target().equals(WorkerCycle.Layout.district().mechanic())&&supplyRoute.action().contains("llave T1")&&supplyRoute.action().contains("EL 0/1"),"Missing component and tool routes to actual fabrication");
+        supplyBag.setItem(2,new net.minecraft.world.item.ItemStack(RecoveryTiers.Tool.WRENCH.item()));
+        supplyRoute=LinkMissionGuide.objectives(supplyLedger,supplier,supplyBag,4).stream().filter(o->o.id().equals("supply")).findFirst().orElseThrow();
+        h.assertTrue(supplyRoute.target().equals(WorkerCycle.Layout.district().collect())&&supplyRoute.action().contains("componente T1"),"Compatible tool routes to actual electronic node");
+        supplyBag.setItem(2,net.minecraft.world.item.ItemStack.EMPTY);
+        supplyBag.setItem(0,net.minecraft.world.item.ItemStack.EMPTY);
+        supplyRoute=LinkMissionGuide.objectives(supplyLedger,supplier,supplyBag,4).stream().filter(o->o.id().equals("supply")).findFirst().orElseThrow();
+        h.assertTrue(supplyRoute.target().equals(LinkMissionGuide.starterScrap(WorkerCycle.Layout.district()))&&supplyRoute.action().contains("mano vacía"),"No materials and no funds routes to actual free scrap node");
+        supplyBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),3));
         var incomplete=LocalServiceRows.rows(supplyLedger,supplier,WorkerNpc.Role.TARO,supplyBag,4,true,false);
         h.assertTrue(incomplete.stream().anyMatch(row->row.id().equals("supply_deliver")&&!row.enabled()&&row.detail().contains("Faltan"))
             &&supplyLedger.supplyDeliveryCheck(supplier,supplyBag,4)==WorkshopLedger.Result.INSUFFICIENT

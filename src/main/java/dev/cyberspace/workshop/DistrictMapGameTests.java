@@ -366,6 +366,11 @@ public final class DistrictMapGameTests {
                 &&StarterGuide.resolve(restored,player,bag,9)==null,"First paid work conserves cash and material; guide retires after completion");
             h.assertTrue(StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9).target().equals(WorkerCycle.Layout.district().food())
                 &&restored.credits(second)==0&&restored.linkReceipts(second).isEmpty(),"Independent new player has private guidance and no shared rewards");
+            while(restored.workHours())restored.advance(true,false);
+            var nightGuide=StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9);
+            var recovery=LinkMissionGuide.starterScrap(WorkerCycle.Layout.district());
+            h.assertTrue(nightGuide!=null&&nightGuide.target().equals(recovery)&&DistrictMap.walkable(level,recovery)
+                &&level.getBlockState(recovery.south()).is(WorkshopContent.SCRAP_NODE.get()),"Closed services route a penniless newcomer to a physical hand-recovery node");
             LogUtils.getLogger().info("CV_GT_PASS district_first_arrival_economy");
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&factions.identities.size()==8&&WorkerCycle.inhabitants(level,ledger).size()==9,"Reactivation cannot duplicate population");
             LogUtils.getLogger().info("CV_GT_PASS district_full_alpha_binding");

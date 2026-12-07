@@ -28,7 +28,7 @@ final class StarterGuide {
             return new LinkMissionGuide.Objective(ID,"Primeros pasos · cocina","Consulta el pedido de raciones de Ivo: usa insumos del comedor, sin adelantar créditos.",g.food(),-1,"");
         if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)
             return new LinkMissionGuide.Objective(ID,"Primeros pasos · limpieza","Consulta a Nela por residuos del mercado. No necesitas comprar materiales.",g.merchant(),-1,"");
-        return new LinkMissionGuide.Objective(ID,"Primeros pasos · recuperación","Recupera chatarra suelta con la mano vacía. Los nodos son compartidos y se agotan; espera reposición o consulta otro puesto.",g.depot(),-1,"");
+        return new LinkMissionGuide.Objective(ID,"Primeros pasos · recuperación","Acércate al nodo de chatarra T1 y pulsa clic derecho con la mano vacía. Hay otro nodo cuatro bloques al sur. Los depósitos son compartidos y se agotan.",LinkMissionGuide.starterScrap(g),-1,"");
     }
     static LinkPhoneView.Row row(LinkMissionGuide.Objective o,double x,double y,double z,String tracking){
         return new LinkPhoneView.Row(o.id(),"guide",o.title(),"Orientación opcional · "+LinkTracking.detail3d(o,x,y,z),

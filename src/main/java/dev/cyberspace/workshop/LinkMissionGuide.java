@@ -20,9 +20,26 @@ final class LinkMissionGuide {
             int ch=known?Math.min(3,InventoryOps.count(inventory,slots,WorkshopContent.SCRAP.get())):0;
             int el=known?Math.min(1,InventoryOps.count(inventory,slots,WorkshopContent.ELECTRONICS.get())):0;
             boolean gathering=known&&(ch<3||el<1);
-            String action=gathering?"Consigue materiales en el depósito o mercado · CH "+ch+"/3 · EL "+el+"/1":"Entregar 3 CH y 1 EL al emisor";
+            String action="Entregar 3 CH y 1 EL al emisor";
+            BlockPos target=ledger.supplyPriority()?g.fixer():g.mechanic();
+            if(gathering){
+                String counts=" · CH "+ch+"/3 · EL "+el+"/1";
+                if(ch<3){
+                    boolean buy=ledger.tradeCheck(player,inventory,slots,WorkshopContent.SCRAP.get(),true,1)==WorkshopLedger.Trade.BOUGHT;
+                    target=buy?g.merchant():starterScrap(g);
+                    action=(buy?"Compra la chatarra que falta con Nela":"Recupera chatarra T1 con la mano vacía")+counts;
+                }else if(ledger.tradeCheck(player,inventory,slots,WorkshopContent.ELECTRONICS.get(),true,1)==WorkshopLedger.Trade.BOUGHT){
+                    target=g.merchant();action="Compra el componente con Nela"+counts;
+                }else if(hasComponentTool(ledger,player,inventory,slots)){
+                    target=g.collect();action="Recupera un componente T1 con tu herramienta compatible"+counts;
+                }else if(RecoveryTiers.canMake(ledger,player,inventory,slots,RecoveryTiers.Tool.WRENCH)){
+                    target=g.mechanic();action="Fabrica una llave T1 con Taro (2 CH); después recupera el componente y repón la chatarra usada"+counts;
+                }else{
+                    target=starterScrap(g);action="Necesitas una llave T1 para los componentes. Reúne 2 CH adicionales y consulta a Taro cuando atienda"+counts;
+                }
+            }
             result.add(new Objective("supply", ledger.supplyPriority()?"Emergencia de Mara":"Suministros de Taro",action,
-                    gathering?g.depot():ledger.supplyPriority()?g.fixer():g.mechanic(), Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
+                    target, Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
         }
         var lot = ledger.activeDelivery(player);
         if (lot != null) {
@@ -67,6 +84,14 @@ final class LinkMissionGuide {
                     Math.max(0, (job.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
         return List.copyOf(result);
+    }
+    static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
+    private static boolean hasComponentTool(WorkshopLedger l,UUID player,net.minecraft.world.Container inventory,int slots){
+        var node=RecoveryTiers.node(WorkerCycle.Layout.district().node(),(RecoveryNodeBlock)WorkshopContent.ELECTRONICS_NODE.get());
+        int level=DistrictTalents.level(l,player),rank=l.profession(player,WorkshopLedger.Profession.RECOVERY).level();
+        for(int i=0;i<DistrictInventory.usable(inventory,slots);i++)
+            if(RecoveryTiers.allowedFor(node,level,rank,inventory.getItem(i)))return true;
+        return false;
     }
     static String direction(double dx, double dz) {
         if (Math.hypot(dx, dz) < 2) return "junto al destino";
