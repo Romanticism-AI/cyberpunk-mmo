@@ -27,6 +27,7 @@ final class LinkReceipts {
         SUBSTATION_INSTALL("Mael","Subestación rehabilitada."),
         SUBSTATION_CERTIFY("Iria","Lote certificado y flete financiado."),
         SUBSTATION_FREIGHT("Rhea","Componentes certificados recibidos."),
+        SUBSTATION_MAINTENANCE("Iria","Calibración eléctrica restaurada."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
         MARKET_PROCUREMENT("Nela","Lote de abastecimiento comercial recibido."),
