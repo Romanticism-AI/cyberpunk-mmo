@@ -1189,13 +1189,18 @@ final class WorkshopLedger extends SavedData {
         inv.setChanged();protein+=cultured;
         boolean emergency=community.order().emergency();int pay=community.order().pay();balances.put(id,credits(id)+pay);community.finish(activeTicks/DAY);
         awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1);
-        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,pay,"Bioproteína de abastecimiento ×4");setDirty();return CommunityResult.OK;
+        String detail="Provisiones: "+cultured+" bioproteína, "+meat+" carne, "+bodies+" cuerpos";
+        receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,pay,detail);setDirty();return CommunityResult.OK;
     }
     CommunityResult cancelCommunity(UUID id){
-        var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
-        expireCommunityOrder();return CommunityResult.OK;
+        return releaseCommunity(id,CivilOutcomes.Reason.CANCELLED);
     }
-    void expireCommunityOrder(){if(community.order()!=null){foodBudget=Math.addExact(foodBudget,community.order().pay());community.release();setDirty();}}
+    private CommunityResult releaseCommunity(UUID id,CivilOutcomes.Reason reason){
+        var j=community.order();if(j==null||!j.owner().equals(id))return CommunityResult.NOT_OWNER;
+        foodBudget=Math.addExact(foodBudget,j.pay());community.release();
+        civilOutcome(id,CivilOutcomes.Kind.COMMUNITY,reason,0);setDirty();return CommunityResult.OK;
+    }
+    void expireCommunityOrder(){var j=community.order();if(j!=null&&activeTicks>=j.deadline())releaseCommunity(j.owner(),CivilOutcomes.Reason.EXPIRED);}
     boolean loadCommunityCargo(){if(hasSupplyCargo()||carrierKits>0||!community.loadCargo(this))return false;setDirty();return true;}
     boolean returnCommunityCargo(){if(!community.returnCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
