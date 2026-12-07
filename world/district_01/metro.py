@@ -155,7 +155,7 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
 STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
-INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber")]
+INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber"),(384,-192,"substation_09")]
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
@@ -166,6 +166,9 @@ STAFF += [(80,-166,84,-166),(95,-158,95,-152),(99,-158,99,-152),(-354,96,-358,96
 CIVIL_ROUTES=[(-160,-16,-160,-8,-163,-19),(-164,-16,-164,-8,-157,-18),(-96,-78,-96,-74,-93,-80),(-288,-140,-288,-144,-291,-143),(-352,80,-352,76,-354,79),(-288,368,-288,372,-291,368),(32,432,32,436,29,431),(288,-176,288,-180,285,-176),(352,276,352,272,349,274),(480,16,480,12,477,16)]
 STAFF += [(x,z,X,Z) for x,z,X,Z,_,_ in CIVIL_ROUTES]
 STAFF += [(-366,351,-363,351),(-373,356,-369,356),(-368,110,-369,116)]
+STAFF += [(402,-161,407,-161),(417,-158,421,-158)]
+SUBSTATION_GATE=[(x,-165) for x in range(400,403)]
+SUBSTATION_INTERIOR=[(402,-175),(407,-175)]
 SORTING_GATE=[(x,348) for x in range(-368,-365)]
 SORTING_INTERIOR=[(-366,334),(-363,334)]
 GALLERY_GATE=[(x,-169) for x in range(78,81)]
@@ -174,7 +177,33 @@ SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_gu
 
 def infrastructure(x,z,kind):
     r=[]
-    if kind=="sorting_chamber":
+    if kind=="substation_09":
+        # Decommissioned corporate testing bay: distinct pale concrete, cable trays and insulated cabinets.
+        # Preserve both nine-block arterial roads at X416 and Z-160.
+        r += [fill(389,64,-187,409,64,-165,"smooth_stone"),
+              fill(389,65,-187,409,69,-187,"light_gray_concrete"),fill(389,65,-165,409,69,-165,"light_gray_concrete"),
+              fill(389,65,-187,389,69,-165,"light_gray_concrete"),fill(409,65,-187,409,69,-165,"light_gray_concrete"),
+              fill(389,70,-187,409,70,-165,"polished_blackstone"),
+              fill(400,65,-165,402,69,-165,"iron_block"),
+              fill(390,67,-185,390,68,-177,"blue_stained_glass"),
+              fill(408,67,-185,408,68,-177,"blue_stained_glass"),
+              fill(392,65,-184,395,67,-174,"gray_concrete"),fill(392,68,-184,395,68,-174,"waxed_cut_copper"),
+              fill(405,65,-185,407,67,-179,"black_concrete"),fill(405,68,-185,407,68,-179,"yellow_stained_glass"),
+              fill(396,69,-185,404,69,-185,"iron_bars"),fill(396,69,-185,396,69,-171,"iron_bars"),
+              fill(394,71,-184,397,75,-181,"gray_concrete"),fill(394,76,-184,397,76,-181,"iron_bars"),
+              setb(397,68,-165,"redstone_lamp"),setb(405,68,-165,"redstone_lamp"),setb(401,69,-176,"redstone_lamp"),
+              setb(401,65,-161,"lodestone"),setb(401,65,-175,"lodestone"),
+              sign(398,65,-161,["SUBESTACION 09","MAEL","DIAGNOSTICO","ACCESO CERRADO"]),
+              sign(398,65,-175,["IRIA","CERTIFICACION","EL T1","SEGUN DEMANDA"]),
+              fill(420,64,-185,441,64,-168,"polished_andesite"),
+              fill(422,65,-184,428,68,-180,"gray_concrete"),fill(422,69,-184,428,69,-180,"waxed_cut_copper"),
+              fill(434,65,-184,440,68,-180,"gray_concrete"),fill(434,69,-184,440,69,-180,"waxed_cut_copper"),
+              fill(422,65,-172,440,65,-172,"iron_bars"),
+              fill(423,70,-168,440,70,-168,"polished_blackstone"),fill(423,65,-168,423,69,-168,"iron_block"),
+              fill(440,65,-168,440,69,-168,"iron_block"),setb(432,69,-168,"sea_lantern"),
+              fill(421,64,-158,428,64,-153,"polished_andesite"),
+              fill(424,65,-154,427,65,-154,"smooth_stone"),setb(426,66,-154,"sea_lantern")]
+    elif kind=="sorting_chamber":
         # Salvage hall with recessed loading gate, elevated exhaust, separate public yard.
         r += [fill(-378,64,326,-354,64,348,"polished_deepslate"),
               fill(-378,65,326,-354,69,326,"cracked_deepslate_bricks"),fill(-378,65,348,-354,69,348,"cracked_deepslate_bricks"),
@@ -579,9 +608,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V18 sorting and Calderas food hall"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V19 corporate substation and certified freight"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -633,6 +662,18 @@ def verify_routes(files):
     assert all(seen[idx(u,v)] for *_,u,v in CIVIL_ROUTES),"Civilian social destinations"
     assert seen[idx(-369,111)] and seen[idx(-368,110)] and seen[idx(-369,116)],"Calderas food counter, seat and service aisle"
     assert len({(a,b) for x,z,X,Z,u,v in CIVIL_ROUTES for a,b in ((x,z),(X,Z),(u,v))})==3*len(CIVIL_ROUTES),"Distinct civilian schedule endpoints"
+    assert seen[idx(401,-160)] and not seen[idx(401,-174)],"Substation initial closure"
+    assert all(walk[idx(x,z)] and not seen[idx(x,z)] for x,z in SUBSTATION_INTERIOR),"Substation interior NPC stops"
+    assert all(not walk[idx(x,z)] and layers[2][idx(x,z)] for x,z in SUBSTATION_GATE),"Substation shutter"
+    power_open=bytearray(walk)
+    for x,z in SUBSTATION_GATE:power_open[idx(x,z)]=1
+    origin=idx(401,-174);q=deque([origin]);reach={origin};linked=False
+    while q and not linked:
+        k=q.popleft()
+        if seen[k]:linked=True;break
+        for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
+            if 0<=n<size and power_open[n] and n not in reach:reach.add(n);q.append(n)
+    assert linked,"Substation physical opening connects to streets"
     assert seen[idx(-367,352)] and not seen[idx(-367,335)],"Sorting chamber initially closed"
     assert all(walk[idx(x,z)] and not seen[idx(x,z)] for x,z in SORTING_INTERIOR),"Sorting interior NPC stops"
     assert all(not walk[idx(x,z)] and layers[2][idx(x,z)] for x,z in SORTING_GATE),"Sorting physical gate"
@@ -679,6 +720,9 @@ def verify_routes(files):
     market_food=distance(-65,96,-369,111)
     assert market_food>=319,"Calderas food freight must cover the actual western streets"
     print(f"METRO_CALDERAS_FOOD_ROUTE {market_food}")
+    component_freight=distance(401,-160,416,233)+distance(416,233,352,293)
+    assert component_freight>=500,"Certified components traverse the corporate/industrial corridor"
+    print(f"METRO_SUBSTATION_FREIGHT {component_freight}")
     pump_kit=distance(352,301,32,-91)
     assert pump_kit>=700, 'Pump kit freight must traverse the district'
     print(f'METRO_PUMP_KIT_ROUTE {pump_kit}')
