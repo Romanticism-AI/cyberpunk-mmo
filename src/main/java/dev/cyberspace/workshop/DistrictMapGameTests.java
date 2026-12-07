@@ -255,6 +255,15 @@ public final class DistrictMapGameTests {
             h.assertTrue(workers.size()==9&&WorkerCycle.unique(workers).size()==9
                 &&markers.stream().allMatch(m->level.getBlockState(m.pos()).is(m.replacement())),"Binding creates exactly nine canonical workers and converts all markers");
             h.assertTrue(DistrictMap.bind(source,ledger)==0&&WorkerCycle.inhabitants(level,ledger).size()==9,"Repeated binding cannot duplicate inhabitants");
+            var expansion=HousingService.unit(9);
+            var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)level.getBlockEntity(expansion.storage());
+            try{
+                barrel.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
+                h.assertTrue(HousingExpansion.bind(source,ledger)==0&&!ledger.housingExpansion(),"Existing private contents block expansion assignment");
+            }finally{barrel.clearContent();barrel.setChanged();}
+            h.assertTrue(HousingExpansion.bind(source,ledger)==1&&ledger.housingExpansion()
+                &&HousingExpansion.bind(source,ledger)==0,"Housing expansion binds exactly once");
+
             LogUtils.getLogger().info("ND_NATIVE_BIND_PASS workers=9 markers={}",markers.size());
         }finally{
             level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).forEach(WorkerNpc::discard);
