@@ -18,6 +18,7 @@ public final class WorkshopClock {
         if(!mapped&&!legacy)return;
         WorkshopLedger ledger=WorkshopLedger.get(level);
         if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        if(ledger.alphaProvisioning())return;
         if(ledger.alphaInstalled()){
             for(var p:level.players()){
                 if(!p.isAlive()||p.isCreative()||p.isSpectator()||!SewerZone.playerArea(ledger,p.position()))continue;
