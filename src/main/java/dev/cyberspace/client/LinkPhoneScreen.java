@@ -33,7 +33,7 @@ final class LinkPhoneScreen extends Screen {
         }else index=0;
         buttons();
     }
-    LinkPhoneView smokeView(){if(!Boolean.getBoolean("cyberspace.tacz.clientSmoke"))throw new IllegalStateException("Not a smoke run");return view;}
+    LinkPhoneView smokeView(){if(!Boolean.getBoolean("cyberspace.tacz.clientSmoke")&&!Boolean.getBoolean("cyberspace.alpha.openingSmoke"))throw new IllegalStateException("Not a smoke run");return view;}
     static LinkPhoneScreen careerFixture(LinkPhoneView view){var screen=new LinkPhoneScreen(view);screen.tab=Tab.CAREERS;screen.index=0;return screen;}
     private void tab(Tab target){tab=target;contactFilter="";index=0;scroll=0;buttons();}
     private void openThread(){var row=selected();if(row==null)return;contactFilter=row.id();tab=Tab.THREADS;index=0;scroll=0;buttons();}
