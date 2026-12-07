@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-CLOSED = re.compile(r"ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=(\d+(?:,\d+){8}) census=([0-9a-f-]{36})$")
+CLOSED = re.compile(r"ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=(\d+(?:,\d+){23}) census=([0-9a-f-]{36})$")
 DONE = re.compile(r'Done \([0-9.]+s\)! For help, type "help"')
 PREFIX = "[ND dedicated QA]"
 
