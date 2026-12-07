@@ -32,6 +32,20 @@ public final class FixerScreen extends Screen {
     /** Exercise the same button handlers as a player, without sending fixture packets. */
     void exerciseFixture(String category,String action){
         if(!LocalUiSmoke.active()||!"fixture".equals(token))throw new IllegalStateException("Not a UI fixture");
+        selectForSmoke(category,action);
+    }
+    FixerNet.Request confirmLiveSale(){
+        if(!Boolean.getBoolean("cyberspace.tacz.clientSmoke")||LocalUiSmoke.active()||token.isEmpty()||token.equals("fixture")||!view.desk().equals("NELA"))
+            throw new IllegalStateException("Not a live market smoke");
+        selectForSmoke("sell","sell_scrap");
+        var row=chosen();if(!confirm.active||row==null)throw new IllegalStateException("Live market quote disabled");
+        var original=new FixerNet.Request(row.id(),row.key(),token);
+        confirm.onPress();return original;
+    }
+    boolean liveSaleAcknowledged(FixerNet.Request original,int expectedCredits){
+        return Boolean.getBoolean("cyberspace.tacz.clientSmoke")&&view.credits()==expectedCredits&&!token.equals(original.token())&&pendingToken.isEmpty();
+    }
+    private void selectForSmoke(String category,String action){
         var cats=categories();int filterIndex=-1;
         for(int i=0;i<cats.size();i++)if(cats.get(i).id().equals(category)){filterIndex=i;break;}
         if(filterIndex<0)throw new IllegalStateException("Missing filter "+category);
