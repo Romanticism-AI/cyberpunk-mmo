@@ -113,6 +113,9 @@ final class LinkPublicDirectory {
         if(bio!=null){long left=l.cultureRemaining(0);String status=!level.hasChunkAt(BioFoodService.APPROACH)?"Sin información en vivo":left<0?"En reserva":left==0?"Lote listo para Ivo":"Producción industrial: "+((left+19)/20)+" s activos";result.add(extra(bio,status,"Solo se activa ante escasez real, sin carne por procesar. Consume 2 sustratos, agua y 4 cr de energía. Elabora cuatro porciones base para el comedor; no es una cosecha libre.",x,y,z,tracking));}
         var sewer=resolve(l,PREFIX+"SEWER");
         if(sewer!=null)result.add(extra(sewer,SewerZone.present(level)?"Acceso físico por escalera":"Sin acceso confirmado","Galería de residuos: "+l.sewerWaste(false)+" CH y "+l.sewerWaste(true)+" CO acumulados. El taller y los servicios generan desechos; sin producción no hay reposición. Residuos orgánicos: "+l.sewerEcology.organic()+"/12; ratas registradas: "+l.sewerEcology.count()+"/"+SewerEcology.NORMAL_LIMIT+"; heces T1: "+l.wild.count(WildPatches.Kind.DUNG)+"/10; guano "+l.wild.count(WildPatches.Kind.GUANO)+"/6; murciélagos "+l.batColony.count()+"/6. N6/R2 y espátula para guano o martillo para chatarra y componentes. Entrega cuerpos o carne a Ivo. "+(l.agriculture.enabled()?"U02: agua estancada, purificadora (4 cr), trigo, remolacha, laboratorio y molino. ":"")+" Baja por la escalera; sin combate de facciones.",x,y,z,tracking));
+        var player=level.getServer().getPlayerList().getPlayer(owner);
+        var starter=player==null?null:StarterGuide.resolve(l,owner,player.getInventory(),36);
+        if(starter!=null)result.add(StarterGuide.row(starter,x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,HousingService.leaseText(l,owner),"Accede a tu cama y stash desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
         return List.copyOf(result);
