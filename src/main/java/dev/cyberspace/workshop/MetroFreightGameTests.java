@@ -191,6 +191,11 @@ public final class MetroFreightGameTests {
         h.assertTrue(!meals.consume(route,2)&&meals.stock(route)==1,"No partial theft from one ration");
         meals.beginDay(1);h.assertTrue(meals.missed(route)==0&&meals.served(route)==0,"Daily meal history");
         var saved=meals.save();var restored=new MetroMeals();restored.load(saved,WorkshopLedger.DAY);h.assertTrue(restored.stock(route)==1,"Market stock persists separately");
+        // A separate fixture is moved to the night phase; no fake global stock.
+        var night=l.save(new CompoundTag(),h.getLevel().registryAccess());night.putLong("ActiveTicks",18000);var nightMeals=night.getCompound("MetroMeals");nightMeals.putIntArray("Stock",new int[]{0,0,4});nightMeals.putLong("Day",0);nightMeals.putInt("Served",0);nightMeals.putInt("Missed",0);
+        var nightLedger=WorkshopLedger.load(night,h.getLevel().registryAccess());int before=nightLedger.rations();var loot=new SimpleContainer(9);
+        h.assertTrue(nightLedger.metroTheft(b,loot,9,MetroCrime.Site.CALDERAS,false)&&nightLedger.rations()==before&&nightLedger.metroMeals.stock(route)==2&&MetroCrime.stolen(loot.getItem(0)),"Night raid withdraws real local rations, not central food");
+        h.assertTrue(!nightLedger.metroTheft(a,loot,9,MetroCrime.Site.CALDERAS,false)&&nightLedger.metroMeals.stock(route)==2,"No repeated raid in same depot and day");
         var legacy=new CompoundTag();legacy.putIntArray("Stock",new int[]{2,3});legacy.putLong("Day",-1);var old=new MetroMeals();old.load(legacy,0);h.assertTrue(old.stock(route)==0&&old.stock(MetroMeals.Route.FOUNDRY)==2&&old.stock(MetroMeals.Route.DOCK)==3,"Old two-route ledger extends without stock creation");
         h.succeed();
     }
