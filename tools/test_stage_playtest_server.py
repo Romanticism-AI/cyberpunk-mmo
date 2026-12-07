@@ -106,6 +106,31 @@ class DedicatedServerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "spawn protection"):
             verify(self.client, self.server, self.payload())
 
+    def test_java_rewritten_properties(self):
+        stage(self.client, self.server, self.payload())
+        path = self.server / "server.properties"
+        # Properties.store escapes colons in values, including the generator JSON.
+        path.write_text(path.read_text().replace(":", r"\:"))
+        self.assertTrue(verify(self.client, self.server, self.payload())["ok"])
+
+    def test_flat_world_and_generator_required(self):
+        stage(self.client, self.server, self.payload())
+        path = self.server / "server.properties"
+        original = path.read_text()
+        for wrong in (original.replace("minecraft:flat", "minecraft:normal"),
+                      original.replace("generate-structures=false", "generate-structures=true"),
+                      original.replace("minecraft:bedrock", "minecraft:stone")):
+            path.write_text(wrong)
+            with self.assertRaisesRegex(ValueError, "flat world|void generator"):
+                verify(self.client, self.server, self.payload())
+
+    def test_escaped_duplicate_authentication_rejected(self):
+        stage(self.client, self.server, self.payload())
+        path = self.server / "server.properties"
+        path.write_text(path.read_text() + r"online\u002dmode:false" + "\n")
+        with self.assertRaisesRegex(ValueError, "duplicate server property"):
+            verify(self.client, self.server, self.payload())
+
     def test_wrong_client_native(self):
         (self.client / "mods/native-renamed.jar").write_bytes(archive({META: '[[mods]]\nmodId="cyberspace"\n', "changed": "yes"}))
         with self.assertRaisesRegex(ValueError, "native JAR"):

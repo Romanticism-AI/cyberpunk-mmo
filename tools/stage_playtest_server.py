@@ -19,6 +19,7 @@ WORLD = "district-01-tacz-evaluation.zip"
 CONFIG = "config/neon-district-arsenal.json"
 MEMBERS = {PACK, WORLD, "LEEME.md"}
 MAX_MEMBER = 256 * 1024 * 1024
+WORLD_GENERATOR = {"biome": "minecraft:the_void", "layers": [{"block": "minecraft:bedrock", "height": 1}], "structure_overrides": []}
 PROPERTIES = ("online-mode=true\nwhite-list=true\nenforce-whitelist=true\n"
               "level-name=world\nlevel-type=minecraft:flat\n"
               'generator-settings={"biome":"minecraft:the_void","layers":[{"block":"minecraft:bedrock","height":1}],"structure_overrides":[]}\n'
@@ -109,26 +110,64 @@ def validate_client(client, payload):
     return external
 
 
-def verify_properties(server):
-    path = server / "server.properties"
+def read_properties(path, protected):
+    """Interpret Java Properties' key separators and escapes for safety-critical keys.
+
+    Continuations are deliberately refused; staged and Java-rewritten files use
+    single physical lines. Reject ambiguous aliases such as online\-mode.
+    """
     require(path.is_file() and path.stat().st_size <= 65536, "missing server properties")
-    # Java rewrites simple keys as key=value. Require explicit unambiguous values;
-    # reject continuations and duplicates for the protected properties.
-    wanted = {"online-mode": "true", "white-list": "true",
-              "enforce-whitelist": "true", "level-name": "world",
-              "spawn-protection": "0", "force-gamemode": "true", "gamemode": "survival"}
+
+    def unescape(raw):
+        out = []
+        i = 0
+        while i < len(raw):
+            ch = raw[i]
+            i += 1
+            if ch != "\\":
+                out.append(ch)
+                continue
+            require(i < len(raw), "unsupported property continuation")
+            ch = raw[i]
+            i += 1
+            if ch == "u":
+                code = raw[i:i+4]
+                require(re.fullmatch(r"[0-9a-fA-F]{4}", code), "invalid property Unicode escape")
+                out.append(chr(int(code, 16)))
+                i += 4
+            else:
+                out.append({"t": "\t", "n": "\n", "r": "\r", "f": "\f"}.get(ch, ch))
+        return "".join(out)
+
     found = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
+    for line in path.read_text(encoding="iso-8859-1").splitlines():
+        line = line.lstrip(" \t\f")
         if not line or line.startswith(("#", "!")):
             continue
-        require(not line.endswith(chr(92)), "unsupported property continuation")
-        key, sep, value = line.partition("=")
-        if key.strip() in wanted:
-            require(sep and key.strip() not in found, "duplicate server property")
-            found[key.strip()] = value.strip()
-    require(found == wanted, "server authentication, whitelist, survival or spawn protection differs")
+        # Java treats an odd number of trailing backslashes as a continuation.
+        require((len(line) - len(line.rstrip("\\"))) % 2 == 0, "unsupported property continuation")
+        i = 0
+        while i < len(line) and line[i] not in "=:\t\f ":
+            i += 2 if line[i] == "\\" else 1
+        key = unescape(line[:i])
+        value = line[i:].lstrip(" \t\f")
+        if value.startswith(("=", ":")):
+            value = value[1:].lstrip(" \t\f")
+        if key in protected:
+            require(key not in found, "duplicate server property: " + key)
+            found[key] = unescape(value)
+    return found
 
+
+def verify_properties(server):
+    wanted = {"online-mode": "true", "white-list": "true",
+              "enforce-whitelist": "true", "level-name": "world",
+              "spawn-protection": "0", "force-gamemode": "true", "gamemode": "survival",
+              "level-type": "minecraft:flat", "generate-structures": "false"}
+    found = read_properties(server / "server.properties", set(wanted) | {"generator-settings"})
+    generator = found.pop("generator-settings", None)
+    require(found == wanted, "server authentication, whitelist, survival, spawn protection or flat world differs")
+    require(generator is not None and unique_json(generator) == WORLD_GENERATOR, "server void generator differs")
 
 def verify(client, server, payload):
     verify_properties(server)

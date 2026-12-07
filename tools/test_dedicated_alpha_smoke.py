@@ -102,7 +102,7 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
 
     def test_duplicate_auth_rejected(self):
         self.props.write_text(self.props.read_text() + "online-mode=true\n")
-        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+        with self.assertRaisesRegex(ValueError, "duplicate server property"):
             self.run_fixture()
 
     def test_restore_retries_only_pending_then_returns_exact_snapshot(self):

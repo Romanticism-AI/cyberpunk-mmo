@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from stage_playtest_server import read_properties
 
 CLOSED = re.compile(r"ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=(\d+(?:,\d+){23}) census=([0-9a-f-]{36})$")
 DONE = re.compile(r'Done \([0-9.]+s\)! For help, type "help"')
@@ -126,16 +127,7 @@ def smoke(directory, logs):
     # Do not alter EULA or authentication here; refuse ambiguous protected keys.
     wanted = {"server-ip": "127.0.0.1", "online-mode": "true", "white-list": "true",
               "enforce-whitelist": "true", "level-name": "world"}
-    props = {}
-    for line in (directory / "server.properties").read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith(("#", "!")):
-            continue
-        key, sep, value = line.partition("=")
-        if key.strip() in wanted:
-            if not sep or key.strip() in props:
-                raise ValueError("Ambiguous dedicated QA property")
-            props[key.strip()] = value.strip()
+    props = read_properties(directory / "server.properties", set(wanted))
     if props != wanted:
         raise ValueError("Dedicated QA requires loopback and authenticated whitelist")
     if "eula=true" not in (directory / "eula.txt").read_text().splitlines():
