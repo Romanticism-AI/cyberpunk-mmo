@@ -692,6 +692,12 @@ final class WorkshopLedger extends SavedData {
     int reservedDeliveryBudget(){return deliveryReservations.values().stream().mapToInt(this::deliveryCost).sum();}
     int deliveryOffer(){return deliveryOffer(4);}
     int deliveryOffer(UUID id){return canAcceptJob(id,false)?deliveryOffer(deliveryLimit(id)):0;}
+    int metroDeliveryOffer(UUID id,MetroFreight.Route route){
+        if(route==null||!metroEnabled||!welcomeEnabled(id)||!workHours()||!canAcceptJob(id,false)||DistrictTalents.level(this,id)<route.level)return 0;
+        int n=Math.min(route.max,deliveryOffer(id));
+        while(n>0&&6*n+route.wage(n)>budget-reservedDeliveryBudget()-supplyPay()*reservedContract())n--;
+        return n;
+    }
     private int deliveryOffer(int limit){if(!mapBound||!workHours())return 0;int n=Math.max(0,Math.min(limit,Math.min(8-scrap-carrierScrap-reservedScrap(),merchantScrap-reservedMerchantScrap())));while(n>0&&6*n+deliveryWage(n)>budget-reservedDeliveryBudget()-supplyPay()*reservedContract())n--;return n;}
     long deliveryRemaining(UUID id){return Math.max(0,deliveryDeadlines.getOrDefault(id,activeTicks)-activeTicks);}
     private void expireDeliveries(){
@@ -719,7 +725,7 @@ final class WorkshopLedger extends SavedData {
     }
     boolean reserveDelivery(UUID id,UUID player,int quantity){return reserveDelivery(id,player,quantity,null);}
     boolean reserveDelivery(UUID id,UUID player,int quantity,MetroFreight.Route route){
-        if(route!=null&&(!metroEnabled||!alphaOpened||!welcomeEnabled(player)||quantity>route.max||DistrictTalents.level(this,player)<route.level))return false;
+        if(route!=null&&quantity>metroDeliveryOffer(player,route))return false;
         int wage=route==null?deliveryWage(quantity):route.wage(quantity);
         if(!mapBound||!workHours()||!canAcceptJob(player,false)||id==null||player==null||quantity<=0||quantity>12||alphaInstalled&&quantity>deliveryLimit(player)||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||recentDeliveries.containsKey(id)||retiredDeliveryIds.contains(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||6*quantity+wage>budget-reservedDeliveryBudget()-supplyPay()*reservedContract())return false;
         deliveryReservations.put(id,DeliveryLot.offer(id,route==null?"merchant":route.origin,route==null?"workshop":route.destination,quantity).reserve(player));deliveryWages.put(id,wage);deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));deliveryOutcomes.remove(player);setDirty();return true;

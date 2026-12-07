@@ -46,4 +46,33 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroEastGateNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
+        var level=h.getLevel();
+        for(int x=12;x<=19;x++)for(int z=0;z<=3;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(242,65,34)).withPermission(4).withSuppressedOutput();
+                for(String tile:new String[]{"t10_04","t11_04"}){
+                    var entry=zip.getEntry("data/cyberspace_metro/function/build/"+tile+".mcfunction");
+                    h.assertTrue(entry!=null,"East gate geometry entry");
+                    var content=new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                    for(String line:content.split("\\R")){
+                        if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                        var parse=level.getServer().getCommands().getDispatcher().parse(line,src);
+                        h.assertTrue(!parse.getReader().canRead(),"Invalid east gate map command: "+line);
+                        level.getServer().getCommands().performPrefixedCommand(src,line);
+                    }
+                }
+                h.assertTrue(MetroPassage.validateEast(level,false)==null&&MetroLife.fixture(level,MetroCollective.TERMINAL),"Physical closed passage and relay console");
+                h.assertTrue(MetroPassage.openEast(level)&&MetroPassage.validateEast(level,true)==null&&MetroPassage.openEast(level),"Physical gate opens idempotently");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_EAST_NATIVE_PASS closed=1 opened=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=12;x<=19;x++)for(int z=0;z<=3;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }

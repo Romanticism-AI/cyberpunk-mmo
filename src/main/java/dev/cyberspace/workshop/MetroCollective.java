@@ -46,7 +46,7 @@ final class MetroCollective {
         var skill=l.welcome.focus(id);
         if(c.recovery==null&&skill==WorkshopLedger.Profession.RECOVERY&&UrbanEvents.inputs(inv,slots,UrbanEvents.Kind.INDUSTRY)!=null)
             return new LinkMissionGuide.Objective(ID,"Paso oriental · contribución",c.detail(l),TERMINAL,-1,"");
-        if(c.logistics==null&&c.recovery!=null&&skill==WorkshopLedger.Profession.LOGISTICS&&!id.equals(c.recovery)&&l.activeDelivery(id)==null&&l.canAcceptJob(id,false))
+        if(c.logistics==null&&c.recovery!=null&&skill==WorkshopLedger.Profession.LOGISTICS&&!id.equals(c.recovery)&&l.activeDelivery(id)==null&&l.metroDeliveryOffer(id,MetroFreight.Route.EAST)>0)
             return new LinkMissionGuide.Objective(ID,"Paso oriental · flete",c.detail(l),MetroFreight.Route.EAST.pickup,-1,"");
         if(c.logistics!=null&&skill==WorkshopLedger.Profession.MECHANIC&&!id.equals(c.recovery)&&!id.equals(c.logistics)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()&&InventoryOps.count(inv,slots,WorkshopContent.REPAIR_KIT.get())>=1)
             return new LinkMissionGuide.Objective(ID,"Paso oriental · instalación",c.detail(l),TERMINAL,-1,"");

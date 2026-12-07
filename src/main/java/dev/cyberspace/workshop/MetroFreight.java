@@ -69,7 +69,7 @@ final class MetroFreight {
         var l=WorkshopLedger.get(p.serverLevel());var lot=l.activeDelivery(p.getUUID());var r=route(lot);
         if(lot==null){
             for(var offer:Route.values())if(offer.pickup.equals(pos)){
-                int n=Math.min(2,Math.min(offer.max,l.deliveryOffer(p.getUUID())));
+                int n=Math.min(2,l.metroDeliveryOffer(p.getUUID(),offer));
                 if(confirm&&n>0){execute(p,Integer.toString(n));return;}
                 msg(p,"Expedición "+offer.label+" · "+(n>0?"agáchate y pulsa para reservar "+n+" CH por "+offer.wage(n)+" cr":"sin demanda o cupo")+" · cantidades manuales: /district metro freight 1–"+offer.max,false);return;
             }
