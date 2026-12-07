@@ -354,6 +354,15 @@ public final class WorkshopGameTests {
         h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Mara alert reaches unknown players");
         int crisisFunds=crisis.foodBudget();
         h.assertTrue(crisis.acceptCommunity(b,true)==WorkshopLedger.CommunityResult.OK&&crisis.foodBudget()==crisisFunds-92,"Emergency offer reserves real budget");
+        var communityBag=new SimpleContainer(3);
+        communityBag.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),2));
+        communityBag.setItem(1,new ItemStack(WorkshopContent.BIOPROTEIN.get(),1));
+        var communityRoute=LinkMissionGuide.objectives(crisis,b,communityBag,3).stream().filter(o->o.id().equals("community")).findFirst().orElseThrow();
+        h.assertTrue(communityRoute.target().equals(SewerZone.APPROACH)&&communityRoute.action().contains("3/4"),"Incomplete mixed provisions route to U01");
+        communityBag.setItem(2,new ItemStack(WorkshopContent.SEWER_MEAT.get(),1));
+        communityRoute=LinkMissionGuide.objectives(crisis,b,communityBag,3).stream().filter(o->o.id().equals("community")).findFirst().orElseThrow();
+        h.assertTrue(communityRoute.target().equals(WorkerCycle.Layout.district().food())&&communityRoute.action().contains("4/4")
+            &&LinkMissionGuide.objectives(crisis,a,communityBag,3).stream().noneMatch(o->o.id().equals("community")),"Complete mixed provisions route to Ivo, owner only");
         // The community contract promises four units in either raw or cultured form.
         var mixedTag=crisis.save(new CompoundTag(),reg);mixedTag.putInt("FoodBudget",100);
         var mixed=WorkshopLedger.load(mixedTag,reg);
