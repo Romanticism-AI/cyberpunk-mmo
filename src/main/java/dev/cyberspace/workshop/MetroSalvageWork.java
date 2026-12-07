@@ -12,14 +12,15 @@ final class MetroSalvageWork {
     static final int TICKS=600,WEAR=12;
     private record Work(ServerLevel level,int frame,long last,int elapsed){}
     private static final Map<UUID,Work> jobs=new HashMap<>();
-    private static boolean eligible(ServerPlayer p,WorkshopLedger l,int frame){
+    private static boolean eligible(ServerPlayer p,WorkshopLedger l,int frame,boolean inputs){
         var tool=p.getMainHandItem();
         return frame>=0&&frame<MetroCollective.PACKAGES&&MetroLife.at(p,MetroCapital.marker(frame))&&MetroCapital.intact(p.serverLevel(),frame)
             &&RecoveryTiers.Tool.of(tool)==RecoveryTiers.Tool.CUTTER&&tool.getDamageValue()+WEAR<tool.getMaxDamage()
-            &&ResourceAccess.recover(DistrictTalents.level(l,p.getUUID()),2)&&l.metroCollective.depositable(l,p.getUUID(),p.getInventory(),36,frame);
+            &&ResourceAccess.recover(DistrictTalents.level(l,p.getUUID()),2)&&!l.metroCollective.frameUsed(frame)&&l.workHours()
+            &&(!inputs||l.metroCollective.depositable(l,p.getUUID(),p.getInventory(),36,frame));
     }
     static int start(ServerPlayer p,WorkshopLedger l,int frame){
-        if(!eligible(p,l,frame)||jobs.containsKey(p.getUUID())||jobs.values().stream().anyMatch(w->w.level==p.serverLevel()&&w.frame==frame))return msg(p,"Bastidor no disponible. Requiere martillo T2, N6/R2, materiales completos, capital y cupo.",false);
+        if(!eligible(p,l,frame,true)||jobs.containsKey(p.getUUID())||jobs.values().stream().anyMatch(w->w.level==p.serverLevel()&&w.frame==frame))return msg(p,"Bastidor no disponible. Requiere martillo T2, N6/R2, materiales completos, capital y cupo.",false);
         jobs.put(p.getUUID(),new Work(p.serverLevel(),frame,p.serverLevel().getGameTime(),0));return msg(p,"Desmontaje autorizado. Mantén herramienta, posición y materiales durante 30 segundos.",true);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
@@ -27,7 +28,7 @@ final class MetroSalvageWork {
         while(it.hasNext()){
             var entry=it.next();var w=entry.getValue();if(w.level!=level)continue;
             var p=level.getServer().getPlayerList().getPlayer(entry.getKey());long now=level.getGameTime();
-            if(p==null||p.serverLevel()!=level||now-w.last>1||!eligible(p,l,w.frame)){it.remove();if(p!=null)msg(p,"Desmontaje interrumpido sin consumo.",false);continue;}
+            if(p==null||p.serverLevel()!=level||now-w.last>1||!eligible(p,l,w.frame,w.elapsed%20==0)){it.remove();if(p!=null)msg(p,"Desmontaje interrumpido sin consumo.",false);continue;}
             if(now<=w.last)continue;
             int elapsed=w.elapsed+1;
             if(elapsed>=TICKS){

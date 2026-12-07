@@ -27,4 +27,15 @@ public final class MetroCapitalGameTests {
         for(var s:MetroDistrict.SITES)h.assertTrue(MetroAtlas.byId(s.id())!=null,"Each public neighborhood has lore and current gameplay");
         h.succeed();
     }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroRecoveryStock(GameTestHelper h){
+        var stocks=new MetroRecovery();var pos=MetroRecovery.NODES.get(0).pos();
+        h.assertTrue(stocks.take(pos,3,10)&&stocks.stock(pos)==5&&stocks.available(pos,10)==0&&!stocks.take(pos,1,11),"Shared T2 stock and cooldown");
+        h.assertTrue(stocks.take(pos,3,1810)&&stocks.take(pos,2,3610)&&stocks.stock(pos)==0&&stocks.available(pos,9000)==0,"Time cannot replenish a depleted stock");
+        var restored=new MetroRecovery();restored.load(stocks.save(),9000);
+        h.assertTrue(restored.stock(pos)==0&&restored.replenish(200)==0&&restored.stock(pos)==0,"Persisted depletion and protected commercial reserve");
+        int cost=restored.replenish(272);
+        h.assertTrue(cost>0&&cost<=72&&restored.stock(pos)==2&&restored.available(pos,9000)==2,"Paid delivery restores only bounded units");
+        h.succeed();
+    }
 }

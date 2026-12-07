@@ -31,6 +31,7 @@ final class WorkshopLedger extends SavedData {
     final MetroCrime metroCrime=new MetroCrime();
     final MetroUtility metroUtility=new MetroUtility();
     final MetroCollective metroCollective=new MetroCollective();
+    final MetroRecovery metroRecovery=new MetroRecovery();
     final UUID[] metroEmployees=new UUID[MetroLife.EMPLOYEES.size()];
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
@@ -1505,6 +1506,7 @@ final class WorkshopLedger extends SavedData {
         int reserve=civicGarden.needsNutrient(this)?civicFertilizerKey():-1;
         int export=materialLots.exportOne(limit,reserve);limit-=export;
         merchantBudget+=allowance-limit;
+        if(metroEnabled)merchantBudget-=metroRecovery.replenish(merchantBudget);
         // Explicit GDD outside allocations and food imports, not automatic infinite sales.
         if(metroEnabled&&story.frontierOpen()&&!metroCollective.open())budget+=metroCollective.allocate(budget,true);
         else if(budget<600)budget+=Math.min(120,600-budget);
@@ -1767,7 +1769,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
+        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());tag.put("MetroRecovery",metroRecovery.save());var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());tag.put("UrbanEvents",urbanEvents.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -1833,6 +1835,7 @@ final class WorkshopLedger extends SavedData {
         if(ledger.alphaInstalled&&tag.contains("DistrictStory"))ledger.story.load(tag.getCompound("DistrictStory"));
         if(ledger.alphaInstalled&&tag.contains("MarketProcurement"))ledger.procurement.load(tag.getCompound("MarketProcurement"));
         if(ledger.metroEnabled){var staff=tag.getCompound("MetroStaff");var ids=new HashSet<UUID>();for(int i=0;i<ledger.metroEmployees.length;i++){String key=MetroLife.EMPLOYEES.get(i).key();if(staff.hasUUID(key)){var id=staff.getUUID(key);if(!ids.add(id))throw new IllegalStateException("Duplicate metro employee");ledger.metroEmployees[i]=id;}}}
+        if(ledger.metroEnabled&&tag.contains("MetroRecovery"))ledger.metroRecovery.load(tag.getCompound("MetroRecovery"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroCollective"))ledger.metroCollective.load(tag.getCompound("MetroCollective"));
         if(ledger.metroEnabled&&tag.contains("MetroUtility"))ledger.metroUtility.load(tag.getCompound("MetroUtility"));
         if(ledger.metroEnabled&&tag.contains("MetroCrime"))ledger.metroCrime.load(tag.getCompound("MetroCrime"),ledger.activeTicks/DAY);

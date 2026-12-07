@@ -571,6 +571,8 @@ def verify(files):
     src=java.read_text(encoding="utf-8")
     marker_src=src.split("static List<DistrictMap.Marker> markers()",1)[1].split("static boolean horizontal",1)[0]
     assert set((int(x),int(z)) for x,z in re.findall(r"p\((-?\d+),(-?\d+)\)",marker_src))=={(x,z) for x,z,_ in NODES}
+    recovery=java.with_name("MetroRecovery.java").read_text(encoding="utf-8")
+    assert {(int(x),int(z),"electronics" if e=="true" else "scrap") for x,z,e in re.findall(r"new Node\(new BlockPos\((-?\d+),65,(-?\d+)\),(true|false),",recovery)}==set(TIER2)
     return area,verify_routes(files)
 if __name__=="__main__":
     p=argparse.ArgumentParser()

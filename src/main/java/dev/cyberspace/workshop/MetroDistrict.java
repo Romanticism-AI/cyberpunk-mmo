@@ -73,7 +73,7 @@ final class MetroDistrict {
         }
         return null;
     }
-    static boolean tier2(BlockPos pos,boolean electronic){return (electronic?List.of(p(294,-154),p(358,-154),p(486,38)):List.of(p(38,422),p(102,422),p(-218,346))).contains(pos);}
+    static boolean tier2(BlockPos pos,boolean electronic){return MetroRecovery.isNode(pos,electronic);}
     static int prepare(CommandSourceStack source){
         var world=source.getLevel();var l=WorkshopLedger.get(world);
         if(world!=source.getServer().overworld()||source.getServer().getPlayerList().getPlayers().stream().anyMatch(pl->!AlphaAdmission.maintenanceOperator(pl))||!l.beginMetro())
