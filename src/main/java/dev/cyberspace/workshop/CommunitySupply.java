@@ -46,6 +46,11 @@ final class CommunitySupply {
         depot-=n;cargo=n;return true;
     }
     int unloadCargo(WorkshopLedger l){if(cargo==0||!l.workHours())return 0;int n=Math.min(cargo,WorkshopLedger.INGREDIENT_CAP-l.ingredients());cargo-=n;return n;}
+    /** Return the remaining physical load to its reserved depot capacity. */
+    boolean returnCargo(WorkshopLedger l){
+        if(cargo==0||!l.workHours())return false;
+        depot+=cargo;cargo=0;return true;
+    }
     CompoundTag save(){var t=new CompoundTag();var list=new CompoundTag();for(var id:interested)list.putBoolean(id.toString(),true);t.put("Interested",list);t.putInt("Depot",depot);t.putInt("Cargo",cargo);t.putLong("Shortage",shortage);t.putLong("OrdinarySince",ordinarySince);t.putLong("CompletedDay",completedDay);if(order!=null){var j=new CompoundTag();j.putUUID("Id",order.id());j.putUUID("Owner",order.owner());j.putLong("Deadline",order.deadline());j.putBoolean("Emergency",order.emergency());j.putInt("Pay",order.pay());t.put("Order",j);}return t;}
     void load(CompoundTag t,long now){
         interested.clear();var list=t.getCompound("Interested");for(String key:list.getAllKeys())try{if(list.getBoolean(key))interested.add(UUID.fromString(key));}catch(IllegalArgumentException ignored){}
