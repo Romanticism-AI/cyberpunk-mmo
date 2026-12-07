@@ -38,6 +38,7 @@ public final class MetroLife {
     static boolean atHousing(ServerPlayer p,int id){return staffed(p,reception(id));}
     static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
+        for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
         if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
         var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET));sites.addAll(MetroCollective.terminals());
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
@@ -153,7 +154,10 @@ public final class MetroLife {
         new Address("PUMPWORKS","Planta de Bombeo",MetroUtility.PUMP,"Mantenimiento de agua · /district metro pump"),
         new Address("EAST_RELAY","Paso oriental · obra de rehabilitación",MetroCollective.TERMINAL,"Proyecto del distrito · /district metro relay"),
         new Address("WORKS_DEPOT","Puerto Seco · almacén de obras",MetroCollective.DEPOT,"Recepción y expedición de materiales de obra"),
-        new Address("WORKS_SCALE","Patio de Agujas · control de obras",MetroCollective.SCALE,"Inspección de lotes de construcción"));
+        new Address("WORKS_SCALE","Patio de Agujas · control de obras",MetroCollective.SCALE,"Inspección de lotes de construcción"),
+        new Address("DEMOLITION","Patio de Desmontaje",MetroDistrict.p(-224,352),"Residuos metálicos y chatarra avanzada · acceso por portones"),
+        new Address("TRANSFORMERS","Estación de Transformadores",MetroDistrict.p(288,-160),"Componentes T2 · acceso por recinto industrial"),
+        new Address("CROSSDOCK","Patio de Transbordo",MetroDistrict.p(416,32),"Almacenamiento de mercancías y recuperación de componentes"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;

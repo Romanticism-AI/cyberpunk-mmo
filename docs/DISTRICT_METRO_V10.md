@@ -10,3 +10,6 @@ After shared Folio 17: recovery R2 deposits in Puerto Seco (480,44); logistics s
 
 ## Balance
 No arbitrary population target or massive server grind. These costs are based on current values and throughput, not a promise of final balance. Actual testing with multiple real clients is required. No new profession or generic currency added. New staging yards and progressive physical state are the first construction prototype. Actual timed work, not a passive curing timer, is required in the live player path.
+
+## Industrial geography
+Three formerly generic parcels now have fenced industrial compounds with two gate openings and a protected interior aisle: Patio de Desmontaje, Estación de Transformadores and Patio de Transbordo. Their previously placed extraction nodes are integrated into distinct demolition heaps, transformers and warehouse loading areas; no extra resource stock or production is implied. Public directory lists all three, and its bounded protocol now supports 64 destinations (previous limit 24 was exceeded by metropolitan addresses). Recovery census includes metropolitan markers. The directory retains the existing wire-size cap and compaction.

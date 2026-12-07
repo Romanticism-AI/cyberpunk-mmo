@@ -91,7 +91,8 @@ final class LinkPublicDirectory {
         var recovery=resolve(l,PREFIX+"RECOVERY");
         if(recovery!=null){
             int intact=0,depleted=0,unknown=0;
-            for(var marker:DistrictMap.markers()){
+            var recoveryMarkers=new ArrayList<>(DistrictMap.markers());if(l.metroEnabled())recoveryMarkers.addAll(MetroDistrict.markers());
+            for(var marker:recoveryMarkers){
                 if(!(marker.replacement() instanceof RecoveryNodeBlock))continue;
                 if(!level.hasChunkAt(marker.pos())){unknown++;continue;}
                 var state=level.getBlockState(marker.pos());

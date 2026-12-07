@@ -131,7 +131,7 @@ final class MetroCollective {
     }
     static int execute(ServerPlayer p,String action){
         var l=WorkshopLedger.get(p.serverLevel());var c=l.metroCollective;var id=p.getUUID();
-        if(!terminals().stream().anyMatch(pos->MetroLife.at(p,pos)))return msg(p,"Visita uno de los tres puestos físicos de la obra.",false);
+        if(!terminals().stream().anyMatch(pos->MetroLife.at(p,pos)))return msg(p,"Visita el almacén, báscula, recepción o banco de montaje de la obra.",false);
         if(!l.story.frontierOpen())return msg(p,c.detail(l),false);
         var skill=l.welcome.focus(id);
         if("contribute".equals(action)){

@@ -155,7 +155,7 @@ public final class LinkPhoneGameTests {
         h.assertTrue(LinkPhoneView.decode(view.encode()).equals(view),"Snapshot codec round trip");
         // Exercise the actual transport beyond the former 30k JSON ceiling.
         var rich=new LinkPhoneView.Row("active","contract:one","Encargo vigente","Destino","á".repeat(560),true,true,"TRACKED");
-        var large=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,rich),java.util.Collections.nCopies(9,rich),java.util.Collections.nCopies(10,rich),java.util.Collections.nCopies(32,rich),java.util.Collections.nCopies(32,rich),java.util.Collections.nCopies(13,rich),java.util.Collections.nCopies(24,rich),java.util.Collections.nCopies(40,rich));
+        var large=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,rich),java.util.Collections.nCopies(9,rich),java.util.Collections.nCopies(10,rich),java.util.Collections.nCopies(32,rich),java.util.Collections.nCopies(32,rich),java.util.Collections.nCopies(64,rich),java.util.Collections.nCopies(24,rich),java.util.Collections.nCopies(40,rich));
         String largeWire=large.encode();var restored=LinkPhoneView.decode(largeWire);
         h.assertTrue(largeWire.length()>30000&&largeWire.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=LinkPhoneView.WIRE_LIMIT
             &&restored.messages().equals(large.messages())&&restored.jobs().equals(large.jobs())
@@ -168,7 +168,7 @@ public final class LinkPhoneGameTests {
             h.assertTrue(LinkPhoneNet.Snapshot.CODEC.decode(buffer).equals(payload)&&!buffer.isReadable(),"Actual wire codec round trip beyond old string limit");
         }finally{buffer.release();}
         var hostile=new LinkPhoneView.Row("active","contract:one","Título","Destino","\u0001".repeat(640),true,true,"TRACKED");
-        var extreme=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,hostile),java.util.Collections.nCopies(9,hostile),java.util.Collections.nCopies(10,hostile),java.util.List.of(),java.util.List.of(),java.util.Collections.nCopies(13,hostile),java.util.List.of(),java.util.Collections.nCopies(40,hostile));
+        var extreme=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,hostile),java.util.Collections.nCopies(9,hostile),java.util.Collections.nCopies(10,hostile),java.util.List.of(),java.util.List.of(),java.util.Collections.nCopies(64,hostile),java.util.List.of(),java.util.Collections.nCopies(40,hostile));
         var compacted=LinkPhoneView.decode(extreme.encode());
         h.assertTrue(compacted.jobs().size()==10&&compacted.careers().size()==40&&compacted.messages().stream().allMatch(row->row.unread()&&row.reply()&&row.key().equals("contract:one")&&row.choice().equals("TRACKED")),"Compaction never loses action keys or unread flags");
 

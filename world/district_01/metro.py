@@ -144,7 +144,8 @@ PATROLS=[(48,-248,48,-240),(48,503,48,495),(-440,96,-432,96),(567,144,559,144),(
 BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
 # V9 dispatch, weighbridges and regional freight infrastructure. All markers sit on road shoulders.
 FREIGHT=[(-352,104,"dispatch_west"),(480,40,"dispatch_east"),(-160,160,"weigh_west"),(416,224,"weigh_east"),(352,292,"receiving")]
-INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpworks")]
+INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpworks"),(-256,320,"demolition"),(256,-192,"transformers"),(384,0,"crossdock")]
+SUBZONES=[(-224,352,"Patio Desmontaje"),(288,-160,"Transformadores"),(416,32,"Patio Transbordo")]
 UTILITIES=[(32,-92,"pump"),(242,34,"east_relay"),(480,44,"works_depot"),(416,228,"works_scale")]
 WORK_SECTIONS=(246,254,262,270)
 UNDERPASS=(-208,-180,-32)
@@ -171,6 +172,42 @@ def infrastructure(x,z,kind):
         r += [fill(x+23,72,z+18,x+41,72,z+46,"polished_blackstone"),
               fill(x+23,65,z+18,x+23,71,z+18,"iron_block"),
               fill(x+41,65,z+46,x+41,71,z+46,"iron_block")]
+    elif kind in ("demolition","transformers","crossdock"):
+        # Working industrial compounds: perimeter fences, a west pedestrian gate and a south loading gate.
+        # Two recovery pads at x+38,z+26/38 are served by an interior north-south aisle.
+        r += [fill(x+35,65,z+8,x+35,68,z+56,"iron_bars"),
+              fill(x+58,65,z+8,x+58,68,z+56,"iron_bars"),
+              fill(x+35,65,z+8,x+58,68,z+8,"iron_bars"),
+              fill(x+35,65,z+56,x+58,68,z+56,"iron_bars"),
+              fill(x+35,65,z+29,x+35,68,z+35,"air"),
+              fill(x+44,65,z+56,x+52,68,z+56,"air"),
+              fill(x+36,64,z+9,x+57,64,z+55,"polished_andesite"),
+              fill(x+37,64,z+10,x+40,64,z+55,"gray_concrete"),
+              fill(x+36,64,z+29,x+55,64,z+35,"gray_concrete")]
+        if kind=="demolition":
+            # Stacked beams and irregular demolition spoil; sheltered cutting area.
+            for a,c,b,d,h in [(6,8,21,17,68),(10,18,25,23,67),(8,41,19,53,69),(43,12,54,23,69),(44,39,55,50,70)]:
+                r += [fill(x+a,65,z+c,x+b,h,z+d,"cobbled_deepslate"),
+                      fill(x+a+2,h+1,z+c+1,x+b-2,h+1,z+d-1,"iron_block")]
+            r += [fill(x+43,73,z+10,x+55,73,z+25,"waxed_weathered_cut_copper"),
+                  fill(x+43,70,z+10,x+43,72,z+10,"iron_block"),fill(x+55,70,z+25,x+55,72,z+25,"iron_block")]
+        elif kind=="transformers":
+            # Isolated transformers and overhead cable gantries, no invented live electrical hazards.
+            for a,c in ((7,10),(7,43),(44,12),(44,42)):
+                r += [fill(x+a,65,z+c,x+a+9,70,z+c+9,"polished_blackstone"),
+                      fill(x+a+2,71,z+c+2,x+a+7,74,z+c+7,"waxed_cut_copper"),
+                      fill(x+a+4,75,z+c+4,x+a+5,79,z+c+5,"iron_bars"),
+                      fill(x+a+1,67,z+c,x+a+8,67,z+c,"yellow_stained_glass")]
+            r += [fill(x+11,80,z+14,x+49,80,z+14,"iron_bars"),fill(x+11,80,z+47,x+49,80,z+47,"iron_bars")]
+        else:
+            # Cross-dock warehouse, stacked pallets and separated vehicle/pedestrian aisles.
+            r += [fill(x+5,65,z+8,x+24,75,z+8,"gray_concrete"),fill(x+5,65,z+8,x+5,75,z+24,"gray_concrete"),
+                  fill(x+24,65,z+8,x+24,75,z+24,"gray_concrete"),fill(x+5,75,z+8,x+24,75,z+24,"waxed_cut_copper")]
+            for a,c in ((8,12),(16,12),(44,12),(44,43)):
+                r += [fill(x+a,65,z+c,x+a+5,65,z+c+7,"spruce_planks"),
+                      fill(x+a+1,66,z+c+1,x+a+4,68,z+c+6,"brown_terracotta")]
+            r += [fill(x+43,72,z+10,x+56,72,z+25,"gray_concrete"),
+                  fill(x+43,65,z+10,x+43,71,z+10,"iron_block"),fill(x+56,65,z+25,x+56,71,z+25,"iron_block")]
     else:
         # Dry pumpworks: tanks, piping and catwalks with public center spine.
         for u in (x+7,x+43):
@@ -334,6 +371,8 @@ def geometry(id,b):
     for _,sx,sz,label,k in SITES:
         if x<=sx<=X and z<=sz<=Z:
             r += [sign(sx-6,65,sz+6,[label,"SECTOR V7","",""]),setb(sx-6,66,sz+6,"sea_lantern")]
+    for sx,sz,label in SUBZONES:
+        if x<=sx<=X and z<=sz<=Z:r.append(sign(sx-3,65,sz+5,[label,"SECTOR INDUSTRIAL","ACCESO PEATONAL",""]))
     for sx,sz,k in NODES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"raw_iron_block" if k=="scrap" else "redstone_block"))
     for sx,sz,k in EVENTS:
@@ -374,7 +413,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V10 public works and freight"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -408,6 +447,9 @@ def verify_routes(files):
         for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
             if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
     for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
+    for x,z,label in SUBZONES:assert seen[idx(x,z)],("industrial subzone",label)
+    for x,z,label in SUBZONES:
+        assert seen[idx(x+4,z)] and seen[idx(x+6,z-5)] and seen[idx(x+6,z+5)],("industrial yard aisle",label)
     for x,z,_ in NODES+EVENTS+SERVICES+FREIGHT+UTILITIES:
         assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
     for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
