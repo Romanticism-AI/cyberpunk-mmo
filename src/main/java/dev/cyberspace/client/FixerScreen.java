@@ -16,22 +16,14 @@ public final class FixerScreen extends Screen {
     private final java.util.ArrayList<Button> filters=new java.util.ArrayList<>();
     private record Filter(String id,String label){}
     private java.util.List<Filter> categories(){return switch(view.desk()){
-        case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("uniform","Uniformes"));
+        case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("factions","Facciones"),new Filter("uniform","Uniformes"));
         case "NELA"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("jobs","Encargos"));
         case "TARO"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Entrega"),new Filter("mechanic","Profesión"),new Filter("equipment","Equipo"));
         case "S02","Q01"->java.util.List.of(new Filter("all","Intercambio"));
-        case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("cook","Cocina"));
+        case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("cook","Cocina"),new Filter("jobs","Encargos"));
         default->java.util.List.of(new Filter("all","Viviendas"));
     };}
-    private boolean accepts(FixerNet.Row r){return switch(filter){
-        case "buy","sell"->r.id().startsWith(filter+"_");
-        case "combat"->r.id().startsWith("intervention_");
-        case "uniform"->r.id().startsWith("uniform_");
-        case "mechanic"->r.id().startsWith("mechanic_");case "cook"->r.id().startsWith("cook_")||r.id().equals("food_info");
-        case "equipment"->r.id().equals("open_equipment");
-        case "jobs"->r.id().startsWith("transport_")||r.id().startsWith("supply_")||r.id().startsWith("market_")||r.id().startsWith("incident_");
-        default->true;
-    };}
+    private boolean accepts(FixerNet.Row r){return dev.cyberspace.workshop.DeskMenu.accepts(filter,r.id());}
     private java.util.List<FixerNet.Row> visibleRows(){return view.rows().stream().filter(this::accepts).toList();}
     private Button prev,next,confirm;
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
