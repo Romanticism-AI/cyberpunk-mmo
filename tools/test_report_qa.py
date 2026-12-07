@@ -18,7 +18,7 @@ class ReportTests(unittest.TestCase):
         self.assertLessEqual(len(select(['error ' + 'x'*5000])[0]), 1600)
 
     def test_endurance_numeric_allowlist_and_deduplication(self):
-        day = 'ND_ENDURANCE_DAY day=1 ticks=48000 food=4 protein=2 substrate=3 served=8 resident=7 missedPrevious=0 water=6 merchant=400 workshop=64 incidents=2 gardenStock=0 gardenCargo=2'
+        day = 'ND_ENDURANCE_DAY day=1 ticks=48000 food=4 protein=2 substrate=3 served=8 resident=7 missedCurrent=2 missedPrevious=0 water=6 merchant=400 workshop=64 incidents=2 gardenStock=0 gardenCargo=2 foodFunds=45 rawDepot=6 rawCargo=0 cultureHarvests=2'
         npc = 'ND_ENDURANCE_NPC role=IVO samples=3600 home=900 panic=20 blocked=0 longestBlockedTicks=0'
         self.assertEqual(endurance_telemetry(['INFO ' + day, day, npc, npc + ' unwanted text', npc.replace('IVO', 'invalid')]), [day, npc])
         self.assertLessEqual(len(endurance_telemetry([npc.replace('samples=3600', 'samples=' + str(i)) for i in range(50)])), 12)
