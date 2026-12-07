@@ -134,7 +134,7 @@ public final class RecoveryWork {
             long elapsed=key.level().getGameTime()-job.start();
             if(elapsed>=job.duration()){
                 boolean mapped=professionalNode(key.level(),key.pos());release(id);int grade=ResourceQuality.STANDARD;
-                if(mapped){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.grade(RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
+                if(mapped){int rank=WorkshopLedger.get(key.level()).profession(id,WorkshopLedger.Profession.RECOVERY).level();grade=RecoveryTiers.regionalGrade(key.pos(),RecoveryTiers.node(key.pos(),job.block()),p.getMainHandItem(),job.precisionBonus()>0,rank,p.getRandom().nextInt(100));}
                 int quantity=mapped?RecoveryTiers.quantity(nodeCheck,job.block(),p.getMainHandItem(),rankCheck,job.precisionBonus()>0,p.getRandom().nextInt(100)):job.block().electronic()?1:2;
                 if(advanced!=null)quantity=ResourceYield.limit(quantity,w.danger.stock(advanced));else if(SewerZone.wasteNode(key.level(),key.pos()))quantity=ResourceYield.limit(quantity,w.sewerWaste(job.block().electronic()));else if(w.metroEnabled()&&MetroRecovery.isNode(key.pos(),job.block().electronic()))quantity=ResourceYield.limit(quantity,w.metroRecovery.available(key.pos(),w.activeTicks()));else if(w.metroEnabled()&&MetroResidues.isNode(key.pos(),job.block().electronic()))quantity=ResourceYield.limit(quantity,w.metroResidues.available(key.pos(),w.activeTicks()));
                 var result=quantity==0?RecoveryNodeBlock.Result.DEPLETED:job.block().extract(key.level(),key.pos(),p.getInventory(),36,grade,quantity);
