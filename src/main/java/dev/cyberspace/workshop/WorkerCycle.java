@@ -239,8 +239,12 @@ final class WorkerCycle {
                 if(go(l,rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
             }else if(go(l,rook,g.market(),"Entregar kits")&&(l.mapBound()?staffedMarket(level,g,nela):at(nela,g.merchant()))&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
         }else if(l.community.cargo()>0){
-            if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&staffedFoodStation(level,g,ivo)&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
-        }else if(l.community.wantsCargo(l)){
+            // Cargo remains in custody overnight; an unavailable destination does not mint or destroy it.
+            if(!l.workHours())home(l,rook,g);
+            else if(!stationPresent(level,g,Role.IVO)||l.ingredients()>=WorkshopLedger.INGREDIENT_CAP){
+                if(go(l,rook,g.market(),"Devolver sustrato al almacén")&&staffedMarket(level,g,nela)&&l.returnCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 returned undeliverable community imports");
+            }else if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&staffedFoodStation(level,g,ivo)&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
+        }else if(l.community.wantsCargo(l)&&stationPresent(level,g,Role.IVO)){
             if(go(l,rook,g.market(),"Recoger sustrato del almacén")&&staffedMarket(level,g,nela)&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
         }else if(l.canLoadElectronics()||l.canLoadScrap()){
             if(go(l,rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
