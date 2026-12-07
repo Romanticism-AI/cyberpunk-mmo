@@ -22,22 +22,17 @@ public final class DistrictTalentRuntime {
     private DistrictTalentRuntime(){}
     static boolean eligible(ServerPlayer p){
         var level=p.serverLevel();
-        return p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&level==level.getServer().overworld()
-            &&WorkerCycle.DISTRICT_AREA.contains(p.position())&&level.hasChunkAt(DistrictMap.TERMINAL)
-            &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).mapBound();
+        if(!p.isAlive()||p.isSpectator()||p.isCreative()||level!=level.getServer().overworld()||!level.hasChunkAt(DistrictMap.TERMINAL)
+            ||!level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()))return false;
+        var ledger=WorkshopLedger.get(level);
+        return ledger.mapBound()&&!ledger.alphaProvisioning()&&SewerZone.playerArea(ledger,p.position());
     }
     static EnumSet<Talent> active(ServerPlayer p){
         if(!eligible(p))return EnumSet.noneOf(Talent.class);
         var level=p.serverLevel();return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
     }
     static EnumSet<Talent> recoveryPerks(ServerPlayer p){
-        if(eligible(p))return active(p);
-        var level=p.serverLevel();
-        if(p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&level==level.getServer().overworld()
-            &&(SewerZone.contains(p.position())||DangerZones.contains(WorkshopLedger.get(level),p.position()))&&level.hasChunkAt(DistrictMap.TERMINAL)
-            &&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())&&WorkshopLedger.get(level).sewerEnabled())
-            return DistrictTalents.get(level).active(WorkshopLedger.get(level),p.getUUID());
-        return EnumSet.noneOf(Talent.class);
+        return active(p);
     }
     static int rank(ServerPlayer p,DistrictTalents.Attribute attribute){
         if(!eligible(p))return DistrictTalents.BASE;
