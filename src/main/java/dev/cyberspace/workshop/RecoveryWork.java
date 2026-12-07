@@ -64,7 +64,7 @@ public final class RecoveryWork {
     static void releaseBreach(UUID player,ServerLevel level,BlockPos pos){breachOwners.remove(new Node(level,pos),player);}
     static void release(UUID player){toolLocks.remove(player);var job=jobs.remove(player);if(job!=null)owners.remove(job.node(),player);}
     static boolean visible(ServerPlayer p,BlockPos pos,double distance){
-        if(!p.serverLevel().hasChunkAt(pos))return false;var eye=p.getEyePosition();var state=p.serverLevel().getBlockState(pos);var target=(state.getBlock() instanceof FaunaCarcassBlock||state.getBlock() instanceof RecoveryNodeBlock b&&(b.organicKind()==1||b.organicKind()==3)&&DangerZones.deposit(pos)==null)?Vec3.atLowerCornerOf(pos).add(.5,.12,.5):Vec3.atCenterOf(pos);
+        if(!p.serverLevel().hasChunkAt(pos))return false;var eye=p.getEyePosition();var state=p.serverLevel().getBlockState(pos);var target=(state.getBlock() instanceof FaunaCarcassBlock||state.getBlock() instanceof RecoveryNodeBlock b&&(b.organicKind()==1||b.organicKind()==3)&&DangerZones.deposit(pos)==null)?Vec3.atLowerCornerOf(pos).add(.5,.12,.5):state.is(net.minecraft.world.level.block.Blocks.COMPOSTER)?Vec3.atLowerCornerOf(pos).add(.5,.06,.5):Vec3.atCenterOf(pos);
         if(eye.distanceToSqr(target)>distance*distance||!p.serverLevel().hasChunkAt(pos))return false;
         var hit=p.serverLevel().clip(new ClipContext(eye,target,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
         return hit instanceof BlockHitResult&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(pos);
