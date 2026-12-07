@@ -52,7 +52,7 @@ final class StarterGuide {
     static String board(WorkshopLedger l,UUID id,Container inv,int slots){
         var offers=ordinary(l,id,inv,slots);
         String text=offers.isEmpty()?(l.workHours()?(!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"No hay pedidos ordinarios confirmados por el registro."):"Comercios fuera de horario."):
-            offers.stream().limit(10).map(o->o.title()+" · "+o.path().label).collect(java.util.stream.Collectors.joining("; "))+(offers.size()>10?"; "+(offers.size()-10)+" más en la guía.":".")+" Consulta al emisor.";
+            offers.stream().limit(10).map(o->o.title()+" · "+o.path().label).collect(java.util.stream.Collectors.joining("; "))+(offers.size()>10?"; "+(offers.size()-10)+" más disponibles.":".")+" Consulta al emisor.";
         if(l.welcomeEnabled(id)&&l.welcome.stage(id)!=WelcomeContract.Stage.NEW)text+=" Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias. Las rutas nuevas son opcionales; no otorgan pagos adicionales.";
         return text;
     }
