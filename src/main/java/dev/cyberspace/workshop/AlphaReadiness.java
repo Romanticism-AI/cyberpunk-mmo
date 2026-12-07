@@ -1,0 +1,52 @@
+package dev.cyberspace.workshop;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+
+/** Read-only installation checklist for the complete alpha district, not a gameplay certification. */
+final class AlphaReadiness {
+    record Check(String module,boolean ready,String detail){}
+    private AlphaReadiness(){}
+    private static boolean marker(ServerLevel level,DistrictMap.Marker marker){
+        return level.hasChunkAt(marker.pos())&&level.getBlockState(marker.pos()).is(marker.replacement());
+    }
+    static List<Check> inspect(ServerLevel level,WorkshopLedger l,boolean factions){
+        var checks=new ArrayList<Check>();
+        boolean base=l.mapBound()&&DistrictMap.markers().stream().allMatch(m->marker(level,m))&&DistrictMap.stations().stream().allMatch(p->DistrictMap.walkable(level,p));
+        checks.add(new Check("Distrito 01",base,"Vinculación, marcadores y circulación de estaciones"));
+        var inhabitants=WorkerCycle.inhabitants(level,l);int workers=WorkerCycle.unique(inhabitants).size();
+        checks.add(new Check("Habitantes",base&&inhabitants.size()==9&&workers==9,"Censo cargado: "+workers+"/9 roles únicos"));
+        boolean sewer=l.sewerEnabled()&&SewerZone.present(level)&&SewerZone.markers().stream().allMatch(m->marker(level,m));
+        for(int y=58;y<=65;y++){var p=new BlockPos(90,y,121);sewer&=level.hasChunkAt(p)&&level.getBlockState(p).is(Blocks.LADDER);}
+        checks.add(new Check("U01",sewer,"Escalera y nodos recuperables"));
+        boolean bio=l.bioFood()&&BioFoodService.present(level);
+        checks.add(new Check("B01",bio,"Cubas industriales del comedor"));
+        boolean farm=l.agriculture.enabled()&&sewer&&bio&&AgricultureService.present(level)&&AgricultureService.machineMarkers().stream().allMatch(m->marker(level,m));
+        checks.add(new Check("U02",farm,"Agua, purificación, molino, laboratorio y cultivos"));
+        var clinic=l.clinicStation();
+        checks.add(new Check("C01",clinic!=null&&level.hasChunkAt(clinic)&&level.getBlockState(clinic).is(Blocks.SMITHING_TABLE)&&DistrictMap.walkable(level,DistrictMap.CLINIC_OPERATOR),"Estación de clínica y acceso"));
+        boolean homes=true;for(int i=HousingService.FIRST;i<=8;i++)homes&=HousingService.ready(level,HousingService.unit(i));
+        checks.add(new Check("H01",homes,"Cuatro unidades de jugadores físicamente listas"));
+        String expansion=HousingExpansion.validateInfrastructure(level,false);
+        checks.add(new Check("H02/H03",l.housingExpansion()&&expansion==null,expansion==null?"Doce unidades adicionales y cuatro residentes":"Infraestructura pendiente: "+expansion));
+        checks.add(new Check("Inventario",l.inventoryLimited(),"Nueve espacios y mochila separada"));
+        checks.add(new Check("Organizaciones",factions,"Militech, Chatarreros y Quimiobarones activados"));
+        boolean frontier=l.danger.installed()&&DangerZones.markers().stream().allMatch(m->marker(level,m));
+        for(int y=50;y<=57;y++){var p=new BlockPos(90,y,121);frontier&=level.hasChunkAt(p)&&level.getBlockState(p).is(Blocks.LADDER);}
+        checks.add(new Check("S03/Q03",frontier,"Frontera T3, nodos y acceso profundo"));
+        return List.copyOf(checks);
+    }
+    static int show(CommandSourceStack source){
+        var level=source.getLevel();if(level!=source.getServer().overworld()){source.sendFailure(Component.literal("Consulta la instalación desde Overworld."));return 0;}
+        var checks=inspect(level,WorkshopLedger.get(level),DistrictFactions.enabled(level));
+        for(var c:checks)source.sendSuccess(()->Component.literal((c.ready()?"[OK] ":"[PENDIENTE] ")+c.module()+" · "+c.detail()),false);
+        long ok=checks.stream().filter(Check::ready).count();
+        source.sendSuccess(()->Component.literal("Instalación "+ok+"/"+checks.size()+" · Los chunks no cargados cuentan como pendientes. No certifica multijugador ni balance."),false);
+        return ok==checks.size()?1:0;
+    }
+}
