@@ -28,6 +28,10 @@ public final class HousingService {
             &&l.getBlockState(u.bed()).is(Blocks.CYAN_BED)&&l.getBlockState(u.bed().north()).is(Blocks.CYAN_BED)
             &&l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity&&l.getBlockState(u.entrance()).isAir()&&l.getBlockState(u.entrance().above()).isAir();
     }
+    /** Existing tenant custody does not depend on an intact bed or entrance. */
+    static boolean storageReady(ServerLevel level,Unit unit){
+        return unit!=null&&level.hasChunkAt(unit.storage())&&level.getBlockEntity(unit.storage()) instanceof BarrelBlockEntity;
+    }
     /** Empty legacy barrel is required before allocating a new owner. */
     static boolean allocatable(ServerLevel level,Unit unit){
         return ready(level,unit)&&level.getBlockEntity(unit.storage()) instanceof BarrelBlockEntity barrel&&barrel.isEmpty();
@@ -35,7 +39,7 @@ public final class HousingService {
     static int status(ServerPlayer p){
         var ledger=WorkshopLedger.get(p.serverLevel());
         if(!ledger.mapBound()){p.sendSystemMessage(Component.literal("Viviendas solo en Distrito 01."));return 0;}
-        p.sendSystemMessage(Component.literal("Vera · H01/H02/H03 · entrada desde "+WorkshopLedger.RENT+" cr; renta "+WorkshopLedger.RENEWAL+" cr cada 15 días reales; subsidio hasta N5."));
+        p.sendSystemMessage(Component.literal("Vera · H01/H02/H03 · entrada "+ledger.entryPrice(p.getUUID())+" cr (incluye deuda, si existe); renta "+WorkshopLedger.RENEWAL+" cr cada 15 días reales; subsidio hasta N5."));
         int home=ledger.home(p.getUUID());
         if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: "+label(home)+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
         for(int i=FIRST;i<=LAST;i++){
@@ -44,10 +48,17 @@ public final class HousingService {
         }
         return 1;
     }
+    private static boolean atReception(ServerPlayer p,WorkshopLedger ledger){
+        var level=p.serverLevel();
+        if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!ledger.mapBound()
+            ||!WorkerCycle.serviceOpen(level,ledger,WorkerNpc.Role.VERA))return false;
+        var worker=WorkerCycle.unique(WorkerCycle.inhabitants(level,ledger)).get(WorkerNpc.Role.VERA);
+        return worker!=null&&p.distanceToSqr(worker)<=16&&p.hasLineOfSight(worker)
+            &&p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))<=16;
+    }
     static int rent(ServerPlayer p,int id){
         var l=p.serverLevel();var ledger=WorkshopLedger.get(l);var u=unit(id);
-        if(p.isCreative()||p.isSpectator()||!ledger.mapBound()||!available(ledger,id)||!ready(l,u)||!WorkerCycle.serviceOpen(l,ledger,WorkerNpc.Role.VERA)
-                ||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16){
+        if(!atReception(p,ledger)||!available(ledger,id)||!ready(l,u)){
             p.sendSystemMessage(Component.literal("Acércate a Vera durante su horario; unidad construida requerida."));return 0;
         }
         if(!allocatable(l,u)){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
@@ -65,7 +76,7 @@ public final class HousingService {
     }
     static int renew(ServerPlayer p){
         var l=p.serverLevel();var w=WorkshopLedger.get(l);
-        if(p.isCreative()||p.isSpectator()||!WorkerCycle.serviceOpen(l,w,WorkerNpc.Role.VERA)||p.position().distanceToSqr(Vec3.atBottomCenterOf(WorkerCycle.Layout.district().reception()))>16)return 0;
+        if(!atReception(p,w))return 0;
         w.updateLease(p.getUUID());boolean ok=w.renew(p.getUUID());p.sendSystemMessage(Component.literal(ok?"Renta renovada por 15 días reales":"Renta no disponible o saldo insuficiente"));return ok?1:0;
     }
     static void tick(ServerLevel l,WorkshopLedger w){
@@ -75,7 +86,7 @@ public final class HousingService {
             if(!available(w,i))continue;var id=w.occupant(i);if(id==null)continue;
             w.updateLease(id);
             if(!w.overdue(id))continue;
-            var u=unit(i);if(!ready(l,u)||!(l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b))continue;
+            var u=unit(i);if(!storageReady(l,u)||!(l.getBlockEntity(u.storage()) instanceof BarrelBlockEntity b))continue;
             var p=l.getServer().getPlayerList().getPlayer(id);
             if(p!=null)p.closeContainer();
             if(!w.stash(id).migrate(b))continue; // never transfer another tenant's contents
@@ -104,7 +115,8 @@ public final class HousingService {
         var l=WorkshopLedger.get(p.serverLevel());
         if(!canUse(l,p.getUUID(),e.getPos(),admin(p))){e.setCanceled(true);p.displayClientMessage(Component.literal("Unidad privada o aún sin asignar."),true);return;}
         int id=protectedUnit(e.getPos());if(id!=0&&available(l,id)&&!admin(p)&&l.mapBound()&&e.getPos().equals(unit(id).storage())){
-            e.setCanceled(true);if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||l.overdue(p.getUUID()))return;
+            e.setCanceled(true);if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||l.overdue(p.getUUID())||!p.isAlive()||p.isSpectator()||p.isCreative()||p.distanceToSqr(Vec3.atCenterOf(e.getPos()))>64)return;
+            if(!storageReady(p.serverLevel(),unit(id)))return;
             var stash=l.stash(p.getUUID());if(!(p.serverLevel().getBlockEntity(e.getPos()) instanceof BarrelBlockEntity b)||!stash.migrate(b))return;
             p.openMenu(new net.minecraft.world.SimpleMenuProvider((window,inv,player)->net.minecraft.world.inventory.ChestMenu.threeRows(window,inv,stash),Component.literal("Stash · "+label(id))));
         }
