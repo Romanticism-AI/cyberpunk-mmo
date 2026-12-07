@@ -93,6 +93,7 @@ final class LinkMissionGuide {
         var kit=MetroKitFreight.objective(ledger,player);if(kit!=null)result.add(kit);
         var gallery=MetroMicrozones.objective(ledger,player);if(gallery!=null)result.add(gallery);
         var sorting=MetroSorting.objective(ledger,player);if(sorting!=null)result.add(sorting);
+        var substation=MetroSubstation.objective(ledger,player);if(substation!=null)result.add(substation);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
