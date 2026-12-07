@@ -280,10 +280,17 @@ final class WorkshopLedger extends SavedData {
     ItemStack back(UUID id){return backEquipment.getOrDefault(id,ItemStack.EMPTY);}
     boolean equipBack(UUID id,ItemStack item){if(!mapBound||!inventoryLimited||!back(id).isEmpty()||!BackpackStorage.valid(item))return false;backEquipment.put(id,item.copy());setDirty();return true;}
     boolean unequipBack(UUID id,Container inv,int slots){var item=back(id);if(item.isEmpty())return false;var plan=InventoryOps.planAdd(inv,slots,item,1);if(plan==null)return false;InventoryOps.apply(inv,plan);backEquipment.remove(id);setDirty();return true;}
+    Trade backpackCheck(UUID id,Container inv,int slots){
+        if(id==null||inv==null||slots<1||slots>inv.getContainerSize()||!mapBound||!inventoryLimited||!workHours()||!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return Trade.INVALID;
+        if(tradeStock(WorkshopContent.SCRAP.get())<2)return Trade.NO_STOCK;
+        if(credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE)return Trade.NO_FUNDS;
+        return InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1)==null?Trade.FULL:Trade.BOUGHT;
+    }
     boolean buyBackpack(UUID id,Container inv,int slots){
-        if(!mapBound||!inventoryLimited||!workHours()||credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE||merchantScrap<2||!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return false;
+        if(backpackCheck(id,inv,slots)!=Trade.BOUGHT)return false;
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1);if(plan==null)return false;
-        InventoryOps.apply(inv,plan);balances.put(id,credits(id)-BACKPACK_PRICE);merchantBudget+=BACKPACK_PRICE;merchantScrap-=2;setDirty();return true;
+        InventoryOps.apply(inv,plan);balances.put(id,credits(id)-BACKPACK_PRICE);merchantBudget+=BACKPACK_PRICE;merchantScrap-=2;
+        receipt(id,LinkReceipts.Kind.RETAIL_BUY,BACKPACK_PRICE,"Mochila de 9 espacios · recepción");setDirty();return true;
     }
     String progression(UUID id){
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
