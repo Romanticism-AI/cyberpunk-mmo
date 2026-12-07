@@ -311,6 +311,11 @@ public final class DistrictMapGameTests {
             String error=AlphaInstall.preflight(source,ledger,factions);
             h.assertTrue(error==null,"Complete authored alpha preflight: "+error);
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==1,"Complete alpha activation");
+            h.assertTrue(SewerZone.playerArea(ledger,Vec3.atCenterOf(DangerZones.YARD_EXIT))&&DangerZones.zone(Vec3.atCenterOf(DangerZones.YARD_EXIT))==null
+                &&SewerZone.playerArea(ledger,Vec3.atCenterOf(HousingService.unit(9).entrance()))
+                &&SewerZone.playerArea(ledger,Vec3.atCenterOf(DangerZones.RAT_HOMES[0])),"Playable connector, residential and deep regions share district coverage without granting frontier access");
+            h.assertTrue(AlphaWorldRules.dayTime(WorkshopLedger.PHASE)%24000==0&&AlphaWorldRules.dayTime(2L*WorkshopLedger.PHASE)%24000==6000
+                &&AlphaWorldRules.dayTime(3L*WorkshopLedger.PHASE)%24000==12000,"Commercial morning and afternoon match world daylight");
             h.assertTrue(AlphaReadiness.inspect(level,ledger,factions.enabled).stream().allMatch(AlphaReadiness.Check::ready)
                 &&ledger.inventoryLimited()&&!ledger.alphaProvisioning()&&factions.identities.size()==8&&ledger.danger.installed(),"All eleven modules enabled; canonical factions and nine-slot inventory");
             var player=java.util.UUID.randomUUID();
