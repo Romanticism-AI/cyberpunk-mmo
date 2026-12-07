@@ -287,7 +287,12 @@ public final class DistrictMapGameTests {
         var level=h.getLevel();
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
         var ledger=new WorkshopLedger();var factions=new DistrictFactions.State();
-        h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&!ledger.mapBound()&&!factions.enabled,"Incomplete frontier cannot partially activate alpha");
+        h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&!ledger.mapBound()&&!factions.enabled&&!ledger.alphaProvisioning(),"Incomplete frontier cannot partially activate alpha");
+        var interrupted=new WorkshopLedger();interrupted.beginAlphaProvisioning();interrupted.bindMap();
+        interrupted.advance(true,false);
+        interrupted=WorkshopLedger.load(interrupted.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+        h.assertTrue(interrupted.alphaProvisioning()&&!interrupted.alphaInstalled()&&!interrupted.alphaArrival(java.util.UUID.randomUUID())
+            &&interrupted.activeTicks()==0,"Interrupted installation persists without opening the economy");
         var floor=new BlockPos(90,57,121);var originalFloor=level.getBlockState(floor);
         try{
             var path=Path.of(System.getProperty("cyberspace.map.geometry","")).resolveSibling("frontier_geometry.mcfunction");
@@ -307,7 +312,7 @@ public final class DistrictMapGameTests {
             h.assertTrue(error==null,"Complete authored alpha preflight: "+error);
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==1,"Complete alpha activation");
             h.assertTrue(AlphaReadiness.inspect(level,ledger,factions.enabled).stream().allMatch(AlphaReadiness.Check::ready)
-                &&ledger.inventoryLimited()&&factions.identities.size()==8&&ledger.danger.installed(),"All eleven modules enabled; canonical factions and nine-slot inventory");
+                &&ledger.inventoryLimited()&&!ledger.alphaProvisioning()&&factions.identities.size()==8&&ledger.danger.installed(),"All eleven modules enabled; canonical factions and nine-slot inventory");
             var player=java.util.UUID.randomUUID();
             h.assertTrue(ledger.credits(player)==0&&ledger.home(player)==0&&ledger.starterEligible(player),"Fresh alpha player begins without artificial grants");
             var restored=WorkshopLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
