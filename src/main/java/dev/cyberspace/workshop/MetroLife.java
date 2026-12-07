@@ -143,7 +143,8 @@ public final class MetroLife {
         new Employee("CIV_DOCK","Tadeo · Estibador",MetroRecovery.ORIGIN,p(480,16),p(480,12)),
         new Employee("SORTING_DESK","Vesta · Supervisora de clasificación",MetroSorting.DESK,p(-366,351),p(-363,351)),
         new Employee("SORTING_BENCH","Nadir · Operario de clasificación",MetroSorting.BENCH,p(-366,334),p(-363,334)),
-        new Employee("SORTING_YARD","Uma · Recuperadora",MetroSorting.DESK,p(-373,356),p(-369,356)));
+        new Employee("SORTING_YARD","Uma · Recuperadora",MetroSorting.DESK,p(-373,356),p(-369,356)),
+        new Employee("CAL_MEALS","Luma · Puesto de comida",MetroMeals.Route.CALDERAS.terminal,p(-368,110),p(-369,116)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
         var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
@@ -197,6 +198,7 @@ public final class MetroLife {
                 case "FOUNDRY_SHIFT"->UrbanEvents.state(l,UrbanEvents.Kind.INDUSTRY)+" · "+UrbanEvents.Kind.INDUSTRY.requirement()+" · recepción de carga en Fundición.";
                 case "FOUNDRY_MEALS"->l.metroMeals.status(MetroMeals.Route.FOUNDRY);
                 case "DOCK_MEALS"->l.metroMeals.status(MetroMeals.Route.DOCK);
+                case "CAL_MEALS"->l.metroMeals.status(MetroMeals.Route.CALDERAS)+" · El puesto depende de Ivo y de los repartos; la comida que falta se registra.";
                 case "FOUNDRY_BENCH"->l.metroFoundry.status()+" · "+l.metroKitFreight.status(l.metroUtility)+" · /district metro foundry o kits";
                 case "IMPORT_DISPATCH","IMPORT_DOCK"->MetroImportService.status(l)+" · /district metro supply";
                 case "WEIGH_EAST"->"Registra el manifiesto en la báscula que corresponde a tu ruta. No se crea carga en tránsito.";
@@ -267,14 +269,15 @@ public final class MetroLife {
         new Address("CALDERAS_HALL","Calderas · plaza y naves",p(-352,96),"Mercado peatonal, almacenes y portones de carga; Tess atiende en el puesto comercial."),
         new Address("CUSTOMS_YARD","Patio de Aduana",p(544,96),"Accesos de carga desde control exterior; el despacho de Ciro está al oeste. Sin salida de la alfa."),
         new Address("REGULATION_GALLERY","Galería de Regulación",MetroMicrozones.SURVEY,"Lázaro · rehabilitación colectiva, reserva de agua tras apertura."),
-        new Address("SORTING_CHAMBER","Sumidero · Cámara de Clasificación",MetroSorting.DESK,"Vesta · rehabilitación colectiva y tratamiento de CH/EL T2."));
+        new Address("SORTING_CHAMBER","Sumidero · Cámara de Clasificación",MetroSorting.DESK,"Vesta · rehabilitación colectiva y tratamiento de CH/EL T2."),
+        new Address("CAL_MEALS","Calderas · Comedor de mercado",MetroMeals.Route.CALDERAS.terminal,"Luma · raciones locales, turnos de comida y reparto desde Ivo."));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
-        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("FOUNDRY_MEALS")?l.metroMeals.status(MetroMeals.Route.FOUNDRY):a.key.equals("DOCK_MEALS")?l.metroMeals.status(MetroMeals.Route.DOCK):a.key.equals("FOUNDRY_BENCH")?l.metroFoundry.status()+" · "+l.metroKitFreight.status(l.metroUtility):a.key.equals("IMPORT_ORIGIN")?MetroImportService.status(l):a.key.equals("SORTING_CHAMBER")?l.metroSorting.status(l.activeTicks()):a.key.equals("REGULATION_GALLERY")?l.metroMicrozones.status():a.key.equals("PUMPWORKS")?l.metroUtility.detail(l.metroCollective.open())+" · "+l.metroKitFreight.status(l.metroUtility):a.key.equals("EAST_RELAY")?l.metroCollective.detail(l):a.key.equals("BP_CLINIC")?"Iris · horario laboral. Banco compartido C01; atención entre jugadores con consentimiento. Caja clínica "+l.clinicFunds()+" cr.":o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("FOUNDRY_MEALS")?l.metroMeals.status(MetroMeals.Route.FOUNDRY):a.key.equals("DOCK_MEALS")?l.metroMeals.status(MetroMeals.Route.DOCK):a.key.equals("CAL_MEALS")?l.metroMeals.status(MetroMeals.Route.CALDERAS):a.key.equals("FOUNDRY_BENCH")?l.metroFoundry.status()+" · "+l.metroKitFreight.status(l.metroUtility):a.key.equals("IMPORT_ORIGIN")?MetroImportService.status(l):a.key.equals("SORTING_CHAMBER")?l.metroSorting.status(l.activeTicks()):a.key.equals("REGULATION_GALLERY")?l.metroMicrozones.status():a.key.equals("PUMPWORKS")?l.metroUtility.detail(l.metroCollective.open())+" · "+l.metroKitFreight.status(l.metroUtility):a.key.equals("EAST_RELAY")?l.metroCollective.detail(l):a.key.equals("BP_CLINIC")?"Iris · horario laboral. Banco compartido C01; atención entre jugadores con consentimiento. Caja clínica "+l.clinicFunds()+" cr.":o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
     }
     public static void interactTerminal(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
