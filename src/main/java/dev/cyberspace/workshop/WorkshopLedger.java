@@ -80,6 +80,11 @@ final class WorkshopLedger extends SavedData {
             &&(food==null||food.emergency()||!id.equals(food.owner()))
             &&(cleanup(CleanupJob.Kind.MARKET)==null||!id.equals(cleanup(CleanupJob.Kind.MARKET).owner()));
     }
+    String jobBlockReason(UUID id,boolean urgent){
+        if(!mapBound||id==null)return "Servicio no disponible.";
+        if(!daily(id).can(urgent))return urgent?"Cupo extraordinario diario agotado.":"Cupo ordinario diario agotado.";
+        return canAcceptJob(id,urgent)?"":urgent?"Ya tienes un encargo extraordinario activo.":"Ya tienes un encargo ordinario activo.";
+    }
     void settleJob(UUID id,boolean urgent,int xp,int tier){
         if(!mapBound)return;
         var day=daily(id);
@@ -107,7 +112,7 @@ final class WorkshopLedger extends SavedData {
     private int mechanicReservedElectronics(){return mechanicJob==null?0:mechanicJob.electronics();}
     private int mechanicReservedKits(){return mechanicJob==null?0:mechanicJob.quantity();}
     int mechanicOffer(UUID player){
-        if(!mapBound||!workHours()||mechanicJob!=null||mechanicCompletedDay==activeTicks/DAY)return 0;
+        if(!canAcceptJob(player,false)||!workHours()||mechanicJob!=null||mechanicCompletedDay==activeTicks/DAY)return 0;
         int cap=profession(player,Profession.MECHANIC).level()>=3?2:1;
         return Math.max(0,Math.min(cap,Math.min(3-workshopKits-carrierKits,Math.min(scrap/2,Math.min(electronics,(budget-reservedDeliveryBudget()-supplyPay()*reservedContract())/MechanicJob.PAY)))));
     }
@@ -159,14 +164,20 @@ final class WorkshopLedger extends SavedData {
         if(cleanupJobs.containsKey(kind))return false;
         cleanupJobs.put(kind,CleanupJob.offer(kind,source));return true;
     }
-    CleanupResult acceptCleanup(CleanupJob.Kind kind,UUID player){
+    /** Quote and settlement share all constraints, including the issuer's actual funds. */
+    CleanupResult cleanupOffer(CleanupJob.Kind kind,UUID player){
         if(!mapBound||!workHours())return CleanupResult.CLOSED;
         var job=cleanup(kind);if(job==null||job.remaining()==0)return CleanupResult.NO_JOB;
         if(!canAcceptJob(player,kind==CleanupJob.Kind.INCIDENT)||profession(player,Profession.RECOVERY).level()<kind.rank)return CleanupResult.LOCKED;
         if(job.owner()!=null||cleanupJobs.values().stream().anyMatch(j->player.equals(j.owner())))return CleanupResult.BUSY;
         int cost=job.remaining()*kind.price;
-        if(kind==CleanupJob.Kind.MARKET){if(merchantBudget<cost)return CleanupResult.NO_FUNDS;merchantBudget-=cost;}
-        else{if(budget-reservedDeliveryBudget()-supplyPay()*reservedContract()<cost)return CleanupResult.NO_FUNDS;budget-=cost;}
+        int funds=kind==CleanupJob.Kind.MARKET?merchantBudget:budget-reservedDeliveryBudget()-supplyPay()*reservedContract();
+        return funds<cost?CleanupResult.NO_FUNDS:CleanupResult.OK;
+    }
+    CleanupResult acceptCleanup(CleanupJob.Kind kind,UUID player){
+        var quote=cleanupOffer(kind,player);if(quote!=CleanupResult.OK)return quote;
+        var job=cleanup(kind);int cost=job.remaining()*kind.price;
+        if(kind==CleanupJob.Kind.MARKET)merchantBudget-=cost;else budget-=cost;
         cleanupJobs.put(kind,job.accept(player,activeTicks));setDirty();return CleanupResult.OK;
     }
     CleanupResult collectWaste(CleanupJob.Kind kind,UUID player,Container inv,int slots){
@@ -760,7 +771,7 @@ final class WorkshopLedger extends SavedData {
         receipt(id,LinkReceipts.Kind.CHEMICAL_SUPPLY,pay,board?"Controlador electrónico":"Material de carcasa");setDirty();return Trade.SOLD;
     }
     int chemicalOffer(UUID id){
-        if(!chemicalHours()||!chemicalEligible(id)||!chemicalTrained(id)||chemicalJob!=null||chemicalCompletedDay==activeTicks/DAY)return 0;
+        if(!canAcceptJob(id,false)||!chemicalHours()||!chemicalEligible(id)||!chemicalTrained(id)||chemicalJob!=null||chemicalCompletedDay==activeTicks/DAY)return 0;
         int cap=professionalTalents.has(id,ProfessionalTalents.Node.CHEMIST_BATCH)?2:1;
         for(int n=cap;n>0;n--)if(chemicalInputs(n)&&chemicalFunds>=ChemicalJob.PAY*n)return n;
         return 0;
@@ -863,7 +874,7 @@ final class WorkshopLedger extends SavedData {
     boolean canPrepareFresh(){return mapBound&&bioFood&&agriculture.enabled()&&workHours()&&kitchenJob==null&&rations>=16&&freshStock==0&&(freshIngredients>=2||freshIngredients>=1&&activeTicks%DAY>=15000)&&canMenu(MenuFood.FRESH,1);}
     boolean prepareFresh(){if(!canPrepareFresh())return false;consumeRecipe(MenuFood.FRESH,1);addMenu(MenuFood.FRESH,1);foodPreparedPhase++;setDirty();return true;}
     boolean preparePizza(){if(!canPreparePizza())return false;consumeRecipe(MenuFood.PIZZA,1);addMenu(MenuFood.PIZZA,1);foodPreparedPhase++;setDirty();return true;}
-    boolean specialOffer(UUID id,MenuFood food){return bioFood&&food!=MenuFood.HOTDOG&&workHours()&&kitchenJob==null&&kitchenCompletedPhase!=activeTicks/PHASE&&rations>=12&&foodBudget>=food.wage&&canMenu(food,1)&&professionalTalents.has(id,food==MenuFood.PIZZA?ProfessionalTalents.Node.COOK_SUPPLY:ProfessionalTalents.Node.COOK_PRECISION);}
+    boolean specialOffer(UUID id,MenuFood food){return canAcceptJob(id,false)&&bioFood&&food!=MenuFood.HOTDOG&&workHours()&&kitchenJob==null&&kitchenCompletedPhase!=activeTicks/PHASE&&rations>=12&&foodBudget>=food.wage&&canMenu(food,1)&&professionalTalents.has(id,food==MenuFood.PIZZA?ProfessionalTalents.Node.COOK_SUPPLY:ProfessionalTalents.Node.COOK_PRECISION);}
     KitchenResult acceptSpecial(UUID id,MenuFood food){if(!workHours())return KitchenResult.CLOSED;if(kitchenJob!=null)return KitchenResult.BUSY;if(!canAcceptJob(id,false)||!specialOffer(id,food))return KitchenResult.NO_DEMAND;long end=Math.min(activeTicks+2400,(activeTicks/PHASE+1)*PHASE);kitchenJob=new KitchenJob(UUID.randomUUID(),id,1,end,food);foodBudget-=kitchenJob.pay();setDirty();return KitchenResult.OK;}
     Trade menuCheck(UUID id,Container inv,int slots,MenuFood food){if(!bioFood||!workHours()||food==MenuFood.HOTDOG||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(menuStock(food)<1)return Trade.NO_STOCK;if(credits(id)<food.price||foodBudget>Integer.MAX_VALUE-food.price-foodEscrow())return Trade.NO_FUNDS;return InventoryOps.planAdd(inv,slots,food.item(),1)==null?Trade.FULL:Trade.BOUGHT;}
     Trade buyMenu(UUID id,Container inv,int slots,MenuFood food){var check=menuCheck(id,inv,slots,food);if(check!=Trade.BOUGHT)return check;var plan=InventoryOps.planAdd(inv,slots,food.item(),1);if(plan==null)return Trade.FULL;InventoryOps.apply(inv,plan);addMenu(food,-1);foodBudget+=food.price;balances.put(id,credits(id)-food.price);receipt(id,LinkReceipts.Kind.FOOD_BUY,food.price,food.label);setDirty();return Trade.BOUGHT;}
@@ -959,7 +970,7 @@ final class WorkshopLedger extends SavedData {
     enum HuntResult { OK,CLOSED,LOCKED,BUSY,NO_DEMAND,NOT_OWNER,STALE,NO_STOCK,FULL }
     private int huntStock(Container inv,int slots){return InventoryOps.count(inv,slots,WorkshopContent.RAT_CARCASS.get())+InventoryOps.count(inv,slots,WorkshopContent.SEWER_MEAT.get());}
     boolean huntOffer(UUID id,Container inv,int slots){
-        if(!sewerEnabled||!bioFood||!workHours()||huntOrder!=null||huntCompletedDay==activeTicks/DAY
+        if(!canAcceptJob(id,false)||!sewerEnabled||!bioFood||!workHours()||huntOrder!=null||huntCompletedDay==activeTicks/DAY
             ||profession(id,Profession.COOK).level()<HuntOrder.RANK||foodBudget<HuntOrder.PAY
             ||protein+sewerEcology.stored()>=12||sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP
             ||inv==null||slots<1||slots>inv.getContainerSize())return false;
@@ -1101,7 +1112,7 @@ final class WorkshopLedger extends SavedData {
     KitchenJob kitchenJob(){return kitchenJob;}
     enum KitchenResult { OK,CLOSED,BUSY,NO_DEMAND,NOT_OWNER,STALE }
     int kitchenOffer(UUID id){
-        if(!mapBound||!workHours()||kitchenJob!=null||kitchenCompletedPhase==activeTicks/PHASE)return 0;
+        if(!canAcceptJob(id,false)||!workHours()||kitchenJob!=null||kitchenCompletedPhase==activeTicks/PHASE)return 0;
         int max=profession(id,Profession.COOK).level()>=3?4:2;
         int n=Math.min(max,Math.min(cookingStock(),Math.min(FOOD_TARGET-rations,Math.min(FOOD_PHASE_CAP-foodPreparedPhase,foodBudget/KitchenJob.PAY))));
         return Math.max(0,n/2*2);
