@@ -320,6 +320,22 @@ public final class WorkshopGameTests {
         h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Mara alert reaches unknown players");
         int crisisFunds=crisis.foodBudget();
         h.assertTrue(crisis.acceptCommunity(b,true)==WorkshopLedger.CommunityResult.OK&&crisis.foodBudget()==crisisFunds-92,"Emergency offer reserves real budget");
+        // The community contract promises four units in either raw or cultured form.
+        var mixedTag=crisis.save(new CompoundTag(),reg);mixedTag.putInt("FoodBudget",100);
+        var mixed=WorkshopLedger.load(mixedTag,reg);
+        var c=UUID.randomUUID();var rawParcel=new SimpleContainer(3);
+        rawParcel.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),4));
+        h.assertTrue(mixed.freeRawFoodRoom()==2&&mixed.acceptHunt(c,rawParcel,3)==WorkshopLedger.HuntResult.OK
+            &&mixed.freeRawFoodRoom()==0,"Hunt and community reserve distinct raw storage");
+        h.assertTrue(mixed.sellSewerSupply(a,rawParcel,3,true)==WorkshopLedger.Trade.FULL
+            &&InventoryOps.count(rawParcel,3,WorkshopContent.RAT_CARCASS.get())==4,"Retail cannot steal either reserved lot");
+        mixed=WorkshopLedger.load(mixed.save(new CompoundTag(),reg),reg);
+        h.assertTrue(mixed.freeRawFoodRoom()==0&&mixed.deliverCommunity(b,rawParcel,3)==WorkshopLedger.CommunityResult.OK
+            &&mixed.sewerEcology.carcasses()==4&&mixed.freeRawFoodRoom()==0,"Community can settle all four raw units despite competing hunt");
+        rawParcel.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));
+        h.assertTrue(mixed.deliverHunt(mixed.huntOrder().id(),c,rawParcel,3)==WorkshopLedger.HuntResult.OK
+            &&mixed.sewerEcology.stored()==6&&rawParcel.isEmpty(),"Hunt still receives its two reserved units");
+        h.assertTrue(mixed.linkReceipts(b).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.COMMUNITY_FOOD&&x.detail().contains("0 bioproteína, 0 carne, 4 cuerpos")),"Receipt reflects raw delivery");
         var expiry=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
         long deadline=expiry.community.order().deadline();int reservedCash=expiry.foodBudget();
         expiry.expireCommunityOrder();
