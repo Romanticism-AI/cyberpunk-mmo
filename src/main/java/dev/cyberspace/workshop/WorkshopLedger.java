@@ -506,7 +506,7 @@ final class WorkshopLedger extends SavedData {
     boolean depositScrap(){if(collectorScrap==0||depotScrap+collectorScrap>8)return false;depotScrap+=collectorScrap;collectorScrap=0;setDirty();return true;}
     boolean hasSupplyCargo(){return carrierElectronics>0||carrierScrap>0;}
     private int reservedScrap(){return 3*reservedContract()+reservedDeliveryUnits();}
-    boolean canLoadScrap(){return phase()==1&&carrierScrap==0&&carrierKits==0&&scrapLoadedPhase<4&&depotScrap>0&&scrap+reservedScrap()<12;}
+    boolean canLoadScrap(){return community.cargo()==0&&phase()==1&&carrierScrap==0&&carrierKits==0&&scrapLoadedPhase<4&&depotScrap>0&&scrap+reservedScrap()<12;}
     boolean loadScrap(){
         if(!canLoadScrap())return false;
         int n=Math.min(4-scrapLoadedPhase,Math.min(depotScrap,12-scrap-reservedScrap()));
@@ -526,7 +526,7 @@ final class WorkshopLedger extends SavedData {
     // Called only after the physical recovery node has granted one electronics unit.
     void recordCollection(){if(!canCollect())throw new IllegalStateException("Invalid collector transfer");collectorCargo++;collectedPhase++;setDirty();}
     boolean depositCollection(){if(collectorCargo==0||depotElectronics+collectorCargo>4)return false;depotElectronics+=collectorCargo;collectorCargo=0;setDirty();return true;}
-    boolean canLoadElectronics(){return phase()==1&&carrierElectronics==0&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
+    boolean canLoadElectronics(){return community.cargo()==0&&phase()==1&&carrierElectronics==0&&carrierKits==0&&loadedPhase<2&&depotElectronics>0&&electronics+reservedElectronics()<6;}
     private int reservedElectronics(){return reservedContract();}
     /** One trip may carry both input types. Each location retains exclusive ownership. */
     boolean loadSupplies(){
@@ -549,7 +549,7 @@ final class WorkshopLedger extends SavedData {
         if(carrierElectronics==0||electronics+carrierElectronics+reservedElectronics()>6)return false;
         electronics+=carrierElectronics;carrierElectronics=0;setDirty();return true;
     }
-    boolean canLoadKits(){return phase()==2&&!hasSupplyCargo()&&carrierKits==0&&workshopKits>0&&deliveredPhase<2&&merchantKits<10&&merchantBudget>=32;}
+    boolean canLoadKits(){return community.cargo()==0&&phase()==2&&!hasSupplyCargo()&&carrierKits==0&&workshopKits>0&&deliveredPhase<2&&merchantKits<10&&merchantBudget>=32;}
     boolean loadKits(){
         if(!canLoadKits())return false;
         int n=Math.min(2-deliveredPhase,Math.min(workshopKits,Math.min(10-merchantKits,merchantBudget/32)));
@@ -1174,7 +1174,8 @@ final class WorkshopLedger extends SavedData {
         expireCommunityOrder();return CommunityResult.OK;
     }
     void expireCommunityOrder(){if(community.order()!=null){foodBudget=Math.addExact(foodBudget,community.order().pay());community.release();setDirty();}}
-    boolean loadCommunityCargo(){if(!community.loadCargo(this))return false;setDirty();return true;}
+    boolean loadCommunityCargo(){if(hasSupplyCargo()||carrierKits>0||!community.loadCargo(this))return false;setDirty();return true;}
+    boolean returnCommunityCargo(){if(!community.returnCargo(this))return false;setDirty();return true;}
     boolean deliverCommunityCargo(){int n=community.unloadCargo(this);if(n==0)return false;ingredients+=n;setDirty();return true;}
     int ingredients(){return ingredients;}
     Item substrateItem(Container inv,int slots){return WorkshopContent.RAT_DUNG.get();}
