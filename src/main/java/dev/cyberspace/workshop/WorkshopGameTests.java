@@ -227,6 +227,30 @@ public final class WorkshopGameTests {
         h.assertTrue(city.community.depot()>0&&city.residentMissed()>0,"Paid import depot and missed meal persistence");
         var cityReload=WorkshopLedger.load(city.save(new CompoundTag(),reg),reg);
         h.assertTrue(cityReload.community.depot()==city.community.depot()&&cityReload.residentMissed()==city.residentMissed(),"Community balances survive reload");
+        // Isolated shortage fixture: reserved meals are existing rations, not new stock.
+        var rationing=new WorkshopLedger();rationing.bindMap();rationing.enableSewer();rationing.enableBioFood();rationing.enableAgriculture();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)rationing.advance(true,false);
+        var rationTag=rationing.save(new CompoundTag(),reg);
+        rationTag.putInt("Rations",9);
+        rationing=WorkshopLedger.load(rationTag,reg);
+        int reservedCash=rationing.foodBudget();
+        h.assertTrue(rationing.residentRationReserve()==9&&!rationing.serveNeighborhood()&&rationing.rations()==9
+            &&rationing.mealDemand()==8&&rationing.foodBudget()==reservedCash,"External orders cannot consume reserved resident staples");
+        while(rationing.activeTicks()<7200)rationing.advance(true,false);
+        h.assertTrue(rationing.serveResident(WorkerNpc.Role.SIMA)&&rationing.rations()==8&&rationing.residentRationReserve()==8
+            &&!rationing.serveNeighborhood(),"Resident service releases exactly one reservation without creating food");
+        rationing=WorkshopLedger.load(rationing.save(new CompoundTag(),reg),reg);
+        h.assertTrue(rationing.residentRationReserve()==8&&!rationing.serveNeighborhood(),"Derived reservation survives reload");
+        while(rationing.activeTicks()<9800)rationing.advance(true,false);
+        h.assertTrue(rationing.residentRationReserve()==7&&rationing.serveNeighborhood()&&rationing.rations()==7
+            &&rationing.mealDemand()==7&&rationing.foodBudget()==reservedCash+6&&!rationing.serveNeighborhood(),
+            "An expired meal window releases only its surplus; outside sale conserves stock and credits");
+        var gardenReserveTag=rationing.save(new CompoundTag(),reg);
+        var gardenReserve=gardenReserveTag.getCompound("CivicGarden");gardenReserve.putInt("Stock",2);gardenReserveTag.put("CivicGarden",gardenReserve);
+        rationing=WorkshopLedger.load(gardenReserveTag,reg);
+        h.assertTrue(rationing.residentRationReserve()==5&&rationing.serveNeighborhood()&&rationing.serveNeighborhood()
+            &&!rationing.serveNeighborhood()&&rationing.rations()==5&&rationing.civicGarden.stock()==2,
+            "Existing garden stock reduces ration reservation but is not sold outside");
         var crisis=new WorkshopLedger();crisis.bindMap();crisis.enableSewer();crisis.enableBioFood();crisis.enableAgriculture();
         for(int i=0;i<WorkshopLedger.PHASE;i++)crisis.advance(true,false);
         for(int i=0;i<8;i++)crisis.serveNeighborhood();
