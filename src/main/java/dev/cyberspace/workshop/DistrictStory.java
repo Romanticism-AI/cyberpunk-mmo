@@ -1,177 +1,197 @@
 package dev.cyberspace.workshop;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 
-/** Private authored narrative over real work and physical desks. No second economy or global world mutation. */
+/** One campaign per district, not one campaign per resident. All transitions occur on the server thread.
+ * The fixed quorum is deliberately small for the initial private alpha, never reduced by inactivity.
+ */
 final class DistrictStory {
     static final String OBJECTIVE="story:case";
-    enum Stage { NEW, NELA, TARO, FILTER, IVO, PROOF, DECISION, VERA, NELA_PRIVATE, FIRST_DONE, WITNESS, SECOND_PROOF, FINAL, DONE }
-    enum Route { NONE, PUBLIC, PRIVATE }
+    static final int QUORUM=3;
+    enum Stage { SURVEY, NETWORK, PACT, OPEN }
+    enum Route { NONE, CIVIC, COMMERCIAL }
+    enum Evidence { MARKET, WORKSHOP, FILTER }
     enum Action {
-        START(WorkerNpc.Role.MARA,Stage.NEW), MARKET(WorkerNpc.Role.NELA,Stage.NELA),
-        WORKSHOP(WorkerNpc.Role.TARO,Stage.TARO), FOOD(WorkerNpc.Role.IVO,Stage.IVO),
-        PUBLIC(WorkerNpc.Role.MARA,Stage.DECISION), PRIVATE(WorkerNpc.Role.MARA,Stage.DECISION),
-        REGISTER(WorkerNpc.Role.VERA,Stage.VERA), SEAL(WorkerNpc.Role.NELA,Stage.NELA_PRIVATE),
-        NEXT(WorkerNpc.Role.MARA,Stage.FIRST_DONE), WITNESS_VERA(WorkerNpc.Role.VERA,Stage.WITNESS),
-        WITNESS_NELA(WorkerNpc.Role.NELA,Stage.WITNESS), CLOSE(WorkerNpc.Role.MARA,Stage.FINAL);
-        final WorkerNpc.Role role;final Stage from;
-        Action(WorkerNpc.Role role,Stage from){this.role=role;this.from=from;}
+        MARKET(WorkerNpc.Role.NELA), WORKSHOP(WorkerNpc.Role.TARO),
+        CIVIC(WorkerNpc.Role.MARA), COMMERCIAL(WorkerNpc.Role.MARA);
+        final WorkerNpc.Role role;
+        Action(WorkerNpc.Role role){this.role=role;}
         String id(){return "story_"+name().toLowerCase(java.util.Locale.ROOT);}
     }
-    private record Case(Stage stage,Route route){}
-    private final Map<UUID,Case> accounts=new HashMap<>();
-    private Case state(UUID id){return accounts.getOrDefault(id,new Case(Stage.NEW,Route.NONE));}
-    Stage stage(UUID id){return state(id).stage();}
-    Route route(UUID id){return state(id).route();}
+    enum Work {
+        RECOVER(WorkshopLedger.Profession.RECOVERY), DELIVER(WorkshopLedger.Profession.LOGISTICS),
+        FABRICATE(WorkshopLedger.Profession.MECHANIC), COOK(WorkshopLedger.Profession.COOK),
+        CHEMISTRY(WorkshopLedger.Profession.CHEMIST), CLINIC(WorkshopLedger.Profession.RIPPERDOC),
+        TRADE(WorkshopLedger.Profession.TRADER);
+        final WorkshopLedger.Profession skill;
+        Work(WorkshopLedger.Profession skill){this.skill=skill;}
+    }
+    private record Witness(UUID id,WorkshopLedger.Profession skill){}
+    private record Ballot(Witness witness,Route route){}
+    private Stage stage=Stage.SURVEY;
+    private Route route=Route.NONE;
+    private final EnumMap<Evidence,Witness> evidence=new EnumMap<>(Evidence.class);
+    private final EnumMap<Work,Witness> work=new EnumMap<>(Work.class);
+    private final EnumMap<WorkshopLedger.Profession,Ballot> votes=new EnumMap<>(WorkshopLedger.Profession.class);
+    Stage stage(){return stage;}
+    Route route(){return route;}
+    int evidenceCount(){return evidence.size();}
+    int workCount(){return work.size();}
+    int voteCount(){return votes.size();}
+    boolean frontierOpen(){return stage==Stage.OPEN;}
     static Action action(String id){if(id==null||!id.startsWith("story_"))return null;try{return Action.valueOf(id.substring(6).toUpperCase(java.util.Locale.ROOT));}catch(IllegalArgumentException ex){return null;}}
     static boolean eligible(WorkshopLedger l,UUID id){return l.welcomeEnabled(id)&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED&&l.welcome.focus(id)!=null;}
-    static boolean nextEligible(WorkshopLedger l,UUID id){var skill=l.welcome.focus(id);return skill!=null&&(DistrictTalents.level(l,id)>=6||l.profession(id,skill).level()>=2);}
-    static boolean canBegin(WorkshopLedger l,UUID id){return eligible(l,id)&&(l.story.stage(id)==Stage.NEW||l.story.stage(id)==Stage.FIRST_DONE&&nextEligible(l,id));}
+    private static boolean unique(java.util.Collection<Witness> existing,Witness candidate){
+        return existing.stream().noneMatch(w->w.id().equals(candidate.id())||w.skill()==candidate.skill());
+    }
+    private static Witness witness(WorkshopLedger l,UUID id){return eligible(l,id)?new Witness(id,l.welcome.focus(id)):null;}
+    private boolean canEvidence(WorkshopLedger l,UUID id,Evidence site){
+        var w=witness(l,id);return stage==Stage.SURVEY&&w!=null&&!evidence.containsKey(site)&&unique(evidence.values(),w);
+    }
+    private boolean report(WorkshopLedger l,UUID id,Evidence site){
+        if(!canEvidence(l,id,site))return false;
+        evidence.put(site,witness(l,id));
+        if(evidence.size()==QUORUM)stage=Stage.NETWORK;
+        l.setDirty();return true;
+    }
+    boolean inspectFilter(WorkshopLedger l,UUID id){
+        return l.agriculture.enabled()&&report(l,id,Evidence.FILTER);
+    }
+    boolean contribute(WorkshopLedger l,UUID id,Work kind){
+        var w=witness(l,id);
+        if(stage!=Stage.NETWORK||kind==null||w==null||w.skill()!=kind.skill||!unique(work.values(),w)||work.containsKey(kind))return false;
+        work.put(kind,w);
+        if(work.size()==QUORUM)stage=Stage.PACT;
+        l.setDirty();return true;
+    }
+    private boolean canVote(WorkshopLedger l,UUID id){
+        var w=witness(l,id);
+        return stage==Stage.PACT&&w!=null&&unique(votes.values().stream().map(Ballot::witness).toList(),w);
+    }
+    private boolean vote(WorkshopLedger l,UUID id,Route choice){
+        if(!canVote(l,id)||choice==Route.NONE)return false;
+        var w=witness(l,id);votes.put(w.skill(),new Ballot(w,choice));
+        if(votes.size()==QUORUM){
+            long civic=votes.values().stream().filter(v->v.route()==Route.CIVIC).count();
+            route=civic>=2?Route.CIVIC:Route.COMMERCIAL;stage=Stage.OPEN;
+        }
+        l.setDirty();return true;
+    }
     private boolean allowed(WorkshopLedger l,UUID id,Action a){
-        if(a==null||!eligible(l,id)||!l.workHours()||stage(id)!=a.from)return false;
-        return switch(a){case NEXT->nextEligible(l,id);case WITNESS_VERA->route(id)==Route.PUBLIC;case WITNESS_NELA->route(id)==Route.PRIVATE;default->true;};
+        if(a==null||!l.workHours())return false;
+        return switch(a){
+            case MARKET->canEvidence(l,id,Evidence.MARKET);
+            case WORKSHOP->canEvidence(l,id,Evidence.WORKSHOP);
+            case CIVIC,COMMERCIAL->canVote(l,id);
+        };
     }
     boolean advance(WorkshopLedger l,UUID id,Action a){
         if(!allowed(l,id,a))return false;
-        var route=route(id);
-        Stage next=switch(a){
-            case START->Stage.NELA;case MARKET->Stage.TARO;case WORKSHOP->Stage.FILTER;case FOOD->Stage.PROOF;
-            case PUBLIC->Stage.VERA;case PRIVATE->Stage.NELA_PRIVATE;case REGISTER,SEAL->Stage.FIRST_DONE;
-            case NEXT->Stage.WITNESS;case WITNESS_VERA,WITNESS_NELA->Stage.SECOND_PROOF;case CLOSE->Stage.DONE;
+        return switch(a){
+            case MARKET->report(l,id,Evidence.MARKET);
+            case WORKSHOP->report(l,id,Evidence.WORKSHOP);
+            case CIVIC->vote(l,id,Route.CIVIC);
+            case COMMERCIAL->vote(l,id,Route.COMMERCIAL);
         };
-        if(a==Action.PUBLIC)route=Route.PUBLIC;if(a==Action.PRIVATE)route=Route.PRIVATE;
-        accounts.put(id,new Case(next,route));return true;
     }
-    boolean inspectFilter(WorkshopLedger l,UUID id){
-        if(!eligible(l,id)||!l.agriculture.enabled()||stage(id)!=Stage.FILTER)return false;
-        accounts.put(id,new Case(Stage.IVO,Route.NONE));return true;
+    static String result(WorkshopLedger l,UUID id,Action a){
+        return switch(a){
+            case MARKET->"Nela · Manifiesto registrado para todos. La factura señalaba una dirección que ya no existía.";
+            case WORKSHOP->"Taro · Anexo registrado para todos. Los repuestos nunca llegaron a la red vecinal.";
+            case CIVIC,COMMERCIAL->"Mara · Postura registrada para tu oficio. El pacto necesita tres especializaciones. "+l.story.progress();
+        };
     }
-    void practice(UUID id){if(stage(id)==Stage.PROOF)accounts.put(id,new Case(Stage.DECISION,Route.NONE));}
-    void work(UUID id){
-        practice(id);
-        // The second case requires a fully settled ordinary job, not a conversation or practice tick.
-        if(stage(id)==Stage.SECOND_PROOF)accounts.put(id,new Case(Stage.FINAL,route(id)));
-    }
-    static String result(WorkshopLedger l,UUID id,Action a){return switch(a){
-        case START->"Mara · Folio 17. No busques a un culpable todavía. Habla con Nela.";
-        case MARKET->"Nela · La factura llevaba la dirección antigua de un bloque residencial. Taro conservó el anexo.";
-        case WORKSHOP->"Taro · El anexo corresponde a un filtro de agua. Inspecciona la purificadora de U02 y después habla con Ivo.";
-        case FOOD->"Ivo · Había residentes que nadie contaba. Haz algo que ayude de verdad; luego decide con Mara.";
-        case PUBLIC->"Mara · Lleva el informe a Vera. Sin nombres de los informantes.";
-        case PRIVATE->"Mara · Nela custodiará la copia privada. No prometas que todo se arreglará hoy.";
-        case REGISTER->"Vera · Registro recibido. No modifica las unidades ni las cuentas de otros residentes.";
-        case SEAL->"Nela · La copia queda bajo resguardo. Tu expediente conserva esta decisión.";
-        case NEXT->"Mara · Los que no figuran. Tu decisión anterior determina a quién debes consultar.";
-        case WITNESS_VERA->"Vera · Un nombre en un registro no asegura comida ni trabajo. Completa un encargo real y regresa a Mara.";
-        case WITNESS_NELA->"Nela · Las cajas selladas no alimentan a nadie. Completa un encargo real y regresa a Mara.";
-        case CLOSE->"Mara · Expediente cerrado. Recuerda quién sostiene esta calle. El distrito sigue teniendo trabajo.";
+    String title(){return switch(stage){case SURVEY->"01 · Folio 17: la factura invisible";case NETWORK->"02 · La red de los invisibles";case PACT->"03 · Un pacto bajo el neón";case OPEN->"04 · La frontera abierta";};}
+    String progress(){return switch(stage){
+        case SURVEY->evidence.size()+"/3 informes de oficios distintos";
+        case NETWORK->work.size()+"/3 servicios de oficios distintos";
+        case PACT->votes.size()+"/3 posturas de oficios distintos";
+        case OPEN->"Pacto vigente · "+(route==Route.CIVIC?"registro vecinal":"custodia comercial");
     };}
+    String description(){return switch(stage){
+        case SURVEY->"Un corte anterior a la apertura dejó residentes fuera del registro. Faltan: "+missingEvidence()+". Cada informe requiere una persona y un oficio diferentes. Nadie cobra por leer un documento.";
+        case NETWORK->"Los informes coinciden. Antes de negociar el acceso territorial, la calle debe demostrar que su red de servicios funciona. Contribuciones: "+work.keySet().stream().map(k->ProfessionCatalog.Job.valueOf(k.skill.name()).label).collect(java.util.stream.Collectors.joining(", "))+". Tres oficios distintos; solo cuentan operaciones válidas.";
+        case PACT->"Mara ofrece dos vías de representación ante las organizaciones: registro vecinal con Vera o custodia comercial de Nela. Tres oficios distintos emiten una postura definitiva; decide la mayoría. No se exige estar conectados juntos.";
+        case OPEN->"El distrito ha reunido pruebas, servicios y un pacto "+(route==Route.CIVIC?"vecinal; Vera conserva el registro":"comercial; Nela conserva los testimonios")+". S03/Q03 quedan disponibles para quienes cumplan sus permisos personales. La campaña de alfa no se repite.";
+    };}
+    private String missingEvidence(){
+        return java.util.Arrays.stream(Evidence.values()).filter(e->!evidence.containsKey(e)).map(e->switch(e){case MARKET->"manifiesto Nela";case WORKSHOP->"anexo Taro";case FILTER->"inspección U02";}).collect(java.util.stream.Collectors.joining(", "));
+    }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role){
-        if(!eligible(l,id))return List.of();
-        var story=l.story;var stage=story.stage(id);var rows=new ArrayList<FixerNet.Row>();
+        if(!l.alphaInstalled())return List.of();
+        var s=l.story;var rows=new ArrayList<FixerNet.Row>();
+        if(role==WorkerNpc.Role.MARA||s.stage==Stage.OPEN&&(role==WorkerNpc.Role.VERA&&s.route==Route.CIVIC||role==WorkerNpc.Role.NELA&&s.route==Route.COMMERCIAL))
+            rows.add(FixerDesk.row("story_info","world:"+s.stage,s.title(),s.progress()+". "+s.description(),"Consultar",false));
         for(var a:Action.values()){
-            if(a.role!=role||a.from!=stage)continue;
-            if(a==Action.WITNESS_NELA&&story.route(id)!=Route.PRIVATE||a==Action.WITNESS_VERA&&story.route(id)!=Route.PUBLIC)continue;
-            String title=switch(a){
-                case START->"01 · Folio 17: La factura invisible";
-                case MARKET->"Folio 17 · Manifiesto comercial";
-                case WORKSHOP->"Folio 17 · Anexo del taller";
-                case FOOD->"Folio 17 · Testimonio del comedor";
-                case PUBLIC->"Folio 17 · Informar a Vera";
-                case PRIVATE->"Folio 17 · Proteger el testimonio";
-                case REGISTER->"Folio 17 · Registro de recepción";
-                case SEAL->"Folio 17 · Copia bajo resguardo";
-                case NEXT->"02 · Los que no figuran";
-                case WITNESS_VERA,WITNESS_NELA->"Los que no figuran · Testigo";
-                case CLOSE->"Los que no figuran · Cierre";
-            };
+            if(a.role!=role||s.stage!=((a==Action.MARKET||a==Action.WORKSHOP)?Stage.SURVEY:Stage.PACT))continue;
+            String title=switch(a){case MARKET->"Folio 17 · Manifiesto";case WORKSHOP->"Folio 17 · Anexo";case CIVIC->"Pacto · Registro vecinal";case COMMERCIAL->"Pacto · Custodia comercial";};
             String detail=switch(a){
-                case START->"Mara: antes de la apertura hubo un corte de agua. Un antiguo folio de suministros dejó fuera a varios residentes. Nela guardó una copia. Investiga sin acusar a nadie.";
-                case MARKET->"Nela: la factura llegó con una dirección residencial obsoleta. No era mercancía robada; era una entrega que nadie sabía registrar. Hoy tenemos "+l.merchantScrap()+" CH y "+l.merchantElectronics()+" componentes. Taro tiene el anexo.";
-                case WORKSHOP->"Taro: el papel menciona un filtro, no un arma. Cuando falla el suministro, alguien acaba pagando la reparación. Hoy el taller registra "+l.scrap()+" CH y "+l.electronics()+" componentes. Inspecciona la purificadora de U02 (agáchate y haz clic derecho con la mano vacía).";
-                case FOOD->"Ivo: durante el corte hubo gente sin agua ni cena. No eran números. Hoy quedan "+l.rations()+" raciones. Realiza una acción que aporte a tu oficio o completa un encargo ordinario. Después habla con Mara.";
-                case PUBLIC->"Entrega el resumen sin nombres a Vera para dejar constancia en recepción. La ruta se conserva en tu historia personal.";
-                case PRIVATE->"Resguarda las declaraciones en el comercio de Nela; prioriza la confianza de los testigos. La ruta se conserva en tu historia personal.";
-                case REGISTER->"Vera: puedo guardar un registro sin exponer a quienes hablaron. No prometo nuevas viviendas ni fondos. Confirma la entrega.";
-                case SEAL->"Nela: custodiaré las declaraciones. No voy a venderlas ni a divulgar los nombres. Confirma la entrega.";
-                case NEXT->"Mara: el corte terminó, pero no todos encontraron un lugar. Requiere N6 o R2 de tu especialización. Vuelve al contacto elegido en el primer expediente.";
-                case WITNESS_VERA->"Vera: las unidades son limitadas. No puedo inventar otra habitación. Ayuda a sostener el barrio con un encargo ordinario completo; después vuelve a Mara.";
-                case WITNESS_NELA->"Nela: conservar un secreto no resuelve la falta de suministros. Completa un encargo ordinario real para el distrito y vuelve a Mara.";
-                case CLOSE->"Mara: has hecho algo más que hablar. El distrito no se salva de una vez. Cierra el expediente y continúa trabajando con sus habitantes.";
+                case MARKET->"Nela: una dirección antigua dejó una entrega sin destinatario. Registra esta prueba para toda la comunidad.";
+                case WORKSHOP->"Taro: este anexo acredita que faltaban repuestos del filtro. Registra esta prueba para toda la comunidad.";
+                case CIVIC->"Vera conserva el registro sin nombres. La mayoría de tres oficios decide; una postura por oficio, irreversible.";
+                case COMMERCIAL->"Nela conserva las declaraciones bajo resguardo. La mayoría de tres oficios decide; una postura por oficio, irreversible.";
             };
-            rows.add(FixerDesk.row(a.id(),"case:"+stage.name()+":"+story.route(id).name(),title,detail,a==Action.START||a==Action.NEXT?"Aceptar":a==Action.PUBLIC||a==Action.PRIVATE?"Elegir":"Confirmar",story.allowed(l,id,a)));
-        }
-        if(role==WorkerNpc.Role.MARA&&(stage==Stage.PROOF||stage==Stage.SECOND_PROOF||stage==Stage.DONE)){
-            String detail=stage==Stage.PROOF?"Realiza una acción que otorgue XP de tu único oficio o liquida un encargo ordinario. No sirven cancelaciones ni repetir conversaciones.":stage==Stage.SECOND_PROOF?"Liquida un encargo ordinario real después de consultar al testigo. No sirve una entrega parcial.":"Dos expedientes cerrados. Tu decisión: "+(story.route(id)==Route.PUBLIC?"registro reservado con Vera":"testimonios bajo resguardo de Nela")+". No hay otra recompensa ni reinicio.";
-            rows.add(FixerDesk.row("story_info","case:"+stage.name(),"Expedientes del distrito",detail,"Consultar",false));
+            rows.add(FixerDesk.row(a.id(),"world:"+s.stage+":"+a.name(),title,detail+" "+s.progress(),a==Action.CIVIC||a==Action.COMMERCIAL?"Votar":"Registrar",s.allowed(l,id,a)));
         }
         return List.copyOf(rows);
     }
     private static LinkMissionGuide.Objective goal(String title,String detail,BlockPos target){return new LinkMissionGuide.Objective(OBJECTIVE,title,detail,target,-1,"");}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!eligible(l,id))return null;
-        var g=WorkerCycle.Layout.district();var s=l.story;var stage=s.stage(id);
-        return switch(stage){
-            case NEW,FIRST_DONE,DONE->null;
-            case NELA->goal("Folio 17 · Manifiesto","Consulta el expediente en el comercio de Nela.",g.merchant());
-            case TARO->goal("Folio 17 · Anexo","Consulta el expediente en el taller.",g.mechanic());
-            case FILTER->goal("Folio 17 · Inspección U02","Baja por la escalera U01. En la purificadora de U02, agáchate y pulsa clic derecho con la mano vacía. No hace falta pagar ni consumir agua.",AgricultureService.FILTER);
-            case IVO->goal("Folio 17 · Testimonio","Consulta a Ivo en el comedor.",g.food());
-            case PROOF,SECOND_PROOF->{
-                var offers=StarterGuide.ordinary(l,id,inv,slots);
-                var chosen=offers.stream().filter(o->o.skill()==l.welcome.focus(id)).findFirst().orElse(offers.isEmpty()?null:offers.getFirst());
-                if(chosen!=null)yield goal(stage==Stage.PROOF?"Folio 17 · Contribución":"Los que no figuran · Contribución",chosen.action()+" Liquida el trabajo para avanzar el expediente.",chosen.target());
-                if(stage==Stage.PROOF){
-                    var practice=CareerFocus.practice(l,id,inv,slots,l.welcome.focus(id));
-                    if(practice!=null)yield goal("Folio 17 · Contribución",practice.action()+" Una acción profesional real con XP acredita esta etapa.",practice.target());
-                }
-                yield goal(stage==Stage.PROOF?"Folio 17 · Contribución":"Los que no figuran · Contribución","No hay encargo ordinario libre confirmado. Recupera materiales y consulta ofertas cuando cambie la demanda. "+l.jobBlockReason(id,false),LinkMissionGuide.starterScrap(g));
-            }
-            case DECISION->goal("Folio 17 · Decisión","Vuelve a Mara: registro con Vera o resguardo en Nela.",g.fixer());
-            case VERA->goal("Folio 17 · Registrar","Entrega el resumen sin nombres a Vera.",g.reception());
-            case NELA_PRIVATE->goal("Folio 17 · Resguardar","Confirma la entrega confidencial con Nela.",g.merchant());
-            case WITNESS->goal("Los que no figuran · Testigo","Consulta al contacto de tu decisión anterior.",s.route(id)==Route.PUBLIC?g.reception():g.merchant());
-            case FINAL->goal("Los que no figuran · Cierre","Regresa con Mara después de liquidar tu encargo.",g.fixer());
-        };
+        var g=WorkerCycle.Layout.district();var s=l.story;var skill=l.welcome.focus(id);
+        if(s.stage==Stage.SURVEY){
+            if(s.canEvidence(l,id,Evidence.MARKET))return goal(s.title(),"Registra el manifiesto de Nela para todos.",g.merchant());
+            if(s.canEvidence(l,id,Evidence.WORKSHOP))return goal(s.title(),"Registra el anexo de Taro para todos.",g.mechanic());
+            if(s.canEvidence(l,id,Evidence.FILTER))return goal(s.title(),"Baja por U01; inspecciona la purificadora U02 agachado y con la mano vacía. No consume recursos.",AgricultureService.FILTER);
+        }else if(s.stage==Stage.NETWORK&&s.work.values().stream().noneMatch(w->w.id().equals(id)||w.skill()==skill)){
+            var offers=StarterGuide.ordinary(l,id,inv,slots);
+            var chosen=offers.stream().filter(o->o.skill()==skill).findFirst().orElse(null);
+            if(chosen!=null)return goal(s.title(),chosen.action()+" El trabajo válido cuenta para toda la comunidad.",chosen.target());
+            var practice=CareerFocus.practice(l,id,inv,slots,skill);
+            if(practice!=null)return goal(s.title(),practice.action()+" Consulta los servicios válidos del pacto con Mara.",practice.target());
+        }else if(s.stage==Stage.PACT&&s.canVote(l,id))return goal(s.title(),"Consulta las dos vías del pacto en Mara; la mayoría decide.",g.fixer());
+        return null; // Waiting for others never hijacks personal guidance.
     }
     static LinkInboxData.Notice notice(WorkshopLedger l,UUID id){
-        if(!eligible(l,id))return null;
-        var s=l.story;var stage=s.stage(id);
-        String body=switch(stage){
-            case NEW->"Tengo un expediente para ti: Folio 17. Ven a mi oficina.";
-            case NELA->"Nela conserva un manifiesto. Consulta Encargos para seguir el expediente.";
-            case TARO->"El manifiesto señala a Taro. Habla con él.";
-            case FILTER->"El anexo señala la purificadora U02. Inspección física: agáchate y pulsa clic derecho con la mano vacía.";
-            case IVO->"Consulta a Ivo sobre el corte de agua.";
-            case PROOF->"Ayuda con una acción profesional válida o un encargo ordinario. Después vuelve conmigo.";
-            case DECISION->"Ya tienes el testimonio y la contribución. Decide conmigo quién conservará el informe.";
-            case VERA->"Lleva el informe a Vera, sin nombres.";
-            case NELA_PRIVATE->"Nela guardará tu copia. Confirma la entrega.";
-            case FIRST_DONE->nextEligible(l,id)?"Tengo un segundo expediente: Los que no figuran. Ven a mi oficina.":"Folio 17 cerrado. El siguiente expediente se abre en N6 o rango profesional R2.";
-            case WITNESS->"Tu decisión anterior indica el contacto. Consulta Encargos.";
-            case SECOND_PROOF->"Completa un encargo ordinario para el distrito antes de cerrar el expediente.";
-            case FINAL->"El trabajo quedó registrado. Vuelve a mi oficina.";
-            case DONE->"Ambos expedientes cerrados. Tu decisión quedó registrada.";
-        };
-        return new LinkInboxData.Notice(LinkInboxData.Channel.STORY,"case:"+stage.name()+":"+s.route(id).name()+(stage==Stage.FIRST_DONE&&nextEligible(l,id)?":next":""),"Mara",body);
+        if(!l.welcomeEnabled(id))return null;
+        var s=l.story;
+        return new LinkInboxData.Notice(LinkInboxData.Channel.STORY,"world:"+s.stage+":"+s.route,"Mara",s.title()+". "+s.description());
     }
+    static LinkPhoneView.Row publicRow(WorkshopLedger l){
+        var s=l.story;
+        return new LinkPhoneView.Row("world_story","world",s.title(),s.progress(),s.description(),false,false,"");
+    }
+    private static CompoundTag write(Witness w){var t=new CompoundTag();t.putUUID("Player",w.id());t.putString("Skill",w.skill().name());return t;}
+    private static Witness read(CompoundTag t){return new Witness(t.getUUID("Player"),WorkshopLedger.Profession.valueOf(t.getString("Skill")));}
     CompoundTag save(){
-        var tag=new CompoundTag();accounts.forEach((id,c)->{var row=new CompoundTag();row.putString("Stage",c.stage().name());row.putString("Route",c.route().name());tag.put(id.toString(),row);});return tag;
+        var t=new CompoundTag();t.putInt("Schema",2);t.putString("Stage",stage.name());t.putString("Route",route.name());
+        var e=new CompoundTag();evidence.forEach((k,w)->e.put(k.name(),write(w)));t.put("Evidence",e);
+        var w=new CompoundTag();work.forEach((k,v)->w.put(k.name(),write(v)));t.put("Work",w);
+        var v=new CompoundTag();votes.forEach((k,b)->{var row=write(b.witness());row.putString("Route",b.route().name());v.put(k.name(),row);});t.put("Votes",v);return t;
     }
-    void load(CompoundTag tag){
-        accounts.clear();for(String key:tag.getAllKeys()){
-            var row=tag.getCompound(key);
-            try{var id=UUID.fromString(key);var stage=Stage.valueOf(row.getString("Stage"));var route=Route.valueOf(row.getString("Route"));
-                if(stage==Stage.NEW||((stage.ordinal()<Stage.VERA.ordinal())!=(route==Route.NONE))||stage==Stage.VERA&&route!=Route.PUBLIC||stage==Stage.NELA_PRIVATE&&route!=Route.PRIVATE)throw new IllegalStateException("Invalid story stage");
-                accounts.put(id,new Case(stage,route));
-            }catch(IllegalArgumentException ex){throw new IllegalStateException("Invalid private story account",ex);}
-        }
+    void load(CompoundTag t){
+        // V1 private prototypes were never player worlds. Never turn their per-player decisions into world votes.
+        if(!t.contains("Schema"))return;
+        if(t.getInt("Schema")!=2)throw new IllegalStateException("Unknown district campaign schema");
+        evidence.clear();work.clear();votes.clear();
+        stage=Stage.valueOf(t.getString("Stage"));route=Route.valueOf(t.getString("Route"));
+        var e=t.getCompound("Evidence");for(String k:e.getAllKeys()){var w=read(e.getCompound(k));if(!unique(evidence.values(),w))throw new IllegalStateException("Duplicate witness");evidence.put(Evidence.valueOf(k),w);}
+        var w=t.getCompound("Work");for(String k:w.getAllKeys()){var kind=Work.valueOf(k);var who=read(w.getCompound(k));if(who.skill()!=kind.skill||!unique(work.values(),who))throw new IllegalStateException("Invalid work proof");work.put(kind,who);}
+        var v=t.getCompound("Votes");for(String k:v.getAllKeys()){var skill=WorkshopLedger.Profession.valueOf(k);var row=v.getCompound(k);var who=read(row);var choice=Route.valueOf(row.getString("Route"));if(who.skill()!=skill||choice==Route.NONE||!unique(votes.values().stream().map(Ballot::witness).toList(),who))throw new IllegalStateException("Invalid ballot");votes.put(skill,new Ballot(who,choice));}
+        long civic=votes.values().stream().filter(x->x.route()==Route.CIVIC).count();
+        boolean valid=switch(stage){
+            case SURVEY->evidence.size()<QUORUM&&work.isEmpty()&&votes.isEmpty()&&route==Route.NONE;
+            case NETWORK->evidence.size()==QUORUM&&work.size()<QUORUM&&votes.isEmpty()&&route==Route.NONE;
+            case PACT->evidence.size()==QUORUM&&work.size()==QUORUM&&votes.size()<QUORUM&&route==Route.NONE;
+            case OPEN->evidence.size()==QUORUM&&work.size()==QUORUM&&votes.size()==QUORUM&&route==(civic>=2?Route.CIVIC:Route.COMMERCIAL);
+        };
+        if(!valid)throw new IllegalStateException("Invalid district campaign phase");
     }
 }

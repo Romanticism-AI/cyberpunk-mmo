@@ -51,7 +51,7 @@ public final class DangerZones {
     static boolean transit(Vec3 p){return CONNECTOR.contains(p);}
     static boolean contains(WorkshopLedger l,Vec3 p){return l.danger.installed&&(zone(p)!=null||transit(p));}
     static boolean entryAllowed(WorkshopLedger l,UUID id,Zone zone){
-        if(zone==null||!l.mapBound())return false;
+        if(zone==null||!l.mapBound()||l.alphaInstalled()&&!l.story.frontierOpen())return false;
         var contract=l.combat.contract(id,l.activeTicks());
         var faction=zone==Zone.YARD?CHATARREROS:QUIMIOBARONES;
         if(l.affinity.friendly(id,faction,contract))return true;
@@ -171,7 +171,7 @@ public final class DangerZones {
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
         if(DistrictMap.walkable(l,exit))p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
-        p.displayClientMessage(Component.literal(z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N15 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N15 y 12 encargos de Mara."),true);
+        p.displayClientMessage(Component.literal(w.alphaInstalled()&&!w.story.frontierOpen()?"FRONTERA · Cerrada hasta el pacto colectivo. Consulta el estado del mundo en District Link.":z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N15 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N15 y 12 encargos de Mara."),true);
     }
     void step(ServerLevel l,WorkshopLedger w){
         if(!installed)return;long now=w.activeTicks();if(now%20!=0)return;

@@ -28,7 +28,7 @@ final class ProgressionMilestones {
             "Afiliación voluntaria desde N8 y 60 de afinidad. Militech "+l.affinity.score(id,FactionAffinity.Faction.MILITECH)+"/60; Chatarreros "+l.affinity.score(id,FactionAffinity.Faction.CHATARREROS)+"/60; Quimiobarones "+l.affinity.score(id,FactionAffinity.Faction.QUIMIOBARONES)+"/60. Las intervenciones requieren incidentes y condiciones reales. No es obligatorio unirse."));
         boolean yard=l.danger.installed()&&DangerZones.entryAllowed(l,id,DangerZones.Zone.YARD),deep=l.danger.installed()&&DangerZones.entryAllowed(l,id,DangerZones.Zone.DEEP);
         result.add(row("FRONTIER","05 · Tierra de nadie","N"+level+"/15 · Mara "+l.maraJobs(id)+"/12",
-            "Entrada S03: "+(yard?"autorizada":"restringida")+"; Q03: "+(deep?"autorizada":"restringida")+". Mérito: N15 y 12 encargos extraordinarios liquidados con Mara, o alianza local. La extracción T3 exige además N15/R3 y herramienta específica; afiliación no elimina esos requisitos. Prepara recursos, equipo y salida antes de entrar."));
+            "Entrada S03: "+(yard?"autorizada":"restringida")+"; Q03: "+(deep?"autorizada":"restringida")+". "+(l.alphaInstalled()&&!l.story.frontierOpen()?"Primero el pacto colectivo del distrito. ":"")+"Mérito: N15 y 12 encargos extraordinarios liquidados con Mara, o alianza local. La extracción T3 exige además N15/R3 y herramienta específica; afiliación no elimina esos requisitos. Prepara recursos, equipo y salida antes de entrar."));
         return List.copyOf(result);
     }
 }

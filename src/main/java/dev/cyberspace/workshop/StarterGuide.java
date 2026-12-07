@@ -63,7 +63,6 @@ final class StarterGuide {
             return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
         var narrative=DistrictStory.objective(l,id,inv,slots);
         if(narrative!=null)return goal(narrative.title(),narrative.action(),narrative.target());
-        if(DistrictStory.canBegin(l,id))return goal("Historias · expediente de Mara","Mara tiene un asunto personal del distrito. Consulta su mesa de encargos.",g.fixer());
         var offers=ordinary(l,id,inv,slots);
         var focus=l.welcome.focus(id);
         if(stage==WelcomeContract.Stage.CLAIMED&&focus!=null){

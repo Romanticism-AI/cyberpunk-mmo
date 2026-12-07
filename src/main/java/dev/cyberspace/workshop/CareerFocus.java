@@ -24,7 +24,7 @@ final class CareerFocus {
     static String summary(WorkshopLedger l,UUID id,WorkshopLedger.Profession skill){
         var p=l.profession(id,skill);int rank=p.level(),level=DistrictTalents.level(l,id);
         String next=switch(skill){
-            case RECOVERY->rank<2?"R2: uniforme con Mara, y herramientas T2 desde N6.":level<6?"Alcanza N6 para herramientas y depósitos T2.":rank<3?"R3: limpieza de incidentes y herramientas T3 desde N15.":level<15?"N15: herramientas T3 y acceso por mérito o alianza.":"Explora depósitos T3 solo con permiso y herramienta correcta.";
+            case RECOVERY->rank<2?"R2: uniforme con Mara, y herramientas T2 desde N6.":level<6?"Alcanza N6 para herramientas y depósitos T2.":rank<3?"R3: limpieza de incidentes y herramientas T3 desde N15.":level<15?"N15: herramientas T3; frontera tras pacto colectivo y mérito o alianza.":"Explora depósitos T3 solo con permiso y herramienta correcta.";
             case LOGISTICS->rank<2?"R2: uniforme y talento de capacidad.":rank<3?"R3: transporte de cinco unidades antes de talentos.":"Amplía capacidad, encadena abastecimiento y ahorra para equipo.";
             case MECHANIC->rank<2?"R2: uniforme y talento de preparación.":rank<3?"R3: pedidos de hasta dos kits.":"Optimiza banco y comisiones cuando exista demanda.";
             case COOK->rank<2?"R2: talento para pizza; N6 para despiece T2.":rank<3?"R3: pedidos de cuatro raciones.":"R4: plato fresco con talentos; atiende escasez y recetas.";

@@ -88,7 +88,7 @@ final class DistrictAgriculture {
         if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Result.NO_INPUT;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.RAT_DUNG.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
         if(!l.alchemistTrained(owner))practices.put(owner,3);
-        l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.setDirty();return Result.OK;
+        l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.story.contribute(l,owner,DistrictStory.Work.CHEMISTRY);l.setDirty();return Result.OK;
     }
     static int firstSlot(Container inv,int slots,Item item){
         if(item==null)return -1;for(int i=0;i<DistrictInventory.usable(inv,slots);i++)if(inv.getItem(i).is(item))return i;return -1;

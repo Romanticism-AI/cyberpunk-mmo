@@ -146,7 +146,7 @@ public final class RecoveryWork {
                     if(mapped){
                         var ledger=WorkshopLedger.get(key.level());var old=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         var node=RecoveryTiers.node(key.pos(),job.block());int tier=manual?1:node.tier();int gain=(manual?3:node.xp())+job.precisionBonus()+ledger.professionalTalents.recoveryXp(id);
-                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain,tier);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
+                        ledger.awardProfession(id,WorkshopLedger.Profession.RECOVERY,gain,tier);if(grade>=ResourceQuality.STANDARD)ledger.story.contribute(ledger,id,DistrictStory.Work.RECOVER);ledger.practiceXP(id,tier==1?2:tier==2?5:10,tier);
                         var next=ledger.profession(id,WorkshopLedger.Profession.RECOVERY);
                         if(next.level()>old.level())p.sendSystemMessage(Component.literal("Recolector · nivel "+next.level()+" alcanzado."));
                     }
