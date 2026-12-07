@@ -1756,7 +1756,8 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.apply(inv,plan);budget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.RETAIL_BUY,price,"Kit de Fundición");setDirty();return Trade.BOUGHT;
     }
     boolean pickupRegionalSupply(UUID id,MetroRecovery.Route r){
-        if(!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||!metroRecovery.pickup(r,id,activeTicks))return false;
+        var manifest=r==null?null:metroRecovery.shipment(r);
+        if(manifest==null||manifest.quantity()>deliveryLimit(id)||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||!metroRecovery.pickup(r,id,activeTicks))return false;
         setDirty();return true;
     }
     boolean inspectRegionalSupply(UUID id,MetroRecovery.Route r){

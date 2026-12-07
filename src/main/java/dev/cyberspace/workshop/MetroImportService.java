@@ -38,7 +38,7 @@ final class MetroImportService {
         if(r==null){
             for(var route:MetroRecovery.Route.values())if(route.key.equals(action)){
                 boolean ok=MetroLife.staffed(p,MetroRecovery.ORIGIN)&&l.pickupRegionalSupply(id,route);
-                return msg(p,ok?"Manifiesto asignado. Consulta District Link.":"Acércate a Ciro en horario laboral; requiere lote financiado, especialidad logística y cupo.",ok);
+                return msg(p,ok?"Manifiesto asignado. Consulta District Link.":"Acércate a Ciro en horario laboral; requiere lote financiado, especialidad logística, capacidad de carga y cupo.",ok);
             }
         }
         boolean ok=r!=null&&switch(action){

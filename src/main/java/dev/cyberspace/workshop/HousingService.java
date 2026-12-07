@@ -13,7 +13,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 /** Finite apartments, subsidy through level five, and owner-bound storage. */
 public final class HousingService {
     private HousingService(){}
-    static final int FIRST=5,LAST=20,MAX=52;
+    static final int FIRST=5,LAST=20,MAX=60;
     static String label(int id){if(id>LAST)return MetroLife.label(id);if(id<=8)return String.format(java.util.Locale.ROOT,"H01-%02d",id);return String.format(java.util.Locale.ROOT,"H%02d-%02d",id<=14?2:3,(id-9)%6+1);}
     static boolean available(WorkshopLedger l,int id){return id>=FIRST&&id<=MAX&&(id>LAST?l.metroEnabled():id<=8||l.housingExpansion());}
     record Unit(int id,BlockPos bed,BlockPos storage,BlockPos entrance){}

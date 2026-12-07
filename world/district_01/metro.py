@@ -135,7 +135,7 @@ def facility(id,a,b,c,d,wall,glass,roof):
     return building(a,b,c,d,wall,glass,roof,90)
 
 # V8 public superblocks and industrial retaining barriers.
-HOUSING=[(-192,-64,21,6),(-320,-192,45,1),(448,0,49,1)]
+HOUSING=[(-192,-64,21,6),(-320,-192,45,1),(448,0,49,1),(-128,-128,53,2)]
 SERVICES=[(-158,-32,"housing"),(-160,-36,"food"),(-160,-28,"armory"),
           (-286,-160,"housing"),(482,32,"housing"),(-352,100,"market"),
           (-288,356,"cache"),(480,36,"cache"),(-352,92,"cache")]
@@ -155,14 +155,14 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
 STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
-INFRA += STREET_PARCELS
-STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
+INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard")]
+STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
 UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,112,"meals_dock")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
-STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112)]
-SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
+STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112),(-93,-96,-87,-96)]
+SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
     r=[]
@@ -185,6 +185,38 @@ def infrastructure(x,z,kind):
         for i,(u,v) in enumerate(CAPITAL_FRAMES):
             if not x<=u<=x+63 or not z<=v<=z+63:continue
             r += [setb(u,65,v,"lodestone"),fill(u-1,65,v+2,u-1,67,v+2,"iron_block"),fill(u+1,65,v+2,u+1,67,v+2,"iron_block"),fill(u-1,68,v+2,u+1,68,v+2,"iron_block"),sign(u+2,65,v,["BASTIDOR",f"ND-{i+1:02}","LOTE FINITO","NO REPUESTO"])]
+    elif kind=="market_basin":
+        # Two public halls share a central plaza with a physically separate delivery yard.
+        # Keep the market and patrol spine at x+32 / z+32 unblocked.
+        for a,b,c,d,material in [(4,25,5,24,"waxed_weathered_cut_copper"),(4,25,39,58,"dark_oak_planks")]:
+            r += [fill(x+a,70,z+c,x+b,70,z+d,material)]
+            for u,v in ((a,c),(b,c),(a,d),(b,d)):
+                r.append(fill(x+u,65,z+v,x+u,69,z+v,"polished_blackstone"))
+            for u in (a+2,b-3):
+                for v in (c+3,c+10,d-3):
+                    r += [fill(x+u,65,z+v,x+u+2,65,z+v+2,"polished_andesite"),setb(x+u+1,69,z+v,"sea_lantern")]
+            r += [fill(x+a+5,64,z+c+1,x+b-5,64,z+d-1,"smooth_stone")]
+        for c,d in ((6,24),(39,58)):
+            a,b=40,59
+            r += [fill(x+a,65,z+c,x+a,68,z+d,"iron_bars"),fill(x+b,65,z+c,x+b,68,z+d,"iron_bars"),
+                  fill(x+a,65,z+c,x+b,68,z+c,"iron_bars"),fill(x+a,65,z+d,x+b,68,z+d,"iron_bars"),
+                  fill(x+a,65,z+c+10,x+a,68,z+c+12,"air"),fill(x+48,65,z+d,x+52,68,z+d,"air")]
+            for v in (c+3,d-5):r += [fill(x+49,65,z+v,x+56,68,z+v+3,"waxed_oxidized_cut_copper")]
+            r += [fill(x+43,64,z+c+1,x+46,64,z+d-1,"gray_concrete"),fill(x+a+1,64,z+c+10,x+b-1,64,z+c+12,"gray_concrete")]
+    elif kind=="customs_yard":
+        # Container lanes aligned toward the eastern perimeter; separate sidewalk and cargo gates.
+        for a,b,c,d in [(4,23,5,24),(4,23,39,58),(41,59,5,24),(41,59,39,58)]:
+            r += [fill(x+a,64,z+c,x+b,64,z+d,"polished_andesite"),
+                  fill(x+a,65,z+c,x+a,69,z+d,"iron_bars"),
+                  fill(x+b,65,z+c,x+b,69,z+d,"iron_bars"),
+                  fill(x+a,65,z+c,x+b,69,z+c,"iron_bars"),
+                  fill(x+a,65,z+d,x+b,69,z+d,"iron_bars"),
+                  fill(x+a,65,z+c+8,x+a,69,z+c+11,"air"),
+                  fill(x+a+7,65,z+d,x+a+11,69,z+d,"air")]
+            for v,mat in ((c+3,"blue_terracotta"),(d-7,"waxed_cut_copper")):
+                r += [fill(x+a+10,65,z+v,x+b-2,69,z+v+4,mat),fill(x+a+11,67,z+v,x+b-3,68,z+v,"iron_bars")]
+        r += [fill(x+25,74,z+26,x+39,74,z+38,"gray_concrete"),fill(x+25,65,z+26,x+25,73,z+26,"iron_block"),fill(x+39,65,z+38,x+39,73,z+38,"iron_block"),
+              fill(x+27,64,z+26,x+37,64,z+38,"smooth_stone")]
     elif kind in ("smoke_passage","shift_courts","furnace_lane"):
         # A continuous arterial road and deliberately staggered secondary paths. No invisible collision.
         wall,glass,roof=PALETTE["exchange" if kind=="smoke_passage" else "residential" if kind=="shift_courts" else "works"]
@@ -345,6 +377,34 @@ def superblock(x,z,floors):
     for u,v in [(x+28,z+25),(x+36,z+39)]:
         r.append(fill(u,65,v,u,top-1,v,"ladder[facing=east]"))
     return r
+def courtyard_housing(x,z):
+    r=superblock(x,z,2)
+    # A low-rise courtyard, open to daylight, with guarded galleries and two public stair flights.
+    for y in (69,74,80):
+        r.append(fill(x+27,y,z+27,x+37,y,z+36,"air"))
+        if y<80:
+            for u in (x+26,x+38):r.append(fill(u,y+1,z+26,u,y+1,z+37,"iron_bars"))
+            for v in (z+26,z+37):r.append(fill(x+27,y+1,v,x+37,y+1,v,"iron_bars"))
+    r += [fill(x+28,64,z+28,x+36,64,z+35,"polished_andesite"),
+          fill(x+28,65,z+30,x+28,65,z+33,"spruce_slab[type=bottom]"),
+          fill(x+36,65,z+30,x+36,65,z+33,"spruce_slab[type=bottom]")]
+    for i in range(5):
+        y=65+i;v=z+26+i
+        r += [fill(x+9,y,v,x+11,y,v,"polished_andesite_stairs[facing=south,half=bottom,shape=straight]"),
+              fill(x+9,y+1,v,x+11,y+3,v,"air")]
+        y=70+i;v=z+30-i
+        r += [fill(x+14,y,v,x+16,y,v,"polished_andesite_stairs[facing=north,half=bottom,shape=straight]"),
+              fill(x+14,y+1,v,x+16,y+3,v,"air")]
+    r += [fill(x+9,69,z+31,x+16,69,z+32,"polished_andesite"),
+          fill(x+14,74,z+24,x+16,74,z+25,"polished_andesite"),
+          fill(x+8,70,z+26,x+8,70,z+29,"iron_bars"),
+          fill(x+12,70,z+26,x+12,70,z+29,"iron_bars"),
+          fill(x+13,75,z+27,x+13,75,z+30,"iron_bars"),
+          fill(x+17,75,z+27,x+17,75,z+30,"iron_bars")]
+    for v in (z+6,z+58):
+        r += [fill(x+7,66,v,x+57,67,v,"brown_terracotta"),fill(x+7,78,v,x+57,79,v,"waxed_weathered_cut_copper")]
+        r.append(fill(x+27,65,v,x+37,68,v,"air"))
+    return r
 def v8_barriers(x,X,z,Z):
     r=[]
     for wall,crossings in BARRIERS:
@@ -373,7 +433,7 @@ def geometry(id,b):
         if z<=n-5 and n+5<=Z:r.append(fill(x,64,n-5,X,64,n+5,"gray_concrete"))
     for p in range(z+6,Z-5,12):r.append(setb(cx,64,p,"yellow_concrete"))
     housing=next((h for h in HOUSING if h[0]==x and h[1]==z),None)
-    if housing:r+=superblock(x,z,housing[3])
+    if housing:r+=courtyard_housing(x,z) if housing[2]==53 else superblock(x,z,housing[3])
     infra=next((h[2] for h in INFRA if h[0]==x and h[1]==z),None)
     if infra:r+=infrastructure(x,z,infra)
     if Z-z==63 and not housing and not infra:
@@ -546,7 +606,10 @@ def verify_routes(files):
     assert west>=200 and east>=180,(west,east)
     street_detours=[distance(x+7,z+18,x+7,z+22) for x,z,_ in STREET_PARCELS]
     assert min(street_detours)>=12,street_detours
-    print(f"METRO_DETOUR_STATIC west={west} east={east} secondary={street_detours}")
+    market_detour=distance(-345,74,-343,74)
+    customs_detour=distance(552,74,554,74)
+    assert market_detour>=12 and customs_detour>=8,(market_detour,customs_detour)
+    print(f"METRO_DETOUR_STATIC west={west} east={east} secondary={street_detours} market={market_detour} customs={customs_detour}")
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
     assert seen[idx(-288,-149)],"Bajo Puente clinic approach"
@@ -613,7 +676,7 @@ def verify(files):
     def inside(x,z):return sum(a<=x<=b and c<=z<=d for a,b,c,d in TILES.values())==1
     for _,x,z,_,_ in SITES:assert inside(x,z)
     for x,z,_ in NODES+EVENTS:assert inside(x,z)
-    assert len(list(homes()))==32 and len({u[0] for u in homes()})==32
+    assert len(list(homes()))==40 and len({u[0] for u in homes()})==40
     assert len(NODES)==24 and len(TIER2)==6 and set(TIER2)<=set(NODES)
     assert len({(x,z) for x,z,_ in NODES+EVENTS})==len(NODES+EVENTS)
     assert all(len(v.splitlines())<65536 for v in files.values())

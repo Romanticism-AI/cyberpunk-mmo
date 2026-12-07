@@ -14,12 +14,12 @@ import dev.cyberspace.core.CombatRules.Weapon;
 public final class MetroLife {
     private MetroLife(){}
     record Residence(int x,int z,int first,int floors,String label){}
-    static final List<Residence> HOMES=List.of(new Residence(-192,-64,21,6,"LB"),new Residence(-320,-192,45,1,"BP"),new Residence(448,0,49,1,"PS"));
+    static final List<Residence> HOMES=List.of(new Residence(-192,-64,21,6,"LB"),new Residence(-320,-192,45,1,"BP"),new Residence(448,0,49,1,"PS"),new Residence(-128,-128,53,2,"CV"));
     static BlockPos p(int x,int z){return new BlockPos(x,65,z);}
     static final BlockPos SPAWN=p(-160,-24);
     static final BlockPos FOOD=p(-160,-36),ARMORY=p(-160,-28),MARKET=p(-352,100);
     static final BlockPos CLINIC_DESK=p(-288,-152),CLINIC_BENCH=p(-288,-150),WASTE_DESK=p(32,420),SUMP_DESK=p(-288,348);
-    static final List<BlockPos> DESKS=List.of(p(-158,-32),p(-286,-160),p(482,32));
+    static final List<BlockPos> DESKS=List.of(p(-158,-32),p(-286,-160),p(482,32),p(-94,-96));
     static Residence residence(int id){return HOMES.stream().filter(h->id>=h.first&&id<h.first+4*h.floors).findFirst().orElse(null);}
     static String label(int id){var h=residence(id);return h==null?"?":h.label+"-"+(id-h.first+1);}
     static HousingService.Unit unit(int id){
@@ -39,7 +39,7 @@ public final class MetroLife {
     static boolean atHousing(ServerPlayer p,int id){return staffed(p,reception(id));}
     static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
-        for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32),MetroDistrict.p(-224,-32),MetroDistrict.p(-96,-32),MetroDistrict.p(352,352)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
+        for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32),MetroDistrict.p(-224,-32),MetroDistrict.p(-96,-32),MetroDistrict.p(352,352),p(-96,-96),p(544,96),p(-352,96)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
         if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
         var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET,CLINIC_DESK,WASTE_DESK,SUMP_DESK));sites.addAll(MetroCollective.terminals());sites.addAll(MetroImportService.terminals());sites.add(MetroFoundryService.BENCH);sites.addAll(MetroMealService.terminals());
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
@@ -115,7 +115,8 @@ public final class MetroLife {
         new Employee("IMPORT_DOCK","Nara · Recepción de componentes",MetroRecovery.Route.DOCK.dest,p(481,48),p(485,48)),
         new Employee("FOUNDRY_BENCH","Bram · Mecánico industrial",MetroFoundryService.BENCH,p(353,300),p(357,300)),
         new Employee("FOUNDRY_MEALS","Eda · Comedor obrero",MetroMeals.Route.FOUNDRY.terminal,p(353,312),p(357,312)),
-        new Employee("DOCK_MEALS","Milo · Comedor de estibadores",MetroMeals.Route.DOCK.terminal,p(481,112),p(486,112)));
+        new Employee("DOCK_MEALS","Milo · Comedor de estibadores",MetroMeals.Route.DOCK.terminal,p(481,112),p(486,112)),
+        new Employee("COURT_ADMIN","Tania · Administración de vecinos",DESKS.get(3),p(-93,-96),p(-87,-96)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
         var l=WorkshopLedger.get(p.serverLevel());if(!l.workHours())return false;
@@ -221,7 +222,10 @@ public final class MetroLife {
         new Address("IMPORT_ORIGIN","Puerto Seco · Aduana de mercancías",MetroRecovery.ORIGIN,"Ciro · expedición de lotes T2 financiados; /district metro supply"),
         new Address("FOUNDRY_BENCH","Fundición · Banco industrial",MetroFoundryService.BENCH,"Bram · pedidos y venta de kits con stock local"),
         new Address("FOUNDRY_MEALS","Fundición · Comedor obrero",MetroMeals.Route.FOUNDRY.terminal,"Eda · comidas por reparto"),
-        new Address("DOCK_MEALS","Puerto Seco · Comedor de estibadores",MetroMeals.Route.DOCK.terminal,"Milo · comidas por reparto"));
+        new Address("DOCK_MEALS","Puerto Seco · Comedor de estibadores",MetroMeals.Route.DOCK.terminal,"Milo · comidas por reparto"),
+        new Address("VENT_COURT","Patio de Ventilación · vecindad",DESKS.get(3),"Tania · 8 viviendas de dos plantas; /district rent 53–60"),
+        new Address("CALDERAS_HALL","Calderas · plaza y naves",p(-352,96),"Mercado peatonal, almacenes y portones de carga; Tess atiende en el puesto comercial."),
+        new Address("CUSTOMS_YARD","Patio de Aduana",p(544,96),"Accesos de carga desde control exterior; el despacho de Ciro está al oeste. Sin salida de la alfa."));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;

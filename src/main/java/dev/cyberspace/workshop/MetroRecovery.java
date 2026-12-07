@@ -56,7 +56,7 @@ final class MetroRecovery {
             var r=routes[(start+offset)%routes.length];if(shipment(r)!=null)continue;
             // Only order a meaningful lot when stock is genuinely missing.
             int a=Math.min(r.max,CAPACITY-stock[r.a]),b=r.b<0?0:Math.min(r.max,CAPACITY-stock[r.b]);
-            while(a+b>DAILY_MAX-units||a+b>=2&&r.cost(a,b)>room-cost){if(a+b==0)break;if(a>=b&&a>0)a--;else b--;}
+            while(a+b>4||a+b>DAILY_MAX-units||a+b>=2&&r.cost(a,b)>room-cost){if(a+b==0)break;if(a>=b&&a>0)a--;else b--;}
             if(a+b<2||r.cost(a,b)>room-cost)continue;
             shipments[r.ordinal()]=new Shipment(a,b,null,false,0);units+=a+b;cost+=r.cost(a,b);
         }
@@ -116,7 +116,7 @@ final class MetroRecovery {
         for(String key:rows.getAllKeys()){
             var r=Route.valueOf(key);var row=rows.getCompound(key);var owner=row.hasUUID("Owner")?row.getUUID("Owner"):null;
             var x=new Shipment(row.getInt("A"),row.getInt("B"),owner,row.getBoolean("Checked"),row.getLong("Deadline"));
-            if(x.a<0||x.a>r.max||x.b<0||x.b>r.max||x.quantity()<2||r.b<0&&x.b!=0||stock[r.a]+x.a>CAPACITY||r.b>=0&&stock[r.b]+x.b>CAPACITY||owner==null&&(x.checked||x.deadline!=0)||owner!=null&&(!owners.add(owner)||x.deadline<=0||x.deadline>now+CUSTODY||r.scale==null&&!x.checked))throw new IllegalStateException("Invalid regional freight");
+            if(x.a<0||x.a>r.max||x.b<0||x.b>r.max||x.quantity()<2||x.quantity()>6||r.b<0&&x.b!=0||stock[r.a]+x.a>CAPACITY||r.b>=0&&stock[r.b]+x.b>CAPACITY||owner==null&&(x.checked||x.deadline!=0)||owner!=null&&(!owners.add(owner)||x.deadline<=0||x.deadline>now+CUSTODY||r.scale==null&&!x.checked))throw new IllegalStateException("Invalid regional freight");
             shipments[r.ordinal()]=x;
         }
         expire(now);

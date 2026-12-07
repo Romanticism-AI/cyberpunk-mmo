@@ -35,7 +35,7 @@ public final class MetroLifeGameTests {
             h.assertTrue(u!=null&&beds.add(u.bed())&&stashes.add(u.storage()),"Unique apartment and stash");
             h.assertTrue(MetroLife.nearUnit(Vec3.atCenterOf(u.entrance()),id),"Residence directory matches physical unit");
         }
-        h.assertTrue(beds.size()==32&&HousingService.unit(53)==null,"Finite supply");
+        h.assertTrue(beds.size()==40&&HousingService.unit(61)==null,"Finite supply");
         h.succeed();
     }
 }

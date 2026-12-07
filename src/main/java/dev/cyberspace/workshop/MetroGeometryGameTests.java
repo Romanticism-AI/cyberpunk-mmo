@@ -109,4 +109,30 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroCourtyardNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
+        var level=h.getLevel();
+        for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t05_02.mcfunction");
+                h.assertTrue(entry!=null,"Courtyard tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-96,65,-96)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid courtyard command "+line);
+                    level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                for(int id=53;id<=60;id++){var u=HousingService.unit(id);h.assertTrue(HousingService.allocatable(level,u)&&DistrictMap.walkable(level,u.entrance()),"Native courtyard apartment "+id);}
+                for(int i=0;i<5;i++){h.assertTrue(level.getBlockState(new BlockPos(-119,65+i,-102+i)).is(Blocks.POLISHED_ANDESITE_STAIRS),"First flight");h.assertTrue(level.getBlockState(new BlockPos(-114,70+i,-98-i)).is(Blocks.POLISHED_ANDESITE_STAIRS),"Second flight");}
+                h.assertTrue(level.getBlockState(new BlockPos(-96,80,-96)).isAir()&&MetroLife.fixture(level,MetroLife.DESKS.get(3)),"Open courtyard and administration");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_COURTYARD_NATIVE_PASS apartments=8 stairs=2");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
