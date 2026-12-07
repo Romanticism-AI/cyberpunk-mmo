@@ -77,6 +77,38 @@ public final class UiFixtureViews {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.teleportTo(48.5,65,96.5);
     }
+    public record LiveSale(UUID npc,int credits,int treasury,int stock,int receipts,int price){}
+    public static LiveSale prepareLiveSale(net.minecraft.server.level.ServerPlayer player){
+        gate();var level=player.serverLevel();
+        if(level.getServer().isDedicatedServer()||level!=level.getServer().overworld())throw new IllegalStateException("Disposable integrated server required");
+        var l=WorkshopLedger.get(level);if(!l.mapBound())throw new IllegalStateException("Link fixture not bound");
+        while(!l.workHours())l.advance(true,false);
+        var station=WorkerCycle.Layout.district().merchant();
+        level.getChunk(station);level.getChunk(station.north());
+        if(!DistrictMap.walkable(level,station)||!DistrictMap.walkable(level,station.south()))throw new IllegalStateException("Native market geometry missing");
+        level.setBlockAndUpdate(station.north(),WorkshopContent.MARKET.get().defaultBlockState());
+        var npc=WorkerCycle.unique(WorkerCycle.inhabitants(level,l)).get(WorkerNpc.Role.NELA);
+        if(npc==null){
+            npc=dev.cyberspace.Cyberspace.WORKER.get().create(level);
+            if(npc==null)throw new IllegalStateException("Cannot create market operator");
+            npc.assign(WorkerNpc.Role.NELA);npc.moveTo(station.getX()+.5,station.getY(),station.getZ()+.5,0,0);
+            if(!level.addFreshEntity(npc))throw new IllegalStateException("Cannot spawn market operator");
+        }
+        player.teleportTo(station.getX()+.5,station.getY(),station.getZ()+1.5);
+        player.getInventory().clearContent();player.getInventory().setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),2));
+        var id=player.getUUID();int price=WorkshopLedger.sellPrice(WorkshopContent.SCRAP.get());
+        if(l.tradeCheck(id,player.getInventory(),36,WorkshopContent.SCRAP.get(),false,1)!=WorkshopLedger.Trade.SOLD)
+            throw new IllegalStateException("Fixture sale is not executable");
+        return new LiveSale(npc.getUUID(),l.credits(id),l.merchantBudget(),l.tradeStock(WorkshopContent.SCRAP.get()),l.linkReceipts(id).size(),price);
+    }
+    public static void verifyLiveSale(net.minecraft.server.level.ServerPlayer player,LiveSale before){
+        gate();if(player.serverLevel().getServer().isDedicatedServer())throw new IllegalStateException("Disposable integrated server required");
+        var l=WorkshopLedger.get(player.serverLevel());var id=player.getUUID();var receipts=l.linkReceipts(id);
+        if(l.credits(id)!=before.credits()+before.price()||l.merchantBudget()!=before.treasury()-before.price()
+            ||l.tradeStock(WorkshopContent.SCRAP.get())!=before.stock()+1||InventoryOps.count(player.getInventory(),36,WorkshopContent.SCRAP.get())!=1
+            ||receipts.size()!=before.receipts()+1||receipts.getLast().kind()!=LinkReceipts.Kind.RETAIL_SELL||receipts.getLast().credits()!=before.price())
+            throw new IllegalStateException("Live sale/replay violated stock, treasury, inventory or receipt conservation");
+    }
     public static LinkPhoneView phone(){gate();return phoneFixture();}
     static LinkPhoneView phoneFixture(){
         var l=ledger();var id=UUID.randomUUID();
