@@ -82,7 +82,7 @@ def read_bundle(bundle):
         names = bounded_entries(z)
         functions = {"build", "preflight", "build_checked", "geometry", "housing_build",
                      "housing_preflight", "housing_geometry", "frontier_build",
-                     "frontier_preflight", "frontier_geometry", "place_native", "place_native_checked", "u01_lower"}
+                     "frontier_preflight", "frontier_geometry", "urban_build", "urban_preflight", "urban_geometry", "place_native", "place_native_checked", "u01_lower"}
         require("pack.mcmeta" in names and all(f"data/cyberspace_map/function/{n}.mcfunction" in names for n in functions),
                 "incomplete alpha district datapack")
         require(all(f"data/cyberspace_map/structure/district/tile_{x}_{y}.nbt" in names

@@ -43,6 +43,7 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as z:
                   'tellraw @s {"text":"Distrito 01 colocado. Construye H02/H03 y S03/Q03; después /district alpha_bind si tienes el mod.","color":"aqua"}'])
     z.writestr("data/cyberspace_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")
     z.write(source / "layout.json", "layout.json")
+    z.write(source / "urban_layout.json", "urban_layout.json")
 with ZipFile(archive) as z:
     assert z.testzip() is None
     assert all(f"data/cyberspace_map/structure/district/{n}" in z.namelist() for n in names)

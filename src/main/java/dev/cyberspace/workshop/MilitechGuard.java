@@ -22,14 +22,14 @@ public final class MilitechGuard extends PathfinderMob {
     public MilitechGuard(EntityType<? extends PathfinderMob> type,Level level){super(type,level);setPersistenceRequired();}
     public static AttributeSupplier.Builder attributes(){return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.FOLLOW_RANGE,48);}
     @Override protected void registerGoals(){}
-    void assign(int n){post=Math.max(0,Math.min(MilitechSecurity.POSTS.size()-1,n));activity="";activity("Patrulla");setCustomNameVisible(true);}
+    void assign(int n){post=Math.max(0,Math.min(MilitechSecurity.POSTS.size()-1,n));activity="";activity(n>=6?"Control de tránsito":"Patrulla");setCustomNameVisible(true);}
     void assignGate(){post=MilitechSecurity.POSTS.size();activity="";activity("Control S03");setCustomNameVisible(true);}
     void activity(String text){if(!text.equals(activity)){activity=text;setCustomName(Component.literal("Militech · M0"+(post+1)+" · "+text));}}
     @Override public boolean hurt(DamageSource s,float amount){return false;}
     @Override protected InteractionResult mobInteract(Player p,InteractionHand h){
         if(h!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(level().isClientSide)return InteractionResult.SUCCESS;
-        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());if(post==MilitechSecurity.POSTS.size()){sp.sendSystemMessage(Component.literal(DangerZones.permitted(sp,DangerZones.Zone.YARD)?"Militech · Adelante. El sitio no está bajo nuestra protección.":"Militech · Aliado de Chatarreros o N15 y 12 encargos de Mara. No puedes pasar."));return InteractionResult.CONSUME;}sp.sendSystemMessage(Component.literal("Militech · civiles y comercios protegidos. Caza U01 y encargos autorizados de Mara permitidos. "+(w.security.flagged(sp.getUUID(),w.activeTicks())?"Estás bajo vigilancia temporal.":"Sin alerta activa.")));}
+        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());if(post==MilitechSecurity.POSTS.size()){sp.sendSystemMessage(Component.literal(DangerZones.permitted(sp,DangerZones.Zone.YARD)?"Militech · Adelante. El sitio no está bajo nuestra protección.":"Militech · Aliado de Chatarreros o N15 y 12 encargos de Mara. No puedes pasar."));return InteractionResult.CONSUME;}if(post>=6){sp.sendSystemMessage(Component.literal("Militech · El tránsito exterior está suspendido por orden de control de infraestructura. El distrito permanece abierto. Cruzar el perímetro sin autorización registra una infracción."));return InteractionResult.CONSUME;}sp.sendSystemMessage(Component.literal("Militech · civiles y comercios protegidos. Caza U01 y encargos autorizados de Mara permitidos. "+(w.security.flagged(sp.getUUID(),w.activeTicks())?"Estás bajo vigilancia temporal.":"Sin alerta activa.")));}
         return InteractionResult.CONSUME;
     }
     @Override public void tick(){super.tick();if(level() instanceof ServerLevel l&&tickCount%20==0&&!WorkshopLedger.get(l).security.owns(getUUID())&&!WorkshopLedger.get(l).danger.ownsGate(getUUID()))discard();}

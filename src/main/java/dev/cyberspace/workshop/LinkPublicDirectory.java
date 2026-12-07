@@ -26,6 +26,7 @@ final class LinkPublicDirectory {
     }
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,String id){
         if(id==null||!id.startsWith(PREFIX)||!l.mapBound())return null;
+        if(l.urbanEnabled()){var urban=UrbanDistrict.objective(id);if(urban!=null)return urban;}
         if(id.equals(PREFIX+"CLINIC")){
             var station=l.clinicStation();
             return station==null?null:new LinkMissionGuide.Objective(id,"Clínica · C01","Estación clínica · confirma servicio y stock",station,-1,"");
@@ -118,6 +119,7 @@ final class LinkPublicDirectory {
         if(starter!=null)result.add(StarterGuide.row(starter,x,y,z,tracking));
         var home=LinkTracking.personalHome(l,owner,"home:own");
         if(home!=null)result.add(extra(home,HousingService.leaseText(l,owner),"Accede a tu cama y stash desde la entrada de tu unidad. Usa la circulación existente del edificio; no hay teletransporte.",x,y,z,tracking));
+        result.addAll(UrbanDistrict.directory(l,x,y,z,tracking));
         return List.copyOf(result);
     }
     private static LinkPhoneView.Row extra(LinkMissionGuide.Objective o,String status,String body,double x,double y,double z,String tracking){

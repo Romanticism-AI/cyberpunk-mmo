@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "world/district_01/data/cyberspace_map/function"
 GEOMETRIES = ("geometry.mcfunction", "housing_geometry.mcfunction",
-              "frontier_geometry.mcfunction")
+              "frontier_geometry.mcfunction", "urban_geometry.mcfunction")
 GRAVITY = {"sand", "red_sand", "gravel", "suspicious_sand", "suspicious_gravel",
            "anvil", "chipped_anvil", "damaged_anvil", "dragon_egg"}
 

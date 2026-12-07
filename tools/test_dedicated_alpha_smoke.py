@@ -79,7 +79,7 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
         self.assertIn("ND_DEDICATED_RESTART_PASS", result)
         first, second = FakeConsole.instances
         self.assertTrue(first.closed and second.closed and first.stopped and second.stopped)
-        self.assertEqual(sum("function cyberspace_map:" in c for c in first.commands), 3)
+        self.assertEqual(sum("function cyberspace_map:" in c for c in first.commands), 4)
         self.assertFalse(any("function cyberspace_map:" in c for c in second.commands))
         self.assertTrue(any("district alpha_bind" in c for c in second.commands))
         self.assertIn("forcedChunks=0", result)

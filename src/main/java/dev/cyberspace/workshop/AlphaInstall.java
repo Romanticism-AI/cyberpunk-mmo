@@ -27,8 +27,11 @@ final class AlphaInstall {
         var level=source.getLevel();
         if(source.getServer().getPlayerList().getPlayers().stream().anyMatch(p->!AlphaAdmission.maintenanceOperator(p)))
             return fail(source,"Instala la alfa sin jugadores conectados, salvo operadores en creativo o espectador.");
-        int result=bind(source,WorkshopLedger.get(level),DistrictFactions.State.get(level));
-        if(result==1)AlphaWorldRules.configure(level);
+        var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
+        String baseError=preflight(source,ledger,factions);if(baseError!=null)return fail(source,baseError);
+        String urbanError=UrbanDistrict.validate(level);if(urbanError!=null)return fail(source,"Distrito urbano: "+urbanError);
+        int result=bind(source,ledger,factions);
+        if(result==1){ledger.enableUrban();AlphaWorldRules.configure(level);}
         return result;
     }
     static int bind(CommandSourceStack source,WorkshopLedger ledger,DistrictFactions.State factions){

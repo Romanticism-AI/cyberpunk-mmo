@@ -66,7 +66,7 @@ class Console:
     def wait_chunks(self, timeout=120):
         # All installation volumes must be genuinely loaded; no sleep-only assumption.
         deadline = time.monotonic() + timeout
-        positions = [(x, z) for x in range(0, 128, 16) for z in range(32, 128, 16)]
+        positions = [(x, z) for x in range(-64, 192, 16) for z in range(0, 224, 16)]
         # The native command predicate is the same as the map preflight.
         command = "execute " + " ".join(f"if loaded {x} 64 {z}" for x, z in positions)
         while time.monotonic() < deadline:
@@ -135,9 +135,9 @@ def smoke(directory, logs):
     first = Console(directory, logs / "dedicated-first.log")
     try:
         first.expect(DONE, 180)
-        first.send("forceload add 0 32 127 127")
+        first.send("forceload add -64 0 191 223")
         first.wait_chunks()
-        for name in ("build", "housing_build", "frontier_build"):
+        for name in ("build", "housing_build", "frontier_build", "urban_build"):
             first.send("execute positioned 48 65 96 run function cyberspace_map:" + name)
             first.barrier(name, 120)
         first.send("execute positioned 48 65 96 run district alpha_bind")

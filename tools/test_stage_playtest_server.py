@@ -40,7 +40,7 @@ class DedicatedServerTests(unittest.TestCase):
         self.world = {"pack.mcmeta": "{}"}
         for name in ("build", "preflight", "build_checked", "geometry", "housing_build",
                      "housing_preflight", "housing_geometry", "frontier_build", "frontier_preflight",
-                     "frontier_geometry", "place_native", "place_native_checked", "u01_lower"):
+                     "frontier_geometry", "urban_build", "urban_preflight", "urban_geometry", "place_native", "place_native_checked", "u01_lower"):
             self.world[f"data/cyberspace_map/function/{name}.mcfunction"] = ""
         self.world.update({f"data/cyberspace_map/structure/district/tile_{x}_{y}.nbt": b"fixture"
                            for x in range(3) for y in range(2)})
