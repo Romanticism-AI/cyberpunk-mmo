@@ -29,7 +29,7 @@ public final class LinkPhoneNet {
     public record Snapshot(String view,boolean open) implements CustomPacketPayload{
         public static final Type<Snapshot> TYPE=new Type<>(key("link_phone_snapshot"));
         public static final StreamCodec<ByteBuf,Snapshot> CODEC=StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8,Snapshot::view,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
+            ByteBufCodecs.stringUtf8(LinkPhoneView.WIRE_LIMIT),Snapshot::view,ByteBufCodecs.BOOL,Snapshot::open,Snapshot::new);
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     public record Hud(String kind,String title,String body) implements CustomPacketPayload {
@@ -39,7 +39,7 @@ public final class LinkPhoneNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     public static void register(RegisterPayloadHandlersEvent e){
-        var registrar=e.registrar("4");
+        var registrar=e.registrar("5");
         registrar.playToServer(Request.TYPE,Request.CODEC,(packet,ctx)->{
             if(!(ctx.player() instanceof ServerPlayer p)||!packet.valid())return;
             long now=p.serverLevel().getServer().overworld().getGameTime();
@@ -62,6 +62,12 @@ public final class LinkPhoneNet {
     }
     static void hud(ServerPlayer p,String kind,String title,String body){PacketDistributor.sendToPlayer(p,new Hud(kind,title,body));}
     public static void send(ServerPlayer p,boolean open){
-        PacketDistributor.sendToPlayer(p,new Snapshot(DistrictInboxService.phoneView(p).encode(),open));
+        String encoded;
+        try{encoded=DistrictInboxService.phoneView(p).encode();}
+        catch(IllegalArgumentException invalid){
+            com.mojang.logging.LogUtils.getLogger().warn("Invalid District Link snapshot: {}",invalid.getMessage());
+            encoded=LinkPhoneView.offline().encode();
+        }
+        PacketDistributor.sendToPlayer(p,new Snapshot(encoded,open));
     }
 }
