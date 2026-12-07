@@ -21,6 +21,7 @@ final class LinkReceipts {
         URBAN_EVENT("Mara","Turno público liquidado."),
         UTILITY_REPAIR("Acueducto","Mantenimiento de bomba liquidado."),
         PUBLIC_WORKS("Obras públicas","Certificación de obra liquidada."),
+        WORKS_DONATION("Obras públicas","Aporte voluntario de capital.",true,false),
         INCIDENT("Mara","La retirada de residuos está confirmada. Buen trabajo."),
         EQUIPMENT_SERVICE("Taro","Servicio de equipamiento entregado.",true,true),
         RETAIL_BUY("Nela","Compra en el mercado.",true,false),

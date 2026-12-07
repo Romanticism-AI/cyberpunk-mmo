@@ -474,7 +474,7 @@ public final class DistrictMapGameTests {
                 &&!branch.story.advance(branch,late,DistrictStory.Action.MARKET)&&branch.credits(late)==0,"Late arrival inherits world history but not personal rewards");
             // Isolated post-pact project fixture. Funding and professions are explicit.
             var metroTag=branch.save(new net.minecraft.nbt.CompoundTag(),reg);metroTag.putBoolean("UrbanEnabled",true);metroTag.putBoolean("MetroEnabled",true);
-            metroTag.putInt("Budget",600);var capitalTag=new net.minecraft.nbt.CompoundTag();capitalTag.putInt("Schema",3);capitalTag.putInt("Capital",MetroCollective.CAPITAL_CAP);metroTag.put("MetroCollective",capitalTag);
+            metroTag.putInt("Budget",600);var capitalTag=new net.minecraft.nbt.CompoundTag();capitalTag.putInt("Schema",3);capitalTag.putInt("Capital",MetroCollective.CAPITAL_CAP);capitalTag.putInt("Grants",MetroCollective.CAPITAL_CAP);metroTag.put("MetroCollective",capitalTag);
             var city=WorkshopLedger.load(metroTag,reg);storyResident(h,city,late,WorkshopLedger.Profession.RECOVERY);
             var ranks=city.save(new net.minecraft.nbt.CompoundTag(),reg);
             for(var skill:new String[]{"Recovery","Mechanic"}){

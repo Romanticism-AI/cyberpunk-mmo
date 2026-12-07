@@ -99,7 +99,7 @@ public final class MetroGeometryGameTests {
                 }
                 for(int i=0;i<24;i++)h.assertTrue(MetroCapital.intact(level,i)&&DistrictMap.walkable(level,MetroCapital.marker(i).north()),"Native finite frame "+i);
                 h.assertTrue(level.getBlockState(MetroLife.CLINIC_BENCH).is(Blocks.SMITHING_TABLE)&&MetroLife.fixture(level,MetroLife.CLINIC_DESK)&&DistrictMap.walkable(level,MetroLife.CLINIC_BENCH.south()),"Native satellite clinic");
-                var tag=new net.minecraft.nbt.CompoundTag();tag.putInt("Schema",3);
+                var tag=new net.minecraft.nbt.CompoundTag();tag.putInt("Schema",3);tag.putInt("Grants",MetroCollective.PACKAGE_COST);
                 var rows=new net.minecraft.nbt.ListTag();var row=new net.minecraft.nbt.CompoundTag();row.putInt("Frame",0);row.putUUID("Supplier",java.util.UUID.randomUUID());row.putString("Phase","STORED");rows.add(row);tag.put("Lots",rows);
                 var project=new MetroCollective();project.load(tag);MetroCapital.reconcile(level,project);MetroCapital.reconcile(level,project);
                 h.assertTrue(MetroCapital.metal(0).stream().allMatch(p->level.getBlockState(p).isAir())&&MetroCapital.intact(level,1)&&MetroLife.fixture(level,MetroCapital.marker(0)),"Only certified finite structure is dismantled");

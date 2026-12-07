@@ -180,7 +180,7 @@ public final class MetroLife {
         new Address("FREIGHT_WORKS","Fundición · recepción de carga",MetroFreight.DEST,"Recepción de mercancía del taller"),
         new Address("PUMPWORKS","Planta de Bombeo",MetroUtility.PUMP,"Mantenimiento de agua · /district metro pump"),
         new Address("EAST_RELAY","Paso oriental · obra de rehabilitación",MetroCollective.TERMINAL,"Proyecto del distrito · /district metro relay"),
-        new Address("WORKS_DEPOT","Puerto Seco · almacén de obras",MetroCollective.DEPOT,"Recepción y expedición de materiales de obra"),
+        new Address("WORKS_DEPOT","Puerto Seco · oficina de obras",MetroCollective.DEPOT,"Consulta capital; aporte voluntario 50 cr con /district metro relay donate"),
         new Address("WORKS_SCALE","Patio de Agujas · control de obras",MetroCollective.SCALE,"Inspección de lotes de construcción"),
         new Address("DEMOLITION","Patio de Desmontaje",MetroDistrict.p(-224,352),"Residuos metálicos y chatarra avanzada · acceso por portones"),
         new Address("TRANSFORMERS","Estación de Transformadores",MetroDistrict.p(288,-160),"Componentes T2 · acceso por recinto industrial"),

@@ -1692,6 +1692,10 @@ final class WorkshopLedger extends SavedData {
         if(!canFundWorks(id,amount,immediate))throw new IllegalStateException("Project funding changed");
         if(!metroCollective.spend(amount))throw new IllegalStateException("Capital debit failed");payWorks(id,immediate,Profession.RECOVERY,35,95);
     }
+    boolean donateWorks(UUID id,int amount){
+        if(!metroEnabled||!story.frontierOpen()||!DistrictStory.eligible(this,id)||amount!=MetroCollective.DONATION||credits(id)<amount||!metroCollective.acceptDonation(amount))return false;
+        balances.put(id,credits(id)-amount);receipt(id,LinkReceipts.Kind.WORKS_DONATION,amount,"Aporte voluntario de capital");setDirty();return true;
+    }
     boolean canPayWorks(UUID id,int amount){return id!=null&&amount>0&&credits(id)<=Integer.MAX_VALUE-amount;}
     void payWorks(UUID id,int amount,Profession skill,int xp,int character){
         if(!canPayWorks(id,amount))throw new IllegalStateException("Project payment overflow");

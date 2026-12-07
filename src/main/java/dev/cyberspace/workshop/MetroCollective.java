@@ -21,8 +21,15 @@ final class MetroCollective {
     enum Phase { STORED, CARRYING, CHECKED, DELIVERED, INSTALLED }
     private record Lot(int frame,UUID supplier,UUID courier,UUID installer,Phase phase,long deadline,long readyAt){}
     private final ArrayList<Lot> lots=new ArrayList<>();
-    private int capital;
+    private int capital,grants,donations;
+    static final int DONATION=50;
     int capital(){return capital;}
+    int donations(){return donations;}
+    private int capitalTarget(){return Math.min(CAPITAL_CAP,(PACKAGES-lots.size())*PACKAGE_COST);}
+    boolean acceptDonation(int amount){
+        if(amount!=DONATION||capitalTarget()-capital<amount)return false;
+        capital+=amount;donations+=amount;return true;
+    }
     int financed(){return lots.size();}
     boolean frameUsed(int frame){return lots.stream().anyMatch(x->x.frame==frame);}
     static int operatingGrant(int operating,int capital,boolean active){
@@ -31,9 +38,9 @@ final class MetroCollective {
         return Math.min(120-earmark,need);
     }
     int allocate(int operating,boolean active){
-        int cap=Math.min(CAPITAL_CAP,(PACKAGES-lots.size())*PACKAGE_COST);
+        int cap=capitalTarget();
         int regular=operatingGrant(operating,capital+CAPITAL_CAP-cap,active);
-        if(active)capital+=Math.min(120-regular,cap-capital);
+        if(active){int amount=Math.min(120-regular,cap-capital);capital+=amount;grants+=amount;}
         return regular;
     }
     boolean spend(int amount){if(amount!=PACKAGE_COST||capital<amount)return false;capital-=amount;return true;}
@@ -132,7 +139,7 @@ final class MetroCollective {
     }
     String detail(WorkshopLedger l){
         if(!l.story.frontierOpen())return "Obra clausurada. Falta el pacto de Folio 17.";
-        return "Obra oriental · "+installed()+"/"+PACKAGES+" módulos instalados · "+lots.size()+"/"+PACKAGES+" estructuras recuperadas · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados · capital "+capital+"/"+CAPITAL_CAP+" cr. "+(open()?"Paso público operativo; red hidráulica redundante conectada.":"1 bastidor irrepetible + 10 CH T1, 2 CH T2, 2 EL T1, 2 EL T2 originales estándar; 2 kits por montaje. Pagos 212/60/140 cr.");
+        return "Obra oriental · "+installed()+"/"+PACKAGES+" módulos instalados · "+lots.size()+"/"+PACKAGES+" estructuras recuperadas · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados · capital "+capital+"/"+capitalTarget()+" cr · aportes vecinales "+donations+" cr. "+(open()?"Paso público operativo; red hidráulica redundante conectada.":"1 bastidor irrepetible + 10 CH T1, 2 CH T2, 2 EL T1, 2 EL T2 originales estándar; 2 kits por montaje. Pagos 212/60/140 cr.");
     }
     static List<BlockPos> terminals(){var result=new ArrayList<>(List.of(DEPOT,SCALE,TERMINAL,MetroCapital.WEST_SCALE));result.addAll(MetroCapital.DEPOTS);result.addAll(MetroCapital.markers());result.addAll(MetroPassage.workstations());return List.copyOf(result);}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
@@ -151,6 +158,10 @@ final class MetroCollective {
         var l=WorkshopLedger.get(p.serverLevel());var c=l.metroCollective;var id=p.getUUID();
         if(!terminals().stream().anyMatch(pos->MetroLife.at(p,pos)))return msg(p,"Visita el almacén, báscula, recepción o banco de montaje de la obra.",false);
         if(!l.story.frontierOpen())return msg(p,c.detail(l),false);
+        if("donate".equals(action)){
+            boolean ok=MetroLife.at(p,DEPOT)&&l.donateWorks(id, DONATION);
+            return msg(p,ok?"Aporte voluntario de 50 cr registrado. No sustituye materiales ni trabajo.":"Aporte no realizado: consulta el capital pendiente y tu saldo en la oficina de Puerto Seco.",ok);
+        }
         var skill=l.welcome.focus(id);
         int site=-1,frame=-1;for(int i=0;i<MetroCapital.DEPOTS.size();i++)if(MetroLife.at(p,MetroCapital.DEPOTS.get(i)))site=i;
         for(int i=0;i<PACKAGES;i++)if(MetroLife.at(p,MetroCapital.marker(i)))frame=i;
@@ -163,7 +174,7 @@ final class MetroCollective {
         }
         if("install".equals(action))return MetroWorksService.start(p,l);
         if("deposit".equals(action))return MetroSalvageWork.start(p,l,frame);
-        if(!List.of("pickup","inspect","deliver","return").contains(action))return msg(p,c.detail(l)+" · Agáchate y pulsa para la etapa local; /district metro relay return para devolver carga.",true);
+        if(!List.of("pickup","inspect","deliver","return").contains(action))return msg(p,c.detail(l)+" · Agáchate y pulsa para la etapa local; /district metro relay return para devolver carga; en oficina Puerto Seco, relay donate aporta 50 cr sin recompensa.",true);
         boolean ok=switch(action){
             case "pickup"->site>=0&&MetroLife.staffed(p,MetroCapital.DEPOTS.get(site))&&c.pickup(l,id,site);
             case "inspect"->cargo>=0&&MetroLife.at(p,MetroCapital.scale(cargo))&&c.inspect(l,id);
@@ -175,16 +186,16 @@ final class MetroCollective {
         return msg(p,(ok?"Operación certificada. ":"No disponible: comprueba oficio, rango, plazo, fondos, materiales, horario y cupo. ")+c.detail(l),ok);
     }
     CompoundTag save(){
-        var t=new CompoundTag();t.putInt("Schema",3);t.putInt("Capital",capital);var list=new net.minecraft.nbt.ListTag();
+        var t=new CompoundTag();t.putInt("Schema",3);t.putInt("Capital",capital);t.putInt("Grants",grants);t.putInt("Donations",donations);var list=new net.minecraft.nbt.ListTag();
         for(var x:lots){var row=new CompoundTag();row.putInt("Frame",x.frame);row.putUUID("Supplier",x.supplier);if(x.courier!=null)row.putUUID("Courier",x.courier);if(x.installer!=null)row.putUUID("Installer",x.installer);row.putString("Phase",x.phase.name());row.putLong("Deadline",x.deadline);row.putLong("ReadyAt",x.readyAt);list.add(row);}
         t.put("Lots",list);return t;
     }
     void load(CompoundTag t){
-        lots.clear();capital=0;
+        lots.clear();capital=0;grants=0;donations=0;
         if(!t.contains("Schema")){if(!t.isEmpty())throw new IllegalStateException("V9 prototype project cannot migrate; fresh alpha required");return;}
         if(t.getInt("Schema")!=3)throw new IllegalStateException("Invalid public works schema; V11 requires fresh alpha");
-        capital=t.getInt("Capital");if(capital<0||capital>CAPITAL_CAP)throw new IllegalStateException("Invalid capital account");
-        var list=t.getList("Lots",10);if(list.size()>PACKAGES||capital>(PACKAGES-list.size())*PACKAGE_COST)throw new IllegalStateException("Too many works packages or excess capital");
+        capital=t.getInt("Capital");grants=t.getInt("Grants");donations=t.getInt("Donations");if(capital<0||capital>CAPITAL_CAP||grants<0||donations<0||donations%DONATION!=0)throw new IllegalStateException("Invalid capital account");
+        var list=t.getList("Lots",10);if(list.size()>PACKAGES||capital>(PACKAGES-list.size())*PACKAGE_COST||(long)grants+donations!=capital+(long)list.size()*PACKAGE_COST)throw new IllegalStateException("Too many works packages or excess capital");
         var inTransit=new java.util.HashSet<UUID>();var frames=new java.util.HashSet<Integer>();
         for(int i=0;i<list.size();i++){
             var row=list.getCompound(i);var x=new Lot(row.getInt("Frame"),row.getUUID("Supplier"),row.hasUUID("Courier")?row.getUUID("Courier"):null,row.hasUUID("Installer")?row.getUUID("Installer"):null,Phase.valueOf(row.getString("Phase")),row.getLong("Deadline"),row.getLong("ReadyAt"));
