@@ -26,6 +26,7 @@ public final class DistrictMapGameTests {
         // synchronously obtained chunk during the first test tick. Match the documented installer precondition.
         for(int x=0;x<6;x++)for(int z=4;z<8;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         for(int x=0;x<4;x++)for(int z=2;z<4;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=6;x<8;x++)for(int z=5;z<7;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         // GameTest scheduled tick tasks may be revisited; building and marker conversion must be one-shot.
         // One callback registered before any phase starts. Never mutate GameTestInfo's
         // scheduled task map from within its iterator (fastutil may throw).
@@ -227,6 +228,7 @@ public final class DistrictMapGameTests {
         }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
         LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
         verifyNativeBinding(h);
+        verifyFullAlphaBinding(h);
         physicalDay(h,g,phase);
     }
 
@@ -277,6 +279,47 @@ public final class DistrictMapGameTests {
             level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).forEach(WorkerNpc::discard);
             before.forEach(level::setBlockAndUpdate);
             level.setBlockAndUpdate(ladder,ladderState);
+        }
+    }
+
+    /** Full alpha on the same authored geometry; detached state avoids contaminating endurance tests. */
+    private static void verifyFullAlphaBinding(GameTestHelper h){
+        var level=h.getLevel();
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
+        var ledger=new WorkshopLedger();var factions=new DistrictFactions.State();
+        h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&!ledger.mapBound()&&!factions.enabled,"Incomplete frontier cannot partially activate alpha");
+        var floor=new BlockPos(90,57,121);var originalFloor=level.getBlockState(floor);
+        try{
+            var path=Path.of(System.getProperty("cyberspace.map.geometry","")).resolveSibling("frontier_geometry.mcfunction");
+            for(String line:Files.readAllLines(path)){
+                if(line.isBlank()||line.startsWith("#"))continue;
+                var parse=level.getServer().getCommands().getDispatcher().parse(line,source);
+                h.assertTrue(!parse.getReader().canRead(),"Invalid frontier command: "+line);
+                level.getServer().getCommands().performPrefixedCommand(source,line);
+            }
+        }catch(java.io.IOException ex){throw new IllegalStateException("Missing frontier geometry",ex);}
+        var markers=new java.util.ArrayList<DistrictMap.Marker>(DistrictMap.markers());
+        markers.addAll(SewerZone.markers());markers.addAll(AgricultureService.machineMarkers());markers.addAll(DangerZones.markers());
+        var before=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for(var marker:markers)before.put(marker.pos(),level.getBlockState(marker.pos()));
+        try{
+            String error=AlphaInstall.preflight(source,ledger,factions);
+            h.assertTrue(error==null,"Complete authored alpha preflight: "+error);
+            h.assertTrue(AlphaInstall.bind(source,ledger,factions)==1,"Complete alpha activation");
+            h.assertTrue(AlphaReadiness.inspect(level,ledger,factions.enabled).stream().allMatch(AlphaReadiness.Check::ready)
+                &&ledger.inventoryLimited()&&factions.identities.size()==8&&ledger.danger.installed(),"All eleven modules enabled; canonical factions and nine-slot inventory");
+            var player=java.util.UUID.randomUUID();
+            h.assertTrue(ledger.credits(player)==0&&ledger.home(player)==0&&ledger.starterEligible(player),"Fresh alpha player begins without artificial grants");
+            var restored=WorkshopLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+            h.assertTrue(restored.mapBound()&&restored.housingExpansion()&&restored.danger.installed()&&restored.inventoryLimited(),"All alpha activation flags survive serialization");
+            h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&factions.identities.size()==8&&WorkerCycle.inhabitants(level,ledger).size()==9,"Reactivation cannot duplicate population");
+            LogUtils.getLogger().info("CV_GT_PASS district_full_alpha_binding");
+        }finally{
+            level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).forEach(WorkerNpc::discard);
+            level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,n->!n.districtIdentity().isEmpty()).forEach(dev.cyberspace.game.StreetNpc::discard);
+            before.forEach(level::setBlockAndUpdate);
+            level.setBlockAndUpdate(floor,originalFloor);
+            for(int x=6;x<8;x++)for(int z=5;z<7;z++)level.setChunkForced(x,z,false);
         }
     }
 
