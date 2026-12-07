@@ -1,0 +1,16 @@
+# V19 — Subestación 09 / Cordón Corporativo
+Base V18: 116 native Minecraft tests and 76 Python tests passed. The full district remains 1024 × 768 blocks; this is a real infill site, not a boundary expansion.
+
+## Architecture and history
+After the corporate retreat, an isolated testing hall lost its calibrators. Mael preserves the old records; Celia monitors the external transformer yard; Iria returns as certification operator only after rehabilitation. Tile t13_01, X384..447, Z-192..-129. Hall X389..409, Z-187..-165 (21×23), light concrete, dark roof, blue inspection glazing, insulated cabinets, copper cable trays, separate transformer yard and public rest space. Arterials X416 and Z-160 remain connected. Desk (401,65,-161), internal bench (401,65,-175). Shutter X400..402, Z-165, Y65..69: 15 blocks, irreversible removal. Three indicators change from dark redstone lamps to sea lanterns on commissioning; after wear, dark indicators do not reclose the public hall.
+
+## Collective mission: El último certificado
+Three distinct professional accounts, one global state, not repeatable personal rewards.
+1. Recolector R2: inspect with Mael; no currency award.
+2. Trader: deliver two original selected EL T2 and two original standard CH T2. Price 130 cr (2×43 + 2×22). The sorting chamber provides a guaranteed selection path with loss of material, not a mandatory storyline prerequisite.
+3. Mechanic R2: install two repair kits over 500 ticks (25 s at 20 TPS), paid 145 cr (110 cr replacement and 35 labor). Interrupted work consumes nothing. Total public investment 275 cr, preserving 160 cr industry reserve after other delivery reservations.
+
+## Continuing district work
+When Foundry electronics ≤3, treasury can fund 100 cr and the station is operational, trader may certify three original standard EL T1. Trader receives 60 cr; 40 cr freight escrow is already debited. Foundry reserves three electronic spaces immediately, preventing other industrial deliveries from occupying them. Courier collects the unique prepared lot, passes the eastern import scale (416,65,232) and delivers at Foundry reception (352,65,292). No physical item duplication; shipment is a conserved logical cargo, exclusive ownership, two active days custody. Return/expiry removes only custody, never repurchases stock. Foundry receives exactly three EL, usable in real kit production. No demand means no contract. District Link shows live offer, cargo tracking and daily bounded shortage notices.
+Six completed lots (18 EL) wear out calibration. This is not a random timed failure. The public hall remains open, dark indicator state exposes service failure, no new certification until a mechanic R2 consumes one actual kit at Iria's bench and works 400 ticks; wage 65 cr from existing budget. Foundry's other procurement routes remain available.
+New named NPCs: Mael, Iria and Celia; 45 metro identities. Geometry checks initial closure, connected entrance after opening, worker stops, distance to scale and foundry; native test checks actual shutter, light transitions and route. Ledger tests verify distinct professions, selected provenance, stock conservation, escrow, ownership, return/reassignment, wear and maintenance. Actual live multi-client playtest and visual quality inspection remain outstanding. Prices and capacity are provisional alpha design choices.
