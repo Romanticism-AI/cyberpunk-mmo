@@ -254,4 +254,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroTriageNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
+        for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t02_02.mcfunction");
+                h.assertTrue(entry!=null,"Triage ward tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-301,65,-98)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid triage command "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                h.assertTrue(MetroTriage.validate(level,false)==null&&!MetroTriage.reconcile(level,false),"Ward shutter and two fixtures");
+                h.assertTrue(MetroLocalRoutes.route(level,MetroTriage.DESK.south(),MetroTriage.BENCH.south()).isEmpty(),"No entry before rehabilitation");
+                h.assertTrue(MetroTriage.reconcile(level,true)&&MetroTriage.validate(level,true)==null,"Actual permanent opening");
+                var route=MetroLocalRoutes.route(level,MetroTriage.DESK.south(),MetroTriage.BENCH.south());h.assertTrue(!route.isEmpty()&&route.stream().anyMatch(p->p.getZ()==-101&&p.getX()>=-302&&p.getX()<=-300),"Physical path through open shutter");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("TRIAGE_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Triage worker endpoints");
+                h.assertTrue(!MetroLocalRoutes.route(level,new BlockPos(-279,65,-92),new BlockPos(-273,65,-80)).isEmpty(),"Nerea walks to the public shelter");
+                h.assertTrue(level.getBlockState(new BlockPos(-301,69,-101)).is(Blocks.GRAY_CONCRETE),"Ward roof untouched");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_TRIAGE_NATIVE_PASS closed=1 opened=1 shelter=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
