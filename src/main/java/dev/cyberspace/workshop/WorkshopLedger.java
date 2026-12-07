@@ -518,6 +518,7 @@ final class WorkshopLedger extends SavedData {
     }
     // In the mapped district, a fixer publishes and reserves a real offer before acceptance.
     private long offerUntil,criticalSupplySince=-1;
+    private UUID supplyOfferId;
     private boolean supplyPriority;
     private int supplyQuotedPay=PAYMENT;
     boolean prioritySupplyReady(){return criticalSupply()&&criticalSupplySince>=0&&activeTicks-criticalSupplySince>=PHASE;}
@@ -526,11 +527,12 @@ final class WorkshopLedger extends SavedData {
     private boolean criticalSupply(){return scrap<=2||electronics==0;}
     boolean published(){return mapBound&&owner==null&&offerUntil>activeTicks;}
     long supplyOfferDeadline(){return offerUntil;}
+    String supplyOfferKey(){return supplyOfferId!=null?supplyOfferId.toString():"legacy:"+offerUntil;}
     boolean publishOffer(){
         if(!mapBound||!workHours()||published()||!available())return false;
-        supplyPriority=prioritySupplyReady();supplyQuotedPay=supplyPriority?138:103;offerUntil=activeTicks+PHASE;setDirty();return true;
+        supplyPriority=prioritySupplyReady();supplyQuotedPay=supplyPriority?138:103;offerUntil=activeTicks+PHASE;supplyOfferId=UUID.randomUUID();setDirty();return true;
     }
-    void closeOffer(){if(offerUntil!=0){offerUntil=0;setDirty();}}
+    void closeOffer(){if(offerUntil!=0||supplyOfferId!=null){offerUntil=0;supplyOfferId=null;setDirty();}}
     private int reservedContract(){return owner!=null||published()?1:0;}
     private int collectorScrap,depotScrap,carrierScrap,scrapNodesPhase,scrapLoadedPhase;
     boolean mapBound(){return mapBound;}
@@ -1394,7 +1396,7 @@ final class WorkshopLedger extends SavedData {
         expireCleanup();
         expireMechanic();expireKitchen();expireHunt();expireChemical();
         if(mapBound){if(!criticalSupply())criticalSupplySince=-1;else if(criticalSupplySince<0&&published()&&!supplyPriority)criticalSupplySince=activeTicks;}
-        if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))offerUntil=0;
+        if(offerUntil!=0&&(activeTicks>=offerUntil||!workHours()))closeOffer();
         if(owner!=null&&ownerOnline)contractTicks++;
         expireSupply();
         long phaseTick=activeTicks%DAY;
@@ -1497,7 +1499,7 @@ final class WorkshopLedger extends SavedData {
     }
     Result accept(UUID player){
         var quote=supplyAcceptCheck(player);if(quote!=Result.ACCEPTED)return quote;
-        owner=player;supplyContractId=UUID.randomUUID();supplyDeadline=mapBound?Math.addExact(activeTicks,DAY):0;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
+        owner=player;supplyContractId=UUID.randomUUID();supplyDeadline=mapBound?Math.addExact(activeTicks,DAY):0;offerUntil=0;supplyOfferId=null;contractTicks=0;setDirty();return Result.ACCEPTED;
     }
     Result cancel(UUID player){
         if(!player.equals(owner))return Result.NO_CONTRACT;
@@ -1596,7 +1598,7 @@ final class WorkshopLedger extends SavedData {
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
         tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);
-        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
+        tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
         tag.putInt("CollectorCargo",collectorCargo);tag.putInt("DepotElectronics",depotElectronics);
@@ -1658,7 +1660,7 @@ final class WorkshopLedger extends SavedData {
         if(!ledger.alphaArrivals.isEmpty())ledger.alphaOpened=true;
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
         if(ledger.sewerEnabled){ledger.sewerScrap=tag.contains("SewerScrap")?tag.getInt("SewerScrap"):2;ledger.sewerElectronics=tag.contains("SewerElectronics")?tag.getInt("SewerElectronics"):1;ledger.sewerElectronicResidue=tag.getInt("SewerElectronicResidue");
-            if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");if(tag.contains("SewerEcology"))ledger.sewerEcology.load(tag.getCompound("SewerEcology"),ledger.activeTicks);if(tag.contains("BatColony"))ledger.batColony.load(tag.getCompound("BatColony"),ledger.activeTicks);if(tag.contains("WildPatches"))ledger.wild.load(tag.getCompound("WildPatches"),ledger.activeTicks);}ledger.offerUntil=tag.getLong("OfferUntil");ledger.supplyPriority=tag.getBoolean("SupplyPriority");ledger.supplyQuotedPay=tag.contains("SupplyQuotedPay")?Math.clamp(tag.getInt("SupplyQuotedPay"),70,138):PAYMENT;var dw=tag.getCompound("DeliveryWages");for(String k:dw.getAllKeys())try{ledger.deliveryWages.put(UUID.fromString(k),Math.clamp(dw.getInt(k),0,80));}catch(IllegalArgumentException ignored){}ledger.criticalSupplySince=tag.contains("CriticalSupplySince")?tag.getLong("CriticalSupplySince"):-1;ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
+            if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");if(tag.contains("SewerEcology"))ledger.sewerEcology.load(tag.getCompound("SewerEcology"),ledger.activeTicks);if(tag.contains("BatColony"))ledger.batColony.load(tag.getCompound("BatColony"),ledger.activeTicks);if(tag.contains("WildPatches"))ledger.wild.load(tag.getCompound("WildPatches"),ledger.activeTicks);}ledger.offerUntil=tag.getLong("OfferUntil");ledger.supplyOfferId=ledger.offerUntil>0&&tag.hasUUID("SupplyOfferId")?tag.getUUID("SupplyOfferId"):null;ledger.supplyPriority=tag.getBoolean("SupplyPriority");ledger.supplyQuotedPay=tag.contains("SupplyQuotedPay")?Math.clamp(tag.getInt("SupplyQuotedPay"),70,138):PAYMENT;var dw=tag.getCompound("DeliveryWages");for(String k:dw.getAllKeys())try{ledger.deliveryWages.put(UUID.fromString(k),Math.clamp(dw.getInt(k),0,80));}catch(IllegalArgumentException ignored){}ledger.criticalSupplySince=tag.contains("CriticalSupplySince")?tag.getLong("CriticalSupplySince"):-1;ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
         ledger.collectorScrap=tag.getInt("CollectorScrap");ledger.depotScrap=tag.getInt("DepotScrap");ledger.carrierScrap=tag.getInt("CarrierScrap");
         ledger.scrapNodesPhase=tag.getInt("ScrapNodesPhase");ledger.scrapLoadedPhase=tag.getInt("ScrapLoadedPhase");
         ledger.collectorCargo=tag.getInt("CollectorCargo");ledger.depotElectronics=tag.getInt("DepotElectronics");

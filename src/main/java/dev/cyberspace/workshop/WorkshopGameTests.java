@@ -936,7 +936,20 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         h.assertTrue(l.accept(player)==WorkshopLedger.Result.NO_DEMAND,"Demand alone does not publish a contract");
         h.assertTrue(l.publishOffer()&&l.published()&&!l.publishOffer(),"One published offer reserves capacity");
+        var contacts=new LinkPersonalData();contacts.discover(player,LinkPersonalData.Contact.TARO,true);contacts.discover(player,LinkPersonalData.Contact.MARA,true);
+        var replies=new LinkReplies();var inbox=new LinkInboxData();
+        var firstOffer=DistrictInboxService.reachableNotices(l,contacts,player).stream().filter(n->n.channel()==LinkInboxData.Channel.FIXER_OFFER).findFirst().orElseThrow();
+        var firstRow=FixerDesk.supplyRows(l,player,l.supplyPriority(),null,0).getFirst();
+        h.assertTrue(inbox.observe(player,firstOffer)&&replies.choose(l,contacts,player,firstOffer.channel(),firstOffer.key(),LinkReplies.Choice.INTERESTED)==LinkReplies.Result.OK,"Original offer interest");
+        inbox.read(player,firstOffer);
+        long sameTick=l.activeTicks(),sameDeadline=l.supplyOfferDeadline();
+        l.closeOffer();h.assertTrue(l.publishOffer()&&l.activeTicks()==sameTick&&l.supplyOfferDeadline()==sameDeadline,"Same-tick republication");
+        var newOffer=DistrictInboxService.reachableNotices(l,contacts,player).stream().filter(n->n.channel()==LinkInboxData.Channel.FIXER_OFFER).findFirst().orElseThrow();
+        h.assertTrue(!newOffer.key().equals(firstOffer.key())&&inbox.observe(player,newOffer)&&replies.reply(player,newOffer)==null
+            &&replies.choose(l,contacts,player,firstOffer.channel(),firstOffer.key(),LinkReplies.Choice.LATER)==LinkReplies.Result.STALE,"New offer is unread and rejects obsolete interest");
+        h.assertTrue(FixerDesk.resolve(FixerDesk.supplyRows(l,player,l.supplyPriority(),null,0),firstRow.id(),firstRow.key())==null,"Obsolete service quote rejected");
         l=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(l.supplyOfferKey().equals(newOffer.key()),"Published identity survives restart");
         h.assertTrue(l.published()&&l.accept(player)==WorkshopLedger.Result.ACCEPTED&&!l.published(),"Persisted offer can be accepted once");
         h.assertTrue(l.accept(UUID.randomUUID())==WorkshopLedger.Result.BUSY,"Cannot double reserve");
         h.assertTrue(l.cancel(player)==WorkshopLedger.Result.CANCELLED&&l.publishOffer(),"Cancellation releases offer capacity");

@@ -83,7 +83,7 @@ final class FixerDesk {
             var check=l.supplyDeliveryCheck(id,inv,slots);
             rows.add(row("supply_deliver",key,"Suministros · entregar","Entrega 3 CH y 1 componente a "+issuer+". Pago "+l.supplyPay()+" cr. Plazo "+l.supplyRemaining()/20+" s. "+(check==WorkshopLedger.Result.INSUFFICIENT?"Faltan materiales accesibles.":check==WorkshopLedger.Result.DELIVERED?"Entrega lista.":"Entrega no disponible."),"Entregar",check==WorkshopLedger.Result.DELIVERED));
             rows.add(row("supply_cancel",key,"Suministros · cancelar","Libera reserva sin cobrar.","Cancelar",true));
-        }else if(l.published())rows.add(row("supply_accept","supply_offer:"+l.supplyOfferDeadline(),urgent?"Emergencia industrial":"Abastecimiento del taller","Entrega 3 CH y 1 componente. Pago "+l.supplyPay()+" cr. "+l.jobBlockReason(id,urgent),"Aceptar",l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED));
+        }else if(l.published())rows.add(row("supply_accept","supply_offer:"+l.supplyOfferKey(),urgent?"Emergencia industrial":"Abastecimiento del taller","Entrega 3 CH y 1 componente. Pago "+l.supplyPay()+" cr. "+l.jobBlockReason(id,urgent),"Aceptar",l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED));
         return rows;
     }
     static List<FixerNet.Row> transportRows(WorkshopLedger l,UUID id){

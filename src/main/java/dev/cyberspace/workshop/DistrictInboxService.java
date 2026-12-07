@@ -33,7 +33,7 @@ public final class DistrictInboxService {
             result.add(new Notice(Channel.FIXER_ACTIVE, ledger.supplyContractId().toString(), ledger.supplyPriority()?"Mara":"Taro",
                     "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en " + (ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
         } else if (ledger.published() && ledger.supplyAcceptCheck(player)==WorkshopLedger.Result.ACCEPTED) {
-            result.add(new Notice(Channel.FIXER_OFFER, day, ledger.supplyPriority()?"Mara":"Taro",
+            result.add(new Notice(Channel.FIXER_OFFER, ledger.supplyOfferKey(), ledger.supplyPriority()?"Mara":"Taro",
                     (ledger.supplyPriority()?"Emergencia industrial. ":"Pedido ordinario del taller. ")+"Consulta "+(ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
         }
         var lot = ledger.activeDelivery(player);
