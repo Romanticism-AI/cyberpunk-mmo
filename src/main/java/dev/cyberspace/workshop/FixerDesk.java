@@ -100,7 +100,7 @@ final class FixerDesk {
         return LocalServiceRows.rows(l,p.getUUID(),role,p.getInventory(),36,
             CleanupService.physical(p.serverLevel(),CleanupJob.Kind.MARKET),
             role==WorkerNpc.Role.IVO?KitchenService.busy(p.serverLevel()):MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()),
-            unit->HousingService.ready(p.serverLevel(),HousingService.unit(unit)));
+            unit->HousingService.allocatable(p.serverLevel(),HousingService.unit(unit)));
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
