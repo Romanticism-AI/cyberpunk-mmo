@@ -40,7 +40,7 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as z:
     z.writestr("data/cyberspace_map/function/u01_lower.mcfunction", lower)
     lines.append("function cyberspace_map:u01_lower")
     lines.extend(["setworldspawn 48 65 96",
-                  'tellraw @s {"text":"Distrito 01 colocado. /district bind_map si tienes el mod.","color":"aqua"}'])
+                  'tellraw @s {"text":"Distrito 01 colocado. Construye H02/H03 y S03/Q03; después /district alpha_bind si tienes el mod.","color":"aqua"}'])
     z.writestr("data/cyberspace_map/function/place_native_checked.mcfunction", "\n".join(lines)+"\n")
     z.write(source / "layout.json", "layout.json")
 with ZipFile(archive) as z:
