@@ -22,6 +22,7 @@ final class StarterGuide {
                     int n=l.regionalSupplyOffer(id,r);
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Ciro: retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma atención en la aduana.",MetroRecovery.ORIGIN));
                 }
+                if(l.pumpKitOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Repuesto de bombeo","Bram: retira un kit sellado para Niko por "+MetroKitFreight.WAGE+" cr. /district metro kits pickup",MetroFoundryService.BENCH));
                 for(var r:MetroMeals.Route.values())if(l.mealShipmentOffer(id,r))
                     result.add(new Opportunity(WelcomeContract.Path.FOOD,focus,"Comidas · "+r.label,"Ivo: recoge cuatro raciones para "+r.label+" por "+r.wage+" cr. Confirma atención.",g.food()));
                 for(var r:MetroFreight.Route.values()){
