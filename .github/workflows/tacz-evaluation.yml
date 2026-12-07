@@ -112,6 +112,13 @@ jobs:
           python3 tools/dedicated_alpha_smoke.py "$staging/server" build/tacz-api-audit | tee build/tacz-api-audit/dedicated-result.log
           grep -F "ND_DEDICATED_RESTART_PASS boots=2 modules=11 workers=9 factions=8 ticks=0 sameStocks=1 sameCensus=1 repeatBind=0" build/tacz-api-audit/dedicated-result.log
           python3 tools/stage_playtest_server.py "$bundle" "$staging/client" "$staging/server" --verify-only
+          # Open a COPY of the exact restarted production save, without fixture mutations.
+          client=runs/pack-tacz-evaluation/client
+          test ! -e "$client/saves/nd-alpha-opening"
+          cp -a "$staging/server/world" "$client/saves/nd-alpha-opening"
+          rm -f "$client/saves/nd-alpha-opening/session.lock" "$client/nd-alpha-opening-result.txt"
+          LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PalphaOpeningSmoke=true runClient 2>&1 | tee build/tacz-api-audit/alpha-opening.log
+          grep -F "PASS CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1" "$client/nd-alpha-opening-result.txt"
       - name: Report bounded client diagnostics
         if: failure()
         run: |
@@ -120,7 +127,7 @@ jobs:
           import sys
           sys.path.insert(0, 'tools')
           from report_qa import select
-          for filename in ('build/tacz-api-audit/gametest.log', 'build/tacz-api-audit/client.log', 'build/tacz-api-audit/server-preflight.log', 'build/tacz-api-audit/dedicated-install.log', 'build/tacz-api-audit/dedicated-first.log', 'build/tacz-api-audit/dedicated-restart.log'):
+          for filename in ('build/tacz-api-audit/gametest.log', 'build/tacz-api-audit/client.log', 'build/tacz-api-audit/server-preflight.log', 'build/tacz-api-audit/dedicated-install.log', 'build/tacz-api-audit/dedicated-first.log', 'build/tacz-api-audit/dedicated-restart.log', 'build/tacz-api-audit/alpha-opening.log'):
               p = Path(filename)
               if p.is_file():
                   print(p.name)
@@ -140,6 +147,8 @@ jobs:
             build/tacz-api-audit/dedicated-result.log
             build/tacz-api-audit/dedicated-first.log
             build/tacz-api-audit/dedicated-restart.log
+            build/tacz-api-audit/alpha-opening.log
+            runs/pack-tacz-evaluation/client/nd-alpha-opening-result.txt
             runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
             runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
