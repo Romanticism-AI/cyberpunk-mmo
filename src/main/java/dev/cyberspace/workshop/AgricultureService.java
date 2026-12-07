@@ -29,6 +29,11 @@ public final class AgricultureService {
         new DistrictMap.Marker(new BlockPos(73,58,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()),
         new DistrictMap.Marker(new BlockPos(73,59,121),Blocks.SMOOTH_QUARTZ,WorkshopContent.PURIFIER_TANK.get()));}
     static boolean machineMarkersPresent(ServerLevel l){return machineMarkers().stream().allMatch(m->l.hasChunkAt(m.pos())&&l.getBlockState(m.pos()).is(m.vanilla()));}
+    static boolean evidence(ServerLevel l){
+        return l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)||l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)
+            ||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get())||l.getBlockState(LAB).is(Blocks.BREWING_STAND)
+            ||l.getBlockState(MILL).is(Blocks.STONECUTTER)||PLOTS.subList(0,4).stream().anyMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
+    }
     static boolean present(ServerLevel l){
         return l.hasChunkAt(WATER)&&l.hasChunkAt(PLOTS.get(1))&&l.getBlockState(WATER).is(Blocks.WATER_CAULDRON)&&(l.getBlockState(FILTER).is(Blocks.BLAST_FURNACE)||l.getBlockState(FILTER).is(WorkshopContent.PURIFIER_CONTROL.get()))&&l.getBlockState(LAB).is(Blocks.BREWING_STAND)&&l.getBlockState(MILL).is(Blocks.STONECUTTER)&&PLOTS.subList(0,4).stream().allMatch(p->l.getBlockState(p).is(Blocks.COMPOSTER));
     }
