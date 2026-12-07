@@ -903,8 +903,8 @@ public final class DistrictMapGameTests {
                     h.assertTrue(report.id()>prevId&&report.end()>=report.start()&&report.hits()<=report.shots(),"Ordered incident history");
                     prevId=report.id();
                 }
-                LogUtils.getLogger().info("ND_ENDURANCE_DAY day={} ticks={} food={} protein={} substrate={} served={} resident={} missedPrevious={} water={} merchant={} workshop={} incidents={} gardenStock={} gardenCargo={}",
-                    day,l.activeTicks(),l.rations(),l.protein(),l.ingredients(),l.mealServed(),l.residentMealsServed(),l.residentMissed(),l.agriculture.drinkingStock(),l.merchantBudget(),l.workshopFunds(),state.incidentId,l.civicGarden.stock(),l.civicGarden.cargo());
+                LogUtils.getLogger().info("ND_ENDURANCE_DAY day={} ticks={} food={} protein={} substrate={} served={} resident={} missedCurrent={} missedPrevious={} water={} merchant={} workshop={} incidents={} gardenStock={} gardenCargo={} foodFunds={} rawDepot={} rawCargo={} cultureHarvests={}",
+                    day,l.activeTicks(),l.rations(),l.protein(),l.ingredients(),l.mealServed(),l.residentMealsServed(),l.residentMealTarget()-l.residentMealsServed(),l.residentMissed(),l.agriculture.drinkingStock(),l.merchantBudget(),l.workshopFunds(),state.incidentId,l.civicGarden.stock(),l.civicGarden.cargo(),l.foodBudget(),l.community.depot(),l.community.cargo(),l.localCulturesHarvested());
                 // Verify pause does not import, export, advance deadlines or create new jobs.
                 var snapshot=l.save(new net.minecraft.nbt.CompoundTag(),reg);
                 for(int i=0;i<100;i++)l.advance(false,false);
