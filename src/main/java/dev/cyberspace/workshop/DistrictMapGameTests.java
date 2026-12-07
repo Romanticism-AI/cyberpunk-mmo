@@ -317,7 +317,8 @@ public final class DistrictMapGameTests {
             for(int i=0;i<100;i++)restored.advance(true,false);
             h.assertTrue(restored.activeTicks()==initialTicks&&restored.rations()==initialFood&&restored.foodBudget()==initialBudget,"Closed alpha cannot consume opening-day resources");
             h.assertTrue(restored.alphaArrival(player)&&restored.alphaOpened()&&!restored.alphaArrival(player)&&restored.credits(player)==0,"First actual arrival opens economy once, no currency grant");
-            restored.advance(true,false);h.assertTrue(restored.activeTicks()==initialTicks+1,"Opened alpha runs normally");
+            h.assertTrue(restored.activeTicks()==WorkshopLedger.PHASE-1&&restored.rations()==initialFood&&restored.foodBudget()==initialBudget,"Opening shift begins without simulated production or consumption");
+            restored.advance(true,false);h.assertTrue(restored.activeTicks()==WorkshopLedger.PHASE&&restored.workHours(),"Opened alpha starts with commercial shift");
             restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
             var second=java.util.UUID.randomUUID();
             h.assertTrue(restored.alphaOpened()&&!restored.alphaArrival(player)&&restored.alphaArrival(second)&&restored.credits(second)==0,"Independent arrivals persist across save/reload");
