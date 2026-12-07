@@ -49,9 +49,9 @@ final class LinkMissionGuide {
             if (job == null || !player.equals(job.owner())) continue;
             boolean finished = job.remaining() == 0;
             result.add(new Objective(kind.name().toLowerCase(java.util.Locale.ROOT), kind.label,
-                    finished ? "Regresar con " + (kind == CleanupJob.Kind.MARKET ? "Nela" : "Mara") : "Retirar " + job.remaining() + " residuos",
+                    finished ? "Cobrar con " + (kind == CleanupJob.Kind.MARKET ? "Nela" : "Mara")+" o esperar liquidación al vencimiento" : "Retirar " + job.remaining() + " residuos",
                     finished ? (kind == CleanupJob.Kind.MARKET ? g.merchant() : g.fixer()) : CleanupService.bin(kind),
-                    finished ? -1 : Math.max(0, (job.deadline() - ledger.activeTicks()) / 20), "s activos"));
+                    Math.max(0, (job.deadline() - ledger.activeTicks()) / 20), "s activos"));
         }
         return List.copyOf(result);
     }
