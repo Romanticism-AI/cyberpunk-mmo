@@ -52,6 +52,7 @@ public final class LocalUiSmoke {
         var mc=Minecraft.getInstance();capturing=true;String file=FILES[index];
         try{
             event.getGuiGraphics().flush();
+            Files.deleteIfExists(mc.gameDirectory.toPath().resolve("screenshots/"+file));
             Screenshot.grab(mc.gameDirectory,file,mc.getMainRenderTarget(),message->mc.execute(()->{
                 try{
                     var path=mc.gameDirectory.toPath().resolve("screenshots/"+file);
@@ -62,6 +63,6 @@ public final class LocalUiSmoke {
                     }else open(mc);
                 }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed: "+ex);}
             }));
-        }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI render capture failed: "+ex);}
+        }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI render capture failed: "+ex);}
     }
 }
