@@ -118,6 +118,7 @@ public final class UrbanEvents {
             if(!l.metroSubstation.operational())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.SUBSTATION_MAINTENANCE,"maintenance:"+day,"Iria · Subestación 09","Calibración agotada tras seis lotes entregados. Mecánico R2: un kit, 65 cr; el acceso público sigue abierto."));
             else if(l.substationDemand()||l.metroSubstation.prepared()&&l.metroSubstation.carrier()==null)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.SUBSTATION_DEMAND,"components:"+day,"Iria · Subestación 09",l.metroSubstation.prepared()?"Lote certificado en espera de repartidor. 40 cr al entregar en Fundición tras báscula.":"Fundición necesita componentes: comerciante, 3 EL T1 originales estándar por 60 cr."));
         }
+        if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&(l.triageDemand()||l.metroTriage.prepared()&&l.metroTriage.carrier()==null))result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRIAGE_SUPPLY,"triage:"+l.activeTicks()/WorkshopLedger.DAY,"Amal · Bajo Puente","Triaje necesita suministros estériles. Ciro: cuatro unidades selladas, báscula oeste y entrega con Soren. 40 cr por flete."));
         return List.copyOf(result);
     }
     private static String marketAlert(WorkshopLedger l){
@@ -127,6 +128,7 @@ public final class UrbanEvents {
     static String bulletin(WorkshopLedger l){
         var active=new ArrayList<String>();for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)active.add(k.title+(o.emergency()?" (escasez)":""));}
         if(l.metroEnabled()&&l.metroMeals.marketShortage(l.activeTicks()))active.add("Escasez de comidas en Calderas");
+        if(l.workHours()&&l.triageDemand())active.add("Abastecimiento sanitario de Bajo Puente");
         if(l.metroEnabled()&&l.workHours()&&l.metroSubstation.open()&&!l.metroSubstation.operational())active.add("Calibración eléctrica agotada");
         else if(l.workHours()&&l.substationDemand())active.add("Demanda de componentes certificados");
         return active.isEmpty()?"No hay turno público con necesidad confirmada.":"Turnos activos: "+String.join(", ",active)+". Consulta Distrito.";
