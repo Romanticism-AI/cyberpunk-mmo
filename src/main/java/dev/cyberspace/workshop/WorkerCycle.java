@@ -58,13 +58,30 @@ final class WorkerCycle {
         return map;
     }
     static boolean at(WorkerNpc w,BlockPos p){return w!=null&&w.isAlive()&&w.position().distanceToSqr(Vec3.atBottomCenterOf(p))<1.0;}
+    /** Actual installed station, not just an attendant standing at the right coordinates. */
+    static boolean stationPresent(ServerLevel level,Layout g,Role role){
+        BlockPos marker=switch(role){
+            case IVO->g.food().north();case NELA->g.merchant().north();case MARA->g.fixer().north();case TARO->g.mechanic().south();
+            default->null;
+        };
+        if(marker==null)return true;
+        if(!level.hasChunkAt(marker))return false;
+        var state=level.getBlockState(marker);
+        return switch(role){
+            case IVO->state.is(WorkshopContent.FOOD_STALL.get());
+            case NELA->state.is(WorkshopContent.MARKET.get());
+            case MARA->state.is(WorkshopContent.TERMINAL.get());
+            case TARO->state.is(net.minecraft.world.level.block.Blocks.SMITHING_TABLE);
+            default->false;
+        };
+    }
     static boolean serviceOpen(ServerLevel level,WorkshopLedger l,Role role){
         if(!l.workHours())return false;
         Layout g=layout(l);
         WorkerNpc worker=unique(inhabitants(level,l)).get(role);
-        if(worker==null||worker.panicked(l.activeTicks()))return false;
+        if(worker==null||worker.panicked(l.activeTicks())||l.mapBound()&&!stationPresent(level,g,role))return false;
         return at(worker,switch(role){
-            case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();case VERA->g.reception();case ADA->l.phase()==1?g.assistant():g.dispatch();default->g.origin();
+            case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();case TARO->g.mechanic();case VERA->g.reception();case ADA->l.phase()==1?g.assistant():g.dispatch();default->g.origin();
         });
     }
     private static boolean go(WorkshopLedger l,WorkerNpc w,BlockPos target,String activity){
@@ -80,10 +97,10 @@ final class WorkerCycle {
         return false;
     }
     private static boolean staffedFoodStation(ServerLevel level,Layout g,WorkerNpc ivo){
-        return at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
+        return at(ivo,g.food())&&stationPresent(level,g,Role.IVO);
     }
     private static boolean staffedMarket(ServerLevel level,Layout g,WorkerNpc nela){
-        return at(nela,g.merchant())&&level.hasChunkAt(g.merchant().north())&&level.getBlockState(g.merchant().north()).is(WorkshopContent.MARKET.get());
+        return at(nela,g.merchant())&&stationPresent(level,g,Role.NELA);
     }
     private static boolean mealBreak(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc resident,WorkerNpc ivo){
         if(resident==null)return false;
@@ -157,7 +174,7 @@ final class WorkerCycle {
         if(l.mapBound()){
             if(l.workHours()){
                 boolean arrived=go(l,mara,g.fixer(),"Oficina de encargos");
-                if(arrived&&l.activeTicks()%600==0&&l.prioritySupplyReady()&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 escalated industrial shortage");
+                if(arrived&&stationPresent(level,g,Role.MARA)&&l.activeTicks()%600==0&&l.prioritySupplyReady()&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 escalated industrial shortage");
             }else {l.closeOffer();home(l,mara,g);}
         }
         if(l.mapBound()){
@@ -209,7 +226,7 @@ final class WorkerCycle {
         }else {if(sima!=null)sima.readyAtRecovery(null,false);if(l.workHours())go(l,sima,g.collect(),"Esperar recursos");else home(l,sima,g);}
         if(l.workHours()){
             boolean serving=l.mapBound()&&(MechanicService.busy(level)||EquipmentCommission.busy(level));
-            boolean ready=go(l,taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos");
+            boolean ready=go(l,taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos")&&(!l.mapBound()||stationPresent(level,g,Role.TARO));
             if(ready&&l.mapBound()&&l.activeTicks()%600==0&&!l.prioritySupplyReady())l.publishOffer();
             if(taro!=null&&taro.readyAtBench(ready&&!serving&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
         }else {if(taro!=null)taro.readyAtBench(false);home(l,taro,g);}
@@ -220,7 +237,7 @@ final class WorkerCycle {
         }else if(l.carrierKits()>0){
             if(!l.workHours()||l.merchantKits()+l.carrierKits()>10||l.merchantBudget()<32*l.carrierKits()){
                 if(go(l,rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
-            }else if(go(l,rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
+            }else if(go(l,rook,g.market(),"Entregar kits")&&(l.mapBound()?staffedMarket(level,g,nela):at(nela,g.merchant()))&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
         }else if(l.community.cargo()>0){
             if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&staffedFoodStation(level,g,ivo)&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
         }else if(l.community.wantsCargo(l)){
