@@ -1,37 +1,86 @@
 package dev.cyberspace.workshop;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 
-/** Optional first-day navigation, derived from the actual economy. Never reserves or grants anything. */
+/** Private navigation from actual contract demand. Never reserves, pays or unlocks anything. */
 final class StarterGuide {
     static final String ID="starter:guide";
     private StarterGuide(){}
-    static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
-        if(!l.alphaInstalled()||!l.alphaOpened()||id==null||DistrictTalents.level(l,id)>4||l.completedDistrictJobs(id)>0||l.credits(id)>=WorkshopLedger.RELIEF_MAX_CREDITS
-            ||inv==null||slots<1||slots>inv.getContainerSize())return null;
+    record Opportunity(WelcomeContract.Path path,String title,String action,BlockPos target){}
+    static List<Opportunity> ordinary(WorkshopLedger l,UUID id,Container inv,int slots){
         var g=WorkerCycle.Layout.district();
-        // Already accepted work is more important than recommending another job.
+        var result=new ArrayList<Opportunity>();
+        if(!l.canAcceptJob(id,false)||!l.workHours())return List.of();
+        int delivery=l.deliveryOffer(id);
+        if(delivery>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,"Transporte","Taro: reserva hasta "+delivery+" CH, recoge con Nela y entrega en taller. Sin adelantar créditos.",g.mechanic()));
+        if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)result.add(new Opportunity(WelcomeContract.Path.RECOVERY,"Limpieza comercial","Nela: retira "+l.cleanup(CleanupJob.Kind.MARKET).remaining()+" residuos. No requiere comprar insumos.",g.merchant()));
+        int cook=l.kitchenOffer(id);
+        if(cook>=2)result.add(new Opportunity(WelcomeContract.Path.FOOD,"Cocina","Ivo: prepara hasta "+cook+" raciones con existencias del comedor.",g.food()));
+        int mechanic=l.mechanicOffer(id);
+        if(mechanic>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,"Fabricación","Taro: fabrica hasta "+mechanic+" kits con materiales del taller.",g.mechanic()));
+        if(!l.supplyPriority()&&l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,"Suministros","Taro: entrega 3 CH y 1 componente propios. Requiere materiales.",g.mechanic()));
+        if(l.huntOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Abastecimiento U01","Ivo: entrega dos cuerpos de rata o carnes. Consulta condiciones antes de entrar en U01.",g.food()));
+        if(l.community.offer(l)&&!l.community.emergency(l))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Provisiones","Ivo: reúne cuatro unidades proteicas.",g.food()));
+        if(l.specialOffer(id,MenuFood.PIZZA)||l.specialOffer(id,MenuFood.FRESH))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Cocina especializada","Ivo: consulta recetas de tu rango.",g.food()));
+        if(l.chemicalOffer(id)>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,"Preparación Q01","Selene Voss: pedido de celdas de esfuerzo; confirma acceso y calibración.",ChemicalService.OPERATOR));
+        return List.copyOf(result);
+    }
+    static String board(WorkshopLedger l,UUID id,Container inv,int slots){
+        var offers=ordinary(l,id,inv,slots);
+        String text=offers.isEmpty()?(l.workHours()?(!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"No hay pedidos ordinarios confirmados por el registro."):"Comercios fuera de horario."):
+            offers.stream().map(o->o.title()+" · "+o.path().label).collect(java.util.stream.Collectors.joining("; "))+". Consulta al emisor.";
+        if(l.welcomeEnabled(id)&&l.welcome.stage(id)!=WelcomeContract.Stage.NEW)text+=" Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias. Las rutas nuevas son opcionales; no otorgan pagos adicionales.";
+        return text;
+    }
+    private static LinkMissionGuide.Objective goal(String title,String action,BlockPos target){return new LinkMissionGuide.Objective(ID,title,action,target,-1,"");}
+    static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
+        if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
+        var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
         var jobs=LinkMissionGuide.objectives(l,id,inv,slots);
         if(!jobs.isEmpty()){
-            var job=jobs.getFirst();
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
+            var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
+            return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
+        }
+        if(stage==WelcomeContract.Stage.READY){
+            var check=l.welcomeRewardCheck(id,inv,slots);
+            String detail=!l.workHours()?"Mara volverá a atender en el próximo turno.":check==WorkshopLedger.Trade.FULL?"Libera una ranura de tu inventario antes de reclamarla.":check==WorkshopLedger.Trade.NO_STOCK||check==WorkshopLedger.Trade.NO_FUNDS?"La reposición necesita recursos; consulta su estado más tarde.":"Reclama tu mochila en persona; conserva tu salario.";
+            return goal("Una mano en el distrito · recompensa",detail,g.fixer());
         }
         if(l.drinkingCheck(id,inv,slots,true)==WorkshopLedger.Trade.BOUGHT)
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · asistencia de Ivo","Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",g.food(),-1,"");
+            return goal("Primeros pasos · asistencia de Ivo","Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",g.food());
+        if(stage==WelcomeContract.Stage.NEW&&l.workHours())
+            return goal("Una mano en el distrito · Mara","Acepta el encargo de confianza antes de realizar tu primer trabajo. Elige entre varias rutas.",g.fixer());
+        if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.canRenew(id))
+            return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
+        var offers=ordinary(l,id,inv,slots);
+        if(!offers.isEmpty()){
+            var chosen=offers.stream().filter(o->!l.welcome.practiced(id,o.path())).findFirst().orElse(offers.getFirst());
+            String note=stage==WelcomeContract.Stage.ACTIVE?" Cuenta para tu mochila.":l.welcome.variety(id)<4&&!l.welcome.practiced(id,chosen.path())?" Explora otra familia de trabajo, si te interesa.":"";
+            return goal((stage==WelcomeContract.Stage.ACTIVE?"Una mano en el distrito · ":"Siguiente objetivo · ")+chosen.title(),chosen.action()+note,chosen.target());
+        }
+        if(stage==WelcomeContract.Stage.CLAIMED&&l.canAcceptJob(id,true)&&l.workHours()){
+            if(l.supplyPriority()&&l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED)
+                return goal("Siguiente objetivo · emergencia industrial","Mara necesita 3 CH y 1 componente. Usa el cupo extraordinario.",g.fixer());
+            if(l.community.offer(l)&&l.community.emergency(l))
+                return goal("Siguiente objetivo · emergencia alimentaria","Mara solicita cuatro unidades proteicas para Ivo. Usa el cupo extraordinario.",g.fixer());
+            if(l.cleanupOffer(CleanupJob.Kind.INCIDENT,id)==WorkshopLedger.CleanupResult.OK)
+                return goal("Siguiente objetivo · limpieza de incidente","Mara requiere un recolector acreditado. Consulta residuos y pago.",g.fixer());
+        }
         int scrap=InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get());
+        if(l.workHours()&&scrap>=2&&RecoveryTiers.canMake(l,id,inv,slots,RecoveryTiers.Tool.WRENCH)
+            &&InventoryOps.count(inv,slots,RecoveryTiers.Tool.WRENCH.item())==0&&DistrictTalents.level(l,id)<6)
+            return goal("Siguiente objetivo · herramienta","Fabrica una llave T1 con Taro (2 CH) para recuperar componentes.",g.mechanic());
         if(l.workHours()&&scrap>0&&l.tradeCheck(id,inv,slots,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD)
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · vender material","Vende chatarra a Nela si necesitas créditos; también puedes conservar 2 CH para fabricar la llave T1.",g.merchant(),-1,"");
-        if(l.deliveryOffer(id)>0)
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · transporte","Consulta a Taro por un transporte sin coste de entrada. Recoge la carga de Nela y entrégala en el taller.",g.mechanic(),-1,"");
-        if(l.kitchenOffer(id)>=2)
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · cocina","Consulta el pedido de raciones de Ivo: usa insumos del comedor, sin adelantar créditos.",g.food(),-1,"");
-        if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)
-            return new LinkMissionGuide.Objective(ID,"Primeros pasos · limpieza","Consulta a Nela por residuos del mercado. No necesitas comprar materiales.",g.merchant(),-1,"");
-        return new LinkMissionGuide.Objective(ID,"Primeros pasos · recuperación","Acércate al nodo de chatarra T1 y pulsa clic derecho con la mano vacía. Hay otro nodo cuatro bloques al sur. Los depósitos son compartidos y se agotan.",LinkMissionGuide.starterScrap(g),-1,"");
+            return goal("Siguiente objetivo · vender material","Vende chatarra a Nela o conserva material para tu equipo. Ahorra "+WorkshopLedger.RENEWAL+" cr para la renta.",g.merchant());
+        String reason=!l.workHours()?"Los puestos están cerrados. ":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false)+" ":"No hay oferta ordinaria confirmada. ";
+        return goal("Siguiente objetivo · recuperación",reason+"Recupera chatarra T1 con mano vacía; los dos depósitos son compartidos. Practica tu profesión, prepara equipo o consulta otros recursos mientras esperas.",LinkMissionGuide.starterScrap(g));
     }
     static LinkPhoneView.Row row(LinkMissionGuide.Objective o,double x,double y,double z,String tracking){
         return new LinkPhoneView.Row(o.id(),"guide",o.title(),"Orientación opcional · "+LinkTracking.detail3d(o,x,y,z),
-            o.action()+" No es un contrato ni garantiza atención. Puedes seguir otra profesión cuando quieras.",false,false,o.id().equals(tracking)?"TRACKED":"");
+            o.action()+" La guía no reserva servicios ni concede recompensas. Puedes elegir otra actividad.",false,false,o.id().equals(tracking)?"TRACKED":"");
     }
 }

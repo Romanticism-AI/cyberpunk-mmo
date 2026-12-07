@@ -53,6 +53,6 @@ final class WelcomeContract {
             }catch(IllegalArgumentException malformed){throw new IllegalStateException("Invalid introductory commission account",malformed);}
         }
         long claimed=entries.values().stream().filter(e->e.stage()==Stage.CLAIMED).count();
-        if(claimed<OPENING_BAGS-bags)throw new IllegalStateException("Introductory stock has no corresponding settlement");
+        if(bags!=Math.max(0,OPENING_BAGS-claimed))throw new IllegalStateException("Introductory stock has no corresponding settlement");
     }
 }
