@@ -40,7 +40,7 @@ final class LocalServiceRows {
             rows.addAll(TradeBatch.rows(l,id,inv,slots,false));
             for(int k=0;k<MaterialLots.SIZE&&rows.size()<64;k++)if(l.lotStock(k)>0)rows.add(FixerDesk.row("lotbuy_"+k,"material:"+k,MaterialLots.label(k),MaterialLots.price(k)+" cr · stock "+l.lotStock(k)+". Conserva tier y calidad.","Comprar 1",l.lotCheck(id,inv,slots,k)==WorkshopLedger.Trade.BOUGHT));
         }else if(role==WorkerNpc.Role.TARO){
-            rows.addAll(FixerDesk.supplyRows(l,id,false));rows.addAll(FixerDesk.transportRows(l,id));
+            rows.addAll(FixerDesk.supplyRows(l,id,false,inv,slots));rows.addAll(FixerDesk.transportRows(l,id));
             if(lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP)rows.add(FixerDesk.row("transport_deliver",lot.id()+":"+lot.state(),"Entregar carga · "+lot.quantity()+" CH","Completa el transporte y liquida "+l.deliveryWage(lot)+" cr. Plazo: "+l.deliveryRemaining(lot.id())/20+" s activos.","Entregar",true));
             var job=l.mechanicJob();
             if(job!=null&&id.equals(job.owner())){
