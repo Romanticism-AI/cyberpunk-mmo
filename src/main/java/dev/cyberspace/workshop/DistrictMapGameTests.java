@@ -670,6 +670,11 @@ public final class DistrictMapGameTests {
         protectedRival.discard();a.discard();
         state.enabled=false;state.setDirty();
         LogUtils.getLogger().info("CV_GT_PASS district_faction_safety");
+        // The preceding geometry fixture deliberately restored vanilla markers.
+        // Install the actual market before exercising its staffed/panic lifecycle.
+        var marketMarker=g.merchant().north();
+        h.assertTrue(level.getBlockState(marketMarker).is(Blocks.WAXED_CUT_COPPER),"Unbound market marker before civil recovery");
+        level.setBlockAndUpdate(marketMarker,WorkshopContent.MARKET.get().defaultBlockState());
         var l=new WorkshopLedger();l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         var merchant=Cyberspace.WORKER.get().create(level);var carrier=Cyberspace.WORKER.get().create(level);
         h.assertTrue(merchant!=null&&carrier!=null,"Civil routine fixture");
@@ -698,6 +703,7 @@ public final class DistrictMapGameTests {
                     h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.NELA),"Merchant physically returns, reopens");
                     h.assertTrue(!l.hasSupplyCargo()&&l.scrap()==6&&l.electronics()==3,"Carrier resumes delivery once");
                     merchant.discard();carrier.discard();
+                     level.setBlockAndUpdate(marketMarker,Blocks.WAXED_CUT_COPPER.defaultBlockState());
                     LogUtils.getLogger().info("CV_GT_PASS district_civil_recovery");identityAndJointDay(h,phase);
                 }
         };
