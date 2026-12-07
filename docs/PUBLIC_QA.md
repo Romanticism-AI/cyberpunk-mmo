@@ -13,10 +13,10 @@ Antes de hacer público: verificar historial y ramas, datos personales, credenci
 1. Tras la revisión, propietario: Settings > General > Danger Zone > Change repository visibility > Make public. El histórico de Actions y logs quedará visible. Cualquier copia o fork puede permanecer público tras volver a privado. No aumentar presupuesto ni introducir datos bancarios.
 2. Comprobar que GitHub muestra Public; verificar la conexión con el repositorio.
 3. Ejecutar CI runner diagnostic (runner-smoke.yml), un trabajo mínimo sin checkout. Solo después de un éxito iniciar validación de baseline en main y resolver el primer error real.
-4. Los commits de main con [nd-qa] solicitan baseline; [nd-qa-full] solicita integración headless. Sin marcas no se asigna runner. En público no se exige ND_AUTO_QA ni se aplica el contador de cuota privada. Si se vuelve a privado, el contador y el opt-in siguen vigentes. No hay ejecuciones por PR ni pull_request_target. El flujo de TaCZ permanece manual, serializado con la validación principal; el runner aislado queda restringido a repositorio privado.
+4. Los commits de main con [nd-qa] solicitan baseline; [nd-qa-full] solicita integración headless. Sin marcas no se asigna runner. En público no se exige ND_AUTO_QA ni se aplica el contador de cuota privada. Si se vuelve a privado, el contador y el opt-in siguen vigentes. No hay ejecuciones por PR ni pull_request_target. El flujo de cliente TaCZ admite una solicitud explícita [nd-qa-client] en main público; no se dispara automáticamente en privado. Mantiene la cola serializada con la validación principal, sin cancelar solicitudes pendientes por commits ordinarios. El runner aislado queda restringido a repositorio privado.
 5. Mantener ubuntu-latest estándar, permisos de lectura, credenciales de checkout no persistentes, presupuestos en cero y no usar runners de pago. No superar políticas y límites de GitHub.
 6. En público, el workflow principal omite exportaciones y cargas de artefactos; TaCZ conserva la prueba de empaquetado local en el runner y los controles de cliente, pero no publica artefactos. Los logs públicos son inherentes al servicio. No insertar secretos, datos personales ni fuentes privadas en ellos. La entrega descargable requiere revisión de derechos independiente.
-7. Recuperación: baseline, headless, prueba de cliente TaCZ, posteriormente multijugador. Mantener los 112 marcadores comunes y los extras; no declarar estable sin pruebas reales del SHA.
+7. Recuperación: baseline, headless, prueba de cliente TaCZ, posteriormente multijugador. Mantener los marcadores comunes vigentes (113 en la revisión certificada f8c3bb8) y los extras; no declarar estable sin pruebas reales del SHA.
 
 Fuentes:
 https://docs.github.com/en/actions/concepts/billing-and-usage
@@ -25,4 +25,4 @@ https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/r
 https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
 
 ## Estado operativo
-Runner estándar recuperado. Siguiente control: baseline de main, seguido de headless y cliente. La revisión histórica de metadatos sigue pendiente; no incluir datos personales ni reproducir valores encontrados en informes públicos.
+Runner estándar recuperado. La revisión f8c3bb8 superó 113 marcadores base, 114 FramedBlocks y 117 TaCZ en el run 47750569051; la revisión 4ba7e81 superó baseline en 47752394123. La certificación de cliente y la conexión real de dos jugadores son controles independientes todavía pendientes. La revisión histórica de metadatos sigue pendiente; no incluir datos personales ni reproducir valores encontrados en informes públicos.
