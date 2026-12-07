@@ -489,6 +489,8 @@ public final class DistrictMapGameTests {
             materials.setItem(2,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,1));
             materials.setItem(3,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,2));
             int cash=city.budget(),oldPay=city.credits(late),courierPay=city.credits(other),mechanicPay=city.credits(mechanic);
+            var wrong=materials.getItem(1).copy();materials.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.PREMIUM,2));
+            h.assertTrue(!city.metroCollective.deposit(city,late,materials,9)&&materials.getItem(0).getCount()==5&&city.budget()==cash,"Premium stock not accidentally charged at standard rate");materials.setItem(1,wrong);
             h.assertTrue(!city.metroCollective.deposit(city,mechanic,materials,9)&&city.metroCollective.deposit(city,late,materials,9)&&materials.isEmpty(),"Original mixed-tier package consumed");
             h.assertTrue(city.budget()==cash-MetroCollective.PACKAGE_COST&&city.credits(late)==oldPay+106&&city.metroCollective.escrow()==128,"Entire package funded once");
             h.assertTrue(city.metroCollective.pickup(city,other)&&!city.canAcceptJob(other,false)&&!city.metroCollective.deliver(city,other)&&!city.metroCollective.inspect(city,late),"Custody blocks other jobs and requires inspection");

@@ -38,16 +38,14 @@ final class MetroCollective {
     private boolean working(WorkshopLedger l,UUID id,WorkshopLedger.Profession skill,int rank){
         return allowed(l,id,skill)&&l.workHours()&&l.profession(id,skill).level()>=rank;
     }
-    // Explicitly original, clean recovery. T2 minima are included in totals, not added.
+    // A fixed industrial specification and price. Do not silently consume premium or T3 stock.
     private static boolean takeOriginal(net.minecraft.world.SimpleContainer inv,Item item,int total){
-        int advanced=1;
-        for(int minTier:new int[]{2,1}){
-            int left=minTier==2?advanced:total-advanced;
-            for(int tier=minTier;tier<=3&&left>0;tier++)for(int grade=1;grade<=3&&left>0;grade++)
-                for(int i=0;i<inv.getContainerSize()&&left>0;i++){
-                    var s=inv.getItem(i);if(!s.is(item)||!ResourceQuality.harvested(s)||MetroCrime.stolen(s)||ResourceQuality.tier(s)!=tier||ResourceQuality.grade(s)!=grade)continue;
-                    int n=Math.min(left,s.getCount());left-=n;var rest=s.copy();rest.shrink(n);inv.setItem(i,rest.isEmpty()?ItemStack.EMPTY:rest);
-                }
+        for(int tier:new int[]{2,1}){
+            int left=tier==2?1:total-1;
+            for(int i=0;i<inv.getContainerSize()&&left>0;i++){
+                var s=inv.getItem(i);if(!s.is(item)||!ResourceQuality.harvested(s)||MetroCrime.stolen(s)||ResourceQuality.tier(s)!=tier||ResourceQuality.grade(s)!=ResourceQuality.STANDARD)continue;
+                int n=Math.min(left,s.getCount());left-=n;var rest=s.copy();rest.shrink(n);inv.setItem(i,rest.isEmpty()?ItemStack.EMPTY:rest);
+            }
             if(left>0)return false;
         }
         return true;
@@ -113,7 +111,7 @@ final class MetroCollective {
     }
     String detail(WorkshopLedger l){
         if(!l.story.frontierOpen())return "Obra clausurada. Falta el pacto de Folio 17.";
-        return "Obra oriental · "+installed()+"/8 módulos instalados · "+lots.size()+"/8 financiados · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados. "+(open()?"Paso público operativo.":"6 CH + 2 EL originales por módulo (1 T2+ de cada familia); 1 kit limpio por montaje. Pagos: 106/48/80 cr; caja industrial financia 234 cr por módulo.");
+        return "Obra oriental · "+installed()+"/8 módulos instalados · "+lots.size()+"/8 financiados · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados. "+(open()?"Paso público operativo.":"5 CH T1 + 1 CH T2 + 1 EL T1 + 1 EL T2 originales estándar por módulo; 1 kit limpio por montaje. Pagos: 106/48/80 cr; caja industrial financia 234 cr por módulo.");
     }
     static List<BlockPos> terminals(){var result=new ArrayList<>(List.of(DEPOT,SCALE,TERMINAL));result.addAll(MetroPassage.workstations());return List.copyOf(result);}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
