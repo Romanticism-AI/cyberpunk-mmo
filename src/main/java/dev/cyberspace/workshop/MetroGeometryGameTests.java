@@ -135,4 +135,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroGalleryNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
+        var level=h.getLevel();
+        for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t08_01.mcfunction");
+                h.assertTrue(entry!=null,"Gallery tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(79,65,-166)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid gallery command "+line);
+                    level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                h.assertTrue(MetroMicrozones.validate(level,false)==null&&!MetroMicrozones.reconcile(level,false),"Closed shutter and both terminals");
+                h.assertTrue(!DistrictMap.walkable(level,new BlockPos(79,65,-169)),"Physical barrier");
+                h.assertTrue(MetroMicrozones.reconcile(level,true)&&MetroMicrozones.validate(level,true)==null&&MetroMicrozones.reconcile(level,true),"Irreversible, idempotent physical opening");
+                h.assertTrue(DistrictMap.walkable(level,new BlockPos(79,65,-169))&&level.getBlockState(new BlockPos(79,69,-169)).is(Blocks.WAXED_CUT_COPPER),"Only shutter removed; roof remains");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("GALLERY_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Gallery NPC navigation endpoints");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_GALLERY_NATIVE_PASS closed=1 opened=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
