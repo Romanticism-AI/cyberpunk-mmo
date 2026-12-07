@@ -19,7 +19,7 @@ final class ProfessionalTalents {
         MECHANIC_PRECISION("MECHANIC",4,"Banco profesional","Encargos de kits: 25% menos tiempo en total.",MECHANIC_SPEED,MECHANIC_STUDY),
         MECHANIC_MASTER("MECHANIC",5,"Maestro de taller","+5 XP por kit en total.",MECHANIC_PRECISION),
         COOK_SPEED("COOK",2,"Puesta a punto","Encargos de cocina: 20% menos tiempo."),
-        COOK_SUPPLY("COOK",2,"Selección de proteína","+1 XP por bioproteína entregada con pago; habilita pizza."),
+        COOK_SUPPLY("COOK",2,"Selección de proteína","Habilita encargos de pizza con proteína y harina cuando hay demanda."),
         COOK_PRECISION("COOK",4,"Cocina de turno","Encargos de cocina: 35% menos tiempo; habilita plato fresco.",COOK_SPEED,COOK_SUPPLY),
         COOK_MASTER("COOK",5,"Maestro del comedor","+3 XP por ración preparada en encargo.",COOK_PRECISION),
         CLINIC_STUDY("RIPPERDOC",2,"Registro clínico","+2 XP por tratamiento autorizado completado."),
