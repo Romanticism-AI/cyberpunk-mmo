@@ -134,6 +134,69 @@ def facility(id,a,b,c,d,wall,glass,roof):
         return building(a,b,c,d,wall,glass,roof,95)+[fill(a+2,96,c+2,b-2,96,d-2,"polished_blackstone")]
     return building(a,b,c,d,wall,glass,roof,90)
 
+# V8 public superblocks and industrial retaining barriers.
+HOUSING=[(-192,-64,21,6),(-320,-192,45,1),(448,0,49,1)]
+SERVICES=[(-158,-32,"housing"),(-160,-36,"food"),(-160,-28,"armory"),
+          (-286,-160,"housing"),(482,32,"housing"),(-352,100,"market"),
+          (-288,356,"cache"),(480,36,"cache"),(-352,92,"cache")]
+BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
+def homes():
+    for x,z,first,floors in HOUSING:
+        for f in range(floors):
+            for room in range(4):
+                bx=x+(16 if room%2==0 else 48)
+                bz=z+(14 if room<2 else 52)
+                y=70+f*5
+                yield (first+4*f+room,bx,y,bz,bx+3,y,bz-2,bx,y,z+(20 if room<2 else 44))
+def superblock(x,z,floors):
+    a,b,c,d=x+6,x+58,z+6,z+58
+    top=70+5*floors
+    r=[fill(a,65,c,b,top,c,"gray_concrete"),fill(a,65,d,b,top,d,"gray_concrete"),
+       fill(a,65,c,a,top,d,"gray_concrete"),fill(b,65,c,b,top,d,"gray_concrete"),
+       fill(a,top,c,b,top,d,"polished_deepslate")]
+    for v in (c,d):r.append(fill(x+27,65,v,x+37,68,v,"air"))
+    for u in (a,b):r.append(fill(u,65,z+27,u,68,z+37,"air"))
+    for u,v in [(x+28,z+25),(x+36,z+39)]:
+        r.append(fill(u-1,65,v,u-1,top-1,v,"polished_blackstone"))
+    for v in (z+12,z+52):
+        r += [fill(x+10,65,v,x+23,65,v,"polished_andesite"),fill(x+40,65,v,x+53,65,v,"polished_andesite"),
+              fill(x+11,68,v,x+22,68,v,"sea_lantern"),fill(x+41,68,v,x+52,68,v,"sea_lantern")]
+    for f in range(floors):
+        y=70+f*5
+        r += [fill(a+1,y-1,c+1,b-1,y-1,d-1,"polished_deepslate")]
+        for u in (x+7,x+24,x+40,x+57):
+            for z1,z2 in ((z+7,z+20),(z+44,z+57)):
+                r.append(fill(u,y,z1,u,y+3,z2,"light_gray_concrete"))
+        for v in (z+20,z+44):
+            for l,h in ((x+7,x+24),(x+40,x+57)):
+                r.append(fill(l,y,v,h,y+3,v,"light_gray_concrete"))
+            for u in (x+16,x+48):
+                r.append(fill(u,y,v,u+1,y+2,v,"air"))
+        for u in (x+16,x+48):
+            for v in (z+14,z+52):
+                r += [setb(u,y,v,"cyan_bed[facing=north,part=foot]"),setb(u,y,v-1,"cyan_bed[facing=north,part=head]"),
+                      setb(u+3,y,v-2,"barrel"),setb(u+3,y+1,v-2,"sea_lantern"),
+                      setb(u-3,y,v-3,"polished_andesite_slab[type=bottom]")]
+        for v in (c,d):
+            r.append(fill(x+11,y+1,v,x+53,y+2,v,"cyan_stained_glass"))
+        for u,v in [(x+28,z+25),(x+36,z+39)]:
+            r += [setb(u,y-1,v,"air"),setb(u+1,y+1,v,"sea_lantern")]
+        r += [fill(x+30,y+3,z+22,x+34,y+3,z+42,"sea_lantern")]
+    for u,v in [(x+28,z+25),(x+36,z+39)]:
+        r.append(fill(u,65,v,u,top-1,v,"ladder[facing=east]"))
+    return r
+def v8_barriers(x,X,z,Z):
+    r=[]
+    for wall,crossings in BARRIERS:
+        if not x<=wall<=X:continue
+        r += [fill(wall,57,z,wall+2,63,Z,"deepslate_bricks"),
+              fill(wall,65,z,wall+2,76,Z,"deepslate_bricks")]
+        for bridge in crossings:
+            lo=max(z,bridge-4);hi=min(Z,bridge+4)
+            if lo<=hi:r += [fill(wall,65,lo,wall+2,76,hi,"air"),
+                            fill(wall,64,lo,wall+2,64,hi,"gray_concrete")]
+    return r
+
 def geometry(id,b):
     x,X,z,Z=b; w=zone(x+32,z+16); wall,glass,roof=PALETTE[w]
     r=[fill(x,64,z,X,64,Z,"deepslate_tiles")]
@@ -147,7 +210,9 @@ def geometry(id,b):
     for n in (96,144):
         if z<=n-5 and n+5<=Z:r.append(fill(x,64,n-5,X,64,n+5,"gray_concrete"))
     for p in range(z+6,Z-5,12):r.append(setb(cx,64,p,"yellow_concrete"))
-    if Z-z==63:
+    housing=next((h for h in HOUSING if h[0]==x and h[1]==z),None)
+    if housing:r+=superblock(x,z,housing[3])
+    if Z-z==63 and not housing:
         # Varied parcels: two opposite buildings, an open yard and a covered public stall.
         # Dedicated road shoulders at offsets 6 and 38 are reserved for landmarks/nodes.
         lots=[(x+4,x+24,z+5,z+24),(x+40,x+59,z+40,z+59),
@@ -178,6 +243,7 @@ def geometry(id,b):
                           setb(a+2,59,c+4,"sea_lantern")]
         for u,v in [(x+26,z+26),(x+40,z+26),(x+26,z+40),(x+40,z+40)]:
             r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
+    r+=v8_barriers(x,X,z,Z)
     # Physical outer ring: retaining walls on west/south, concrete security wall elsewhere.
     if x==MIN_X:r.append(fill(x,55,z,x,77,Z,"deepslate_bricks"))
     if X==MAX_X:r.append(fill(X,55,z,X,77,Z,"gray_concrete"))
@@ -194,6 +260,8 @@ def geometry(id,b):
     for sx,sz,k in NODES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"raw_iron_block" if k=="scrap" else "redstone_block"))
     for sx,sz,k in EVENTS:
+        if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
+    for sx,sz,k in SERVICES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     r += [setb(x+1,55,z+1,"lodestone"),f"scoreboard players set {id} nd_metro 1"]
     return r
@@ -224,9 +292,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V7 staged metropolitan extension"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V8 metropolitan superblocks"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "sites":SITES,"nodes":NODES,"tier2":TIER2,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -260,7 +328,7 @@ def verify_routes(files):
         for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
             if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
     for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
-    for x,z,_ in NODES+EVENTS:
+    for x,z,_ in NODES+EVENTS+SERVICES:
         assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
     for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
     for x in range(MIN_X,MAX_X+1):
@@ -270,6 +338,10 @@ def verify_routes(files):
     for x,z,ix,iz in GATES:
         assert seen[idx(ix,iz)],("gate",ix,iz)
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
+    for wall,crossings in BARRIERS:
+        for z in range(MIN_Z+1,MAX_Z):
+            if any(abs(z-c)<=4 for c in crossings):assert seen[idx(wall,z)],("crossing",wall,z)
+            else:assert layers[2][idx(wall,z)],("barrier",wall,z)
     assert count>=350000, count
     return count
 
@@ -282,6 +354,7 @@ def verify(files):
     def inside(x,z):return sum(a<=x<=b and c<=z<=d for a,b,c,d in TILES.values())==1
     for _,x,z,_,_ in SITES:assert inside(x,z)
     for x,z,_ in NODES+EVENTS:assert inside(x,z)
+    assert len(list(homes()))==32 and len({u[0] for u in homes()})==32
     assert len(NODES)==24 and len(TIER2)==6 and set(TIER2)<=set(NODES)
     assert len({(x,z) for x,z,_ in NODES+EVENTS})==len(NODES+EVENTS)
     assert all(len(v.splitlines())<65536 for v in files.values())
