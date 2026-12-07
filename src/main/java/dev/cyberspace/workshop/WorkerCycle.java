@@ -79,27 +79,36 @@ final class WorkerCycle {
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
     }
+    private static boolean staffedFoodStation(ServerLevel level,Layout g,WorkerNpc ivo){
+        return at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
+    }
+    private static boolean staffedMarket(ServerLevel level,Layout g,WorkerNpc nela){
+        return at(nela,g.merchant())&&level.hasChunkAt(g.merchant().north())&&level.getBlockState(g.merchant().north()).is(WorkshopContent.MARKET.get());
+    }
     private static boolean mealBreak(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc resident,WorkerNpc ivo){
         if(resident==null)return false;
         if(!l.residentMealDue(resident.role())){if(resident.role()==Role.VERA||resident.role()==Role.ADA)resident.readyAtBench(false);return false;}
         var approach=g.food().south();
         boolean arrived=go(l,resident,approach,"Descanso · acudir al comedor");
-        boolean open=at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
+        boolean open=staffedFoodStation(level,g,ivo);
         if(arrived)resident.activity(open&&(l.rations()>0||l.civicGarden.stock()>0)?"Comer · descanso":"Esperar servicio de comedor");
         if(resident.readyAtBench(arrived&&open&&(l.rations()>0||l.civicGarden.stock()>0))&&l.serveResident(resident.role()))LogUtils.getLogger().info("CV_WORK {} bought a resident meal at Ivo",resident.role());
         return true;
     }
     private static boolean civicGarden(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc ada,WorkerNpc ivo,WorkerNpc nela){
-        if(ada==null||!l.agriculture.enabled()||!AgricultureService.civicPresent(level))return false;
+        if(ada==null||!l.agriculture.enabled())return false;
+        // A harvested load survives loss of its source plot; unloading requires the actual kitchen.
         if(l.civicGarden.cargo()>0){
-            if(go(l,ada,g.food().south(),"Entregar remolachas vecinales")&&at(ivo,g.food())&&l.civicGarden.deliver(l))LogUtils.getLogger().info("CV_WORK Ada delivered civic garden vegetables");
+            ada.readyAtBench(false);
+            if(go(l,ada,g.food().south(),"Entregar remolachas vecinales")&&staffedFoodStation(level,g,ivo)&&l.civicGarden.deliver(l))LogUtils.getLogger().info("CV_WORK Ada delivered civic garden vegetables");
             return true;
         }
+        if(!AgricultureService.civicPresent(level))return false;
         if(l.civicGarden.wantsHarvest(l,ada.getUUID())){
             if(go(l,ada,AgricultureService.CIVIC_APPROACH,"Cosechar huerto comunitario")&&l.civicGarden.harvest(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada harvested civic garden");
             return true;
         }
-        if(l.civicGarden.wantsFertilizer(l)&&at(nela,g.merchant())&&level.hasChunkAt(g.merchant().north())&&level.getBlockState(g.merchant().north()).is(WorkshopContent.MARKET.get())){
+        if(l.civicGarden.wantsFertilizer(l)&&staffedMarket(level,g,nela)){
             if(go(l,ada,g.market(),"Comprar nutriente para huerto")&&l.purchaseCivicFertilizer())LogUtils.getLogger().info("CV_WORK Ada bought emergency garden fertilizer from Nela");
             return true;
         }
@@ -137,7 +146,7 @@ final class WorkerCycle {
             go(l,nela,g.merchant(),"Comercio");
             boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood()||l.canPrepareFresh());
             boolean atFood=go(l,ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
-            if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
+            if(l.mapBound()&&atFood&&staffedFoodStation(level,g,ivo)){
                 BioFoodService.npcStep(level,l,ivo);
                 if(l.agriculture.enabled()&&l.residentMealDue(Role.IVO))l.serveResident(Role.IVO);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
@@ -158,7 +167,10 @@ final class WorkerCycle {
                     if(l.phase()==1)go(l,vera,g.reception(),"Recepción de viviendas");
                     else go(l,vera,g.inspection(),"Inspección de zonas comunes");
                 }
-                if(!mealBreak(level,l,g,ada,ivo)){
+                // Unload edible cargo before taking a meal break, otherwise Ada can wait
+                // for food she is already carrying while the entire kitchen is empty.
+                boolean delivering=l.civicGarden.cargo()>0&&civicGarden(level,l,g,ada,ivo,nela);
+                if(!delivering&&!mealBreak(level,l,g,ada,ivo)){
                     if(!civicGarden(level,l,g,ada,ivo,nela)){
                         if(l.phase()==1)go(l,ada,g.assistant(),"Revisar insumos del taller");
                         else go(l,ada,g.dispatch(),"Preparar entregas");
@@ -210,9 +222,9 @@ final class WorkerCycle {
                 if(go(l,rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
             }else if(go(l,rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
         }else if(l.community.cargo()>0){
-            if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&at(ivo,g.food())&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
+            if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&staffedFoodStation(level,g,ivo)&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
         }else if(l.community.wantsCargo(l)){
-            if(go(l,rook,g.market(),"Recoger sustrato del almacén")&&at(nela,g.merchant())&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
+            if(go(l,rook,g.market(),"Recoger sustrato del almacén")&&staffedMarket(level,g,nela)&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
         }else if(l.canLoadElectronics()||l.canLoadScrap()){
             if(go(l,rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
         }else if(l.canLoadKits()){
