@@ -38,4 +38,18 @@ public final class MetroLifeGameTests {
         h.assertTrue(beds.size()==40&&HousingService.unit(61)==null,"Finite supply");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroCivilianSchedules(GameTestHelper h){
+        var ids=new java.util.HashSet<String>();var positions=new java.util.HashSet<net.minecraft.core.BlockPos>();
+        h.assertTrue(MetroPopulation.ALL.size()==10&&MetroLife.EMPLOYEES.size()==38,"Ten additional named residents, 38 metropolitan identities");
+        for(var routine:MetroPopulation.ALL){
+            var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals(routine.key())).findFirst().orElseThrow();
+            h.assertTrue(ids.add(routine.key())&&positions.add(e.station())&&positions.add(e.rest())&&positions.add(routine.social()),"Unique civilian stops");
+            h.assertTrue(routine.target(e,0).equals(e.rest())&&routine.target(e,routine.leave()).equals(e.station())&&routine.target(e,routine.visit()).equals(routine.social())&&routine.target(e,routine.returnAt()).equals(e.rest()),"Daily transitions");
+            h.assertTrue(routine.target(e,WorkshopLedger.DAY+routine.visit()).equals(routine.social()),"Repeat only daily routine, not identity");
+        }
+        h.assertTrue(MetroPopulation.ALL.stream().map(MetroPopulation.Routine::leave).distinct().count()>=8,"Staggered movement rather than one synchronized crowd");
+        h.succeed();
+    }
 }
