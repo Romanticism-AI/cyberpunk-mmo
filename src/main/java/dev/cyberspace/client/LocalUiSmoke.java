@@ -46,6 +46,19 @@ public final class LocalUiSmoke {
                 default->throw new IllegalStateException("Unexpected UI stage");
             };
             mc.setScreen(expected);
+            if(expected instanceof FixerScreen desk){
+                switch(index){
+                    case 0->desk.exerciseFixture("combat","intervention_a");
+                    case 1->desk.exerciseFixture("sell","sell_scrap");
+                    case 2->desk.exerciseFixture("mechanic","tool_wrench");
+                    case 3->desk.exerciseFixture("cook","rat_butcher");
+                    case 4->desk.exerciseFixture("all","rent_5");
+                    case 11->desk.exerciseFixture("all","salvage_sell_1");
+                    case 12->desk.exerciseFixture("all","chemical_supply_board");
+                    default->throw new IllegalStateException("Unexpected desk fixture "+index);
+                }
+                com.mojang.logging.LogUtils.getLogger().info("ND_UI_SELECTION_PASS index={}",index);
+            }
         }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI fixture failed at "+FILES[index]+": "+ex);}
     }
     @SubscribeEvent public static void render(ScreenEvent.Render.Post event){
@@ -60,7 +73,7 @@ public final class LocalUiSmoke {
                     if(!Files.isRegularFile(path)||Files.size(path)<=1024)throw new java.io.IOException("Missing "+file);
                     if(++index==FILES.length){
                         active=false;mc.setScreen(null);
-                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; fixture screenshots saved");
+                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; CV_UI_SELECTION_PASS desks=7; fixture screenshots saved");
                     }else open(mc);
                 }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed at "+file+": "+ex);}
             }));
