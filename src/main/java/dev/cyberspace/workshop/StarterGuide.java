@@ -20,7 +20,7 @@ final class StarterGuide {
         if(l.drinkingCheck(id,inv,slots,true)==WorkshopLedger.Trade.BOUGHT)
             return new LinkMissionGuide.Objective(ID,"Primeros pasos · asistencia de Ivo","Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",g.food(),-1,"");
         int scrap=InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get());
-        if(scrap>0&&l.tradeCheck(id,inv,slots,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD)
+        if(l.workHours()&&scrap>0&&l.tradeCheck(id,inv,slots,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD)
             return new LinkMissionGuide.Objective(ID,"Primeros pasos · vender material","Vende chatarra a Nela si necesitas créditos; también puedes conservar 2 CH para fabricar la llave T1.",g.merchant(),-1,"");
         if(l.deliveryOffer(id)>0)
             return new LinkMissionGuide.Objective(ID,"Primeros pasos · transporte","Consulta a Taro por un transporte sin coste de entrada. Recoge la carga de Nela y entrégala en el taller.",g.mechanic(),-1,"");
