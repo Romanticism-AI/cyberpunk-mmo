@@ -396,12 +396,47 @@ public final class DistrictMapGameTests {
             if(ledger.localCulturesHarvested()>0){
                 h.assertTrue(started[0]&&ledger.localCulturesHarvested()==1&&WorkerCycle.at(ivo,g.food()),"One physical emergency batch");
                 h.assertTrue(!ledger.canStartIndustrialCulture()&&ledger.cultureRemaining(0)<0,"No second emergency batch that day");
+                civicDeliveryRegression(h,g,ivo);
                 ivo.discard();
                 for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
                 LogUtils.getLogger().info("CV_GT_PASS district_bioculture_physical ticks={}",ticks[0]);
                 verticalWalk(h,phase);
             }else h.assertTrue(ticks[0]<5700,"Emergency cook failed to complete physical batch");
         };
+    }
+
+    /** Controlled station fixture: the harvest already exists and must be delivered
+     * even during the carrier's meal window, but never into a missing stall.
+     */
+    private static void civicDeliveryRegression(GameTestHelper h,WorkerCycle.Layout g,WorkerNpc ivo){
+        var level=h.getLevel();var reg=level.registryAccess();
+        var l=new WorkshopLedger();l.bindMap();l.enableSewer();l.enableBioFood();l.enableAgriculture();
+        while(l.activeTicks()<14500)l.advance(true,false);
+        var state=l.save(new net.minecraft.nbt.CompoundTag(),reg);
+        state.putInt("Rations",0);
+        var food=state.getCompound("FoodProduction");food.putInt("Protein",0);food.putInt("Ingredients",0);state.put("FoodProduction",food);
+        var garden=state.getCompound("CivicGarden");garden.putInt("Cargo",2);garden.putInt("Stock",0);state.put("CivicGarden",garden);
+        l=WorkshopLedger.load(state,reg);
+        var ada=Cyberspace.WORKER.get().create(level);
+        h.assertTrue(ada!=null&&WorkerCycle.at(ivo,g.food()),"Civic delivery fixture requires physical Ivo");
+        var approach=g.food().south();ada.assign(WorkerNpc.Role.ADA);
+        ada.moveTo(approach.getX()+.5,approach.getY(),approach.getZ()+.5,0,0);
+        h.assertTrue(level.addFreshEntity(ada),"Civic carrier spawned at approach");
+        var station=g.food().north();var stall=level.getBlockState(station);
+        h.assertTrue(stall.is(WorkshopContent.FOOD_STALL.get())&&l.residentMealDue(WorkerNpc.Role.ADA),"Actual kitchen and Ada meal window");
+        try{
+            level.setBlockAndUpdate(station,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            WorkerCycle.step(level,l,g,java.util.List.of(ivo,ada),true);
+            h.assertTrue(l.civicGarden.cargo()==2&&l.civicGarden.stock()==0&&l.rations()==0,"Missing kitchen cannot receive physical crop");
+            level.setBlockAndUpdate(station,stall);
+            for(int i=0;i<20;i++)l.advance(true,false);
+            WorkerCycle.step(level,l,g,java.util.List.of(ivo,ada),true);
+            h.assertTrue(l.civicGarden.cargo()==0&&l.civicGarden.stock()==2&&l.rations()==0
+                &&l.residentMealDue(WorkerNpc.Role.ADA),"Unload existing crop before meal, no manufactured rations");
+        }finally{
+            level.setBlockAndUpdate(station,stall);
+            ada.discard();
+        }
     }
 
     /** Physical round trip on the existing first stair flight; no synthetic movement. */
