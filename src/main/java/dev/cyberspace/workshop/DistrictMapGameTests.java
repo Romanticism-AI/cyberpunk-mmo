@@ -226,7 +226,41 @@ public final class DistrictMapGameTests {
             }
         }catch(java.io.IOException ex){throw new IllegalStateException("Native structure export failed",ex);}
         LogUtils.getLogger().info("CV_GT_PASS district_map_geometry reachable={}",visited.size());
+        verifyNativeBinding(h);
         physicalDay(h,g,phase);
+    }
+
+    /** Run the real binding routine against the authored map, then restore the geometry fixture. */
+    private static void verifyNativeBinding(GameTestHelper h){
+        var level=h.getLevel();
+        var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
+        var ledger=new WorkshopLedger();
+        var markers=new java.util.ArrayList<DistrictMap.Marker>(DistrictMap.markers());
+        markers.addAll(SewerZone.markers());markers.addAll(AgricultureService.machineMarkers());
+        var before=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for(var marker:markers)before.put(marker.pos(),level.getBlockState(marker.pos()));
+        var ladder=new BlockPos(90,61,121);var ladderState=level.getBlockState(ladder);
+        var display=AgricultureService.FILTER.above();var displayState=level.getBlockState(display);
+        try{
+            level.setBlockAndUpdate(ladder,Blocks.AIR.defaultBlockState());
+            h.assertTrue(DistrictMap.bind(source,ledger)==0&&!ledger.mapBound()&&WorkerCycle.inhabitants(level,ledger).isEmpty()
+                &&before.entrySet().stream().allMatch(e->level.getBlockState(e.getKey()).equals(e.getValue())),"Broken U01 ladder rejected before changing blocks");
+            level.setBlockAndUpdate(ladder,ladderState);
+            level.setBlockAndUpdate(display,Blocks.AIR.defaultBlockState());
+            h.assertTrue(DistrictMap.bind(source,ledger)==0&&!ledger.mapBound()
+                &&level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).isEmpty(),"Incomplete U02 cannot create partial district");
+            level.setBlockAndUpdate(display,displayState);
+            h.assertTrue(DistrictMap.bind(source,ledger)==1&&ledger.mapBound()&&ledger.sewerEnabled()&&ledger.bioFood()&&ledger.agriculture.enabled(),"Actual map binding enables complete service infrastructure");
+            var workers=WorkerCycle.inhabitants(level,ledger);
+            h.assertTrue(workers.size()==9&&WorkerCycle.unique(workers).size()==9
+                &&markers.stream().allMatch(m->level.getBlockState(m.pos()).is(m.replacement())),"Binding creates exactly nine canonical workers and converts all markers");
+            h.assertTrue(DistrictMap.bind(source,ledger)==0&&WorkerCycle.inhabitants(level,ledger).size()==9,"Repeated binding cannot duplicate inhabitants");
+            LogUtils.getLogger().info("ND_NATIVE_BIND_PASS workers=9 markers={}",markers.size());
+        }finally{
+            level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).forEach(WorkerNpc::discard);
+            before.forEach(level::setBlockAndUpdate);
+            level.setBlockAndUpdate(ladder,ladderState);
+        }
     }
 
     /** Separate disposable fixture: never read the same volume that geometry/day tests mutate.
