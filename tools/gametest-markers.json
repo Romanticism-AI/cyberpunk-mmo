@@ -22,6 +22,7 @@
     "district_map_geometry",
     "district_native_binding",
     "district_full_alpha_binding",
+    "district_first_arrival_economy",
     "workshop_fixer_offers",
     "workshop_retail",
     "workshop_combined_cargo",
