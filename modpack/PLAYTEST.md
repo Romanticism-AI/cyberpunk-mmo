@@ -15,7 +15,7 @@ Este paquete reúne el JAR propio, TaCZ oficial fijado en la versión compatible
 - En Taro, abrir Suministros, fabricar un lote de cargas con los componentes propios y comprobar el saldo de inventario. La fabricación no concede XP, créditos ni consume stock público; rechaza banco ocupado o inventario insuficiente.
 - Equipar el objeto y ejecutar /districtcombat inspect: debe mostrar nombre RPG, tecnología, tier, requisito de nivel, estado de módulo y recursos del distrito, no estadísticas del modelo externo.
 - Intentar un servicio T2 sin nivel/trabajos suficientes: debe rechazarse. Comprobar bloqueo de ranura T1 y uso de modelo oficial en primera y tercera persona. La tecla H es entrada alternativa del juego, R recarga nativa.
-- No confundir poses estáticas con animaciones completas. Registrar vídeo/capturas de jugadores y NPC, y errores de UI, y adjuntar logs/latest.log sin información de cuenta. Prueba de dos jugadores aún pendiente.
+- No confundir poses estáticas con animaciones completas. La prueba automatizada de cliente exige 16 PNG recién capturados (dos perspectivas y catorce pantallas), dimensiones coherentes, CRC correctos y datos de imagen no duplicados. Esto verifica integridad del resultado renderizado, no calidad artística ni interacción real de las pantallas. Registrar vídeo/capturas de jugadores y NPC, y errores de UI, y adjuntar logs/latest.log sin información de cuenta. Prueba de dos jugadores aún pendiente.
 - Tech, Smart, melee y defensa no disponen todavía de una representación aprobada; los modelos de laboratorio no son sustitutos jugables. No evaluar el balance final ni afirmar que el arsenal está completo.
 
 ## Retorno
