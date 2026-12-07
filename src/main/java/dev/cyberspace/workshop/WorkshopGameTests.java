@@ -158,6 +158,23 @@ public final class WorkshopGameTests {
         h.assertTrue(supply.deliverHunt(order.id(),b,stock,2)==WorkshopLedger.HuntResult.NOT_OWNER&&LinkMissionGuide.objectives(supply,b).stream().noneMatch(o->o.id().equals("hunt")),"Private ownership and guidance");
         supply=WorkshopLedger.load(supply.save(new CompoundTag(),reg),reg);
         h.assertTrue(supply.huntOrder().equals(order)&&supply.foodBudget()==initialFunds-HuntOrder.PAY&&LinkMissionGuide.objectives(supply,a).stream().anyMatch(o->o.id().equals("hunt")),"Reservation and objective survive save");
+        var routeLedger=supply;
+        var huntRoute=LinkMissionGuide.objectives(routeLedger,a,stock,2).stream().filter(o->o.id().equals("hunt")).findFirst().orElseThrow();
+        h.assertTrue(huntRoute.target().equals(WorkerCycle.Layout.district().food())&&huntRoute.action().contains("Entrega"),"Two carried provisions route to Ivo");
+        stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),1));
+        huntRoute=LinkMissionGuide.objectives(routeLedger,a,stock,2).stream().filter(o->o.id().equals("hunt")).findFirst().orElseThrow();
+        h.assertTrue(huntRoute.target().equals(SewerZone.APPROACH)&&huntRoute.action().contains("1/2"),"Incomplete or lost provisions route back to U01");
+        stock.setItem(1,new ItemStack(WorkshopContent.RAT_CARCASS.get()));
+        var livePhone=DistrictInboxService.phoneView(routeLedger,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),a,0,0,"hunt",stock,2);
+        h.assertTrue(livePhone.jobs().stream().anyMatch(row->row.id().equals("hunt")&&row.choice().equals("TRACKED")&&row.body().contains("Entrega"))
+            &&LinkMissionGuide.objectives(routeLedger,b,stock,2).stream().noneMatch(o->o.id().equals("hunt")),"Phone stage is inventory-aware and owner-only");
+        stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));stock.setItem(1,ItemStack.EMPTY);
+        var ordinaryNotice=new LinkInboxData.Notice(LinkInboxData.Channel.FIXER_OFFER,"day","Taro","Suministros");
+        var priorityNotice=new LinkInboxData.Notice(LinkInboxData.Channel.FIXER_OFFER,"day","Mara","Emergencia");
+        h.assertTrue(LinkReplies.issuer(ordinaryNotice).equals(WorkerCycle.Layout.district().mechanic())
+            &&LinkReplies.issuer(priorityNotice).equals(WorkerCycle.Layout.district().fixer())
+            &&LinkReplies.issuer(LinkInboxData.Channel.DELIVERY_OFFER).equals(WorkerCycle.Layout.district().mechanic()),"Replies route to actual issuer");
+
         h.assertTrue(supply.deliverHunt(order.id(),a,stock,2)==WorkshopLedger.HuntResult.OK&&stock.isEmpty()&&supply.sewerEcology.raw()==2&&supply.credits(a)==HuntOrder.PAY&&supply.profession(a,WorkshopLedger.Profession.COOK).xp()==0,"Atomic settlement of the whole order");
         h.assertTrue(supply.deliverHunt(order.id(),a,stock,2)==WorkshopLedger.HuntResult.STALE&&!supply.huntOffer(a,stock,2),"No replay or repeat order on same day");
         var cancelled=new WorkshopLedger();cancelled.bindMap();cancelled.enableSewer();cancelled.enableBioFood();
@@ -323,9 +340,9 @@ public final class WorkshopGameTests {
         // The community contract promises four units in either raw or cultured form.
         var mixedTag=crisis.save(new CompoundTag(),reg);mixedTag.putInt("FoodBudget",100);
         var mixed=WorkshopLedger.load(mixedTag,reg);
-        var c=UUID.randomUUID();var rawParcel=new SimpleContainer(3);
+        var rawCourier=UUID.randomUUID();var rawParcel=new SimpleContainer(3);
         rawParcel.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),4));
-        h.assertTrue(mixed.freeRawFoodRoom()==2&&mixed.acceptHunt(c,rawParcel,3)==WorkshopLedger.HuntResult.OK
+        h.assertTrue(mixed.freeRawFoodRoom()==2&&mixed.acceptHunt(rawCourier,rawParcel,3)==WorkshopLedger.HuntResult.OK
             &&mixed.freeRawFoodRoom()==0,"Hunt and community reserve distinct raw storage");
         h.assertTrue(mixed.sellSewerSupply(a,rawParcel,3,true)==WorkshopLedger.Trade.FULL
             &&InventoryOps.count(rawParcel,3,WorkshopContent.RAT_CARCASS.get())==4,"Retail cannot steal either reserved lot");
@@ -333,7 +350,7 @@ public final class WorkshopGameTests {
         h.assertTrue(mixed.freeRawFoodRoom()==0&&mixed.deliverCommunity(b,rawParcel,3)==WorkshopLedger.CommunityResult.OK
             &&mixed.sewerEcology.carcasses()==4&&mixed.freeRawFoodRoom()==0,"Community can settle all four raw units despite competing hunt");
         rawParcel.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));
-        h.assertTrue(mixed.deliverHunt(mixed.huntOrder().id(),c,rawParcel,3)==WorkshopLedger.HuntResult.OK
+        h.assertTrue(mixed.deliverHunt(mixed.huntOrder().id(),rawCourier,rawParcel,3)==WorkshopLedger.HuntResult.OK
             &&mixed.sewerEcology.stored()==6&&rawParcel.isEmpty(),"Hunt still receives its two reserved units");
         h.assertTrue(mixed.linkReceipts(b).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.COMMUNITY_FOOD&&x.detail().contains("0 bioproteína, 0 carne, 4 cuerpos")),"Receipt reflects raw delivery");
         var expiry=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
