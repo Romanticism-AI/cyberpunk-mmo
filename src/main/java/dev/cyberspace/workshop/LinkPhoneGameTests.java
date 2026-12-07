@@ -53,6 +53,29 @@ public final class LinkPhoneGameTests {
         var reward=new net.minecraft.world.SimpleContainer(4);
         h.assertTrue(l.claimUniform(novice,WorkshopLedger.Profession.RECOVERY,reward,4)==WorkshopLedger.UniformResult.OK&&l.claimUniform(novice,WorkshopLedger.Profession.RECOVERY,reward,4)==WorkshopLedger.UniformResult.CLAIMED,"One actual reward");
         h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY"))&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Claim reflected everywhere");
+        // Separate fixture keeps the actual daily quota and the physical desk in agreement.
+        var quota=new WorkshopLedger();quota.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)quota.advance(true,false);
+        var qOwner=UUID.randomUUID();var qOther=UUID.randomUUID();var qBag=new net.minecraft.world.SimpleContainer(4);
+        for(int i=0;i<4;i++)quota.serveNeighborhood();
+        h.assertTrue(quota.mechanicOffer(qOwner)>0&&quota.kitchenOffer(qOwner)>0&&quota.publishCleanup(CleanupJob.Kind.MARKET,0),"Independent offers exist");
+        var lotQ=UUID.randomUUID();
+        h.assertTrue(quota.reserveDelivery(lotQ,qOwner,1)&&quota.mechanicOffer(qOwner)==0&&quota.kitchenOffer(qOwner)==0
+            &&quota.cleanupOffer(CleanupJob.Kind.MARKET,qOwner)==WorkshopLedger.CleanupResult.LOCKED,
+            "Existing ordinary assignment blocks competing ordinary offers");
+        h.assertTrue(quota.jobBlockReason(qOwner,false).contains("activo")&&quota.canAcceptJob(qOwner,true)
+            &&quota.mechanicOffer(qOther)>0&&quota.kitchenOffer(qOther)>0,"Other players and emergency category remain independent");
+        h.assertTrue(DistrictInboxService.notices(quota,qOwner).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.MECHANIC_OFFER||n.channel()==LinkInboxData.Channel.COOK_OFFER||n.channel()==LinkInboxData.Channel.MARKET_OFFER)
+            &&DistrictInboxService.notices(quota,qOther).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.MECHANIC_OFFER),"Phone offers match personal eligibility");
+        h.assertTrue(quota.cancelDeliveryReservation(lotQ,qOwner)&&quota.mechanicOffer(qOwner)>0&&quota.kitchenOffer(qOwner)>0,"Cancelling releases the ordinary category");
+        for(int i=0;i<3;i++)quota.settleJob(qOwner,false,0,1);
+        h.assertTrue(quota.jobBlockReason(qOwner,false).contains("agotado")&&quota.mechanicOffer(qOwner)==0&&quota.kitchenOffer(qOwner)==0
+            &&quota.canAcceptJob(qOwner,true),"Completed daily quota is authoritative");
+        var qReg=h.getLevel().registryAccess();var qTag=quota.save(new net.minecraft.nbt.CompoundTag(),qReg);
+        qTag.putInt("MerchantBudget",0);quota=WorkshopLedger.load(qTag,qReg);
+        h.assertTrue(quota.cleanupOffer(CleanupJob.Kind.MARKET,qOther)==WorkshopLedger.CleanupResult.NO_FUNDS
+            &&quota.acceptCleanup(CleanupJob.Kind.MARKET,qOther)==WorkshopLedger.CleanupResult.NO_FUNDS
+            &&LocalServiceRows.rows(quota,qOther,WorkerNpc.Role.NELA,qBag,4,true,false).stream().anyMatch(row->row.id().equals("market_accept")&&!row.enabled()&&row.detail().contains("presupuesto")),
+            "Quote, menu and settlement all reject an unfunded cleaning offer");
         LogUtils.getLogger().info("CV_GT_PASS district_fixer_desk");h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)
