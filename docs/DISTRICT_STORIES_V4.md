@@ -1,47 +1,62 @@
-# Distrito 01 — Dirección narrativa V4: una calle que vive
+# NEON DISTRICT — Campaña compartida V5 (sustituye los expedientes privados V4)
 
-## Referencia y objetivo
-Watson, en Cyberpunk 2077, combina barrios reconocibles, contrastes industriales/residenciales, comercios, encuentros callejeros y relatos locales. No trasladamos su mapa ni sus guiones. La actualización oficial 1.5 introdujo tandas de encargos que los fixers ofrecen conforme se completan los anteriores: https://www.cyberpunk.net/es/news/41492/parche-1-5-y-actualizacion-para-la-nueva-generacion-lista-de-cambios . Adaptación: un fixer local conoce a los habitantes, presenta casos gradualmente, y los problemas de la calle se conectan con las necesidades de la economía. El objetivo no es maximizar tiempo conectado sino ofrecer alternativas con propósito.
+## Principio
+El protagonista es el distrito. Una única historia persistente por servidor, sin copias privadas. Las carreras, reputaciones, vivienda, mochila y trabajos siguen siendo personales. Los acontecimientos históricos no son encargos repetibles. Se puede trabajar y sobrevivir mientras otros jugadores contribuyen.
 
-## Contrato de juego
-- La mochila de Mara es una recompensa personal ilimitada en número de beneficiarios. Cada UUID sólo puede cobrar una. No hay límite de vivienda asociado, ni pago de presupuesto compartido; reposiciones posteriores son compras normales de Vera.
-- Una sola especialización definitiva después de cobrar la mochila; elección confirmada y persistida. Sin XP profesional anterior ni rangos paralelos. Las actividades civiles básicas permiten subsistencia y relaciones entre especialistas. La profesión no es una facción; afiliarse es opcional.
-- Tres capas: historia personal (no repetible); trabajo profesional (demanda y capacidad reales); incidentes compartidos (actores, tiempo y presupuesto reales). El jugador elige cuál seguir. No reiniciar una historia para obtener recursos.
-- No forzar tareas arbitrarias cuando no hay disponibilidad. Un objetivo puede quedar pendiente sin impedir que el jugador cambie de actividad. Mostrar la causa del bloqueo y, cuando exista, una alternativa.
+## Referencias y adaptación
+- Guild Wars 2: acontecimientos públicos encadenados con continuidad según su resolución. Adoptamos fases de mundo, no repetición de la historia. https://www.guildwars2.com/en-gb/the-game/dynamic-events/
+- Foxhole: roles interdependientes, logística, reconocimiento y combate en guerra persistente. Adoptamos la cadena de materiales, no el reinicio de guerras. https://www.foxholegame.com/about-foxhole
+- Final Fantasy XIV: reconstrucción de Ishgard por World, aportaciones de artesanos y recolectores, existencias y tablero de progreso. Adoptamos hitos y trabajos verificables, no el grind masivo. https://na.finalfantasyxiv.com/lodestone/topics/detail/879013bc3883733ae78f8ad1ca6cf3784b6fda9f
+- EVE Online: la invasión Triglaviana desembocó en la región permanente de Pochven. Adoptamos consecuencias territoriales duraderas. https://support.eveonline.com/hc/en-us/articles/360014021739-The-Triglavian-Invasion
+- Cyberpunk RED: reconstrucción tras la Cuarta Guerra Corporativa, escasez, vivienda y costes de vida. El fixer conecta oferta y demanda; las aventuras de la Crew emplean Beat Charts con gancho, desarrollo, complicaciones y resolución, incluidas rutas alternativas. Adoptamos esa estructura a escala comunitaria, sin copiar aventuras. https://rtalsoriangames.com/2019/05/30/the-cyberpunk-red-faq/comment-page-1/ ; https://rtalsoriangames.com/2020/11/06/cyberpunk-red-alert-the-economy/ ; https://rtalsoriangames.com/2022/08/01/tales-of-the-red-update-org-notes/ ; https://rtalsoriangames.com/tales-of-the-red-hope-reborn/
+- Watson: contraste residencial, comercial e industrial, encargos locales y organizaciones con agendas propias. Adoptamos identidad espacial, no mapa ni protagonista de 2077. https://www.cyberpunk.net/en/dlc ; https://cyberpunk.exputer.com/locations/watson
 
-## Primer arco: La cuenta de los invisibles (implementación)
-| Expediente | Desbloqueo | Acciones | Consecuencia personal |
-|---|---|---|---|
-| Una mano en el distrito | Primera llegada | Encargo real o favor de recuperación de 2 CH limpias | Mochila; elección de oficio |
-| Folio 17: La factura invisible | Mochila y oficio | Mara, Nela, Taro, inspección física del filtro U02, Ivo, contribución profesional con XP o liquidación ordinaria | Informe redactado para Vera o copia confidencial de Nela |
-| Los que no figuran | Folio 17 cerrado + N6 o R2 | Consultar testigo de la ruta anterior, liquidar nuevo encargo ordinario, cerrar con Mara | Expediente y ruta conservados |
+Inspiración temporal, no canon oficial de 2045 o 2077. No fijamos todavía año definitivo ni destino de toda Night City.
 
-Los testimonios se basan en un corte de agua anterior a la apertura. No se afirma que haya avería activa si la máquina funciona. La inspección registra la existencia y el estado real del equipo sin alterar su stock. La decisión modifica los contactos y diálogo propios; no desaloja a otros usuarios ni genera dinero. Las liquidaciones conservan su pago habitual. La narrativa no constituye un segundo libro de cuentas. Persistencia y rechazo de secuencias inválidas: district_story_cases.
+## La cuenta de los invisibles
+Antes de la apertura hubo una interrupción de agua. Una dirección obsoleta dejó fuera del registro a parte del vecindario. Nela conserva el manifiesto, Taro el anexo, U02 la evidencia física. Ivo sostiene el comedor; Vera conoce las limitaciones residenciales. Mara enlaza intereses, no resuelve los hechos sola. Chatarreros y Quimiobarones dominan las fronteras de recursos, mientras Militech mantiene la seguridad. No se inventa una avería presente ni se promete rescatar a todos.
 
-## Recorrido espacial y composición de futuras historias
-Usar los lugares que ya existen, no crear un NPC o edificio de relleno para cada objetivo. La división es conceptual, no una expansión de geometría ya construida.
-| Área existente | Identidad narrativa | Oportunidades |
+| Estado implementado | Condición | Consecuencia |
 |---|---|---|
-| Calle principal, oficina de Mara, mercado de Nela, comedor de Ivo | Núcleo de convivencia; comida, rumores, comercio | Conocer gente, encargos diarios, conflictos por suministro |
-| Taller de Taro y zona industrial | Reparación, escasez de componentes, transporte | Servicios, fabricación, logística, inspección |
-| Viviendas y recepción de Vera | Precariedad, deuda, redes vecinales | Testimonios, ayuda, elección de rutas |
-| U01/U02 | Infraestructura olvidada; agua, residuos, ecología | Recuperación, purificación, investigación física |
-| Clínica y Q01 | Salud y especialización técnica | Aprendizaje, prestación consentida y suministros |
-| S02/S03/Q03 | Control territorial y trabajo arriesgado | Encargos de organizaciones cuando existen permisos y necesidad |
+| SURVEY / Folio 17 | Manifiesto en Nela, anexo en Taro, inspección física U02, cada uno por distinta cuenta y oficio | Registro común de pruebas |
+| NETWORK / La red de los invisibles | Tres servicios reales de tres oficios, posteriores a las pruebas | Desbloquea proyecto de calibración |
+| RELAY / Turno de calibración | A aporta 2 CH + 1 EL T1 estándar originales en Nela; B, otro oficio, recoge y entrega a Taro; C, tercero, activa en U02 | Cuatro usos finitos con tarifa de 3 en vez de 4 cr; no crea agua |
+| PACT / Un pacto bajo el neón | Tres oficios registran posturas definitivas, mayoría 2/3 | Custodia común: registro vecinal con Vera o comercial con Nela |
+| OPEN / La frontera abierta | Pacto cerrado | S03/Q03 abiertas a escala mundial; permisos personales intactos |
 
-## Próximos expedientes (diseño, no implementados)
-| Historia | Desbloqueo propuesto | Objetivos no intercambiables | Consecuencia prevista |
+Cada fase depende de la anterior. Se pueden reutilizar los mismos tres participantes entre fases, nunca dos puestos dentro de una fase. No se exigen siete oficios ni simultaneidad. La custodia vence en dos días activos, regresa a Nela y no duplica el lote. No se pagan pruebas, votos o el relevo; los trabajos normales conservan su salario. Un recién llegado hereda el estado histórico, no recompensas.
+
+### Quórum piloto
+Tres cuentas autenticadas y tres especializaciones distintas. Primera cuenta elegible de cada oficio ocupa su puesto, no democracia de población. Para un servidor mayor diseñar ventana de participación, representación y empates. UUID distinto no prueba humano distinto. Usar whitelist y reglas de prueba. No sustitución de participantes por NPC, ni avance por inactividad. Esperar a otros no impide trabajo cotidiano. No reiniciar hechos cerrados.
+
+### Trabajo real que acredita NETWORK
+| Oficio | Operación |
+|---|---|
+| Recolector | Extracción limpia o limpieza completa |
+| Repartidor | Transporte, suministro o abastecimiento comunitario liquidado |
+| Mecánico | Pedido de fabricación completado |
+| Cocinero | Pedido de cocina o cosecha propia válida |
+| Alquimista | Suero fabricado o pedido Q01 liquidado |
+| Matasanos | Pieza donada, acreditación completa o tratamiento consentido |
+| Comerciante | Venta original de materiales o pedido exclusivo de Nela |
+
+El aumento genérico de XP, la compra y la cancelación no cuentan. Un jugador que ya aportó sigue con su carrera. District Link → Distrito y Mara muestran el estado público; Encargos guía solo las contribuciones disponibles para ese personaje. La elección cambia custodia y diálogo del responsable. Ambas rutas abren las mismas fronteras; no cambian precios, propiedades o control de facciones todavía.
+
+## Expansión por hitos (diseño, no implementado)
+| Arco | Dependencia | Desarrollo | Resultado previsto |
 |---|---|---|---|
-| Turno de noche | Folio 17 + actividad técnica real | Inspeccionar suministro; diagnosticar déficit; llevar pieza válida; intervención del especialista en el puesto | Acreditación personal del mantenimiento; mejora compartida sólo tras reparar avería existente |
-| El último envío | N6 o R2, dos destinos con demanda | Elegir orden de ruta, recoger lote físico, entregar a cada responsable, devolver sobrantes | Pago por etapas, devolución y pérdida del derecho de cobro si vence |
-| Deuda de sangre | Segundo expediente + acreditación clínica o colaboración | Verificar necesidad de material, obtener consentimiento, entregar suministros; prestación médica real sólo por matasanos | Cierre personal; no simular pacientes ni crear pagos ficticios |
-| Bajo los cimientos | Permiso territorial y requisitos de nivel/rango | Verificar indicio en infraestructura, reconocer zona, recuperar evidencia autorizada, informar | Acceso a contacto, no saltarse restricciones T3 |
-| La calle de nadie | Incidente real registrado | Identificar necesidad civil, elegir intervención o ayuda neutral, resolver tarea correspondiente | Reputación válida según el acto, no pertenencia forzada |
+| Deuda bajo el asfalto | Frontera abierta + extracción T3 autorizada | Obtener sustrato T3, tratar agua, transportar y mantener infraestructura con oficios distintos | Mantenimiento sostenible, disponibilidad real de tratamiento |
+| La calle de nadie | Incidente registrado | Protección neutral, evacuación/limpieza, colaboración clínica; apoyo armado voluntario | Consecuencias y ofertas según daños y necesidad real |
+| El último envío | Dos destinos necesitan recursos | Custodia por tramos, rutas alternativas, devolver sobrantes | Nueva ruta comercial viable, sin material ficticio |
+| Deuda de sangre | Necesidad clínica y colaboradores reales | Preparación, abastecimiento, tratamiento consentido | Red de atención local, no pacientes simulados |
+| El segundo distrito | Proyectos previos y condiciones económicas sostenidas | Investigar, negociar y abastecer nuevo territorio; custodia anterior determina interlocutor | Expansión física posterior a diseño y QA |
 
-Las historias no requieren obligatoriamente combate. El encargo diario no es una campaña completa por sí solo. En cada caso definir estado, disparador, actores, permisos, revalidación de inventario, persistencia y resultado, antes de habilitarlo.
+No completar todo el lore de alfa. Los capítulos posteriores deben declarar inputs, autoridad, presupuesto, expiración, resultado y dependencias, no crear barras de grind artificial. No confundir el área disponible con un espacio seguro.
 
-## Trabajo profesional entre capítulos
-El comerciante dispone de dos tipos de pedido inmediato de Nela: chatarra y componentes T1 estándar de extracción original. Objetivos de existencias 8/4, lotes máximos 3/2, pago de valor base más 2 cr por pedido, un pago por material y día simulado; también consume cupo ordinario real. Estas cifras son provisionales. El stock vendido entra en la caja/registro existentes, la reventa no acredita procedencia. No confundir oferta visible con reserva. Los demás especialistas conservan sus sistemas propios: extracción escalonada, logística ampliada, producción, cocina, química y clínica. Si el almacén de prácticas clínicas está lleno, el aprendiz puede efectuar una única práctica de montaje/desmontaje con materiales propios y sin fabricar otra pieza.
-
-## Validación de diseño (pendiente de jugadores)
-Medir tiempo hasta mochila, primera elección, tiempo hasta la primera historia completada, porcentaje de jugadores bloqueados sin alternativas, distribución de oficios, encargos por sesión, uso de proveedores, saldo/stock de servicios y convivencia de dos cuentas. Comparar sesiones de 30, 60 y 120 minutos sin obligar a jugar esa duración. Medir transiciones y volver voluntariamente al barrio; no inventar retención. El mapa y el cliente actuales requieren validación de la alfa y revisión de identidad visual antes de hablar de una experiencia comparable a Watson.
+## Validación
+- Un solo UUID, dos cuentas o varias cuentas de un mismo oficio no abren las fases. Tres oficios sí pueden avanzar sin simultaneidad.
+- Reinicios conservan estado, trabajo, custodia y mayoría. Reventa, cancelación y repetición no adelantan.
+- Exactamente un lote y cuatro usos de calibración, sin pagar dos veces. Caducidad recuperable.
+- El pacto abre mundo pero no sustituye mérito/alianza ni requisitos de extracción. Llegada tardía hereda mundo sin créditos.
+- Medir tiempo hasta mochila, distribución de oficios, espera sin actividades, duración de relevos, oferta y stock, claridad del tablero, sesiones de 30/60/120 min.
+- GameTests usan UUID sintéticos en copias desechables; no hay telemetría real ni prueba de tres clientes autenticados todavía. Validar CI del HEAD y luego tres clientes con llegada escalonada, abandono, retorno y cuarto recién llegado.

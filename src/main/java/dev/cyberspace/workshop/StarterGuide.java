@@ -61,8 +61,7 @@ final class StarterGuide {
             return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
         if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
             return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
-        var narrative=DistrictStory.objective(l,id,inv,slots);
-        if(narrative!=null)return goal(narrative.title(),narrative.action(),narrative.target());
+        // World objectives are separately visible in Encargos; do not hijack the personal survival/career guide.
         var offers=ordinary(l,id,inv,slots);
         var focus=l.welcome.focus(id);
         if(stage==WelcomeContract.Stage.CLAIMED&&focus!=null){

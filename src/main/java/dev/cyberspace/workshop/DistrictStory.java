@@ -205,7 +205,8 @@ final class DistrictStory {
             if(practice!=null)return goal(s.title(),practice.action()+" "+workHint(skill),practice.target());
         }else if(s.stage==Stage.RELAY){
             var w=witness(l,id);
-            if(s.supplier==null)return goal(s.title(),"Aporta 2 CH y 1 EL T1 estándar originales en Nela.",g.merchant());
+            if(s.supplier==null&&materialPlan(inv,slots)!=null)return goal(s.title(),"Aporta 2 CH y 1 EL T1 estándar originales en Nela.",g.merchant());
+            if(s.supplier==null)return null; // No march to Nela with a guaranteed rejected contribution.
             if(s.courier==null&&unique(List.of(s.supplier),w))return goal(s.title(),"Recoge la carga de calibración en Nela y llévala a Taro.",g.merchant());
             if(s.courier!=null&&!s.delivered&&s.courier.id().equals(id))return goal(s.title(),"Entrega la carga de calibración a Taro antes del vencimiento.",g.mechanic());
             if(s.delivered&&unique(List.of(s.supplier,s.courier),w))return goal(s.title(),"Activa la reserva de calibración en U02: agáchate, mano vacía, clic derecho.",AgricultureService.FILTER);
