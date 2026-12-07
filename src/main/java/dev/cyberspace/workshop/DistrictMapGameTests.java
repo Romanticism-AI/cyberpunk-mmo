@@ -425,14 +425,30 @@ public final class DistrictMapGameTests {
         var station=g.food().north();var stall=level.getBlockState(station);
         h.assertTrue(stall.is(WorkshopContent.FOOD_STALL.get())&&l.residentMealDue(WorkerNpc.Role.ADA),"Actual kitchen and Ada meal window");
         try{
+            h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.IVO),"Physical kitchen is open before disruption");
             level.setBlockAndUpdate(station,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            h.assertTrue(!WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.IVO)
+                &&LinkPublicDirectory.status(level,l).get(LinkPersonalData.Contact.IVO).contains("infraestructura"),
+                "Destroyed stall closes the desk and the public directory reports it");
             WorkerCycle.step(level,l,g,java.util.List.of(ivo,ada),true);
             h.assertTrue(l.civicGarden.cargo()==2&&l.civicGarden.stock()==0&&l.rations()==0,"Missing kitchen cannot receive physical crop");
             level.setBlockAndUpdate(station,stall);
+            h.assertTrue(WorkerCycle.serviceOpen(level,l,WorkerNpc.Role.IVO),"Restored stall reopens the actual service");
             for(int i=0;i<20;i++)l.advance(true,false);
             WorkerCycle.step(level,l,g,java.util.List.of(ivo,ada),true);
             h.assertTrue(l.civicGarden.cargo()==0&&l.civicGarden.stock()==2&&l.rations()==0
                 &&l.residentMealDue(WorkerNpc.Role.ADA),"Unload existing crop before meal, no manufactured rations");
+            // Infrastructure is shared by command, native screen, directory and NPC activity.
+            var markers=java.util.Map.of(WorkerNpc.Role.NELA,g.merchant().north(),WorkerNpc.Role.MARA,g.fixer().north(),WorkerNpc.Role.TARO,g.mechanic().south());
+            for(var entry:markers.entrySet()){
+                var pos=entry.getValue();var original=level.getBlockState(pos);
+                h.assertTrue(WorkerCycle.stationPresent(level,g,entry.getKey()),"Installed station "+entry.getKey());
+                try{
+                    level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    h.assertTrue(!WorkerCycle.stationPresent(level,g,entry.getKey()),"Removed station is not a service "+entry.getKey());
+                }finally{level.setBlockAndUpdate(pos,original);}
+                h.assertTrue(WorkerCycle.stationPresent(level,g,entry.getKey()),"Restored station "+entry.getKey());
+            }
         }finally{
             level.setBlockAndUpdate(station,stall);
             ada.discard();
