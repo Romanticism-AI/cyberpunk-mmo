@@ -25,7 +25,7 @@ public final class DistrictProtection {
     private static boolean sewer(ServerLevel l){return bound(l)&&WorkshopLedger.get(l).sewerEnabled();}
     private static boolean bound(ServerLevel l){return l==l.getServer().overworld()&&WorkshopLedger.get(l).mapBound();}
     private static boolean admin(Entity e){return e instanceof ServerPlayer p&&p.isCreative()&&p.hasPermissions(2);}
-    private static boolean frontier(ServerLevel l,BlockPos p){return bound(l)&&(HousingExpansion.contains(WorkshopLedger.get(l),Vec3.atCenterOf(p))||WorkshopLedger.get(l).danger.installed()&&(DangerZones.zone(Vec3.atCenterOf(p))!=null||p.getX()>=96&&p.getX()<=104&&p.getY()>=64&&p.getY()<80&&p.getZ()>=92&&p.getZ()<=102||p.getX()==90&&p.getZ()==121&&p.getY()>=50&&p.getY()<=57));}
+    private static boolean frontier(ServerLevel l,BlockPos p){return bound(l)&&(HousingExpansion.contains(WorkshopLedger.get(l),Vec3.atCenterOf(p))||WorkshopLedger.get(l).danger.installed()&&(DangerZones.contains(WorkshopLedger.get(l),Vec3.atCenterOf(p))||p.getX()==90&&p.getZ()==121&&p.getY()>=50&&p.getY()<=57));}
     private static boolean restricted(ServerLevel l,BlockPos p){return restricted(bound(l),sewer(l),p,false)||frontier(l,p);}
     private static boolean blocked(ServerLevel l,BlockPos pos,Entity e){return !admin(e)&&restricted(l,pos);}
     static boolean anyRestricted(boolean bound,Collection<BlockPos> positions,boolean admin){
