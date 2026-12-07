@@ -24,6 +24,17 @@ public final class LinkPhoneGameTests {
         h.assertTrue(FixerDesk.rows(l,a,true,true).stream().anyMatch(r->r.id().equals("intervention_cancel"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(r->r.id().equals("intervention_cancel")),"Owner-only cancellation");
         var view=new FixerNet.View(true,l.credits(a),FixerDesk.rows(l,a,true,true));
         h.assertTrue(FixerNet.View.decode(new com.google.gson.Gson().toJson(view)).equals(view),"Bounded snapshot round trip");
+        var gson=new com.google.gson.Gson();
+        for(String desk:new String[]{"MARA","NELA","TARO","IVO","VERA","S02","Q01"}){
+            var fixture=UiFixtureViews.deskFixture(desk);
+            h.assertTrue(FixerNet.View.decode(gson.toJson(fixture)).equals(fixture),"Complete fixture menu round trip "+desk);
+        }
+        var equipmentFixture=UiFixtureViews.equipmentFixture();
+        h.assertTrue(EquipmentNet.View.decode(gson.toJson(equipmentFixture)).equals(equipmentFixture),"Complete equipment fixture round trip");
+        for(var phoneFixture:java.util.List.of(UiFixtureViews.phoneFixture(),UiFixtureViews.careersFixture(),UiFixtureViews.cookTreeFixture()))
+            h.assertTrue(LinkPhoneView.decode(phoneFixture.encode()).equals(phoneFixture),"Complete phone fixture round trip");
+        h.assertTrue(FixerNet.View.decode(gson.toJson(new FixerNet.View(true,0,java.util.List.of(FixerDesk.profile(WorkerNpc.Role.NELA)),"NELA"))).rows().size()==1,"Long legitimate biography does not close market screen");
+
         var bag=new net.minecraft.world.SimpleContainer(4);
         bag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
         var market=LocalServiceRows.rows(l,a,WorkerNpc.Role.NELA,bag,4,true,false);
