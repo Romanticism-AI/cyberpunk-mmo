@@ -140,7 +140,7 @@ def read_properties(path, protected):
         return "".join(out)
 
     found = {}
-    for line in path.read_text(encoding="iso-8859-1").splitlines():
+    for line in re.split(r"\r\n|\r|\n", path.read_text(encoding="iso-8859-1")):
         line = line.lstrip(" \t\f")
         if not line or line.startswith(("#", "!")):
             continue

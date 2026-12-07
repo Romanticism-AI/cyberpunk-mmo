@@ -17,7 +17,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class OpeningClientSmoke {
     private static final String GUIDE="starter:guide";
-    private static boolean done,openRequested;
+    private static boolean done,openRequested,ticketCheckRequested,ticketCheckDone;
     private static int ticks,stage,stageAt;
     private OpeningClientSmoke(){}
     private static void next(int s){stage=s;stageAt=ticks;}
@@ -41,6 +41,17 @@ public final class OpeningClientSmoke {
                 if(mc.screen!=null||DistrictInventory.capacity(mc.player.getInventory())!=9||ticks<60)return;
                 if(mc.player.isCreative()||mc.player.isSpectator()||!mc.player.getInventory().isEmpty()||Math.abs(mc.player.getX()-48.5)>2||Math.abs(mc.player.getY()-65)>2||Math.abs(mc.player.getZ()-96.5)>2)
                     throw new IllegalStateException("Unexpected first spawn, game mode or initial inventory");
+                if(!ticketCheckRequested){
+                    ticketCheckRequested=true;
+                    var server=mc.getSingleplayerServer();
+                    // Read-only world check on the actual server thread. No fixture state changes.
+                    server.execute(()->{
+                        boolean empty=server.overworld().getForcedChunks().isEmpty();
+                        mc.execute(()->{if(!empty)finish(mc,false,"Opening save retains installation chunk tickets");else ticketCheckDone=true;});
+                    });
+                    return;
+                }
+                if(!ticketCheckDone)return;
                 PacketDistributor.sendToServer(LinkPhoneNet.Request.open());next(1);return;
             }
             if(!(mc.screen instanceof LinkPhoneScreen phone)){
@@ -62,7 +73,7 @@ public final class OpeningClientSmoke {
                 request("untrack","");next(3);
             }else if(stage==3&&guide!=null&&!guide.choice().equals("TRACKED")){
                 mc.setScreen(null);
-                finish(mc,true,"CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1");
+                finish(mc,true,"CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1 forcedChunks=0");
             }
         }catch(RuntimeException ex){finish(mc,false,"Opening smoke failed: "+ex);}
     }

@@ -80,6 +80,9 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
         self.assertEqual(sum("function cyberspace_map:" in c for c in first.commands), 3)
         self.assertFalse(any("function cyberspace_map:" in c for c in second.commands))
         self.assertTrue(any("district alpha_bind" in c for c in second.commands))
+        self.assertIn("forcedChunks=0", result)
+        self.assertLess(second.commands.index("forceload remove all"), second.commands.index("forceload query"))
+        self.assertNotIn("forceload remove all", first.commands)
 
     def test_changed_census_rejected(self):
         FakeConsole.changed = True

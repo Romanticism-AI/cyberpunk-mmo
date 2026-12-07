@@ -165,10 +165,15 @@ def smoke(directory, logs):
         second.expect(re.compile(r"La instalación de alfa exige un mundo nuevo sin vincular\."), 45)
         if second.snapshot() != before:
             raise RuntimeError("Repeated binding altered saved world")
+        # Installation-only tickets must never accompany a real opening save.
+        second.send("forceload remove all")
+        second.barrier("tickets_removed")
+        second.send("forceload query")
+        second.expect(re.compile(r"No force loaded chunks were found in minecraft:overworld\.?$"), 30)
         second.stop()
     finally:
         second.close()
-    print("ND_DEDICATED_RESTART_PASS boots=2 modules=11 workers=9 factions=8 ticks=0 sameStocks=1 sameCensus=1 repeatBind=0")
+    print("ND_DEDICATED_RESTART_PASS boots=2 modules=11 workers=9 factions=8 ticks=0 sameStocks=1 sameCensus=1 repeatBind=0 forcedChunks=0")
 
 
 def main():
