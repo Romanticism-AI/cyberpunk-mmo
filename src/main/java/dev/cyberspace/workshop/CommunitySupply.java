@@ -20,11 +20,11 @@ final class CommunitySupply {
         boolean lacking=l.rations()<8&&l.protein()<6;
         if(lacking&&shortage<0)shortage=l.activeTicks();
         else if(!lacking){shortage=-1;ordinarySince=-1;}
-        if(lacking&&ordinarySince<0&&l.workHours()&&l.foodBudget()>=ORDER_PAY&&completedDay!=l.activeTicks()/WorkshopLedger.DAY&&l.protein()+ORDER_QTY<=WorkshopLedger.PROTEIN_CAP)ordinarySince=l.activeTicks();
+        if(lacking&&ordinarySince<0&&l.workHours()&&l.foodBudget()>=ORDER_PAY&&completedDay!=l.activeTicks()/WorkshopLedger.DAY&&l.protein()+ORDER_QTY<=WorkshopLedger.PROTEIN_CAP&&l.freeRawFoodRoom()>=ORDER_QTY)ordinarySince=l.activeTicks();
         if(order!=null&&l.activeTicks()>=order.deadline())l.expireCommunityOrder();
     }
     boolean emergency(WorkshopLedger l){return shortage>=0&&ordinarySince>=0&&l.activeTicks()-ordinarySince>=GRACE&&l.rations()<=4;}
-    boolean offer(WorkshopLedger l){return l.agriculture.enabled()&&l.workHours()&&shortage>=0&&order==null&&completedDay!=l.activeTicks()/WorkshopLedger.DAY&&l.foodBudget()>=quote(l)&&l.protein()+ORDER_QTY<=WorkshopLedger.PROTEIN_CAP;}
+    boolean offer(WorkshopLedger l){return l.agriculture.enabled()&&l.workHours()&&shortage>=0&&order==null&&completedDay!=l.activeTicks()/WorkshopLedger.DAY&&l.foodBudget()>=quote(l)&&l.protein()+ORDER_QTY<=WorkshopLedger.PROTEIN_CAP&&l.freeRawFoodRoom()>=ORDER_QTY;}
     int quote(WorkshopLedger l){return emergency(l)?EMERGENCY_PAY:ORDER_PAY;}
     boolean reserve(WorkshopLedger l,UUID id,boolean publicOrder){
         if(id==null||!offer(l)||publicOrder!=emergency(l))return false;
