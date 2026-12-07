@@ -682,7 +682,8 @@ final class WorkshopLedger extends SavedData {
     private void expireSupply(){
         if(owner==null)return;
         if(contractTicks>=CONTRACT_LIMIT||mapBound&&activeTicks>=supplyDeadline){
-            var previous=owner;releaseSupply();civilOutcome(previous,CivilOutcomes.Kind.SUPPLY,CivilOutcomes.Reason.EXPIRED,0);setDirty();
+            var previous=owner;var issuer=mapBound&&!supplyPriority?CivilOutcomes.Kind.SUPPLY_WORKSHOP:CivilOutcomes.Kind.SUPPLY;
+            releaseSupply();civilOutcome(previous,issuer,CivilOutcomes.Reason.EXPIRED,0);setDirty();
         }
     }
     // Settlement uses the existing workshop procurement budget; no new currency or stock.
@@ -1500,7 +1501,8 @@ final class WorkshopLedger extends SavedData {
     }
     Result cancel(UUID player){
         if(!player.equals(owner))return Result.NO_CONTRACT;
-        releaseSupply();civilOutcome(player,CivilOutcomes.Kind.SUPPLY,CivilOutcomes.Reason.CANCELLED,0);setDirty();return Result.CANCELLED;
+        var issuer=mapBound&&!supplyPriority?CivilOutcomes.Kind.SUPPLY_WORKSHOP:CivilOutcomes.Kind.SUPPLY;
+        releaseSupply();civilOutcome(player,issuer,CivilOutcomes.Reason.CANCELLED,0);setDirty();return Result.CANCELLED;
     }
     Result supplyDeliveryCheck(UUID player,Container inv,int slots){
         if(player==null||!player.equals(owner))return Result.NO_CONTRACT;
@@ -1514,7 +1516,7 @@ final class WorkshopLedger extends SavedData {
         boolean urgent=supplyPriority;int nextTrust=Math.addExact(trust(player),urgent?5:0);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=pay;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12,urgent?2:1);settleJob(player,urgent,urgent?150:70,urgent?2:1);receipt(player,LinkReceipts.Kind.SUPPLY,pay);setDirty();
+        scrap+=3;electronics++;budget-=pay;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12,urgent?2:1);settleJob(player,urgent,urgent?150:70,urgent?2:1);receipt(player,mapBound&&!urgent?LinkReceipts.Kind.SUPPLY_WORKSHOP:LinkReceipts.Kind.SUPPLY,pay);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
