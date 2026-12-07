@@ -245,6 +245,8 @@ public final class MetroGeometryGameTests {
                 var route=MetroLocalRoutes.route(level,MetroSubstation.DESK.south(),MetroSubstation.BENCH.south());
                 h.assertTrue(!route.isEmpty()&&route.stream().anyMatch(p->p.getZ()==-165&&p.getX()>=400&&p.getX()<=402),"Route enters through commissioned shutter");
                 h.assertTrue(level.getBlockState(new BlockPos(401,70,-165)).is(Blocks.POLISHED_BLACKSTONE),"Roof remains intact");
+                h.assertTrue(MetroSubstation.reconcile(level,true,false)&&DistrictMap.walkable(level,new BlockPos(401,65,-165))&&MetroSubstation.indicators().stream().allMatch(p->level.getBlockState(p).is(Blocks.REDSTONE_LAMP)),"Worn station goes dark but keeps public entrance open");
+                h.assertTrue(MetroSubstation.reconcile(level,true,true)&&MetroSubstation.validate(level,true)==null,"Recalibration restores indicators without rebuilding structure");
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("SUBSTATION_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Substation worker destinations");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_SUBSTATION_NATIVE_PASS closed=1 opened=1 lights=3");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
