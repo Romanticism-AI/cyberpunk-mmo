@@ -62,6 +62,8 @@ jobs:
           grep -F "CV_UI_PASS local_screens count=14" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           grep -F "CV_UI_SELECTION_PASS desks=7" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           grep -F "CV_LINK_WIRE_PASS open=1 track=1 clear=1" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          grep -F "CV_MARKET_WIRE_PASS sale=1 replay=0" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          grep -F "ND_NATIVE_BIND_PASS workers=9" build/tacz-api-audit/gametest.log
           for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage chemical profession-tree; do
             test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
           done
