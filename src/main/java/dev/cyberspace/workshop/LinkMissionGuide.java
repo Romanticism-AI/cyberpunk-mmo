@@ -94,6 +94,7 @@ final class LinkMissionGuide {
         var gallery=MetroMicrozones.objective(ledger,player);if(gallery!=null)result.add(gallery);
         var sorting=MetroSorting.objective(ledger,player);if(sorting!=null)result.add(sorting);
         var substation=MetroSubstation.objective(ledger,player);if(substation!=null)result.add(substation);
+        var triage=MetroTriage.objective(ledger,player);if(triage!=null)result.add(triage);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
