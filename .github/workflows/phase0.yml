@@ -44,6 +44,15 @@ jobs:
         if: env.ND_SCOPE != 'core'
       - name: Validate exact official commit
         run: python3 tools/validate_local.py --scope "$ND_SCOPE"
+      - name: Show verified test markers
+        if: success()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for report in sorted(Path('ci-evidence').glob('local-*/*-markers.log')):
+              print(report.name)
+              print(report.read_text(encoding='utf-8', errors='replace')[-6000:])
+          PY
       - name: Export private launcher packs
         if: github.event.repository.visibility == 'private' && github.event_name == 'workflow_dispatch' && inputs.export && env.ND_SCOPE == 'headless'
         run: |

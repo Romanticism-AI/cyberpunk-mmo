@@ -1,6 +1,6 @@
 # Preparación de QA público · NEON DISTRICT
 
-El propietario autorizó la opción de hacer público temporalmente el repositorio para recuperar los runners estándar. Este commit prepara la configuración; no modifica la visibilidad, no supone autorización de redistribución de dependencias ni de una licencia general, y no constituye una publicación de versión jugable.
+Repositorio público durante el desarrollo, sin licencia general de código abierto ni autorización de redistribución de dependencias. El 6 de diciembre de 2026 se verificó el estado público y la ejecución satisfactoria del diagnóstico de runner (run 46948047799, job 146320953010). No acredita compilación de NeoForge ni validación del juego.
 
 ## Estado de revisión previa
 - Base revisada: 190df49ba040c67848f08f5c748777c125846c32, 562 entradas del árbol principal (sin truncamiento), 38 imágenes versionadas; no se detectaron nombres de archivo típicos de credenciales, claves privadas ni archivos comprimidos en ese árbol. Es una inspección de nombres, no una auditoría de contenido ni de secretos.
@@ -23,3 +23,6 @@ https://docs.github.com/en/actions/concepts/billing-and-usage
 https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
 https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
 https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
+
+## Estado operativo
+Runner estándar recuperado. Siguiente control: baseline de main, seguido de headless y cliente. La revisión histórica de metadatos sigue pendiente; no incluir datos personales ni reproducir valores encontrados en informes públicos.

@@ -2,7 +2,7 @@
 
 **Rama oficial: `main`.** Esta es la única línea de desarrollo del juego. Incluye la integración acumulada de Distrito 01, organizaciones, profesiones, District Link, vivienda, clínica, RPG, arsenal, fauna, agricultura y economía industrial V4.3. Las antiguas ramas se conservan únicamente como archivo histórico; no son versiones alternativas ni objetivos de desarrollo.
 
-**Estado:** desarrollo oficial consolidado, no lanzamiento estable. La validación del código actual en NeoForge sigue pendiente. Las ejecuciones recientes de Actions fallaron antes de asignar un runner. Consultar [estado y recuperación de CI](docs/CI_RECOVERY.md), [política de desarrollo](docs/DEVELOPMENT_CHARTER.md), [traspaso central](docs/CENTRAL_HANDOFF.md) y [GDD 02](docs/GDD_02_DISTRITO_01.md). El éxito de una CI histórica no certifica el HEAD actual.
+**Estado:** desarrollo oficial consolidado, no lanzamiento estable. La validación del código actual en NeoForge sigue pendiente. El diagnóstico de runner se recuperó correctamente; la compilación y las pruebas de integración del HEAD actual están pendientes. Consultar [estado y recuperación de CI](docs/CI_RECOVERY.md), [política de desarrollo](docs/DEVELOPMENT_CHARTER.md), [traspaso central](docs/CENTRAL_HANDOFF.md) y [GDD 02](docs/GDD_02_DISTRITO_01.md). El éxito de una CI histórica no certifica el HEAD actual.
 
 Identidad técnica: [IDENTITY.md](docs/IDENTITY.md). Los comandos `/district` y `/cyberware` corresponden al distrito; `/cyberspace` al laboratorio histórico. Usar mundos nuevos desechables. [Modpack y perfiles de compatibilidad](modpack/README.md): comparten el mismo código oficial, no son ramas del juego.
 
