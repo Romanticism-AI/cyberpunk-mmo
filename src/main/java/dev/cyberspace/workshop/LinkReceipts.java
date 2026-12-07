@@ -19,6 +19,7 @@ final class LinkReceipts {
         INCIDENT("Mara","La retirada de residuos está confirmada. Buen trabajo."),
         EQUIPMENT_SERVICE("Taro","Servicio de equipamiento entregado.",true,true),
         RETAIL_BUY("Nela","Compra en el mercado.",true,false),
+        BACKPACK_BUY("Vera","Mochila adquirida en recepción.",true,false),
         RETAIL_SELL("Nela","Venta en el mercado.",false,false),
         WATER_TREATMENT("U02","Servicio de agua.",true,false),
         UTILITY_SUPPLY("U02","Insumo industrial recibido.",false,false),
