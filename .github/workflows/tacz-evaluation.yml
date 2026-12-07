@@ -53,7 +53,8 @@ jobs:
           printf 'onboardAccessibility:false\n' > runs/pack-tacz-evaluation/client/options.txt
           cp -a runs/pack-tacz-evaluation/gametest/world runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke
           rm -f runs/pack-tacz-evaluation/client/saves/nd-tacz-smoke/session.lock
-          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
+          rm -f runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          rm -f runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-{first,third}.png runs/pack-tacz-evaluation/client/screenshots/nd-ui-*.png
           xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PtaczClientSmoke=true runClient 2>&1 | tee build/tacz-api-audit/client.log
           grep -F "PASS CV_CLIENT_PASS tacz_stock_models count=5" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
@@ -62,6 +63,7 @@ jobs:
           for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage chemical profession-tree; do
             test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
           done
+          python3 tools/verify_client_evidence.py runs/pack-tacz-evaluation/client/screenshots
       - name: Export a playable private evaluation pack after validation
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         run: |
