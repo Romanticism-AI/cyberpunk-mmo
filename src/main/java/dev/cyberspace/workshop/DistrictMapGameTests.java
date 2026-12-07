@@ -326,6 +326,12 @@ public final class DistrictMapGameTests {
         h.assertTrue(technical.settleCleanup(CleanupJob.Kind.MARKET,player,false)==WorkshopLedger.CleanupResult.OK
             &&technical.welcome.variety(player)==2&&technical.welcome.stage(player)==WelcomeContract.Stage.CLAIMED
             &&!technical.claimWelcome(player,secondBag,9)&&technical.welcome.stock()==before,"Breadth is optional and no additional reward is minted");
+        h.assertTrue(technical.chooseCareerFocus(player,WorkshopLedger.Profession.RIPPERDOC)&&!technical.chooseCareerFocus(other,WorkshopLedger.Profession.COOK)
+            &&CareerFocus.rows(technical,player).stream().anyMatch(r->r.id().equals("focus_RIPPERDOC")&&!r.enabled()),"Voluntary focus only for introduced owner");
+        var focused=WorkshopLedger.load(technical.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        h.assertTrue(focused.welcome.focus(player)==WorkshopLedger.Profession.RIPPERDOC&&focused.welcome.focus(other)==null
+            &&CareerFocus.practice(focused,player,new net.minecraft.world.SimpleContainer(9),9,WorkshopLedger.Profession.RIPPERDOC).target().equals(DistrictMap.CLINIC_OPERATOR)
+            &&focused.chooseCareerFocus(player,null)&&focused.welcome.focus(player)==null,"Career focus persists, routes to clinic and can be cleared");
         var favor=WorkshopLedger.load(source.copy(),reg);var contributionBag=new net.minecraft.world.SimpleContainer(4);
         contributionBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
         h.assertTrue(favor.welcomeContributionCheck(player,contributionBag,4)==WorkshopLedger.Trade.NO_STOCK

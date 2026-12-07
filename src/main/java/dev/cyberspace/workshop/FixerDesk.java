@@ -18,7 +18,7 @@ final class FixerDesk {
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
                  "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","fertilizer_sell_2","fertilizer_sell_3","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","fresh_produce_sell","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","bat_butcher","bat_cook","bat_carcass_sell","bat_meat_sell","bat_meal_buy","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","npc_profile","progression_info","next_objective","opportunity_board","welcome_accept","welcome_claim","welcome_salvage","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
-            default->id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|[12][0-9]|3[0-5])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
+            default->CareerFocus.action(id)||id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|[12][0-9]|3[0-5])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
     static FixerNet.Row profile(WorkerNpc.Role role){return row("npc_profile",role.name(),role.label,role.biography(),"Perfil",false);}
@@ -54,6 +54,7 @@ final class FixerDesk {
         }
         rows.add(row("next_objective","next","Tu próximo objetivo",l.progression(id),"Consultar",false));
         rows.add(row("opportunity_board","board","Trabajo disponible ahora",StarterGuide.board(l,id,inv,slots),"Consultar",false));
+        if(l.welcomeEnabled(id)&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED)rows.addAll(CareerFocus.rows(l,id));
         rows.addAll(supplyRows(l,id,true,inv,slots));
         if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente. "+l.jobBlockReason(id,true),"Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
@@ -127,6 +128,11 @@ final class FixerDesk {
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
+        if(CareerFocus.action(id)){
+            boolean ok=l.chooseCareerFocus(player,CareerFocus.parse(id));
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mara · Preferencia de profesión actualizada. District Link adaptará la orientación; puedes cambiarla sin coste.":"La preferencia no ha cambiado."));
+            return;
+        }
         if(id.startsWith("faction_")){
             boolean ok=false;
             if(id.equals("faction_leave"))ok=l.leaveFaction(player);

@@ -311,6 +311,10 @@ final class WorkshopLedger extends SavedData {
         if(!welcomeEnabled(id)||!workHours()||!welcome.start(id))return false;
         setDirty();return true;
     }
+    boolean chooseCareerFocus(UUID id,Profession skill){
+        if(!welcomeEnabled(id)||!workHours()||!welcome.chooseFocus(id,skill))return false;
+        setDirty();return true;
+    }
     Trade welcomeContributionCheck(UUID id,Container inv,int slots){
         if(!welcomeEnabled(id)||!workHours()||welcome.stage(id)!=WelcomeContract.Stage.ACTIVE||!canAcceptJob(id,false))return Trade.INVALID;
         var contribution=WelcomeContract.contribution(inv,slots);if(contribution==null)return Trade.NO_STOCK;
@@ -358,6 +362,7 @@ final class WorkshopLedger extends SavedData {
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
         if(welcomeEnabled(id)&&welcome.stage(id)!=WelcomeContract.Stage.CLAIMED)return "Una mano en el distrito · "+switch(welcome.stage(id)){case NEW->"Habla con Mara para aceptar tu primer encargo de confianza.";case ACTIVE->"Completa un trabajo ordinario real (logística, recuperación, alimentación o taller).";case READY->"Regresa con Mara y reclama tu mochila de nueve espacios.";case CLAIMED->"";};
         if(jobs==0)return "Primer encargo: habla con Mara, Nela o Ivo. Completa un trabajo real para ganar créditos y experiencia.";
+        if(welcome.focus(id)!=null)return CareerFocus.summary(this,id,welcome.focus(id));
         if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 420 cr para la renta al llegar a nivel 6; equipa tu mochila y prepara herramientas de tu oficio.";
         if(!DangerZones.entryAllowed(this,id,DangerZones.Zone.YARD)&&!DangerZones.entryAllowed(this,id,DangerZones.Zone.DEEP))return "Frontera: N"+level+"/15 · Mara "+maraJobs(id)+"/12 encargos o aliado de la banda local. Mara solo liquida emergencias; Taro y otros profesionales gestionan pedidos ordinarios.";
         if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";

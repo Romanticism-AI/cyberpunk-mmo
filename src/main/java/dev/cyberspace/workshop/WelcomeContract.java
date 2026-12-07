@@ -30,10 +30,16 @@ final class WelcomeContract {
     enum Stage { NEW, ACTIVE, READY, CLAIMED }
     private record Entry(Stage stage,EnumSet<Path> paths){}
     private final Map<UUID,Entry> entries=new HashMap<>();
+    private final Map<UUID,WorkshopLedger.Profession> focus=new HashMap<>();
     private int bags;
     void initialize(){if(!entries.isEmpty()||bags!=0)throw new IllegalStateException("Introductory stock already initialized");bags=OPENING_BAGS;}
     int stock(){return bags;}
     Stage stage(UUID id){var e=entries.get(id);return e==null?Stage.NEW:e.stage();}
+    WorkshopLedger.Profession focus(UUID id){return focus.get(id);}
+    boolean chooseFocus(UUID id,WorkshopLedger.Profession skill){
+        if(stage(id)!=Stage.CLAIMED||focus.get(id)==skill)return false;
+        if(skill==null)focus.remove(id);else focus.put(id,skill);return true;
+    }
     int variety(UUID id){var e=entries.get(id);return e==null?0:e.paths().size();}
     boolean practiced(UUID id,Path path){var e=entries.get(id);return e!=null&&e.paths().contains(path);}
     boolean start(UUID id){
@@ -53,11 +59,11 @@ final class WelcomeContract {
     }
     CompoundTag save(){
         var tag=new CompoundTag();tag.putInt("Bags",bags);var players=new CompoundTag();
-        entries.forEach((id,e)->{var row=new CompoundTag();row.putString("Stage",e.stage().name());int bits=0;for(var p:e.paths())bits|=1<<p.ordinal();row.putInt("Paths",bits);players.put(id.toString(),row);});
+        entries.forEach((id,e)->{var row=new CompoundTag();row.putString("Stage",e.stage().name());int bits=0;for(var p:e.paths())bits|=1<<p.ordinal();row.putInt("Paths",bits);if(focus.containsKey(id))row.putString("Focus",focus.get(id).name());players.put(id.toString(),row);});
         tag.put("Players",players);return tag;
     }
     void load(CompoundTag tag){
-        entries.clear();bags=tag.getInt("Bags");
+        entries.clear();focus.clear();bags=tag.getInt("Bags");
         if(bags<0||bags>OPENING_BAGS)throw new IllegalStateException("Invalid introductory equipment stock");
         var players=tag.getCompound("Players");for(String key:players.getAllKeys()){
             var row=players.getCompound(key);
@@ -66,6 +72,7 @@ final class WelcomeContract {
                 int bits=row.getInt("Paths");if(bits<0||bits>=(1<<Path.values().length)||stage==Stage.NEW||((stage==Stage.ACTIVE)!=(bits==0)))throw new IllegalStateException("Invalid introductory commission");
                 var paths=EnumSet.noneOf(Path.class);for(var p:Path.values())if((bits&(1<<p.ordinal()))!=0)paths.add(p);
                 entries.put(id,new Entry(stage,paths));
+                if(row.contains("Focus")){if(stage!=Stage.CLAIMED)throw new IllegalStateException("Focus before welcome completion");focus.put(id,WorkshopLedger.Profession.valueOf(row.getString("Focus")));}
             }catch(IllegalArgumentException malformed){throw new IllegalStateException("Invalid introductory commission account",malformed);}
         }
         long claimed=entries.values().stream().filter(e->e.stage()==Stage.CLAIMED).count();

@@ -10,23 +10,23 @@ import net.minecraft.world.Container;
 final class StarterGuide {
     static final String ID="starter:guide";
     private StarterGuide(){}
-    record Opportunity(WelcomeContract.Path path,String title,String action,BlockPos target){}
+    record Opportunity(WelcomeContract.Path path,WorkshopLedger.Profession skill,String title,String action,BlockPos target){}
     static List<Opportunity> ordinary(WorkshopLedger l,UUID id,Container inv,int slots){
         var g=WorkerCycle.Layout.district();
         var result=new ArrayList<Opportunity>();
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.of();
         int delivery=l.deliveryOffer(id);
-        if(delivery>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,"Transporte","Taro: reserva hasta "+delivery+" CH, recoge con Nela y entrega en taller. Sin adelantar créditos.",g.mechanic()));
-        if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)result.add(new Opportunity(WelcomeContract.Path.RECOVERY,"Limpieza comercial","Nela: retira "+l.cleanup(CleanupJob.Kind.MARKET).remaining()+" residuos. No requiere comprar insumos.",g.merchant()));
+        if(delivery>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Transporte","Taro: reserva hasta "+delivery+" CH, recoge con Nela y entrega en taller. Sin adelantar créditos.",g.mechanic()));
+        if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)result.add(new Opportunity(WelcomeContract.Path.RECOVERY,WorkshopLedger.Profession.RECOVERY,"Limpieza comercial","Nela: retira "+l.cleanup(CleanupJob.Kind.MARKET).remaining()+" residuos. No requiere comprar insumos.",g.merchant()));
         int cook=l.kitchenOffer(id);
-        if(cook>=2)result.add(new Opportunity(WelcomeContract.Path.FOOD,"Cocina","Ivo: prepara hasta "+cook+" raciones con existencias del comedor.",g.food()));
+        if(cook>=2)result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.COOK,"Cocina","Ivo: prepara hasta "+cook+" raciones con existencias del comedor.",g.food()));
         int mechanic=l.mechanicOffer(id);
-        if(mechanic>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,"Fabricación","Taro: fabrica hasta "+mechanic+" kits con materiales del taller.",g.mechanic()));
-        if(!l.supplyPriority()&&l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,"Suministros","Taro: entrega 3 CH y 1 componente propios. Requiere materiales.",g.mechanic()));
-        if(l.huntOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Abastecimiento U01","Ivo: entrega dos cuerpos de rata o carnes. Consulta condiciones antes de entrar en U01.",g.food()));
-        if(l.community.offer(l)&&!l.community.emergency(l))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Provisiones","Ivo: reúne cuatro unidades proteicas.",g.food()));
-        if(l.specialOffer(id,MenuFood.PIZZA)||l.specialOffer(id,MenuFood.FRESH))result.add(new Opportunity(WelcomeContract.Path.FOOD,"Cocina especializada","Ivo: consulta recetas de tu rango.",g.food()));
-        if(l.chemicalOffer(id)>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,"Preparación Q01","Selene Voss: pedido de celdas de esfuerzo; confirma acceso y calibración.",ChemicalService.OPERATOR));
+        if(mechanic>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.MECHANIC,"Fabricación","Taro: fabrica hasta "+mechanic+" kits con materiales del taller.",g.mechanic()));
+        if(!l.supplyPriority()&&l.supplyAcceptCheck(id)==WorkshopLedger.Result.ACCEPTED)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Suministros","Taro: entrega 3 CH y 1 componente propios. Requiere materiales.",g.mechanic()));
+        if(l.huntOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.FOOD,null,"Abastecimiento U01","Ivo: entrega dos cuerpos de rata o carnes. Consulta condiciones antes de entrar en U01.",g.food()));
+        if(l.community.offer(l)&&!l.community.emergency(l))result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.LOGISTICS,"Provisiones","Ivo: reúne cuatro unidades proteicas.",g.food()));
+        if(l.specialOffer(id,MenuFood.PIZZA)||l.specialOffer(id,MenuFood.FRESH))result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.COOK,"Cocina especializada","Ivo: consulta recetas de tu rango.",g.food()));
+        if(l.chemicalOffer(id)>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.CHEMIST,"Preparación Q01","Selene Voss: pedido de celdas de esfuerzo; confirma acceso y calibración.",ChemicalService.OPERATOR));
         return List.copyOf(result);
     }
     static String board(WorkshopLedger l,UUID id,Container inv,int slots){
@@ -59,6 +59,17 @@ final class StarterGuide {
         if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
             return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
         var offers=ordinary(l,id,inv,slots);
+        var focus=l.welcome.focus(id);
+        if(stage==WelcomeContract.Stage.CLAIMED&&focus!=null){
+            var preferred=offers.stream().filter(o->o.skill()==focus).findFirst().orElse(null);
+            if(preferred!=null)return goal("Carrera · "+preferred.title(),preferred.action(),preferred.target());
+            // Keep rent and live paid opportunities available when the player needs income.
+            boolean rentPressure=l.home(id)>0&&l.rentDue(id)>0&&l.rentDue(id)<=System.currentTimeMillis()+WorkshopLedger.GRACE&&l.credits(id)<WorkshopLedger.RENEWAL;
+            if(!rentPressure||offers.isEmpty()){
+                var training=CareerFocus.practice(l,id,inv,slots,focus);
+                if(training!=null)return training;
+            }
+        }
         if(!offers.isEmpty()){
             var chosen=offers.stream().filter(o->!l.welcome.practiced(id,o.path())).findFirst().orElse(offers.getFirst());
             String note=stage==WelcomeContract.Stage.ACTIVE?" Cuenta para tu mochila.":l.welcome.variety(id)<4&&!l.welcome.practiced(id,chosen.path())?" Explora otra familia de trabajo, si te interesa.":"";

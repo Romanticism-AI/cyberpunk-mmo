@@ -14,7 +14,7 @@ public final class DeskMenu {
                 ||id.startsWith("rat_carcass_sell")||id.startsWith("sewer_meat_sell")||id.startsWith("flour_sell")
                 ||id.equals("substrate_sell")||id.equals("fresh_produce_sell")||id.equals("bat_carcass_sell")||id.equals("bat_meat_sell");
             case "combat"->id.startsWith("intervention_");
-            case "uniform"->id.startsWith("uniform_");
+            case "uniform"->id.startsWith("uniform_")||id.startsWith("focus_");
             case "factions"->id.startsWith("faction_");
             case "mechanic"->id.startsWith("mechanic_")||id.startsWith("tool_")||id.startsWith("repair_tool_");
             case "cook"->id.equals("food_info")||id.equals("knife_make")||id.equals("rat_butcher")||id.equals("rat_skewer")
