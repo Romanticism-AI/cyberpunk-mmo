@@ -22,10 +22,9 @@ public final class DistrictTalentRuntime {
     private DistrictTalentRuntime(){}
     static boolean eligible(ServerPlayer p){
         var level=p.serverLevel();
-        if(!p.isAlive()||p.isSpectator()||p.isCreative()||level!=level.getServer().overworld()||!level.hasChunkAt(DistrictMap.TERMINAL)
-            ||!level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()))return false;
+        if(!p.isAlive()||p.isSpectator()||p.isCreative()||level!=level.getServer().overworld())return false;
         var ledger=WorkshopLedger.get(level);
-        return ledger.mapBound()&&!ledger.alphaProvisioning()&&SewerZone.playerArea(ledger,p.position());
+        return UrbanDistrict.signal(level,ledger)&&!ledger.alphaProvisioning()&&!ledger.metroProvisioning()&&SewerZone.playerArea(ledger,p.position());
     }
     static EnumSet<Talent> active(ServerPlayer p){
         if(!eligible(p))return EnumSet.noneOf(Talent.class);

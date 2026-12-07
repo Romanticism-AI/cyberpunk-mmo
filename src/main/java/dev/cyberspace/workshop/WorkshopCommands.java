@@ -24,6 +24,9 @@ public final class WorkshopCommands {
                 .then(Commands.literal("alpha_bind").requires(s->s.hasPermission(2)).executes(c->AlphaInstall.bind(c.getSource())))
                 .then(Commands.literal("metro_prepare").requires(s->s.hasPermission(4)).executes(c->MetroDistrict.prepare(c.getSource())))
                 .then(Commands.literal("metro_activate").requires(s->s.hasPermission(4)).executes(c->MetroDistrict.activate(c.getSource())))
+                .then(Commands.literal("metro").then(Commands.argument("action",com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .executes(c->MetroLife.execute(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"action"),""))
+                    .then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->MetroLife.execute(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"action"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))))
                 .then(Commands.literal("metro_verify_closed").requires(s->s.hasPermission(4)&&s.getEntity()==null).executes(c->MetroDistrict.verifyClosed(c.getSource())))
                 .then(Commands.literal("bind_fauna").requires(s->s.hasPermission(2)).executes(c->SewerZone.bindFauna(c.getSource())))
                 .then(Commands.literal("bind_housing").requires(s->s.hasPermission(2)).executes(c->HousingExpansion.bind(c.getSource())))
@@ -63,7 +66,7 @@ public final class WorkshopCommands {
                     .then(Commands.literal("equip").executes(c->BackpackService.equip(c.getSource().getPlayerOrException())))
                     .then(Commands.literal("unequip").executes(c->BackpackService.unequip(c.getSource().getPlayerOrException()))))
                 .then(Commands.literal("housing").executes(c->HousingService.status(c.getSource().getPlayerOrException())).then(Commands.literal("renew").executes(c->HousingService.renew(c.getSource().getPlayerOrException()))))
-                .then(Commands.literal("rent").then(Commands.argument("unit",com.mojang.brigadier.arguments.IntegerArgumentType.integer(HousingService.FIRST,HousingService.LAST))
+                .then(Commands.literal("rent").then(Commands.argument("unit",com.mojang.brigadier.arguments.IntegerArgumentType.integer(HousingService.FIRST,HousingService.MAX))
                     .executes(c->HousingService.rent(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"unit")))))
                 .then(Commands.literal("buy").then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.word())
                     .executes(c->MarketTerminalBlock.buyMaterial(c.getSource().getPlayerOrException(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"))))));

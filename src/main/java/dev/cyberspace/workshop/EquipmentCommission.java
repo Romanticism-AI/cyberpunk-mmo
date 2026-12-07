@@ -21,7 +21,7 @@ final class EquipmentCommission {
     static boolean busy(ServerLevel level){return jobs.containsKey(level);}
     static int start(ServerPlayer p,Weapon w){
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();
-        String blocked=reason(p,l,w,MechanicService.accessible(p,l));
+        String blocked=reason(p,l,w,MechanicService.accessible(p,l)||MetroLife.atArmory(p));
         if(!blocked.isEmpty())return msg(p,blocked,false);
         jobs.put(level,new Work(id,w,level.getGameTime(),0,"",net.minecraft.world.item.ItemStack.EMPTY,net.minecraft.world.item.ItemStack.EMPTY,WeaponProgression.commissionTicks(w)));
         return msg(p,"Taro · servicio de taller · "+w.label+" · permanece aquí "+WeaponProgression.commissionTicks(w)/20+" s; pago sólo al entregar.",true);
@@ -84,7 +84,7 @@ final class EquipmentCommission {
     static void tick(ServerLevel level,WorkshopLedger l){
         var job=jobs.get(level);if(job==null)return;
         var p=level.getServer().getPlayerList().getPlayer(job.owner());long now=level.getGameTime();
-        if(p==null||p.serverLevel()!=level||!MechanicService.accessible(p,l)||now-job.last()>1||MechanicService.busy(level)||!job.sameItem(p)||job.isRefit()&&!DistrictCombat.idleEquipment(p,l)){
+        if(p==null||p.serverLevel()!=level||!(MechanicService.accessible(p,l)||!job.isRefit()&&MetroLife.atArmory(p))||now-job.last()>1||MechanicService.busy(level)||!job.sameItem(p)||job.isRefit()&&!DistrictCombat.idleEquipment(p,l)){
             jobs.remove(level);if(p!=null)msg(p,"Servicio interrumpido; no hubo cobro.",false);return;
         }
         if(now<=job.last())return;

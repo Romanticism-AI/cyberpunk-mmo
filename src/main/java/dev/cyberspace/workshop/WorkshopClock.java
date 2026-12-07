@@ -17,7 +17,7 @@ public final class WorkshopClock {
         boolean legacy=level.hasChunkAt(TERMINAL)&&level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get());
         WorkshopLedger ledger=WorkshopLedger.get(level);
         if(ledger.mapBound()&&!UrbanDistrict.signal(level,ledger)||!ledger.mapBound()&&!legacy)return;
-        if(ledger.alphaProvisioning())return;
+        if(ledger.alphaProvisioning()||ledger.metroProvisioning())return;
         if(ledger.alphaInstalled()){
             for(var p:level.players()){
                 if(!p.isAlive()||p.isCreative()||p.isSpectator()||!SewerZone.playerArea(ledger,p.position()))continue;

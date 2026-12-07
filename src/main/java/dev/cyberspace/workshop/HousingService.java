@@ -13,12 +13,13 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 /** Finite apartments, subsidy through level five, and owner-bound storage. */
 public final class HousingService {
     private HousingService(){}
-    static final int FIRST=5,LAST=20;
-    static String label(int id){if(id<=8)return String.format(java.util.Locale.ROOT,"H01-%02d",id);return String.format(java.util.Locale.ROOT,"H%02d-%02d",id<=14?2:3,(id-9)%6+1);}
-    static boolean available(WorkshopLedger l,int id){return id>=FIRST&&id<=LAST&&(id<=8||l.housingExpansion());}
+    static final int FIRST=5,LAST=20,MAX=52;
+    static String label(int id){if(id>LAST)return MetroLife.label(id);if(id<=8)return String.format(java.util.Locale.ROOT,"H01-%02d",id);return String.format(java.util.Locale.ROOT,"H%02d-%02d",id<=14?2:3,(id-9)%6+1);}
+    static boolean available(WorkshopLedger l,int id){return id>=FIRST&&id<=MAX&&(id>LAST?l.metroEnabled():id<=8||l.housingExpansion());}
     record Unit(int id,BlockPos bed,BlockPos storage,BlockPos entrance){}
     static Unit unit(int id){
-        if(id<FIRST||id>LAST)return null;
+        if(id>LAST)return MetroLife.unit(id);
+        if(id<FIRST)return null;
         if(id>8){int index=id-9,x=index<6?4:34,local=index%6,y=75+5*(local/2);boolean west=local%2==0;return new Unit(id,new BlockPos(x+(west?4:19),y,49),new BlockPos(x+(west?6:17),y,48),new BlockPos(x+(west?10:13),y,56));}
         int y=id<=6?75:80,x=id%2==1?7:19;
         return new Unit(id,new BlockPos(x,y,69),new BlockPos(x+2,y,68),new BlockPos(x==7?10:20,y,77));
@@ -42,7 +43,7 @@ public final class HousingService {
         p.sendSystemMessage(Component.literal("Vera · H01/H02/H03 · entrada "+ledger.entryPrice(p.getUUID())+" cr (incluye deuda, si existe); renta "+WorkshopLedger.RENEWAL+" cr cada 15 días reales; subsidio hasta N5."));
         int home=ledger.home(p.getUUID());
         if(home!=0)p.sendSystemMessage(Component.literal("Tu unidad: "+label(home)+" · "+unit(home).entrance().toShortString()+" · "+leaseText(ledger,p.getUUID())));else p.sendSystemMessage(Component.literal("Sin vivienda · stash anterior sellado hasta nueva asignación."));
-        for(int i=FIRST;i<=LAST;i++){
+        for(int i=FIRST;i<=MAX;i++){
             if(!available(ledger,i))continue;Unit u=unit(i);String state=ledger.occupant(i)!=null?"ocupada":allocatable(p.serverLevel(),u)?"libre":"no habilitada o pendiente de reconciliación";
             p.sendSystemMessage(Component.literal(label(i)+" · "+state));
         }
@@ -58,7 +59,7 @@ public final class HousingService {
     }
     static int rent(ServerPlayer p,int id){
         var l=p.serverLevel();var ledger=WorkshopLedger.get(l);var u=unit(id);
-        if(!atReception(p,ledger)||!available(ledger,id)||!ready(l,u)){
+        if(!(id>LAST?MetroLife.atHousing(p,id):atReception(p,ledger))||!available(ledger,id)||!ready(l,u)){
             p.sendSystemMessage(Component.literal("Acércate a Vera durante su horario; unidad construida requerida."));return 0;
         }
         if(!allocatable(l,u)){p.sendSystemMessage(Component.literal("Unidad pendiente de reconciliación de almacenamiento."));return 0;}
@@ -76,13 +77,13 @@ public final class HousingService {
     }
     static int renew(ServerPlayer p){
         var l=p.serverLevel();var w=WorkshopLedger.get(l);
-        if(!atReception(p,w))return 0;
+        if(!(w.home(p.getUUID())>LAST?MetroLife.atHousing(p,w.home(p.getUUID())):atReception(p,w)))return 0;
         w.updateLease(p.getUUID());boolean ok=w.renew(p.getUUID());p.sendSystemMessage(Component.literal(ok?"Renta renovada por 15 días reales":"Renta no disponible o saldo insuficiente"));return ok?1:0;
     }
     static void tick(ServerLevel l,WorkshopLedger w){
         if(!w.mapBound()||l.getServer().getTickCount()%20!=0)return;
         HousingExpansion.step(l,w);
-        for(int i=FIRST;i<=LAST;i++){
+        for(int i=FIRST;i<=MAX;i++){
             if(!available(w,i))continue;var id=w.occupant(i);if(id==null)continue;
             w.updateLease(id);
             if(!w.overdue(id))continue;
@@ -92,17 +93,17 @@ public final class HousingService {
             if(!w.stash(id).migrate(b))continue; // never transfer another tenant's contents
             if(w.evict(id,i)&&p!=null){
                 p.sendSystemMessage(Component.literal("Vera · Renta vencida. Has perdido "+label(i)+". Tu stash queda sellado."));
-                if(p.serverLevel()==l&&p.position().distanceToSqr(Vec3.atBottomCenterOf(u.bed()))<64)p.teleportTo(48.5,65,96.5);
+                if(p.serverLevel()==l&&p.position().distanceToSqr(Vec3.atBottomCenterOf(u.bed()))<64){var exit=i>LAST?MetroLife.reception(i):new BlockPos(48,65,96);p.teleportTo(exit.getX()+.5,65,exit.getZ()+.5);}
             }
         }
-        for(var p:l.players())if(p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&(WorkerCycle.DISTRICT_AREA.contains(p.position())||HousingExpansion.contains(w,p.position()))&&w.starterEligible(p.getUUID())){
-            for(int i=FIRST;i<=LAST;i++){var u=unit(i);if(available(w,i)&&w.occupant(i)==null&&allocatable(l,u)&&w.starterHome(p.getUUID(),i)){
+        for(var p:l.players())if(p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&(WorkerCycle.DISTRICT_AREA.contains(p.position())||HousingExpansion.contains(w,p.position())||w.metroEnabled()&&MetroLife.nearResidence(p.position()))&&w.starterEligible(p.getUUID())){
+            for(int i=FIRST;i<=MAX;i++){var u=unit(i);if((i>LAST?MetroLife.nearUnit(p.position(),i):!MetroLife.nearResidence(p.position()))&&available(w,i)&&w.occupant(i)==null&&allocatable(l,u)&&w.starterHome(p.getUUID(),i)){
                 p.sendSystemMessage(Component.literal("Vera · Te asignamos "+label(i)+" gratis hasta N5. Stash privado en "+u.storage().toShortString()));break;
             }}
         }
     }
     static int protectedUnit(BlockPos pos){
-        for(int id=FIRST;id<=LAST;id++){var u=unit(id);if(pos.equals(u.storage())||pos.equals(u.bed())||pos.equals(u.bed().north()))return id;}
+        for(int id=FIRST;id<=MAX;id++){var u=unit(id);if(pos.equals(u.storage())||pos.equals(u.bed())||pos.equals(u.bed().north()))return id;}
         return 0;
     }
     static boolean canUse(WorkshopLedger l,java.util.UUID player,BlockPos pos,boolean admin){
@@ -126,6 +127,6 @@ public final class HousingService {
     }
     public static void placing(BlockEvent.EntityPlaceEvent e){
         if(e.getLevel() instanceof ServerLevel l&&e.getEntity() instanceof ServerPlayer p&&WorkshopLedger.get(l).mapBound()&&!admin(p))
-            for(int id=FIRST;id<=LAST;id++)if(e.getPos().distManhattan(unit(id).storage())<=1){e.setCanceled(true);break;}
+            for(int id=FIRST;id<=MAX;id++)if(e.getPos().distManhattan(unit(id).storage())<=1){e.setCanceled(true);break;}
     }
 }

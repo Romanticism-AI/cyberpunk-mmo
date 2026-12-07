@@ -33,7 +33,7 @@ final class SewerZone {
             &&l.getBlockState(new BlockPos(90,58,121)).is(Blocks.LADDER)&&DistrictMap.walkable(l,LANDING);
     }
     static boolean contains(Vec3 p){return AREA.contains(p);}
-    static boolean playerArea(WorkshopLedger l,Vec3 p){return l.urbanEnabled()&&UrbanDistrict.contains(p)||WorkerCycle.DISTRICT_AREA.contains(p)||l.sewerEnabled()&&contains(p)||DangerZones.contains(l,p)||HousingExpansion.contains(l,p);}
+    static boolean playerArea(WorkshopLedger l,Vec3 p){return l.metroEnabled()&&MetroDistrict.horizontal(p.x,p.z)&&p.y>=55&&p.y<111||l.urbanEnabled()&&UrbanDistrict.contains(p)||WorkerCycle.DISTRICT_AREA.contains(p)||l.sewerEnabled()&&contains(p)||DangerZones.contains(l,p)||HousingExpansion.contains(l,p);}
     static boolean wasteNode(ServerLevel level,BlockPos pos){
         return level==level.getServer().overworld()&&(pos.equals(new BlockPos(72,58,112))||pos.equals(new BlockPos(88,58,112)))&&WorkshopLedger.get(level).sewerEnabled();
     }

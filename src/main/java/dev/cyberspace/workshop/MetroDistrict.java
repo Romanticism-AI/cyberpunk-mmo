@@ -61,6 +61,7 @@ final class MetroDistrict {
     }
     static String validate(ServerLevel level,boolean bound){
         if(!completionMarker(level))return "Falta el marcador de finalización V7.";
+        var life=MetroLife.validate(level,bound);if(life!=null)return life;
         for(var site:SITES)if(!DistrictMap.walkable(level,site.pos()))return "Sector no cargado o bloqueado: "+site.title();
         for(var g:GATES)if(!DistrictMap.walkable(level,g))return "Control exterior no cargado o bloqueado: "+g.toShortString();
         for(var g:OUTER)if(!level.hasChunkAt(g)||!level.getBlockState(g.above()).is(Blocks.IRON_BARS))return "Reja exterior ausente: "+g.toShortString();
