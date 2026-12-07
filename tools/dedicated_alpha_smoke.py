@@ -70,16 +70,12 @@ class Console:
         command = "execute " + " ".join(f"if loaded {x} 64 {z}" for x, z in positions)
         while time.monotonic() < deadline:
             self.send(command + " run say ND_QA_CHUNKS_READY")
-            self.barrier("chunks", 30)
-            # barrier consumed prior lines, so issue a second identical check after synchronization
-            # and accept only the actual positive result, not a guessed wait.
-            self.send(command + " run say ND_QA_CHUNKS_CONFIRMED")
-            try:
-                self.expect(re.compile(r"ND_QA_CHUNKS_CONFIRMED$"), 5)
+            self.send("say ND_QA_CHUNKS_CHECKED")
+            result = self.expect(re.compile(r"(ND_QA_CHUNKS_READY|ND_QA_CHUNKS_CHECKED)$"), 30)
+            if result.group(1) == "ND_QA_CHUNKS_READY":
+                self.expect(re.compile(r"ND_QA_CHUNKS_CHECKED$"), 30)
                 return
-            except RuntimeError:
-                if self.process.poll() is not None:
-                    raise
+            time.sleep(0.5)
         raise RuntimeError("Installation chunks never became loaded")
 
     def snapshot(self):
@@ -88,6 +84,7 @@ class Console:
 
     def stop(self):
         self.send("save-all flush")
+        self.expect(re.compile(r"Saved the game$"), 120)
         self.barrier("saved", 120)
         self.send("stop")
         code = self.process.wait(timeout=120)
@@ -112,12 +109,23 @@ def smoke(directory, logs):
         raise ValueError("Dedicated QA requires an unused world")
     if not (directory / "run.sh").is_file():
         raise ValueError("Missing official loader run.sh")
-    # Do not alter EULA or authentication here.
-    props = dict(line.split("=", 1) for line in (directory / "server.properties").read_text().splitlines()
-                 if "=" in line and not line.startswith("#"))
-    if any(props.get(k) != v for k, v in {"server-ip": "127.0.0.1", "online-mode": "true",
-                                          "white-list": "true", "enforce-whitelist": "true"}.items()):
+    # Do not alter EULA or authentication here; refuse ambiguous protected keys.
+    wanted = {"server-ip": "127.0.0.1", "online-mode": "true", "white-list": "true",
+              "enforce-whitelist": "true", "level-name": "world"}
+    props = {}
+    for line in (directory / "server.properties").read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "!")):
+            continue
+        key, sep, value = line.partition("=")
+        if key.strip() in wanted:
+            if not sep or key.strip() in props:
+                raise ValueError("Ambiguous dedicated QA property")
+            props[key.strip()] = value.strip()
+    if props != wanted:
         raise ValueError("Dedicated QA requires loopback and authenticated whitelist")
+    if "eula=true" not in (directory / "eula.txt").read_text().splitlines():
+        raise ValueError("Test EULA must be accepted explicitly by caller")
     first = Console(directory, logs / "dedicated-first.log")
     try:
         first.expect(DONE, 180)
