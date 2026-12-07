@@ -239,4 +239,30 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.maintainSubstation(m,repair,9)&&repair.isEmpty()&&l.metroSubstation.operational()&&l.budget()==maintenanceCash-65&&!l.maintainSubstation(m,repair,9),"Maintenance consumes kit and real treasury once");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroTriageChain(GameTestHelper h){
+        var med=UUID.randomUUID();var mech=UUID.randomUUID();var c=UUID.randomUUID();var alt=UUID.randomUUID();var patient=UUID.randomUUID();
+        var l=fixture(h,med,mech,c,alt,patient);
+        var people=new UUID[]{med,mech,c,alt,patient};var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RIPPERDOC,WorkshopLedger.Profession.MECHANIC,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.COOK};
+        for(int i=0;i<people.length;i++){var id=people[i];l.welcome.start(id);l.welcome.complete(id,i<2?WelcomeContract.Path.TECHNICAL:i==4?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[i]);}
+        h.assertTrue(!l.inspectTriage(med)&&!l.triageFreightOffer(c),"Ward initially closed; unaccredited medic cannot approve");
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(2));row.putLong("Day",DistrictBalance.day());tag.getCompound("MechanicProgress").put(mech.toString(),row);
+        tag.getCompound("ClinicalPractice").putInt(med.toString(),3);tag.getCompound("Balances").putInt(patient.toString(),60);l=WorkshopLedger.load(tag,reg);
+        int cash=l.budget();var kits=new SimpleContainer(9);kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(!l.inspectTriage(mech)&&l.inspectTriage(med)&&!l.inspectTriage(med)&&l.installTriage(mech,kits,9)&&kits.isEmpty()&&l.budget()==cash-145,"Accredited survey and actual mechanical repair");
+        l=reload(h,l);h.assertTrue(l.metroTriage.open()&&l.metroTriage.stock()==0&&!l.treatTriage(med,patient),"Open ward is not an infinite healing source");
+        h.assertTrue(l.pickupTriage(c)&&l.budget()==cash-145-72&&!l.pickupTriage(alt)&&!l.deliverTriage(c)&&!l.canAcceptJob(c,false),"Import and freight prepaid exactly once, no unweighed delivery");
+        l=reload(h,l);h.assertTrue(l.returnTriage(c)&&l.pickupTriage(alt)&&l.budget()==cash-217&&!l.inspectTriageFreight(c),"Same supply lot returned and reassigned");
+        h.assertTrue(l.inspectTriageFreight(alt)&&l.deliverTriage(alt)&&!l.deliverTriage(alt)&&l.metroTriage.stock()==4&&l.credits(alt)==40,"Real local clinical stock and single payout");
+        int available=l.budget();
+        h.assertTrue(!l.treatTriage(mech,patient)&&!l.treatTriage(med,med)&&l.treatTriage(med,patient)&&l.metroTriage.stock()==3&&l.credits(patient)==32&&l.credits(med)==9&&l.budget()==available+19,"Distinct accredited operator, actual cost and stock, conserved payment");
+        h.assertTrue(l.treatTriage(med,patient)&&l.credits(patient)==4&&l.metroTriage.stock()==2&&!l.treatTriage(med,patient),"No treatment settlement when patient lacks funds");
+        l=reload(h,l);h.assertTrue(l.metroTriage.stock()==2&&l.triageFreightOffer(c),"Genuine replenishment demand after two uses");
+        var request=new MetroTriageService.Request(patient,1600);
+        h.assertTrue(request.valid(patient,1000)&&request.valid(patient,1599)&&!request.valid(patient,1600)&&!request.valid(patient,999)&&!request.valid(c,1000),"Consent owner and expiration");
+        h.assertTrue(!MetroTriage.injured(20,20)&&!MetroTriage.injured(17,20)&&MetroTriage.injured(16,20)&&!MetroTriage.injured(0,20),"No full-health or dead target treatment");
+        h.succeed();
+    }
 }
