@@ -21,7 +21,8 @@ MEMBERS = {PACK, WORLD, "LEEME.md"}
 MAX_MEMBER = 256 * 1024 * 1024
 PROPERTIES = ("online-mode=true\nwhite-list=true\nenforce-whitelist=true\n"
               "level-name=world\nlevel-type=minecraft:flat\n"
-              "generate-structures=false\ngamemode=survival\n")
+              "generate-structures=false\ngamemode=survival\n"
+              "spawn-protection=0\nforce-gamemode=true\n")
 
 
 def require(condition, message):
@@ -77,7 +78,11 @@ def read_bundle(bundle):
         native = z.read(own[0])
     with zipfile.ZipFile(io.BytesIO(data[WORLD])) as z:
         names = bounded_entries(z)
-        require("pack.mcmeta" in names and "data/cyberspace_map/function/build.mcfunction" in names, "invalid district datapack")
+        functions = {"build", "preflight", "build_checked", "geometry", "housing_build",
+                     "housing_preflight", "housing_geometry", "frontier_build",
+                     "frontier_preflight", "frontier_geometry", "place_native", "place_native_checked", "u01_lower"}
+        require("pack.mcmeta" in names and all(f"data/cyberspace_map/function/{n}.mcfunction" in names for n in functions),
+                "incomplete alpha district datapack")
         require(all(f"data/cyberspace_map/structure/district/tile_{x}_{y}.nbt" in names
                     for x in range(3) for y in range(2)), "incomplete district tiles")
         require(z.testzip() is None, "damaged district datapack")
@@ -109,7 +114,8 @@ def verify_properties(server):
     # Java rewrites simple keys as key=value. Require explicit unambiguous values;
     # reject continuations and duplicates for the protected properties.
     wanted = {"online-mode": "true", "white-list": "true",
-              "enforce-whitelist": "true", "level-name": "world"}
+              "enforce-whitelist": "true", "level-name": "world",
+              "spawn-protection": "0", "force-gamemode": "true", "gamemode": "survival"}
     found = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -120,7 +126,7 @@ def verify_properties(server):
         if key.strip() in wanted:
             require(sep and key.strip() not in found, "duplicate server property")
             found[key.strip()] = value.strip()
-    require(found == wanted, "server authentication, whitelist or world name differs")
+    require(found == wanted, "server authentication, whitelist, survival or spawn protection differs")
 
 
 def verify(client, server, payload):
