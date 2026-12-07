@@ -39,9 +39,9 @@ final class ResourceQuality {
     }
     // Select the same slots for quote and settlement; consume exactly the quoted grades.
     static int bonus(Container inv,int slots,Item item,int quantity){
-        int left=quantity,bonus=0;for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount());bonus+=n*Math.max(0,grade(s)-1);left-=n;}return bonus;
+        int left=quantity,bonus=0;slots=DistrictInventory.usable(inv,slots);for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount());bonus+=n*Math.max(0,grade(s)-1);left-=n;}return bonus;
     }
     static int millGrade(Container inv,int slots,Item item,int quantity){
-        int left=quantity,min=PREMIUM;for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount());min=Math.min(min,grade(s));left-=n;}return left==0?min:-1;
+        int left=quantity,min=PREMIUM;slots=DistrictInventory.usable(inv,slots);for(int i=0;i<slots&&left>0;i++){var s=inv.getItem(i);if(!s.is(item))continue;int n=Math.min(left,s.getCount());min=Math.min(min,grade(s));left-=n;}return left==0?min:-1;
     }
 }
