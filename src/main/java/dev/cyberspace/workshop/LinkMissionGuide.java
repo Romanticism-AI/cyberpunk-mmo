@@ -90,6 +90,7 @@ final class LinkMissionGuide {
         var supply=MetroImportService.objective(ledger,player);if(supply!=null)result.add(supply);
         var foundry=MetroFoundryService.objective(ledger,player);if(foundry!=null)result.add(foundry);
         var meal=MetroMealService.objective(ledger,player);if(meal!=null)result.add(meal);
+        var kit=MetroKitFreight.objective(ledger,player);if(kit!=null)result.add(kit);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
