@@ -45,6 +45,23 @@ public final class LinkPhoneGameTests {
         var housing=LocalServiceRows.rows(l,a,WorkerNpc.Role.VERA,bag,4,true,false,n->n==5);
         h.assertTrue(housing.stream().filter(row->row.id().startsWith("rent_")).count()==4&&housing.stream().anyMatch(row->row.id().equals("rent_5")&&row.enabled())&&housing.stream().filter(row->row.id().startsWith("rent_")&&!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().anyMatch(row->row.id().startsWith("rent_")&&row.enabled()),"New residents may use the initial housing subsidy");
+        // Native supply UI must not promise an impossible settlement.
+        var supplyLedger=new WorkshopLedger();supplyLedger.bindMap();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)supplyLedger.advance(true,false);
+        var supplier=UUID.randomUUID();var supplyBag=new net.minecraft.world.SimpleContainer(4);
+        h.assertTrue(supplyLedger.publishOffer()&&supplyLedger.supplyAcceptCheck(supplier)==WorkshopLedger.Result.ACCEPTED
+            &&supplyLedger.accept(supplier)==WorkshopLedger.Result.ACCEPTED,"Authoritative ordinary offer and acceptance agree");
+        supplyBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),3));
+        var incomplete=LocalServiceRows.rows(supplyLedger,supplier,WorkerNpc.Role.TARO,supplyBag,4,true,false);
+        h.assertTrue(incomplete.stream().anyMatch(row->row.id().equals("supply_deliver")&&!row.enabled()&&row.detail().contains("Faltan"))
+            &&supplyLedger.supplyDeliveryCheck(supplier,supplyBag,4)==WorkshopLedger.Result.INSUFFICIENT
+            &&supplyLedger.deliver(supplier,supplyBag,4)==WorkshopLedger.Result.INSUFFICIENT
+            &&supplyBag.getItem(0).getCount()==3,"Incomplete physical lot remains intact");
+        supplyBag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.ELECTRONICS.get()));
+        h.assertTrue(LocalServiceRows.rows(supplyLedger,supplier,WorkerNpc.Role.TARO,supplyBag,4,true,false).stream().anyMatch(row->row.id().equals("supply_deliver")&&row.enabled())
+            &&LocalServiceRows.rows(supplyLedger,b,WorkerNpc.Role.TARO,supplyBag,4,true,false).stream().noneMatch(row->row.id().equals("supply_deliver"))
+            &&supplyLedger.deliver(supplier,supplyBag,4)==WorkshopLedger.Result.DELIVERED&&supplyBag.isEmpty(),
+            "Complete owner-only supply quote settles exactly once");
         var novice=UUID.randomUUID();
         var starterGuide=CareerGuide.treeRows(l,novice);
         h.assertTrue(starterGuide.stream().anyMatch(row->row.id().equals("COOK")&&row.body().contains("R1:")&&row.body().contains("no cultivo público"))
