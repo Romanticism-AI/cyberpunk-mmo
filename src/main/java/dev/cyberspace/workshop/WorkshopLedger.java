@@ -1683,12 +1683,12 @@ final class WorkshopLedger extends SavedData {
         if(!metroEnabled||!alphaOpened||!welcomeEnabled(id)||phase()!=3||!metroCrime.available(id,site,activeTicks/DAY))return false;
         var item=site.item();int quantity=site.quantity;
         boolean local=site!=MetroCrime.Site.CALDERAS;
-        if((local?metroResidues.raidStock(site):tradeStock(item))<quantity)return false;
+        if((local?metroResidues.raidStock(site):metroMeals.stock(MetroMeals.Route.CALDERAS))<quantity)return false;
         var plan=InventoryOps.planAdd(inv,slots,MetroCrime.stolenStack(item,quantity),quantity);if(plan==null)return false;
         if(!metroCrime.take(id,site,activeTicks/DAY))return false;
         InventoryOps.apply(inv,plan);
         if(local){if(!metroResidues.raid(site,quantity))throw new IllegalStateException("Regional raid stock changed");}
-        else rations-=quantity;
+        else if(!metroMeals.consume(MetroMeals.Route.CALDERAS,quantity))throw new IllegalStateException("Calderas raid stock changed");
         // Stolen goods are explicitly marked; no extraction XP or fabricated money.
         security.recordTheft(id,activeTicks,witnessed);factionPenalty(id,FactionAffinity.Faction.MILITECH,witnessed?12:8);setDirty();return true;
     }
