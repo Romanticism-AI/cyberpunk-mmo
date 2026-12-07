@@ -75,7 +75,7 @@ public final class DistrictInboxService {
                 boolean finished = job.remaining() == 0;
                 result.add(new Notice(market ? Channel.MARKET_ACTIVE : Channel.INCIDENT_ACTIVE,
                         job.source() + ":" + job.deadline() + ":" + finished, sender,
-                        finished ? "Limpieza terminada. Regresa a mi puesto. /district missions finish " + action
+                        finished ? "Limpieza terminada. Regresa a mi puesto o se liquidará automáticamente al vencimiento. /district missions finish " + action
                         : "Quedan " + job.remaining() + " residuos. Contenedor " + CleanupService.bin(kind).toShortString() + "."));
             } else if (ledger.cleanupOffer(kind,player)==WorkshopLedger.CleanupResult.OK) {
                 result.add(new Notice(market ? Channel.MARKET_OFFER : Channel.INCIDENT_OFFER,
