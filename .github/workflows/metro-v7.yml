@@ -1,4 +1,4 @@
-name: Metro V7 static contract
+name: Metro V7 validation
 on:
   push:
     branches: [work/metropolitan-district-v7]
@@ -7,6 +7,9 @@ on:
 jobs:
   metro:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -15,6 +18,13 @@ jobs:
       - run: python world/district_01/metro.py --check
       - run: python world/district_01/metro.py
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.visibility == 'private'
         with:
           name: district-01-metro-v7
           path: build/world/district-01-metro-v7.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash ./gradlew --no-daemon compileJava

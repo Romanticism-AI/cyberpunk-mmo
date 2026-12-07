@@ -86,6 +86,53 @@ def building(a,b,c,d,wall,glass,roof,h):
     # Light every upper landing; floors remain public architecture, not rental units.
     for y in range(71,h,5):r.append(setb(b-2,y,d-2,"sea_lantern"))
     return r
+def facility(id,a,b,c,d,wall,glass,roof):
+    """A distinct public landmark within a reserved parcel; no fake economic machines."""
+    if id=="reservoir":
+        r=[fill(a,64,c,b,64,d,"prismarine_bricks")]
+        for x in (a+1,b-5):
+            r += [fill(x,65,c+2,x+4,72,d-2,"waxed_oxidized_cut_copper"),
+                  fill(x+1,68,c+2,x+3,70,c+2,"cyan_stained_glass"),
+                  fill(x+1,73,c+3,x+3,73,d-3,"dark_prismarine")]
+        return r+[fill(a+3,74,c+4,b-3,74,c+4,"waxed_cut_copper")]
+    if id=="exchange":
+        r=[fill(a,64,c,b,64,d,"polished_andesite")]
+        for x in (a,b):
+            for z in (c,d):
+                r.append(fill(x,65,z,x,70,z,wall))
+        r += [fill(a,71,c,b,71,d,roof)]
+        for z in range(c+2,d-1,4):
+            r += [fill(a+2,65,z,a+5,65,z,"polished_andesite"),setb(a+2,68,z,"sea_lantern")]
+        return r
+    if id in ("waste","docks"):
+        r=[fill(a,64,c,b,64,d,roof)]
+        for i,x in enumerate(range(a+1,b-3,5)):
+            material=("waxed_cut_copper","blue_terracotta","red_terracotta")[i%3] if id=="docks" else ("deepslate_bricks","iron_block","cut_copper")[i%3]
+            r += [fill(x,65,c+1,x+3,68,d-2,material),fill(x+1,66,c+1,x+2,67,c+1,"iron_bars")]
+            if i%2==0:r.append(fill(x,69,c+2,x+3,72,d-3,material))
+        return r
+    if id=="works":
+        r=building(a,b,c,d,wall,glass,roof,80)
+        r += [fill(a+2,81,c+2,a+3,89,c+3,"bricks"),fill(b-3,81,d-3,b-2,87,d-2,"polished_blackstone")]
+        return r
+    if id=="sump":
+        # An open descent, with the first lower chamber accessible from the surface.
+        r=[fill(a,56,c,b,56,d,"deepslate_bricks"),fill(a,57,c,a,64,d,"deepslate_bricks"),
+           fill(b,57,c,b,64,d,"deepslate_bricks"),fill(a,57,c,b,64,c,"deepslate_bricks"),
+           fill(a,57,d,b,64,d,"deepslate_bricks"),fill(a+1,64,c+1,b-1,64,d-1,"air"),
+           fill(a+1,57,c+2,a+1,65,c+2,"ladder[facing=east]")]
+        # Open hatch only at the ladder, with floor covering the rest.
+        r += [fill(a+1,64,c+1,b-1,64,d-1,"deepslate_tiles"),
+              setb(a+1,64,c+2,"ladder[facing=east]"),setb(a+2,59,c+3,"sea_lantern")]
+        return r
+    if id=="clinic":
+        r=building(a,b,c,d,wall,glass,roof,75)
+        return r+[setb(a+3,65,c+3,"white_bed[facing=south,part=foot]"),setb(a+3,65,c+4,"white_bed[facing=south,part=head]"),
+                  setb(b-3,65,c+3,"white_bed[facing=south,part=foot]"),setb(b-3,65,c+4,"white_bed[facing=south,part=head]")]
+    if id=="corporate":
+        return building(a,b,c,d,wall,glass,roof,95)+[fill(a+2,96,c+2,b-2,96,d-2,"polished_blackstone")]
+    return building(a,b,c,d,wall,glass,roof,90)
+
 def geometry(id,b):
     x,X,z,Z=b; w=zone(x+32,z+16); wall,glass,roof=PALETTE[w]
     r=[fill(x,64,z,X,64,Z,"deepslate_tiles")]
@@ -105,8 +152,11 @@ def geometry(id,b):
         lots=[(x+8,x+23,z+9,z+23),(x+42,x+55,z+41,z+55),
               (x+8,x+23,z+41,z+55),(x+42,x+55,z+9,z+23)]
         n=int(id[1:3])+int(id[4:])
+        special=next((s[0] for s in SITES if x<=s[1]<=X and z<=s[2]<=Z),None)
         for k,(a,b0,c,d) in enumerate(lots):
             if not clear_lot(a,b0,c,d):continue
+            if special:
+                r+=facility(special,a,b0,c,d,wall,glass,roof);special=None;continue
             if k in (n%4,(n+1)%4):
                 height=(85 if w=="corporate" else 80 if w=="residential" else 75)+(5 if n%3==0 else 0)
                 r+=building(a,b0,c,d,wall,glass,roof,height)
@@ -177,6 +227,47 @@ def make():
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
         "sites":SITES,"nodes":NODES,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
+def verify_routes(files):
+    from collections import deque
+    width=MAX_X-MIN_X+1
+    height=MAX_Z-MIN_Z+1
+    size=width*height
+    layers=[bytearray(size) for _ in range(3)]
+    def idx(x,z):return (z-MIN_Z)*width+x-MIN_X
+    for id in TILES:
+        for line in files[f"data/{NS}/function/build/{id}.mcfunction"].splitlines():
+            t=line.split()
+            if t[0]=="fill":
+                x,y,z,X,Y,Z=map(int,t[1:7]);block=t[7]
+            elif t[0]=="setblock":
+                x,y,z=map(int,t[1:4]);X,Y,Z=x,y,z;block=t[4]
+            else:continue
+            assert MIN_X<=x<=X<=MAX_X and MIN_Z<=z<=Z<=MAX_Z
+            # For walking, use strict native adapter approximation: air + full block beneath.
+            name=block.split("[")[0].split("{")[0]
+            solid=int(name not in ("minecraft:air","minecraft:ladder","minecraft:oak_sign","minecraft:white_bed"))
+            for layer in range(max(64,y),min(66,Y)+1):
+                val=solid if layer==64 else int(name!="minecraft:air")
+                for v in range(z,Z+1):
+                    k=idx(x,v);layers[layer-64][k:k+X-x+1]=bytes([val])*(X-x+1)
+    walk=bytearray(a and not b and not c for a,b,c in zip(*layers))
+    # Seed external side of north V6 gate, not the unmodeled old neighborhood.
+    start=idx(48,-1);assert walk[start]
+    seen=bytearray(size);seen[start]=1;q=deque([start]);count=0
+    while q:
+        k=q.popleft();count+=1
+        for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
+            if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
+    for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
+    for x,z,_ in NODES+EVENTS:
+        assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
+    for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
+    for x,z,ix,iz in GATES:
+        assert seen[idx(ix,iz)],("gate",ix,iz)
+        assert layers[2][idx(x,z)] and not walk[idx(x,z)]
+    assert count>=350000, count
+    return count
+
 def verify(files):
     assert len(TILES)==180
     area=sum((X-x+1)*(Z-z+1) for x,X,z,Z in TILES.values())
@@ -190,15 +281,15 @@ def verify(files):
     assert all(len(v.splitlines())<65536 for v in files.values())
     assert not any("/load." in p or "/tick." in p for p in files)
     assert len([p for p in files if "/check/" in p])==len(TILES)
-    return area
+    return area,verify_routes(files)
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--out",type=Path,default=Path("build/world/district-01-metro-v7.zip"))
     p.add_argument("--check",action="store_true")
-    a=p.parse_args();files=make();area=verify(files)
+    a=p.parse_args();files=make();area,connected=verify(files)
     if not a.check:
         a.out.parent.mkdir(parents=True,exist_ok=True)
         with ZipFile(a.out,"w",ZIP_DEFLATED) as z:
             for name,value in sorted(files.items()):z.writestr(name,value)
         with ZipFile(a.out) as z:assert z.testzip() is None
-    print(f"METRO_V7_STATIC_PASS tiles={len(TILES)} new_area={area} files={len(files)}")
+    print(f"METRO_V7_STATIC_PASS tiles={len(TILES)} new_area={area} connected_static={connected} files={len(files)}")

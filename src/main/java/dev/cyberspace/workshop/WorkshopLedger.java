@@ -293,9 +293,11 @@ final class WorkshopLedger extends SavedData {
     boolean housingExpansion(){return housingExpansion;}
     void enableHousingExpansion(){if(mapBound){housingExpansion=true;setDirty();}}
     private boolean inventoryLimited;
-    private boolean alphaInstalled,alphaOpened,alphaProvisioning,urbanEnabled,metroEnabled;
+    private boolean alphaInstalled,alphaOpened,alphaProvisioning,urbanEnabled,metroEnabled,metroProvisioning;
     boolean metroEnabled(){return metroEnabled;}
-    void enableMetro(){if(!urbanEnabled||alphaOpened)throw new IllegalStateException("Metro requires closed urban alpha");metroEnabled=true;setDirty();}
+    boolean metroProvisioning(){return metroProvisioning;}
+    boolean beginMetro(){if(!urbanEnabled||alphaOpened||metroEnabled||activeTicks!=0)return false;metroProvisioning=true;setDirty();return true;}
+    void enableMetro(){if(!urbanEnabled||alphaOpened||!metroProvisioning)throw new IllegalStateException("Metro requires closed urban alpha");metroEnabled=true;metroProvisioning=false;setDirty();}
     boolean urbanEnabled(){return urbanEnabled;}
     void enableUrban(){if(!alphaInstalled)throw new IllegalStateException("Urban district requires alpha");urbanEnabled=true;setDirty();}
     private final Set<UUID> alphaArrivals=new HashSet<>();
@@ -309,7 +311,7 @@ final class WorkshopLedger extends SavedData {
     }
     /** Only actual survival arrivals call this, never loading or opening an administrative menu. */
     boolean alphaArrival(UUID id){
-        if(!alphaInstalled||id==null||!alphaArrivals.add(id))return false;
+        if(!alphaInstalled||metroProvisioning||id==null||!alphaArrivals.add(id))return false;
         // Start just before the first commercial shift, without simulating five idle minutes.
         if(!alphaOpened&&activeTicks==0)activeTicks=PHASE-1;
         alphaOpened=true;setDirty();return true;
@@ -1690,7 +1692,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
+        tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());tag.put("UrbanEvents",urbanEvents.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -1749,7 +1751,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.alphaInstalled=tag.getBoolean("AlphaInstalled");ledger.urbanEnabled=ledger.alphaInstalled&&tag.getBoolean("UrbanEnabled");ledger.metroEnabled=ledger.urbanEnabled&&tag.getBoolean("MetroEnabled");ledger.alphaOpened=ledger.alphaInstalled&&tag.getBoolean("AlphaOpened");ledger.alphaProvisioning=!ledger.alphaInstalled&&tag.getBoolean("AlphaProvisioning");
+        ledger.alphaInstalled=tag.getBoolean("AlphaInstalled");ledger.urbanEnabled=ledger.alphaInstalled&&tag.getBoolean("UrbanEnabled");ledger.metroEnabled=ledger.urbanEnabled&&tag.getBoolean("MetroEnabled");ledger.metroProvisioning=ledger.urbanEnabled&&!ledger.metroEnabled&&tag.getBoolean("MetroProvisioning");ledger.alphaOpened=ledger.alphaInstalled&&tag.getBoolean("AlphaOpened");ledger.alphaProvisioning=!ledger.alphaInstalled&&tag.getBoolean("AlphaProvisioning");
         var arrivals=tag.getCompound("AlphaArrivals");if(ledger.alphaInstalled)for(String key:arrivals.getAllKeys())try{if(arrivals.getBoolean(key))ledger.alphaArrivals.add(UUID.fromString(key));}catch(IllegalArgumentException ignored){}
         if(!ledger.alphaArrivals.isEmpty())ledger.alphaOpened=true;
         if(ledger.alphaInstalled&&tag.contains("WelcomeContract"))ledger.welcome.load(tag.getCompound("WelcomeContract"));

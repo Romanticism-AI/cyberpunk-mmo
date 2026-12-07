@@ -72,9 +72,16 @@ final class MetroDistrict {
         }
         return null;
     }
+    static boolean tier2(BlockPos pos,boolean electronic){return pos.equals(electronic?p(294,-154):p(38,422));}
+    static int prepare(CommandSourceStack source){
+        var world=source.getLevel();var l=WorkshopLedger.get(world);
+        if(world!=source.getServer().overworld()||source.getServer().getPlayerList().getPlayers().stream().anyMatch(pl->!AlphaAdmission.maintenanceOperator(pl))||!l.beginMetro())
+            return fail(source,"V7 exige alfa urbana cerrada, nueva y sin jugadores.");
+        source.sendSuccess(()->Component.literal("V7 · Instalación en curso. Acceso de supervivencia bloqueado hasta metro_activate."),true);return 1;
+    }
     static int activate(CommandSourceStack source){
         var world=source.getLevel();var l=WorkshopLedger.get(world);
-        if(world!=source.getServer().overworld()||!l.alphaInstalled()||!l.urbanEnabled()||l.alphaOpened()||l.metroEnabled()||l.activeTicks()!=0)
+        if(world!=source.getServer().overworld()||!l.alphaInstalled()||!l.urbanEnabled()||l.alphaOpened()||l.metroEnabled()||!l.metroProvisioning()||l.activeTicks()!=0)
             return fail(source,"V7 requiere alfa urbana cerrada y nueva.");
         if(source.getServer().getPlayerList().getPlayers().stream().anyMatch(pl->!AlphaAdmission.maintenanceOperator(pl)))return fail(source,"No debe haber jugadores en supervivencia.");
         var error=validate(world,false);if(error!=null)return fail(source,error);

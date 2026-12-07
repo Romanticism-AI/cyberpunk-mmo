@@ -32,10 +32,10 @@ final class RecoveryTiers {
         if(block.organicKind()==1)return new Node("Heces de rata · Sustrato T1",1,1,0,120,3);
         if(block.organicKind()==3)return new Node("Guano de murciélago · Sustrato T2",2,2,2,220,8,Tool.SCOOP);
         if(block.organicKind()==2)return new Node("Reciclador antiguo (sin extracción)",2,2,2,220,8,Tool.SCOOP);
-        if(block.electronic())return pos.equals(new BlockPos(88,58,112))
+        if(block.electronic())return (pos.equals(new BlockPos(88,58,112))||MetroDistrict.tier2(pos,true))
             ?new Node("Componentes",2,2,2,260,10)
             :new Node("Componentes",1,1,1,180,6);
-        return pos.equals(new BlockPos(72,58,112))
+        return (pos.equals(new BlockPos(72,58,112))||MetroDistrict.tier2(pos,false))
             ?new Node("Chatarra",2,2,2,220,8)
             :new Node("Chatarra",1,1,0,140,5);
     }

@@ -10,7 +10,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class AlphaAdmission {
     private AlphaAdmission(){}
     static boolean allowed(WorkshopLedger ledger,boolean creative,boolean spectator,boolean operator){
-        return !ledger.alphaProvisioning()||operator&&(creative||spectator);
+        return !(ledger.alphaProvisioning()||ledger.metroProvisioning())||operator&&(creative||spectator);
     }
     static boolean maintenanceOperator(ServerPlayer player){
         return player.hasPermissions(2)&&(player.isCreative()||player.isSpectator());
@@ -29,7 +29,7 @@ public final class AlphaAdmission {
         if(server.getTickCount()%20!=0||server.getPlayerList().getPlayers().isEmpty())return;
         var ledger=WorkshopLedger.get(server.overworld());
         if(ledger.urbanEnabled())for(var player:List.copyOf(server.getPlayerList().getPlayers()))UrbanDistrict.enforce(player,server.overworld(),ledger);
-        if(!ledger.alphaProvisioning())return;
+        if(!ledger.alphaProvisioning()&&!ledger.metroProvisioning())return;
         // Copy: disconnect can remove a player from the live server list.
         for(var player:List.copyOf(server.getPlayerList().getPlayers()))check(player,ledger);
     }

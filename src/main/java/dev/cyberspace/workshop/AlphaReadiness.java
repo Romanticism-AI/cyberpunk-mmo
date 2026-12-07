@@ -44,7 +44,7 @@ final class AlphaReadiness {
     /** Console-only diagnostic of the closed, newly installed alpha; never exposes player data. */
     static int verifyClosed(CommandSourceStack source){
         var level=source.getLevel();var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
-        if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()
+        if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()||ledger.metroProvisioning()
             ||ledger.activeTicks()!=0||ledger.story.stage()!=DistrictStory.Stage.SURVEY||ledger.story.evidenceCount()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: state installed="+ledger.alphaInstalled()+" opened="+ledger.alphaOpened()+" provisioning="+ledger.alphaProvisioning()+" ticks="+ledger.activeTicks()+" players="+source.getServer().getPlayerList().getPlayers().size()));return 0;
         }
@@ -105,6 +105,7 @@ final class AlphaReadiness {
         if(WorkshopLedger.get(level).urbanEnabled())source.sendSuccess(()->Component.literal(WorkshopLedger.get(level).metroEnabled()?"Extensión V7 activa · 1024×768 · geometría distante requiere auditoría por sector.":"Extensión urbana instalada · 256×224 · controles físicos. Los sectores descargados no pueden auditarse sin cargar."),false);
         source.sendSuccess(()->Component.literal("Instalación "+ok+"/"+checks.size()+" · Los chunks no cargados cuentan como pendientes. No certifica multijugador ni balance."),false);
         var ledger=WorkshopLedger.get(level);
+        if(ledger.metroProvisioning())source.sendSuccess(()->Component.literal("V7 · instalación incompleta; supervivencia bloqueada."),false);
         if(ledger.alphaProvisioning())source.sendSuccess(()->Component.literal("ALFA · instalación incompleta, economía detenida. No admitas jugadores."),false);
         if(ledger.alphaInstalled())source.sendSuccess(()->Component.literal(ledger.alphaOpened()?"ALFA · economía iniciada":"ALFA · reservas iniciales protegidas hasta el primer ingreso en supervivencia"),false);
         return ok==checks.size()?1:0;
