@@ -1297,6 +1297,26 @@ public final class WorkshopGameTests {
         h.assertTrue(!l.overdue(a,now+WorkshopLedger.GRACE-1)&&l.overdue(a,now+WorkshopLedger.GRACE),"72 real hours, independent of game ticks");
         h.assertTrue(l.evict(a,5,now+WorkshopLedger.GRACE)&&l.home(a)==0&&!l.starterEligible(a)&&l.starterHome(b,5),"Eviction and reallocation");
         h.assertTrue(l.stash(a).getItem(0).getCount()==9&&l.stash(b).isEmpty(),"No transfer of private stash");
+        // A new tenant can receive a vacant subsidized unit, while an evicted tenant must pay reentry.
+        while(l.activeTicks()<WorkshopLedger.PHASE)l.advance(true,false);
+        h.assertTrue(l.rentCheck(a,6,true)==WorkshopLedger.Housing.NO_FUNDS&&l.rentCheck(b,6,true)==WorkshopLedger.Housing.ALREADY_HOUSED,
+            "Rental quote distinguishes reentry from existing tenancy");
+        var leaseQuote=l.save(new CompoundTag(),reg);
+        leaseQuote.getCompound("Balances").putInt(a.toString(),l.entryPrice(a));
+        leaseQuote.putInt("HousingFunds",Integer.MAX_VALUE);
+        var fullHousing=WorkshopLedger.load(leaseQuote,reg);
+        h.assertTrue(fullHousing.rentCheck(a,6,true)==WorkshopLedger.Housing.NO_FUNDS&&fullHousing.rent(a,6)==WorkshopLedger.Housing.NO_FUNDS&&fullHousing.home(a)==0,
+            "Reception quote cannot offer a payment the treasury cannot accept");
+        var fresh=UUID.randomUUID();
+        h.assertTrue(fullHousing.rentCheck(fresh,6,true)==WorkshopLedger.Housing.RENTED&&fullHousing.rentCheck(fresh,6,false)==WorkshopLedger.Housing.NO_FUNDS,
+            "Subsidy is explicitly distinct from a paid lease");
+        leaseQuote.putInt("HousingFunds",0);
+        var paidHousing=WorkshopLedger.load(leaseQuote,reg);
+        int fee=paidHousing.entryPrice(a);
+        h.assertTrue(paidHousing.rentCheck(a,6,true)==WorkshopLedger.Housing.RENTED&&paidHousing.rent(a,6)==WorkshopLedger.Housing.RENTED
+            &&paidHousing.housingFunds()==fee&&paidHousing.credits(a)==0&&paidHousing.debt(a)==0&&paidHousing.stash(a).getItem(0).getCount()==9,
+            "Paid reentry clears debt and restores only the original tenant's storage");
+
         l.enableInventory();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);h.assertTrue(l.inventoryLimited(),"Inventory opt-in persists");
         LogUtils.getLogger().info("CV_GT_PASS district_starter_lease");h.succeed();
     }
