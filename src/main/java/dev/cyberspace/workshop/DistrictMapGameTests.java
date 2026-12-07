@@ -272,6 +272,7 @@ public final class DistrictMapGameTests {
 
 
             LogUtils.getLogger().info("ND_NATIVE_BIND_PASS workers=9 markers={}",markers.size());
+            LogUtils.getLogger().info("CV_GT_PASS district_native_binding");
         }finally{
             level.getEntitiesOfClass(WorkerNpc.class,WorkerCycle.DISTRICT_AREA).forEach(WorkerNpc::discard);
             before.forEach(level::setBlockAndUpdate);
