@@ -47,7 +47,9 @@ public final class DangerZones {
     static Zone zone(Vec3 p){return YARD.contains(p)?Zone.YARD:DEEP.contains(p)?Zone.DEEP:null;}
     static Deposit deposit(BlockPos p){return p.equals(SCRAP)?Deposit.SCRAP:p.equals(COMPONENTS)?Deposit.COMPONENTS:p.equals(SUBSTRATE)?Deposit.SUBSTRATE:null;}
     static Zone zone(Deposit d){return d==Deposit.SUBSTRATE?Zone.DEEP:Zone.YARD;}
-    static boolean contains(WorkshopLedger l,Vec3 p){return l.danger.installed&&zone(p)!=null;}
+    private static final AABB CONNECTOR=new AABB(96,64,92,105,80,103);
+    static boolean transit(Vec3 p){return CONNECTOR.contains(p);}
+    static boolean contains(WorkshopLedger l,Vec3 p){return l.danger.installed&&(zone(p)!=null||transit(p));}
     static boolean entryAllowed(WorkshopLedger l,UUID id,Zone zone){
         if(zone==null||!l.mapBound())return false;
         var contract=l.combat.contract(id,l.activeTicks());
