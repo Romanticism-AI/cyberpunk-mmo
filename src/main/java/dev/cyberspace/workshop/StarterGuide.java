@@ -38,6 +38,7 @@ final class StarterGuide {
                     result.add(new Opportunity(WelcomeContract.Path.RECOVERY,focus,mode.label(),"Nadir: tratamiento de lote original T2 por 4 cr, martillo T2. /district metro sorting "+mode.name().toLowerCase(java.util.Locale.ROOT),MetroSorting.BENCH));
             }
             if(focus==WorkshopLedger.Profession.MECHANIC){
+                if(l.substationMaintenanceOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Calibración de Subestación","Iria: un kit y 20 s de trabajo, 65 cr.",MetroSubstation.BENCH));
                 int n=l.foundryOffer(id);
                 if(n>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Fundición","Bram: fabrica hasta "+n+" kits a 18 cr/unidad con insumos del almacén local. Confirma atención.",MetroFoundryService.BENCH));
             }
