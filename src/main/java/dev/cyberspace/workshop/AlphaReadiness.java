@@ -48,6 +48,9 @@ final class AlphaReadiness {
             ||ledger.activeTicks()!=0||!level.players().isEmpty()||inspect(level,ledger,factions.enabled).stream().anyMatch(c->!c.ready())){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: requires complete unopened alpha and no connected players"));return 0;
         }
+        if(!AlphaWorldRules.configured(level,ledger)){
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
+        }
         var workers=WorkerCycle.inhabitants(level,ledger);
         var members=level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,n->DistrictFactions.Person.of(n.districtIdentity())!=null&&n.isAlive());
         if(workers.size()!=9||members.size()!=8||factions.identities.size()!=8
