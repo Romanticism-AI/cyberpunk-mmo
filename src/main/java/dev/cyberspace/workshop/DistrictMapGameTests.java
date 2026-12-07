@@ -129,6 +129,14 @@ public final class DistrictMapGameTests {
                 h.assertTrue(HousingService.ready(level,unit)&&!HousingService.allocatable(level,unit),"Legacy storage contents block allocation "+id);
             }finally{barrel.clearContent();barrel.setChanged();}
             h.assertTrue(HousingService.allocatable(level,unit),"Reconciled unit can be assigned "+id);
+            var entrance=level.getBlockState(unit.entrance());
+            try{
+                level.setBlockAndUpdate(unit.entrance(),Blocks.STONE.defaultBlockState());
+                h.assertTrue(!HousingService.ready(level,unit)&&!HousingService.allocatable(level,unit)
+                    &&HousingService.storageReady(level,unit),"Blocked entrance cannot transfer tenancy but does not strand owner storage "+id);
+            }finally{level.setBlockAndUpdate(unit.entrance(),entrance);}
+            h.assertTrue(HousingService.allocatable(level,unit),"Restored entrance allows future rental "+id);
+
         }
         LogUtils.getLogger().info("CV_GT_PASS district_habitable_interiors units=6 stairs=3 signs=4");
         // New neutral service bays are placed by the actual source map, not an isolated mock.
