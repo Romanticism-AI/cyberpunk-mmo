@@ -41,6 +41,29 @@ final class AlphaReadiness {
         checks.add(new Check("S03/Q03",l.danger.installed()&&frontierError==null,frontierError==null?"Frontera T3, nodos, puestos y acceso profundo":frontierError));
         return List.copyOf(checks);
     }
+    /** Console-only diagnostic of the closed, newly installed alpha; never exposes player data. */
+    static int verifyClosed(CommandSourceStack source){
+        var level=source.getLevel();var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
+        if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()
+            ||ledger.activeTicks()!=0||!level.players().isEmpty()||inspect(level,ledger,factions.enabled).stream().anyMatch(c->!c.ready())){
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: requires complete unopened alpha and no connected players"));return 0;
+        }
+        var workers=WorkerCycle.inhabitants(level,ledger);
+        var members=level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,n->DistrictFactions.Person.of(n.districtIdentity())!=null&&n.isAlive());
+        if(workers.size()!=9||members.size()!=8||factions.identities.size()!=8
+            ||members.stream().map(n->n.districtIdentity()).distinct().count()!=8
+            ||members.stream().anyMatch(n->!n.getUUID().equals(factions.identities.get(DistrictFactions.Person.of(n.districtIdentity()))))){
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent physical population"));return 0;
+        }
+        var ids=new ArrayList<String>();
+        for(var w:workers)ids.add(w.role().name()+":"+w.getUUID());
+        for(var n:members)ids.add(n.districtIdentity()+":"+n.getUUID());
+        java.util.Collections.sort(ids);
+        String fingerprint=java.util.UUID.nameUUIDFromBytes(String.join("|",ids).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String stocks=ledger.rations()+","+ledger.protein()+","+ledger.ingredients()+","+ledger.foodBudget()+","+ledger.merchantBudget()+","+ledger.workshopFunds()+","+ledger.scrap()+","+ledger.electronics()+","+ledger.budget();
+        source.sendSuccess(()->Component.literal("ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks="+stocks+" census="+fingerprint),false);
+        return 1;
+    }
     static int show(CommandSourceStack source){
         var level=source.getLevel();if(level!=source.getServer().overworld()){source.sendFailure(Component.literal("Consulta la instalación desde Overworld."));return 0;}
         var checks=inspect(level,WorkshopLedger.get(level),DistrictFactions.enabled(level));
