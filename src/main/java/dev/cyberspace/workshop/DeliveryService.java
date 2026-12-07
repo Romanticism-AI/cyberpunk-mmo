@@ -36,7 +36,7 @@ final class DeliveryService {
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var g=WorkerCycle.layout(l);
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator())return msg(p,"Requiere jugador del distrito.",false);
         var npc=WorkerCycle.unique(WorkerCycle.inhabitants(level,l)).get(attendant(a));
-        if(!accessible(l,a,g,npc,p.position())||!p.hasLineOfSight(npc))return msg(p,"Acércate a "+attendant(a)+" durante atención.",false);
+        if(!accessible(l,a,g,npc,p.position())||!WorkerCycle.stationPresent(level,g,attendant(a))||!p.hasLineOfSight(npc))return msg(p,"Acércate a "+attendant(a)+" durante atención.",false);
         var id=p.getUUID();var lot=l.activeDelivery(id);
         boolean ok;
         if(a==Action.ACCEPT){
