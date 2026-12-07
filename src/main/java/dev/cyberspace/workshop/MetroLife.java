@@ -218,8 +218,8 @@ public final class MetroLife {
             if(e.key.equals("GALLERY_WATER")&&!l.metroMicrozones.open()||e.key.equals("SORTING_BENCH")&&!l.metroSorting.open())continue;
             var routine=MetroPopulation.byKey(e.key);
             var scheduled=routine==null?(l.workHours()?e.station:e.rest):routine.target(e,l.activeTicks());
-            if(!level.isPositionEntityTicking(scheduled)||!DistrictMap.walkable(level,scheduled))continue;
-            if(!fixture(level,e.terminal)||!level.isPositionEntityTicking(e.station)||!level.isPositionEntityTicking(e.rest)||!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest))continue;
+            if(!level.isPositionEntityTicking(scheduled)||!DistrictMap.walkable(level,scheduled)){pauseEmployee(level,l.metroEmployees[i]);continue;}
+            if(!fixture(level,e.terminal)||!level.isPositionEntityTicking(e.station)||!level.isPositionEntityTicking(e.rest)||!DistrictMap.walkable(level,e.station)||!DistrictMap.walkable(level,e.rest)){pauseEmployee(level,l.metroEmployees[i]);continue;}
             if(l.metroEmployees[i]==null){
                 if(level.players().stream().noneMatch(p->!p.isSpectator()&&!p.isCreative()&&p.position().distanceToSqr(Vec3.atBottomCenterOf(e.station))<64*64))continue;
                 var n=dev.cyberspace.Cyberspace.NPC.get().create(level);if(n==null)continue;
@@ -230,10 +230,12 @@ public final class MetroLife {
             var id=l.metroEmployees[i];if(id==null||!(level.getEntity(id) instanceof dev.cyberspace.game.StreetNpc n)||!canonical(n)||!n.isAlive())continue;
             var meal=l.metroMeals.due(e.key,l.activeTicks());
             var target=meal!=null&&level.isPositionEntityTicking(meal.seat())&&DistrictMap.walkable(level,meal.seat())?meal.seat():scheduled;
-            if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){n.getNavigation().stop();if(meal!=null&&target.equals(meal.seat())&&employeePresent(level,l,meal.route.terminal)&&l.metroMeals.serve(meal,l.activeTicks()))l.setDirty();continue;}
-            if(n.getNavigation().isDone())n.getNavigation().moveTo(target.getX()+.5,target.getY(),target.getZ()+.5,.8);
+            if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){MetroLocalRoutes.stop(n);if(meal!=null&&target.equals(meal.seat())&&employeePresent(level,l,meal.route.terminal)&&l.metroMeals.serve(meal,l.activeTicks()))l.setDirty();continue;}
+            MetroLocalRoutes.go(level,n,target);
         }
     }
+    private static void pauseEmployee(ServerLevel level,java.util.UUID id){if(id!=null&&level.getEntity(id) instanceof dev.cyberspace.game.StreetNpc n&&canonical(n))MetroLocalRoutes.stop(n);}
+    static void pause(ServerLevel level,WorkshopLedger l){if(l.metroEnabled()&&level.getGameTime()%20==0)for(var id:l.metroEmployees)pauseEmployee(level,id);}
     record Address(String key,String label,BlockPos marker,String detail){}
     static final List<Address> ADDRESSES=List.of(
         new Address("MEGA_RENT","Los Bloques · administración",DESKS.get(0),"24 unidades privadas · /district rent 21–44"),
