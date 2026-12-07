@@ -18,7 +18,7 @@ final class MetroMealService {
     static int execute(ServerPlayer p,String action){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var r=l.metroMeals.custody(id);
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return msg(p,"Red cerrada.",false);
-        if(action==null||action.isBlank()||action.equals("status"))return msg(p,status(l)+" · Retira con Ivo: /district metro meals fundicion|puerto.",true);
+        if(action==null||action.isBlank()||action.equals("status"))return msg(p,status(l)+" · Retira con Ivo: /district metro meals fundicion|puerto|calderas.",true);
         if(action.equals("buy")){for(var route:MetroMeals.Route.values())if(MetroLife.staffed(p,route.terminal)){var result=l.buyRegionalMeal(id,p.getInventory(),36,route);return msg(p,"Comedor · "+result,result==WorkshopLedger.Trade.BOUGHT);}return msg(p,"Acércate al puesto de comida durante el turno.",false);}
         if(r==null){for(var route:MetroMeals.Route.values())if(route.key.equals(action)){
             boolean ok=KitchenService.near(p,l)&&l.pickupMealShipment(id,route);
