@@ -191,4 +191,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroCalderasFoodNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
+        var level=h.getLevel();
+        for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t01_05.mcfunction");
+                h.assertTrue(entry!=null,"Calderas tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-369,65,110)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid Calderas command "+line);
+                    level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                var terminal=MetroMeals.Route.CALDERAS.terminal;
+                h.assertTrue(MetroLife.fixture(level,terminal)&&DistrictMap.walkable(level,terminal.south()),"Real stall, accessible customer and break position");
+                h.assertTrue(level.getBlockState(new BlockPos(-374,66,106)).is(Blocks.SMOKER)&&level.getBlockState(new BlockPos(-369,70,110)).is(Blocks.DARK_OAK_PLANKS),"Food counter and covered public hall");
+                var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals("CAL_MEALS")).findFirst().orElseThrow();
+                h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Luma service route");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CALDERAS_NATIVE_PASS stall=1 public=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
