@@ -37,7 +37,11 @@ class DedicatedServerTests(unittest.TestCase):
         self.pack = {"modrinth.index.json": json.dumps(self.index),
                      "overrides/mods/cyberspace-test.jar": self.native,
                      "overrides/" + CONFIG: self.config}
-        self.world = {"pack.mcmeta": "{}", "data/cyberspace_map/function/build.mcfunction": ""}
+        self.world = {"pack.mcmeta": "{}"}
+        for name in ("build", "preflight", "build_checked", "geometry", "housing_build",
+                     "housing_preflight", "housing_geometry", "frontier_build", "frontier_preflight",
+                     "frontier_geometry", "place_native", "place_native_checked", "u01_lower"):
+            self.world[f"data/cyberspace_map/function/{name}.mcfunction"] = ""
         self.world.update({f"data/cyberspace_map/structure/district/tile_{x}_{y}.nbt": b"fixture"
                            for x in range(3) for y in range(2)})
         (self.client / "mods/native-renamed.jar").write_bytes(self.native)
@@ -88,6 +92,19 @@ class DedicatedServerTests(unittest.TestCase):
         self.build()
         with self.assertRaisesRegex(ValueError, "tiles"):
             self.payload()
+
+    def test_missing_expansion(self):
+        self.world.pop("data/cyberspace_map/function/frontier_geometry.mcfunction")
+        self.build()
+        with self.assertRaisesRegex(ValueError, "incomplete alpha"):
+            self.payload()
+
+    def test_spawn_protection_cannot_block_central_services(self):
+        stage(self.client, self.server, self.payload())
+        path = self.server / "server.properties"
+        path.write_text(path.read_text().replace("spawn-protection=0", "spawn-protection=16"))
+        with self.assertRaisesRegex(ValueError, "spawn protection"):
+            verify(self.client, self.server, self.payload())
 
     def test_wrong_client_native(self):
         (self.client / "mods/native-renamed.jar").write_bytes(archive({META: '[[mods]]\nmodId="cyberspace"\n', "changed": "yes"}))
