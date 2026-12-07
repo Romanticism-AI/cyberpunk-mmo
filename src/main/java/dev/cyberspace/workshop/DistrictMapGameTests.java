@@ -283,6 +283,51 @@ public final class DistrictMapGameTests {
     }
 
     /** Full alpha on the same authored geometry; detached state avoids contaminating endurance tests. */
+    /** Detached copies of the real opening ledger; no test mutation of the live map. */
+    private static void verifyWelcomeVariants(GameTestHelper h,net.minecraft.nbt.CompoundTag source,java.util.UUID player,java.util.UUID other){
+        var reg=h.getLevel().registryAccess();var inv=new net.minecraft.world.SimpleContainer(9);
+        var l=WorkshopLedger.load(source.copy(),reg);
+        var lot=java.util.UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(lot,player,1)&&l.cancelDeliveryReservation(lot,player)
+            &&l.welcome.stage(player)==WelcomeContract.Stage.ACTIVE,"Cancelled transport cannot credit welcome");
+        l.publishCleanup(CleanupJob.Kind.MARKET,0);
+        h.assertTrue(l.acceptCleanup(CleanupJob.Kind.MARKET,player)==WorkshopLedger.CleanupResult.OK
+            &&l.collectWaste(CleanupJob.Kind.MARKET,player,inv,9)==WorkshopLedger.CleanupResult.OK
+            &&l.settleCleanup(CleanupJob.Kind.MARKET,player,true)==WorkshopLedger.CleanupResult.OK
+            &&l.welcome.stage(player)==WelcomeContract.Stage.ACTIVE,"Partially paid cancellation cannot credit welcome");
+        h.assertTrue(l.acceptCleanup(CleanupJob.Kind.MARKET,player)==WorkshopLedger.CleanupResult.OK,"Remaining actual cleanup");
+        while(l.cleanup(CleanupJob.Kind.MARKET).remaining()>0)
+            h.assertTrue(l.collectWaste(CleanupJob.Kind.MARKET,player,inv,9)==WorkshopLedger.CleanupResult.OK,"Recover remaining waste");
+        h.assertTrue(l.settleCleanup(CleanupJob.Kind.MARKET,player,false)==WorkshopLedger.CleanupResult.OK
+            &&l.welcome.stage(player)==WelcomeContract.Stage.READY&&l.welcome.practiced(player,WelcomeContract.Path.RECOVERY),"Recovery path");
+        h.assertTrue(l.claimWelcome(player,inv,9)&&l.welcome.variety(player)==1,"Recovery earns the same backpack");
+        var technical=WorkshopLedger.load(source.copy(),reg);
+        h.assertTrue(technical.acceptMechanic(player,1)==WorkshopLedger.MechanicResult.OK
+            &&technical.completeMechanic(technical.mechanicJob().id(),player)==WorkshopLedger.MechanicResult.OK
+            &&technical.welcome.practiced(player,WelcomeContract.Path.TECHNICAL)&&technical.welcome.stage(player)==WelcomeContract.Stage.READY,"Technical path");
+        var foodTag=source.copy();foodTag.putInt("Rations",16);
+        var food=WorkshopLedger.load(foodTag,reg);
+        h.assertTrue(food.acceptKitchen(player,2)==WorkshopLedger.KitchenResult.OK
+            &&food.completeKitchen(food.kitchenJob().id(),player)==WorkshopLedger.KitchenResult.OK
+            &&food.welcome.practiced(player,WelcomeContract.Path.FOOD)&&food.welcome.stage(player)==WelcomeContract.Stage.READY,"Food path");
+        var earlier=WorkshopLedger.load(source.copy(),reg);
+        h.assertTrue(earlier.acceptMechanic(other,1)==WorkshopLedger.MechanicResult.OK
+            &&earlier.completeMechanic(earlier.mechanicJob().id(),other)==WorkshopLedger.MechanicResult.OK
+            &&earlier.welcome.stage(other)==WelcomeContract.Stage.NEW&&earlier.acceptWelcome(other)
+            &&earlier.welcome.stage(other)==WelcomeContract.Stage.ACTIVE,"Earlier and foreign work cannot be retroactively claimed");
+        h.assertTrue(earlier.welcome.stage(player)==WelcomeContract.Stage.ACTIVE,"Independent commission progress");
+        h.assertTrue(technical.claimWelcome(player,new net.minecraft.world.SimpleContainer(9),9),"Technical reward");
+        technical.publishCleanup(CleanupJob.Kind.MARKET,0);
+        h.assertTrue(technical.acceptCleanup(CleanupJob.Kind.MARKET,player)==WorkshopLedger.CleanupResult.OK,"Optional second career");
+        var secondBag=new net.minecraft.world.SimpleContainer(9);
+        while(technical.cleanup(CleanupJob.Kind.MARKET).remaining()>0)
+            h.assertTrue(technical.collectWaste(CleanupJob.Kind.MARKET,player,secondBag,9)==WorkshopLedger.CleanupResult.OK,"Second career real work");
+        int before=technical.welcome.stock();
+        h.assertTrue(technical.settleCleanup(CleanupJob.Kind.MARKET,player,false)==WorkshopLedger.CleanupResult.OK
+            &&technical.welcome.variety(player)==2&&technical.welcome.stage(player)==WelcomeContract.Stage.CLAIMED
+            &&!technical.claimWelcome(player,secondBag,9)&&technical.welcome.stock()==before,"Breadth is optional and no additional reward is minted");
+        LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
+    }
     private static void verifyFullAlphaBinding(GameTestHelper h){
         var level=h.getLevel();
         var source=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(48,65,96)).withPermission(4).withSuppressedOutput();
@@ -352,7 +397,16 @@ public final class DistrictMapGameTests {
                 &&restored.agriculture.drinkingStock()==water-1&&restored.rations()==food-1&&restored.credits(player)==0
                 &&restored.drinkingTrade(player,bag,9,true)==WorkshopLedger.Trade.INVALID,"Initial aid consumes actual stocks once without awarding credits");
             guide=StarterGuide.resolve(restored,player,bag,9);
+            h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().fixer()),"After aid, Mara introduces the first real assignment");
+            h.assertTrue(restored.welcome.stock()==WelcomeContract.OPENING_BAGS&&restored.welcome.stage(player)==WelcomeContract.Stage.NEW
+                &&restored.backpackCheck(player,bag,9)==WorkshopLedger.Trade.INVALID&&!restored.claimWelcome(player,bag,9),"No purchase bypass or premature reward");
+            h.assertTrue(FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_accept","welcome:new")!=null
+                &&restored.acceptWelcome(player)&&!restored.acceptWelcome(player)
+                &&restored.welcome.stage(second)==WelcomeContract.Stage.NEW,"Owner-specific introduction, once only");
+            guide=StarterGuide.resolve(restored,player,bag,9);
             h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().mechanic()),"Zero-credit player can locate paid transport without buying tools");
+            var initialCampaign=restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess());
+            verifyWelcomeVariants(h,initialCampaign,player,second);
             var lot=java.util.UUID.randomUUID();
             int workshopCash=restored.budget(),merchantCash=restored.merchantBudget(),merchantStock=restored.tradeStock(WorkshopContent.SCRAP.get()),workshopStock=restored.scrap(),wage=restored.deliveryWage(1);
             h.assertTrue(restored.reserveDelivery(lot,player,1),"First transport requires no currency");
@@ -363,7 +417,26 @@ public final class DistrictMapGameTests {
             h.assertTrue(restored.completeDelivery(lot,player,"workshop")&&!restored.completeDelivery(lot,player,"workshop")
                 &&restored.credits(player)==wage&&restored.budget()==workshopCash-6-wage&&restored.merchantBudget()==merchantCash+6
                 &&restored.tradeStock(WorkshopContent.SCRAP.get())==merchantStock-1&&restored.scrap()==workshopStock+1
-                &&StarterGuide.resolve(restored,player,bag,9)==null,"First paid work conserves cash and material; guide retires after completion");
+                &&restored.welcome.stage(player)==WelcomeContract.Stage.READY
+                &&StarterGuide.resolve(restored,player,bag,9).target().equals(WorkerCycle.Layout.district().fixer()),"First paid work conserves cash and material; guide returns to Mara");
+            var personal=new LinkPersonalData();
+            h.assertTrue(DistrictInboxService.reachableNotices(restored,personal,player).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.WELCOME_READY)
+                &&DistrictInboxService.reachableNotices(restored,personal,second).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.WELCOME_READY),"Private reward message");
+            int rewardCash=restored.credits(player),rewardStock=restored.welcome.stock(),rewardBudget=restored.budget();
+            var full=new net.minecraft.world.SimpleContainer(1);full.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
+            h.assertTrue(restored.welcomeRewardCheck(player,full,1)==WorkshopLedger.Trade.FULL&&!restored.claimWelcome(player,full,1)
+                &&!restored.claimWelcome(second,bag,9)&&restored.welcome.stock()==rewardStock,"Full or foreign inventory cannot lose reward");
+            restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+            var claimRows=FixerDesk.rows(restored,player,false,true,bag,9);
+            h.assertTrue(FixerDesk.resolve(claimRows,"welcome_claim","welcome:ready")!=null&&restored.claimWelcome(player,bag,9)
+                &&!restored.claimWelcome(player,bag,9)&&restored.welcome.stock()==rewardStock-1
+                &&restored.credits(player)==rewardCash&&restored.budget()==rewardBudget&&restored.welcome.variety(player)==1
+                &&InventoryOps.count(bag,9,WorkshopContent.BACKPACK.get())==1,"Finite imported backpack, no second pay or XP");
+            restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+            h.assertTrue(restored.welcome.stage(player)==WelcomeContract.Stage.CLAIMED&&restored.welcome.stock()==rewardStock-1
+                &&FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_claim","welcome:ready")==null
+                &&!restored.claimWelcome(player,bag,9)&&!restored.acceptWelcome(player),"Claim persists and old quotes cannot replay");
+            h.assertTrue(StarterGuide.resolve(restored,player,bag,9)!=null&&restored.welcome.variety(second)==0,"Post-reward guide remains useful without sharing progression");
             h.assertTrue(StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9).target().equals(WorkerCycle.Layout.district().food())
                 &&restored.credits(second)==0&&restored.linkReceipts(second).isEmpty(),"Independent new player has private guidance and no shared rewards");
             while(restored.workHours())restored.advance(true,false);

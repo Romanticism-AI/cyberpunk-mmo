@@ -15,7 +15,7 @@ final class WelcomeContract {
     private record Entry(Stage stage,EnumSet<Path> paths){}
     private final Map<UUID,Entry> entries=new HashMap<>();
     private int bags;
-    void initialize(){bags=OPENING_BAGS;}
+    void initialize(){if(!entries.isEmpty()||bags!=0)throw new IllegalStateException("Introductory stock already initialized");bags=OPENING_BAGS;}
     int stock(){return bags;}
     Stage stage(UUID id){var e=entries.get(id);return e==null?Stage.NEW:e.stage();}
     int variety(UUID id){var e=entries.get(id);return e==null?0:e.paths().size();}
