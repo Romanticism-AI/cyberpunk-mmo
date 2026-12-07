@@ -965,13 +965,17 @@ final class WorkshopLedger extends SavedData {
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Bioproteína ×"+quantity);setDirty();return Trade.SOLD;
     }
     static final int SEWER_MEAT_PRICE=1;
+    /** Spare raw capacity after both kinds of committed procurement. */
+    int freeRawFoodRoom(){
+        return Math.max(0,SewerEcology.RAW_CAP-sewerEcology.stored()-(huntOrder==null?0:HuntOrder.QUANTITY)-(community.order()==null?0:CommunitySupply.ORDER_QTY));
+    }
     Trade sewerMeatCheck(UUID id,Container inv,int slots){return sewerSupplyCheck(id,inv,slots,false);}
     int sewerSupplyPay(UUID id,int quantity){return quantity*4+professionalTalents.traderMargin(id,quantity);}
     int sewerSupplyPay(UUID id,Container inv,int slots,boolean carcass,int quantity){return ResourceQuality.quote(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get(),quantity,4)+professionalTalents.traderMargin(id,quantity);}
     Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass){return sewerSupplyCheck(id,inv,slots,carcass,1);}
     Trade sewerSupplyCheck(UUID id,Container inv,int slots,boolean carcass,int quantity){
         if(!sewerEnabled||!bioFood||!workHours()||slots<1||slots>inv.getContainerSize()||quantity!=1&&(quantity!=3||!professionalTalents.traderBulk(id)))return Trade.INVALID;
-        if(sewerEcology.stored()+quantity+(huntOrder==null?0:HuntOrder.QUANTITY)>SewerEcology.RAW_CAP)return Trade.FULL;
+        if(quantity>freeRawFoodRoom())return Trade.FULL;
         int pay=sewerSupplyPay(id,inv,slots,carcass,quantity);if(foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get())>=quantity?Trade.SOLD:Trade.NO_STOCK;
     }
@@ -993,7 +997,7 @@ final class WorkshopLedger extends SavedData {
     boolean huntOffer(UUID id,Container inv,int slots){
         if(!canAcceptJob(id,false)||!sewerEnabled||!bioFood||!workHours()||huntOrder!=null||huntCompletedDay==activeTicks/DAY
             ||profession(id,Profession.COOK).level()<HuntOrder.RANK||foodBudget<HuntOrder.PAY
-            ||protein+sewerEcology.stored()>=12||sewerEcology.stored()+HuntOrder.QUANTITY>SewerEcology.RAW_CAP
+            ||protein+sewerEcology.stored()>=12||freeRawFoodRoom()<HuntOrder.QUANTITY
             ||inv==null||slots<1||slots>inv.getContainerSize())return false;
         return sewerEcology.count()+sewerEcology.organic()/SewerEcology.BREED_COST+huntStock(inv,slots)>=HuntOrder.QUANTITY;
     }
