@@ -22,6 +22,7 @@ final class StarterGuide {
                     int n=l.regionalSupplyOffer(id,r);
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Ciro: retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma atención en la aduana.",MetroRecovery.ORIGIN));
                 }
+                if(l.galleryWaterOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Reserva hidráulica","Niko: recoge dos aguas para Elena por "+MetroMicrozones.WAGE+" cr. /district metro gallery pickup",MetroUtility.PUMP));
                 if(l.pumpKitOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Repuesto de bombeo","Bram: retira un kit sellado para Niko por "+MetroKitFreight.WAGE+" cr. /district metro kits pickup",MetroFoundryService.BENCH));
                 for(var r:MetroMeals.Route.values())if(l.mealShipmentOffer(id,r))
                     result.add(new Opportunity(WelcomeContract.Path.FOOD,focus,"Comidas · "+r.label,"Ivo: recoge cuatro raciones para "+r.label+" por "+r.wage+" cr. Confirma atención.",g.food()));
@@ -61,7 +62,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
