@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 
-/** Mara's one-time introductory commission. No extra contract slot, currency or XP. */
+/** Mara's one-time introductory commission. No extra quota, currency or claim XP. */
 final class WelcomeContract {
     static final int OPENING_BAGS=HousingService.LAST-HousingService.FIRST+1, CONTRIBUTION=2;
     record Contribution(net.minecraft.world.item.ItemStack[] inventory,int[] lots){}

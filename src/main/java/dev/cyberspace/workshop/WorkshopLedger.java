@@ -304,7 +304,7 @@ final class WorkshopLedger extends SavedData {
     static final int BACKPACK_PRICE=DistrictBalance.BACKPACK;
     private final Map<UUID,ItemStack> backEquipment=new HashMap<>();
     ItemStack back(UUID id){return backEquipment.getOrDefault(id,ItemStack.EMPTY);}
-    boolean equipBack(UUID id,ItemStack item){if(!mapBound||!inventoryLimited||!back(id).isEmpty()||!BackpackStorage.valid(item))return false;backEquipment.put(id,item.copy());setDirty();return true;}
+    boolean equipBack(UUID id,ItemStack item){if(!mapBound||!inventoryLimited||!back(id).isEmpty()||!BackpackStorage.valid(item)||alphaInstalled&&welcome.stage(id)!=WelcomeContract.Stage.CLAIMED)return false;backEquipment.put(id,item.copy());setDirty();return true;}
     boolean unequipBack(UUID id,Container inv,int slots){var item=back(id);if(item.isEmpty())return false;var plan=InventoryOps.planAdd(inv,slots,item,1);if(plan==null)return false;InventoryOps.apply(inv,plan);backEquipment.remove(id);setDirty();return true;}
     boolean welcomeEnabled(UUID id){return id!=null&&alphaInstalled&&alphaOpened&&alphaArrivals.contains(id)&&inventoryLimited;}
     boolean acceptWelcome(UUID id){

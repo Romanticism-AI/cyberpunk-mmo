@@ -16,7 +16,7 @@ public final class FixerScreen extends Screen {
     private final java.util.ArrayList<Button> filters=new java.util.ArrayList<>();
     private record Filter(String id,String label){}
     private java.util.List<Filter> categories(){return switch(view.desk()){
-        case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("factions","Facciones"),new Filter("uniform","Uniformes"));
+        case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("factions","Facciones"),new Filter("uniform","Carrera"));
         case "NELA"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("jobs","Encargos"));
         case "TARO"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Entrega"),new Filter("mechanic","Profesión"),new Filter("equipment","Equipo"));
         case "S02","Q01"->java.util.List.of(new Filter("all","Intercambio"));

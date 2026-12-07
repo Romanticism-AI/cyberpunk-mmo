@@ -344,6 +344,30 @@ public final class DistrictMapGameTests {
             &&favor.welcome.stage(player)==WelcomeContract.Stage.READY&&favor.daily(player).ordinary()==ordinary+1
             &&favor.merchantScrap()==market+2&&favor.merchantBudget()==cash&&favor.credits(player)==credits
             &&contributionBag.getItem(0).getCount()==2&&contributionBag.getItem(1).isEmpty()&&ResourceQuality.tier(contributionBag.getItem(2))==3,"One-time recovery contribution moves only eligible materials, no extra currency");
+        // Exhaust only the imported initial stock in an isolated fixture. The next bag
+        // must be paid from free workshop funds/materials, never from a reserved shipment.
+        var restock=WorkshopLedger.load(source.copy(),reg);
+        for(int i=0;i<WelcomeContract.OPENING_BAGS;i++){
+            var resident=java.util.UUID.randomUUID();
+            h.assertTrue(restock.alphaArrival(resident)&&restock.acceptWelcome(resident)
+                &&restock.welcome.complete(resident,WelcomeContract.Path.LOGISTICS)
+                &&restock.claimWelcome(resident,new net.minecraft.world.SimpleContainer(1),1),"Finite opening equipment stock");
+        }
+        h.assertTrue(restock.welcome.stock()==0,"Opening stock exhausted");
+        h.assertTrue(restock.acceptMechanic(player,1)==WorkshopLedger.MechanicResult.OK
+            &&restock.completeMechanic(restock.mechanicJob().id(),player)==WorkshopLedger.MechanicResult.OK,"Next actual reward earned");
+        var reservation=java.util.UUID.randomUUID();int reserved=Math.max(1,restock.merchantScrap()-1);
+        var replacementBag=new net.minecraft.world.SimpleContainer(1);
+        h.assertTrue(restock.reserveDelivery(reservation,other,reserved)&&restock.welcomeRewardCheck(player,replacementBag,1)==WorkshopLedger.Trade.NO_STOCK
+            &&!restock.claimWelcome(player,replacementBag,1),"Replacement cannot steal reserved materials");
+        h.assertTrue(restock.cancelDeliveryReservation(reservation,other),"Release fixture reservation");
+        int materials=restock.merchantScrap(),treasury=restock.merchantBudget(),workshop=restock.budget(),salary=restock.credits(player);
+        int price=2*WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get());
+        h.assertTrue(restock.claimWelcome(player,replacementBag,1)&&restock.welcome.stock()==0
+            &&restock.merchantScrap()==materials-2&&restock.merchantBudget()==treasury+price&&restock.budget()==workshop-price
+            &&restock.credits(player)==salary&&!restock.claimWelcome(player,replacementBag,1),"Post-stock reward conserves resources and funds");
+        restock=WorkshopLedger.load(restock.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        h.assertTrue(restock.welcome.stock()==0&&restock.welcome.stage(player)==WelcomeContract.Stage.CLAIMED,"Restocked reward persists without resetting initial stock");
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
     }
     private static void verifyFullAlphaBinding(GameTestHelper h){
@@ -417,7 +441,8 @@ public final class DistrictMapGameTests {
             guide=StarterGuide.resolve(restored,player,bag,9);
             h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().fixer()),"After aid, Mara introduces the first real assignment");
             h.assertTrue(restored.welcome.stock()==WelcomeContract.OPENING_BAGS&&restored.welcome.stage(player)==WelcomeContract.Stage.NEW
-                &&restored.backpackCheck(player,bag,9)==WorkshopLedger.Trade.INVALID&&!restored.claimWelcome(player,bag,9),"No purchase bypass or premature reward");
+                &&restored.backpackCheck(player,bag,9)==WorkshopLedger.Trade.INVALID&&!restored.claimWelcome(player,bag,9)
+                &&!restored.equipBack(player,new net.minecraft.world.item.ItemStack(WorkshopContent.BACKPACK.get())),"No purchase, equipment bypass or premature reward");
             h.assertTrue(FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_accept","welcome:new")!=null
                 &&restored.acceptWelcome(player)&&!restored.acceptWelcome(player)
                 &&restored.welcome.stage(second)==WelcomeContract.Stage.NEW,"Owner-specific introduction, once only");

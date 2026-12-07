@@ -44,7 +44,7 @@ final class CareerFocus {
     static LinkMissionGuide.Objective practice(WorkshopLedger l,UUID id,Container inv,int slots,WorkshopLedger.Profession skill){
         if(inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();int rank=l.profession(id,skill).level(),level=DistrictTalents.level(l,id);
-        if(l.workHours()&&rank>=2&&!l.uniformClaimed(id,skill)&&switch(skill){case RECOVERY,LOGISTICS,MECHANIC,TRADER->true;default->false;})
+        if(l.workHours()&&rank>=2&&!l.uniformClaimed(id,skill)&&(switch(skill){case RECOVERY,LOGISTICS,MECHANIC,TRADER->true;default->false;}))
             return goal("Reconocimiento profesional","Reclama tu uniforme R2 con Mara si tienes espacio. Una sola entrega.",g.fixer());
         return switch(skill){
             case RECOVERY->{
