@@ -224,7 +224,19 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.pickupSubstation(c)&&!l.pickupSubstation(other)&&!l.canAcceptJob(c,false)&&!l.deliverSubstation(c),"Exclusive cargo and mandatory weighing");
         l=reload(h,l);h.assertTrue(l.returnSubstation(c)&&l.pickupSubstation(other)&&l.budget()==cash-375&&!l.inspectSubstationFreight(c),"Reassigned cargo is not purchased twice");
         h.assertTrue(l.inspectSubstationFreight(other)&&!l.inspectSubstationFreight(other)&&l.deliverSubstation(other)&&!l.deliverSubstation(other)&&l.metroFoundry.electronics()==before+3&&l.credits(other)==40&&l.metroSubstation.reserved()==0,"Single freight settlement and actual foundry receipt");
-        l=reload(h,l);h.assertTrue(l.metroSubstation.open()&&!l.metroSubstation.prepared()&&l.metroFoundry.electronics()==before+3,"Persistent completion and conserved components");
+        l=reload(h,l);h.assertTrue(l.metroSubstation.open()&&!l.metroSubstation.prepared()&&l.metroFoundry.electronics()==before+3&&l.metroSubstation.wear()==1,"Persistent completion, actual wear and conserved components");
+        // Exercise six actual checked lots through the state machine, not an elapsed-time failure.
+        var station=new MetroSubstation();station.survey(s);station.supply(t);station.install(m);
+        for(int i=0;i<MetroSubstation.WEAR_LIMIT;i++){
+            h.assertTrue(station.prepare()&&station.pickup(c,6000)&&station.release(c)&&station.wear()==i,"Returning cargo is not wear");
+            h.assertTrue(station.pickup(other,6000)&&station.inspect(other,6001)&&station.deliver(other,6002),"One checked shipment advances wear");
+        }
+        h.assertTrue(station.open()&&!station.operational()&&!station.prepare()&&station.wear()==6,"Six lots suspend certification, not public access");
+        var exhausted=l.save(new CompoundTag(),reg);exhausted.getCompound("MetroSubstation").putInt("Wear",6);exhausted.putInt("Budget",400);l=WorkshopLedger.load(exhausted,reg);
+        var repair=new SimpleContainer(9);
+        h.assertTrue(!l.maintainSubstation(m,repair,9)&&!l.substationDemand(),"No free recalibration");
+        repair.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get()));int maintenanceCash=l.budget();
+        h.assertTrue(l.maintainSubstation(m,repair,9)&&repair.isEmpty()&&l.metroSubstation.operational()&&l.budget()==maintenanceCash-65&&!l.maintainSubstation(m,repair,9),"Maintenance consumes kit and real treasury once");
         h.succeed();
     }
 }
