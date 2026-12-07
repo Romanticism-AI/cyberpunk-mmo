@@ -29,6 +29,10 @@ final class ProgressionMilestones {
         boolean yard=l.danger.installed()&&DangerZones.entryAllowed(l,id,DangerZones.Zone.YARD),deep=l.danger.installed()&&DangerZones.entryAllowed(l,id,DangerZones.Zone.DEEP);
         result.add(row("FRONTIER","05 · Tierra de nadie","N"+level+"/15 · Mara "+l.maraJobs(id)+"/12",
             "Entrada S03: "+(yard?"autorizada":"restringida")+"; Q03: "+(deep?"autorizada":"restringida")+". "+(l.alphaInstalled()&&!l.story.frontierOpen()?"Primero el pacto colectivo del distrito. ":"")+"Mérito: N15 y 12 encargos extraordinarios liquidados con Mara, o alianza local. La extracción T3 exige además N15/R3 y herramienta específica; afiliación no elimina esos requisitos. Prepara recursos, equipo y salida antes de entrar."));
+        result.add(row("EQUIPMENT","06 · Equipo y armamento","N"+level+" · "+l.completedDistrictJobs(id)+" encargos",
+            "T1 N1; T2 N6; T3 N12; T4 N20; T5 N27 (fuera de la meta alfa N20). Compra servicios de Taro para modelos comunes T1–T3; T2 pide 3 trabajos, T3 pide 6. Fabricación personal: oficio mecánico, rango, materiales y plano. Solo modelos externos habilitados; calibra chasis compatibles y usa módulos únicamente cuando exista ranura."));
+        result.add(row("CYBERWARE","07 · Tu cuerpo, tu inversión","Clínica C01 · capacidad piloto 10",
+            "Instala mejoras de movilidad, defensa o trabajo en C01 con pago, stock, ranura y capacidad disponibles. Las piezas profesionales requieren el rango indicado; las vinculadas a organizaciones requieren autorización. Matasanos acreditado: dos prácticas para operar a terceros con consentimiento; R4 amplía servicios. No se otorgan implantes por nivel."));
         return List.copyOf(result);
     }
 }

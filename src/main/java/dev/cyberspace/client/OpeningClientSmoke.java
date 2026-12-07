@@ -68,7 +68,7 @@ public final class OpeningClientSmoke {
                 }
                 if(v.credits()!=0||v.renown()!=0||!v.receipts().isEmpty()||!v.jobs().isEmpty()||!guide.title().contains("Ivo"))
                     throw new IllegalStateException("Fresh player has grants, work or incorrect first guidance");
-                if(v.careers().stream().filter(r->r.key().equals("milestone")).count()!=5||v.careers().stream().noneMatch(r->r.id().equals("MILESTONE_WELCOME")&&r.subtitle().equals("Por aceptar")))
+                if(v.careers().stream().filter(r->r.key().equals("milestone")).count()!=7||v.careers().stream().noneMatch(r->r.id().equals("MILESTONE_WELCOME")&&r.subtitle().equals("Por aceptar")))
                     throw new IllegalStateException("Missing introductory commission or progression milestones");
                 if(ticks-stageAt>=10){request("directory",GUIDE);next(2);}
             }else if(stage==2&&guide!=null&&guide.choice().equals("TRACKED")&&ticks-stageAt>=10){

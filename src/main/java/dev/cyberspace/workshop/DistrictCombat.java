@@ -183,6 +183,7 @@ public final class DistrictCombat {
     private static int upgrade(ServerPlayer p){
         if(!DistrictTalentRuntime.eligible(p))return 0;var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var w=held(p);
         if(w==null||!permitted(p,w)||!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(id,l.activeTicks()))return say(p,"Requiere equipo disponible y banco de Taro sin acción pendiente.",false);
+        if(!l.specialist(id,WorkshopLedger.Profession.MECHANIC))return say(p,"Calibración personal reservada a mecánicos; consulta el servicio de Taro.",false);
         boolean ok=WeaponQuality.upgrade(p.getInventory(),36,p.getMainHandItem(),DistrictTalents.level(l,id),l.profession(id,WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(id,w),l.combat.mastery(id,w.family));
         return say(p,ok?"Calibración completada.":"Comprueba chasis, nivel, rango, familiaridad, plano y materiales.",ok);
     }
@@ -191,6 +192,7 @@ public final class DistrictCombat {
         if(!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel())||pending.containsKey(p)||!l.combat.ready(p.getUUID(),l.activeTicks()))return say(p,"Visita el banco de Taro sin acción pendiente.",false);
         var m=WeaponFirmware.Module.parse(key);if(m==null)return 0;
         if(held(p)==null||!permitted(p,held(p)))return say(p,"Equipo no disponible o nivel insuficiente.",false);
+        if(!l.specialist(p.getUUID(),WorkshopLedger.Profession.MECHANIC))return say(p,"Montaje personal reservado a mecánicos; consulta el servicio de Taro.",false);
         boolean ok=WeaponFirmware.install(p.getInventory(),36,p.getMainHandItem(),m,l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level());
         return say(p,ok?"Módulo instalado: "+m.label:"Comprueba materiales, rango, tecnología y ranura libre.",ok);
     }

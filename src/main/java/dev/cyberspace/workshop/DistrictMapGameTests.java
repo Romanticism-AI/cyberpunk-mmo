@@ -359,7 +359,31 @@ public final class DistrictMapGameTests {
         var reloadedNewcomers=WorkshopLedger.load(newcomers.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
         for(var resident:beneficiaries)h.assertTrue(reloadedNewcomers.welcome.stage(resident)==WelcomeContract.Stage.CLAIMED&&!reloadedNewcomers.claimWelcome(resident,new net.minecraft.world.SimpleContainer(1),1),"Every prior claim survives a restart without restock");
         verifyDistrictStory(h,source,player,other);
+        verifyUrbanEvents(h,source,player,other);
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
+    }
+    private static void verifyUrbanEvents(GameTestHelper h,net.minecraft.nbt.CompoundTag source,java.util.UUID player,java.util.UUID other){
+        var reg=h.getLevel().registryAccess();
+        var morning=source.copy();morning.putLong("ActiveTicks",6000);var l=WorkshopLedger.load(morning,reg);l.enableUrban();
+        var water=UrbanEvents.Kind.WATER;var inv=new net.minecraft.world.SimpleContainer(9);
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.FILTERED_WATER.get(),2));
+        int cash=l.foodBudget(),stock=l.agriculture.drinkingStock(),balance=l.credits(player),quota=l.daily(player).ordinary();
+        h.assertTrue(l.urbanEvents.offer(l,water)!=null&&LinkPublicDirectory.resolve(l,water.id())!=null,"Morning water offer and trackable destination");
+        var notice=UrbanEvents.notices(l).stream().filter(n->n.channel()==LinkInboxData.Channel.URBAN_WATER).findFirst().orElseThrow();
+        var inbox=new LinkInboxData();h.assertTrue(inbox.observe(player,notice)&&!inbox.observe(player,notice)&&inbox.observe(other,notice),"Public alert once per account and day");
+        h.assertTrue(l.completeUrbanEvent(player,inv,9,water)&&inv.getItem(0).isEmpty()&&l.foodBudget()==cash-water.pay&&l.agriculture.drinkingStock()==stock+2&&l.credits(player)==balance+water.pay&&l.daily(player).ordinary()==quota+1,"Water shift conserves goods, money and ordinary quota");
+        var restored=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.FILTERED_WATER.get(),2));
+        h.assertTrue(restored.urbanEnabled()&&restored.urbanEvents.offer(restored,water)==null&&!restored.completeUrbanEvent(other,inv,9,water)&&inv.getItem(0).getCount()==2,"Shared settlement persists; other account cannot repeat");
+        var shortage=source.copy();shortage.putLong("ActiveTicks",11000);var ag=shortage.getCompound("Agriculture");ag.putInt("DrinkingStock",2);shortage.put("Agriculture",ag);
+        var emergency=WorkshopLedger.load(shortage,reg);emergency.enableUrban();
+        h.assertTrue(!water.regular(11000)&&emergency.urbanEvents.offer(emergency,water)!=null&&emergency.urbanEvents.offer(emergency,water).emergency(),"Actual shortage triggers outside regular hours");
+        h.assertTrue(UrbanEvents.Kind.INDUSTRY.regular(12000)&&!UrbanEvents.Kind.INDUSTRY.regular(17000)&&UrbanEvents.Kind.FOOD.regular(18000)&&!UrbanEvents.Kind.FOOD.regular(23000),"Exact active-time windows");
+        var invalid=new net.minecraft.world.SimpleContainer(9);invalid.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));invalid.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.ELECTRONICS.get()));
+        h.assertTrue(UrbanEvents.inputs(invalid,9,UrbanEvents.Kind.INDUSTRY)==null&&invalid.getItem(0).getCount()==2,"Unverified origin cannot settle industrial delivery");
+        h.assertTrue(WorkshopLedger.urbanProfessionalXp(WorkshopLedger.Profession.LOGISTICS,4)==20&&WorkshopLedger.urbanProfessionalXp(WorkshopLedger.Profession.MECHANIC,100)==120,"Bounded occupational learning adjustment");
+        h.assertTrue(UrbanDistrict.horizontal(-64,0)&&!UrbanDistrict.horizontal(192,0)&&!UrbanDistrict.horizontal(0,224)&&UrbanDistrict.nearestGate(new net.minecraft.world.phys.Vec3(193,65,144)).equals(UrbanDistrict.GATES.get(2)),"Urban district boundary and eastern checkpoint");
+        LogUtils.getLogger().info("CV_GT_PASS district_urban_events");
     }
     /** Synthetic accounts exist only inside this copied GameTest ledger, not in the opening world. */
     private static void storyResident(GameTestHelper h,WorkshopLedger l,java.util.UUID id,WorkshopLedger.Profession skill){
@@ -583,9 +607,9 @@ public final class DistrictMapGameTests {
             h.assertTrue(StarterGuide.resolve(restored,player,bag,9)!=null&&restored.welcome.variety(second)==0,"Post-reward guide remains useful without sharing progression");
             var milestoneView=DistrictInboxService.phoneView(restored,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96,"",bag,9);
             var milestoneWire=LinkPhoneView.decode(milestoneView.encode());
-            h.assertTrue(milestoneWire.careers().size()==40&&milestoneWire.careers().stream().filter(row->row.key().equals("milestone")).count()==5
+            h.assertTrue(milestoneWire.careers().size()==42&&milestoneWire.careers().stream().filter(row->row.key().equals("milestone")).count()==7
                 &&milestoneWire.careers().stream().anyMatch(row->row.id().equals("MILESTONE_WELCOME")&&row.subtitle().contains("Completado"))
-                &&milestoneWire.careers().stream().anyMatch(row->row.id().equals("MILESTONE_FRONTIER")&&row.body().contains("12 encargos")),"Five actual milestone gates survive the existing bounded phone codec");
+                &&milestoneWire.careers().stream().anyMatch(row->row.id().equals("MILESTONE_FRONTIER")&&row.body().contains("12 encargos")),"Seven actual milestone gates survive the existing bounded phone codec");
             h.assertTrue(StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9).target().equals(WorkerCycle.Layout.district().food())
                 &&restored.credits(second)==0&&restored.linkReceipts(second).isEmpty(),"Independent new player has private guidance and no shared rewards");
             while(restored.workHours())restored.advance(true,false);
