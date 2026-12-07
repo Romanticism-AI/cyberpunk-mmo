@@ -60,6 +60,7 @@ jobs:
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-first.png
           test -s runs/pack-tacz-evaluation/client/screenshots/nd-tacz-stock-third.png
           grep -F "CV_UI_PASS local_screens count=14" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
+          grep -F "CV_UI_SELECTION_PASS desks=7" runs/pack-tacz-evaluation/client/nd-tacz-client-result.txt
           for screen in mara nela taro ivo vera supplies directory careers clinic rpg clinical-team salvage chemical profession-tree; do
             test -s "runs/pack-tacz-evaluation/client/screenshots/nd-ui-$screen.png"
           done
