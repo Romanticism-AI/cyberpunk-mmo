@@ -77,7 +77,7 @@ public final class DistrictTalentRuntime {
     }
     static int recoveryTicks(int base,EnumSet<Talent> perks){return Math.max(20,base-(perks.contains(Talent.SALVAGE_PRO)?3:0));}
     static int recoveryTicks(ServerPlayer p,int base,boolean electronics){var perks=recoveryPerks(p);return Math.max(20,recoveryTicks(base,perks)-(electronics&&perks.contains(Talent.ELECTRONICS_SPECIALIST)?5:0));}
-    static boolean carrying(WorkshopLedger l,java.util.UUID id){var lot=l.activeDelivery(id);return lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP||l.metroCollective.carrying(id)||l.metroRecovery.carrying(id)||l.metroMeals.carrying(id)||l.metroKitFreight.carrying(id)||l.metroMicrozones.carrying(id)||l.metroSubstation.carrying(id);}
+    static boolean carrying(WorkshopLedger l,java.util.UUID id){var lot=l.activeDelivery(id);return lot!=null&&lot.state()==DeliveryLot.State.PICKED_UP||l.metroCollective.carrying(id)||l.metroRecovery.carrying(id)||l.metroMeals.carrying(id)||l.metroKitFreight.carrying(id)||l.metroMicrozones.carrying(id)||l.metroSubstation.carrying(id)||l.metroTriage.carrying(id);}
     static int fabricationTicks(int base,EnumSet<Talent> perks){return Math.max(20,(int)Math.ceil(base*(perks.contains(Talent.INDUSTRIAL_FOCUS)?.65:perks.contains(Talent.BENCH_CALIBRATION)?.8:1)));}
     static int fabricationTicks(ServerPlayer p,int base){return fabricationTicks(base,active(p));}
     static int repairAmount(int durability,EnumSet<Talent> perks){return Math.max(1,durability*(perks.contains(Talent.FIELD_TECH)?30:20)/100);}
