@@ -35,10 +35,10 @@ final class AlphaReadiness {
         String expansion=HousingExpansion.validateInfrastructure(level,false);
         checks.add(new Check("H02/H03",l.housingExpansion()&&expansion==null,expansion==null?"Doce unidades adicionales y cuatro residentes":"Infraestructura pendiente: "+expansion));
         checks.add(new Check("Inventario",l.inventoryLimited(),"Nueve espacios y mochila separada"));
-        checks.add(new Check("Organizaciones",factions,"Militech, Chatarreros y Quimiobarones activados"));
-        boolean frontier=l.danger.installed()&&DangerZones.markers().stream().allMatch(m->marker(level,m));
-        for(int y=50;y<=57;y++){var p=new BlockPos(90,y,121);frontier&=level.hasChunkAt(p)&&level.getBlockState(p).is(Blocks.LADDER);}
-        checks.add(new Check("S03/Q03",frontier,"Frontera T3, nodos y acceso profundo"));
+        String organizationError=DistrictFactions.validateInfrastructure(level);
+        checks.add(new Check("Organizaciones",factions&&organizationError==null,organizationError==null?"Militech, Chatarreros y Quimiobarones · estaciones verificadas":organizationError));
+        String frontierError=DangerZones.validateInfrastructure(level,true);
+        checks.add(new Check("S03/Q03",l.danger.installed()&&frontierError==null,frontierError==null?"Frontera T3, nodos, puestos y acceso profundo":frontierError));
         return List.copyOf(checks);
     }
     static int show(CommandSourceStack source){
@@ -47,6 +47,8 @@ final class AlphaReadiness {
         for(var c:checks)source.sendSuccess(()->Component.literal((c.ready()?"[OK] ":"[PENDIENTE] ")+c.module()+" · "+c.detail()),false);
         long ok=checks.stream().filter(Check::ready).count();
         source.sendSuccess(()->Component.literal("Instalación "+ok+"/"+checks.size()+" · Los chunks no cargados cuentan como pendientes. No certifica multijugador ni balance."),false);
+        var ledger=WorkshopLedger.get(level);
+        if(ledger.alphaInstalled())source.sendSuccess(()->Component.literal(ledger.alphaOpened()?"ALFA · economía iniciada":"ALFA · reservas iniciales protegidas hasta el primer ingreso en supervivencia"),false);
         return ok==checks.size()?1:0;
     }
 }
