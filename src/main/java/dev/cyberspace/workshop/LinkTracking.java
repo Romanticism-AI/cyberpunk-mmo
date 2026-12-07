@@ -12,8 +12,12 @@ final class LinkTracking {
         if(id==null||id.isBlank())return null;
         return LinkMissionGuide.objectives(ledger,player).stream().filter(o->o.id().equals(id)).findFirst().orElse(null);
     }
+    static LinkMissionGuide.Objective resolve(WorkshopLedger ledger,ServerPlayer p,String id){
+        if(id==null||id.isBlank())return null;
+        return LinkMissionGuide.objectives(ledger,p.getUUID(),p.getInventory(),36).stream().filter(o->o.id().equals(id)).findFirst().orElse(null);
+    }
     static boolean choose(ServerPlayer p,WorkshopLedger ledger,String id){
-        if(resolve(ledger,p.getUUID(),id)==null)return false;
+        if(resolve(ledger,p,id)==null)return false;
         selected.put(p,id);return true;
     }
     static boolean chooseContact(ServerPlayer p,WorkshopLedger ledger,String contact){
@@ -48,7 +52,7 @@ final class LinkTracking {
         String id=current(p);if(id.isEmpty())return;
         var objective=id.startsWith(LinkContactGuide.PREFIX)
             ?LinkContactGuide.resolve(ledger,LinkPersonalData.get(p.serverLevel().getServer().overworld()),p.getUUID(),id)
-            :id.startsWith(LinkPublicDirectory.PREFIX)?LinkPublicDirectory.resolve(ledger,id):id.equals("home:own")?personalHome(ledger,p.getUUID(),id):resolve(ledger,p.getUUID(),id);
+            :id.startsWith(LinkPublicDirectory.PREFIX)?LinkPublicDirectory.resolve(ledger,id):id.equals("home:own")?personalHome(ledger,p.getUUID(),id):resolve(ledger,p,id);
         if(objective==null){clear(p);return;}
         LinkPhoneNet.hud(p,"track",objective.title(),detail3d(objective,p.getX(),p.getY(),p.getZ())+" · "+objective.action());
     }
