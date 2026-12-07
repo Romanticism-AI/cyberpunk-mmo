@@ -82,7 +82,7 @@ final class WorkshopLedger extends SavedData {
         boolean incident=cleanup(CleanupJob.Kind.INCIDENT)!=null&&id.equals(cleanup(CleanupJob.Kind.INCIDENT).owner());
         var food=community.order();
         if(urgent)return !incident&&(food==null||!food.emergency()||!id.equals(food.owner()))&&combat.contract(id,activeTicks)==null&&!(id.equals(owner)&&supplyPriority);
-        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null
+        return !(id.equals(owner)&&!supplyPriority)&&activeDelivery(id)==null&&!metroCollective.carrying(id)
             &&(mechanicJob==null||!id.equals(mechanicJob.owner()))&&(chemicalJob==null||!id.equals(chemicalJob.owner()))
             &&(huntOrder==null||!id.equals(huntOrder.owner()))&&(kitchenJob==null||!id.equals(kitchenJob.owner()))
             &&(food==null||food.emergency()||!id.equals(food.owner()))
@@ -777,7 +777,7 @@ final class WorkshopLedger extends SavedData {
         int merchantNext=merchantBudget+6*quantity;int playerNext=credits(player)+wage;
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=deliveryCost(lot);merchantBudget=merchantNext;
-        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player),quantity>=4?2:1);settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1,WelcomeContract.Path.LOGISTICS);receipt(player,LinkReceipts.Kind.DELIVERY,wage);story.contribute(this,player,DistrictStory.Work.DELIVER);if(MetroFreight.route(lot)!=null)metroCollective.freight(this,player);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player),quantity>=4?2:1);settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1,WelcomeContract.Path.LOGISTICS);receipt(player,LinkReceipts.Kind.DELIVERY,wage);story.contribute(this,player,DistrictStory.Work.DELIVER);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -1473,7 +1473,7 @@ final class WorkshopLedger extends SavedData {
         activeTicks++;
         story.expire(this);
         combat.expire(activeTicks);
-        expireDeliveries();
+        expireDeliveries();metroCollective.expire(this);
         expireCleanup();
         expireMechanic();expireKitchen();expireHunt();expireChemical();
         if(mapBound){if(!criticalSupply())criticalSupplySince=-1;else if(criticalSupplySince<0&&published()&&!supplyPriority)criticalSupplySince=activeTicks;}
@@ -1679,6 +1679,21 @@ final class WorkshopLedger extends SavedData {
         else merchantElectronics-=quantity;
         // Stolen goods are explicitly marked; no extraction XP or fabricated money.
         security.recordTheft(id,activeTicks,witnessed);factionPenalty(id,FactionAffinity.Faction.MILITECH,witnessed?12:8);setDirty();return true;
+    }
+    // Full package funding leaves existing delivery/supply reservations and essential cash intact.
+    boolean canFundWorks(UUID id,int amount,int immediate){
+        return metroEnabled&&id!=null&&amount>=immediate&&immediate>0&&credits(id)<=Integer.MAX_VALUE-immediate
+            &&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-MetroCollective.OPERATING_RESERVE>=amount;
+    }
+    void fundWorks(UUID id,int amount,int immediate){
+        if(!canFundWorks(id,amount,immediate))throw new IllegalStateException("Project funding changed");
+        budget-=amount;payWorks(id,immediate,Profession.RECOVERY,35,95);
+    }
+    boolean canPayWorks(UUID id,int amount){return id!=null&&amount>0&&credits(id)<=Integer.MAX_VALUE-amount;}
+    void payWorks(UUID id,int amount,Profession skill,int xp,int character){
+        if(!canPayWorks(id,amount))throw new IllegalStateException("Project payment overflow");
+        balances.put(id,credits(id)+amount);awardProfession(id,skill,xp,2);settleJob(id,false,character,2);
+        receipt(id,LinkReceipts.Kind.PUBLIC_WORKS,amount,"Obra del paso oriental · "+skill.name());setDirty();
     }
     boolean repairMetroPump(UUID id,Container inv,int slots){
         if(!metroEnabled||!welcomeEnabled(id)||!agriculture.enabled()||!workHours()||!metroUtility.degraded()
