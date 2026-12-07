@@ -93,3 +93,6 @@ El núcleo pasa 59/59 comprobaciones Java; ello NO equivale a navegación real, 
 
 ## Incremento CI
 Consulta [AUTOMATIZACION.md](docs/AUTOMATIZACION.md) para el flujo de validación automática y los tres primeros GameTests. El workflow se ejecuta remotamente; consulta el run del commit actual para conocer los resultados. Las pruebas manuales y multijugador siguen pendientes.
+
+### Distrito urbano V6
+La instalación fresca incluye un anillo urbano de 256×224 bloques alrededor del núcleo, cuatro controles físicos y eventos de abastecimiento conectados con la economía. Véase [diseño y criterios de aceptación](docs/DISTRICT_URBAN_SYSTEM_V6.md). El mapa es una primera ampliación operativa, no una ciudad terminada.
