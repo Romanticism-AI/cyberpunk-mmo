@@ -38,7 +38,9 @@ public final class UrbanEvents {
     record Offer(Kind kind,long day,boolean emergency){}
     private final long[] last={-1,-1,-1};
     boolean settled(Kind k,long day){return last[k.ordinal()]>=day;}
-    static boolean physical(ServerLevel level,Kind k){return level.hasChunkAt(k.terminal)&&level.getBlockState(k.terminal).is(Blocks.LODESTONE)&&DistrictMap.walkable(level,k.approach);}
+    static boolean physical(ServerLevel level,Kind k){return physical(level,k,false);}
+    static boolean physical(ServerLevel level,Kind k,boolean metro){var terminal=metro?MetroDistrict.eventTerminal(k):k.terminal;var approach=metro?MetroDistrict.eventApproach(k):k.approach;return level.hasChunkAt(terminal)&&level.getBlockState(terminal).is(Blocks.LODESTONE)&&DistrictMap.walkable(level,approach);}
+    static String area(WorkshopLedger l,Kind k){return l.metroEnabled()?MetroDistrict.eventArea(k):k.area;}
     Offer offer(WorkshopLedger l,Kind k){
         if(!l.urbanEnabled()||!l.alphaOpened()||k==null)return null;
         long now=l.activeTicks(),day=now/WorkshopLedger.DAY;
@@ -79,7 +81,7 @@ public final class UrbanEvents {
     }
     static String detail(WorkshopLedger l,Kind k){
         String stock=switch(k){case WATER->"Agua comunitaria: "+l.agriculture.drinkingStock()+"/12.";case INDUSTRY->"Taller: "+l.scrap()+" CH, "+l.electronics()+" EL.";case FOOD->"Comedor: "+l.rations()+" raciones; espacio de carne: "+l.freeRawFoodRoom()+".";};
-        return hours(k)+" · "+k.area+". "+k.requirement()+" por "+k.pay+" cr si hay demanda y cupo ordinario. "+stock+" Clic derecho en terminal para consultar; agachado para entregar. Una liquidación por día del distrito.";
+        return hours(k)+" · "+area(l,k)+". "+k.requirement()+" por "+k.pay+" cr si hay demanda y cupo ordinario. "+stock+" Clic derecho en terminal para consultar; agachado para entregar. Una liquidación por día del distrito.";
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.urbanEnabled())return List.of();var rows=new ArrayList<LinkPhoneView.Row>();
@@ -88,12 +90,12 @@ public final class UrbanEvents {
     }
     static LinkMissionGuide.Objective objective(WorkshopLedger l,String id){
         if(!l.urbanEnabled()||id==null)return null;
-        for(var k:Kind.values())if(k.id().equals(id))return new LinkMissionGuide.Objective(id,k.title,state(l,k)+" · "+k.requirement()+" · "+k.pay+" cr",k.approach,-1,"");
+        for(var k:Kind.values())if(k.id().equals(id))return new LinkMissionGuide.Objective(id,k.title,state(l,k)+" · "+k.requirement()+" · "+k.pay+" cr",l.metroEnabled()?MetroDistrict.eventApproach(k):k.approach,-1,"");
         return null;
     }
     static List<LinkInboxData.Notice> notices(WorkshopLedger l){
         var result=new ArrayList<LinkInboxData.Notice>();
-        for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)result.add(new LinkInboxData.Notice(switch(k){case WATER->LinkInboxData.Channel.URBAN_WATER;case INDUSTRY->LinkInboxData.Channel.URBAN_INDUSTRY;case FOOD->LinkInboxData.Channel.URBAN_FOOD;},k.name()+":"+o.day(),"Red del distrito",k.title+" · "+k.area+" · "+k.requirement()+" · "+k.pay+" cr. Consulta Distrito."));}
+        for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)result.add(new LinkInboxData.Notice(switch(k){case WATER->LinkInboxData.Channel.URBAN_WATER;case INDUSTRY->LinkInboxData.Channel.URBAN_INDUSTRY;case FOOD->LinkInboxData.Channel.URBAN_FOOD;},k.name()+":"+o.day(),"Red del distrito",k.title+" · "+area(l,k)+" · "+k.requirement()+" · "+k.pay+" cr. Consulta Distrito."));}
         return List.copyOf(result);
     }
     static String bulletin(WorkshopLedger l){
@@ -103,10 +105,10 @@ public final class UrbanEvents {
     public static void interact(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
         var l=WorkshopLedger.get(level);if(!l.urbanEnabled())return;
-        Kind k=null;for(var kind:Kind.values())if(kind.terminal.equals(event.getPos())){k=kind;break;}
+        Kind k=null;for(var kind:Kind.values())if((l.metroEnabled()?MetroDistrict.eventTerminal(kind):kind.terminal).equals(event.getPos())){k=kind;break;}
         if(k==null||AlphaAdmission.maintenanceOperator(p))return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.CONSUME);
-        if(event.getHand()!=InteractionHand.MAIN_HAND||!DistrictTalentRuntime.eligible(p)||!physical(level,k)||!RecoveryWork.visible(p,k.terminal,4.5))return;
+        if(event.getHand()!=InteractionHand.MAIN_HAND||!DistrictTalentRuntime.eligible(p)||!physical(level,k,l.metroEnabled())||!RecoveryWork.visible(p,l.metroEnabled()?MetroDistrict.eventTerminal(k):k.terminal,4.5))return;
         if(!p.isShiftKeyDown()){p.sendSystemMessage(Component.literal(k.title+" · "+state(l,k)+". "+detail(l,k)));return;}
         boolean ok=l.completeUrbanEvent(p.getUUID(),p.getInventory(),36,k);
         p.sendSystemMessage(Component.literal(ok?"RED DEL DISTRITO · Entrega liquidada, "+k.pay+" cr. El stock comunitario se ha actualizado.":"Entrega no disponible: "+state(l,k)+". Comprueba origen, espacio, materiales y cupo."));

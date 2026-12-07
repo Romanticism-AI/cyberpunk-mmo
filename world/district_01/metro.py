@@ -20,7 +20,7 @@ SITES = [
 ]
 # Ground-level destination in the road intersection; markers off the carriageway.
 NODES=[(x+6,z+6,k) for _,x,z,_,k in SITES if k in ("scrap","electronics")]
-NODES += [(-346,102,"scrap"),(358,294,"electronics"),(38,-154,"scrap"),(-282,358,"electronics")]
+NODES += [(-346,102,"scrap"),(358,294,"electronics"),(38,-154,"scrap"),(-218,358,"electronics")]
 EVENTS=[(x+2,z,k) for _,x,z,_,k in SITES if k in ("water","food","industry")]
 GATES=[(48,-256,48,-248),(48,511,48,503),(-448,96,-440,96),(575,144,567,144)]
 INNER=[(48,0,"x"),(48,223,"x"),(-64,96,"z"),(191,144,"z")]
@@ -42,6 +42,8 @@ def sign(x,y,z,lines):
 def preflight(b):
     x,X,z,Z=b
     a=["execute unless dimension minecraft:overworld run return fail",
+       "execute unless score #ready nd_metro matches 1 run return fail",
+       "execute unless loaded 48 64 144 run return fail",
        "execute unless block 48 64 144 minecraft:lodestone run return fail"]
     # A verified all-air reference layer on the same tile. No destructive comparison.
     for u in range(x,x+16):
@@ -123,7 +125,7 @@ def geometry(id,b):
                           fill(b0,57,c,b0,63,d,wall),fill(a,57,c,b0,63,c,wall),
                           fill(a,57,d,b0,63,d,wall),fill(a+1,57,c+3,a+1,64,c+3,"ladder[facing=east]"),
                           setb(a+2,59,c+4,"sea_lantern")]
-        for u,v in [(x+26,z+26),(x+38,z+26),(x+26,z+38),(x+38,z+38)]:
+        for u,v in [(x+26,z+26),(x+40,z+26),(x+26,z+40),(x+40,z+40)]:
             r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
     # Physical outer ring: retaining walls on west/south, concrete security wall elsewhere.
     if x==MIN_X:r.append(fill(x,55,z,x,77,Z,"deepslate_bricks"))
@@ -147,7 +149,7 @@ def geometry(id,b):
 def make():
     files={}
     def put(name,lines):files[f"data/{NS}/function/{name}.mcfunction"]="\n".join(lines)+"\n"
-    put("prepare",["scoreboard objectives add nd_metro dummy"])
+    put("prepare",["scoreboard objectives add nd_metro dummy","scoreboard players set #ready nd_metro 1"])
     for id,b in TILES.items():
         put(id,[f"execute if function {NS}:check/{id} run function {NS}:build/{id}"])
         put("check/"+id,preflight(b))

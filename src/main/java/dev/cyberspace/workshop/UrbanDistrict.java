@@ -38,16 +38,17 @@ final class UrbanDistrict {
     static boolean protectedBlock(BlockPos p){return horizontal(p.getX(),p.getZ())&&p.getY()>=49&&p.getY()<=102;}
     static boolean gatePatrol(BlockPos p){return GATES.stream().anyMatch(g->g.distManhattan(p)<=9);}
     static boolean signal(ServerLevel level,WorkshopLedger l){return l.mapBound()&&(level.hasChunkAt(DistrictMap.TERMINAL)?level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()):l.urbanEnabled());}
-    static String validate(ServerLevel level,boolean bound){
+    static String validate(ServerLevel level,boolean bound){return validate(level,bound,false);}
+    static String validate(ServerLevel level,boolean bound,boolean metro){
         for(int x=MIN_X;x<=MAX_X;x+=16)for(int z=MIN_Z;z<=MAX_Z;z+=16)
             if(!level.hasChunkAt(new BlockPos(x,65,z)))return "Chunk urbano no cargado: "+x+","+z;
         if(!level.getBlockState(new BlockPos(48,64,144)).is(Blocks.LODESTONE))return "Falta el módulo urban_build.";
-        for(var g:OUTER)if(!level.getBlockState(g).is(Blocks.IRON_BARS))return "Cierre físico ausente: "+g.toShortString();
+        for(var g:OUTER)if(!metro&&!level.getBlockState(g).is(Blocks.IRON_BARS))return "Cierre físico ausente: "+g.toShortString();
         // Check a complete ring at head height, no hole through which a walking player can leave.
         for(int x=MIN_X;x<=MAX_X;x++)for(int z:new int[]{MIN_Z,MAX_Z})
-            if(level.getBlockState(new BlockPos(x,66,z)).isAir())return "Cierre perimetral abierto: "+x+","+z;
+            if(!(metro&&MetroDistrict.innerOpening(x,z))&&level.getBlockState(new BlockPos(x,66,z)).isAir())return "Cierre perimetral abierto: "+x+","+z;
         for(int z=MIN_Z;z<=MAX_Z;z++)for(int x:new int[]{MIN_X,MAX_X})
-            if(level.getBlockState(new BlockPos(x,66,z)).isAir())return "Cierre perimetral abierto: "+x+","+z;
+            if(!(metro&&MetroDistrict.innerOpening(x,z))&&level.getBlockState(new BlockPos(x,66,z)).isAir())return "Cierre perimetral abierto: "+x+","+z;
         var start=new BlockPos(48,65,96);var distance=new HashMap<BlockPos,Integer>();var q=new ArrayDeque<BlockPos>();
         if(!DistrictMap.walkable(level,start))return "Núcleo no transitable";
         q.add(start);distance.put(start,0);
@@ -79,10 +80,11 @@ final class UrbanDistrict {
     static void enforce(ServerPlayer p,ServerLevel world,WorkshopLedger l){
         if(!l.urbanEnabled()||AlphaAdmission.maintenanceOperator(p)||!p.isAlive())return;
         boolean dimension=p.serverLevel()!=world;
-        if(!dimension&&!outside(p.position()))return;
+        boolean outside=l.metroEnabled()?MetroDistrict.outside(p.position()):outside(p.position());
+        if(!dimension&&!outside)return;
         // Void fall / dimension return is safety recovery, not a simulated crime.
-        boolean crossing=!dimension&&p.getY()>=64&&!horizontal(p.getX(),p.getZ());
-        var target=crossing?nearestGate(p.position()):new BlockPos(48,65,96);
+        boolean crossing=!dimension&&p.getY()>=64&&!(l.metroEnabled()?MetroDistrict.horizontal(p.getX(),p.getZ()):horizontal(p.getX(),p.getZ()));
+        var target=crossing?(l.metroEnabled()?MetroDistrict.nearestGate(p.position()):nearestGate(p.position())):new BlockPos(48,65,96);
         if(!world.hasChunkAt(target)||!DistrictMap.walkable(world,target))target=new BlockPos(48,65,96);
         if(crossing&&l.security.record(p.getUUID(),l.activeTicks())){
             l.factionPenalty(p.getUUID(),FactionAffinity.Faction.MILITECH,4);l.setDirty();

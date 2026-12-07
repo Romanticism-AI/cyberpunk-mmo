@@ -60,7 +60,8 @@ final class AlphaReadiness {
         }
         if(!ledger.urbanEnabled()){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban module missing"));return 0;}
         for(int x=UrbanDistrict.MIN_X;x<=UrbanDistrict.MAX_X;x+=16)for(int z=UrbanDistrict.MIN_Z;z<=UrbanDistrict.MAX_Z;z+=16)if(!level.hasChunkAt(new BlockPos(x,65,z))){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: urban chunks not loaded"));return 0;}
-        String urbanError=UrbanDistrict.validate(level,true);if(urbanError!=null){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban "+urbanError));return 0;}
+        String urbanError=UrbanDistrict.validate(level,true,ledger.metroEnabled());if(urbanError!=null){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban "+urbanError));return 0;}
+        if(ledger.metroEnabled()&&!MetroDistrict.completionMarker(level)){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: V7 completion marker missing"));return 0;}
         if(!AlphaWorldRules.configured(level,ledger)){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
         }
@@ -101,7 +102,7 @@ final class AlphaReadiness {
         var checks=inspect(level,WorkshopLedger.get(level),DistrictFactions.enabled(level));
         for(var c:checks)source.sendSuccess(()->Component.literal((c.ready()?"[OK] ":"[PENDIENTE] ")+c.module()+" · "+c.detail()),false);
         long ok=checks.stream().filter(Check::ready).count();
-        if(WorkshopLedger.get(level).urbanEnabled())source.sendSuccess(()->Component.literal("Extensión urbana instalada · 256×224 · controles físicos. Los sectores descargados no pueden auditarse sin cargar."),false);
+        if(WorkshopLedger.get(level).urbanEnabled())source.sendSuccess(()->Component.literal(WorkshopLedger.get(level).metroEnabled()?"Extensión V7 activa · 1024×768 · geometría distante requiere auditoría por sector.":"Extensión urbana instalada · 256×224 · controles físicos. Los sectores descargados no pueden auditarse sin cargar."),false);
         source.sendSuccess(()->Component.literal("Instalación "+ok+"/"+checks.size()+" · Los chunks no cargados cuentan como pendientes. No certifica multijugador ni balance."),false);
         var ledger=WorkshopLedger.get(level);
         if(ledger.alphaProvisioning())source.sendSuccess(()->Component.literal("ALFA · instalación incompleta, economía detenida. No admitas jugadores."),false);
