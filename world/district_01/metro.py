@@ -140,7 +140,7 @@ SERVICES=[(-158,-32,"housing"),(-160,-36,"food"),(-160,-28,"armory"),
           (-286,-160,"housing"),(482,32,"housing"),(-352,100,"market"),
           (-288,356,"cache"),(480,36,"cache"),(-352,92,"cache")]
 STAFF=[(-157,-32,-151,-32),(-159,-36,-153,-36),(-159,-28,-153,-28),(-351,100,-351,108),(-285,-160,-279,-160),(483,32,489,32)]
-PATROLS=[(48,-248,48,-240),(48,503,48,495),(-440,96,-432,96),(567,144,559,144),(-288,352,-288,344),(480,32,480,24),(-352,96,-352,88)]
+PATROLS=[(48,-248,48,-240),(48,503,48,495),(-440,96,-432,96),(567,144,559,144),(-300,352,-292,352),(480,32,480,24),(-352,96,-352,88)]
 BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
 # V9 dispatch, weighbridges and regional freight infrastructure. All markers sit on road shoulders.
 FREIGHT=[(-352,104,"dispatch_west"),(480,40,"dispatch_east"),(-160,160,"weigh_west"),(416,224,"weigh_east"),(352,292,"receiving")]
@@ -584,6 +584,9 @@ def verify_routes(files):
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
     for x,z,X,Z in STAFF+PATROLS:
         assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
+    # Sumidero patrol uses the western lateral street, not the import reception lane.
+    assert all(seen[idx(x,352)] for x in range(-300,-291)),"Sumidero patrol lane"
+    assert min(abs(x+288)+abs(352-341) for x in range(-300,-291))>=15,"Sumidero reception separation"
     for wall,crossings in BARRIERS:
         for z in range(MIN_Z+1,MAX_Z):
             if any(abs(z-c)<=4 for c in crossings):assert seen[idx(wall,z)],("crossing",wall,z)
@@ -689,6 +692,8 @@ def verify(files):
     assert set((int(x),int(z)) for x,z in re.findall(r"p\((-?\d+),(-?\d+)\)",marker_src))=={(x,z) for x,z,_ in NODES}
     recovery=java.with_name("MetroRecovery.java").read_text(encoding="utf-8")
     assert {(int(x),int(z),"electronics" if e=="true" else "scrap") for x,z,e in re.findall(r"new Node\(new BlockPos\((-?\d+),65,(-?\d+)\),(true|false),",recovery)}==set(TIER2)
+    residues=java.with_name("MetroResidues.java").read_text(encoding="utf-8")
+    assert {(int(x),int(z),"electronics" if e=="true" else "scrap") for x,z,e in re.findall(r"n\((-?\d+),(-?\d+),(true|false),Source\.",residues)}==set(NODES)-set(TIER2)
     return area,verify_routes(files)
 if __name__=="__main__":
     p=argparse.ArgumentParser()
