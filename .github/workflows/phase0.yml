@@ -18,6 +18,28 @@ permissions:
   contents: read
   actions: read
 jobs:
+  core-preflight:
+    # Fast, standalone checks do not wait behind the long NeoForge integration queue.
+    # Public pushes only; private admission/billing behavior is unchanged.
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.event_name == 'push' && github.event.repository.visibility == 'public' && (contains(github.event.head_commit.message, '[nd-qa-full]') || contains(github.event.head_commit.message, '[nd-qa-core]'))
+    concurrency:
+      group: nd-core-preflight-main
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Standalone Java and Python regressions
+        run: python3 tools/validate_local.py --scope core
+      - name: Report bounded diagnostics
+        if: always()
+        run: python3 tools/report_qa.py
   validate:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || ((github.event.repository.visibility == 'public' || vars.ND_AUTO_QA == 'enabled') && (contains(github.event.head_commit.message, '[nd-qa]') || contains(github.event.head_commit.message, '[nd-qa-full]'))))
     concurrency:

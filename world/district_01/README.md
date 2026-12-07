@@ -8,3 +8,7 @@ El origen se desplaza Z+64 respecto de las coordenadas locales del GDD para no p
 
 ## Interiores experimentales
 Seis unidades superiores con camas nativas, barriles vacíos, mesas y luz; las cuatro unidades H01-05–08 son candidatas a vivienda de jugador, no propiedad asignada. Las estaciones originales de los siete trabajadores se conservan en planta baja. Tres tramos rectos de escalera de dos bloques de ancho, descansillos y entradas abiertas. Recepción, bancos del mercado, mobiliario del taller y señalética H01/M01/W01/S01. Sin recursos externos ni lógica económica nueva. El ZIP conserva los bloques y sus entidades nativas. Validación headless de geometría y jornada de trabajadores; falta recorrido visual y de jugador por escaleras. Instalar en mundo nuevo, no ejecutar sobre una versión anterior.
+
+### Estabilidad del mundo vacío
+
+Las tres geometrías de autor no colocan bloques sujetos a gravedad (grava, arena, polvo de hormigón y variantes). La prueba estática de herramientas rechaza nuevas colocaciones de estos bloques; no sustituye la inspección de estaciones en NeoForge ni el reinicio dedicado. Usa materiales de textura equivalente que permanezcan estables sobre la fundación flotante.
