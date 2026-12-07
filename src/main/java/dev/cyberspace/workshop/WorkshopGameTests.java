@@ -306,7 +306,11 @@ public final class WorkshopGameTests {
                 h.assertTrue(crisis.community.offer(crisis)&&!crisis.community.emergency(crisis),"First local shortage offer");
                 var contacts=new LinkPersonalData();contacts.discover(a,LinkPersonalData.Contact.IVO,true);contacts.discover(b,LinkPersonalData.Contact.IVO,true);
                 h.assertTrue(crisis.communityInterest(a,true)&&DistrictInboxService.reachableNotices(crisis,contacts,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_REQUEST)&&DistrictInboxService.reachableNotices(crisis,contacts,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.FOOD_REQUEST),"Known interested contacts only");
+                int before=crisis.foodBudget();
                 h.assertTrue(crisis.acceptCommunity(a,false)==WorkshopLedger.CommunityResult.OK&&crisis.cancelCommunity(b)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.cancelCommunity(a)==WorkshopLedger.CommunityResult.OK,"Exclusive local reservation and refund");
+                h.assertTrue(crisis.foodBudget()==before&&crisis.civilOutcome(a).kind()==CivilOutcomes.Kind.COMMUNITY
+                    &&crisis.civilOutcome(a).reason()==CivilOutcomes.Reason.CANCELLED&&crisis.civilOutcome(b)==null
+                    &&crisis.cancelCommunity(a)==WorkshopLedger.CommunityResult.NOT_OWNER,"Cancellation refunds once and remains private");
             }
         }
         h.assertTrue(crisis.rations()==4&&!crisis.community.emergency(crisis),"Critical shortage does not bypass the full grace period");
@@ -316,10 +320,22 @@ public final class WorkshopGameTests {
         h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Mara alert reaches unknown players");
         int crisisFunds=crisis.foodBudget();
         h.assertTrue(crisis.acceptCommunity(b,true)==WorkshopLedger.CommunityResult.OK&&crisis.foodBudget()==crisisFunds-92,"Emergency offer reserves real budget");
+        var expiry=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
+        long deadline=expiry.community.order().deadline();int reservedCash=expiry.foodBudget();
+        expiry.expireCommunityOrder();
+        h.assertTrue(expiry.community.order()!=null&&expiry.foodBudget()==reservedCash,"Premature expiry rejected");
+        while(expiry.activeTicks()<deadline-1)expiry.advance(true,false);
+        int priorCash=expiry.foodBudget();
+        expiry.advance(true,false);
+        h.assertTrue(expiry.community.order()==null&&expiry.foodBudget()==priorCash+92&&expiry.credits(b)==0
+            &&expiry.civilOutcome(b).kind()==CivilOutcomes.Kind.COMMUNITY&&expiry.civilOutcome(b).reason()==CivilOutcomes.Reason.EXPIRED,"Expiry refunds escrow and records failure");
+        expiry=WorkshopLedger.load(expiry.save(new CompoundTag(),reg),reg);
+        h.assertTrue(expiry.civilOutcome(b).reason()==CivilOutcomes.Reason.EXPIRED&&expiry.civilOutcome(a).reason()==CivilOutcomes.Reason.CANCELLED,"Both private outcomes persist");
         var parcel=new SimpleContainer(2);parcel.setItem(0,new ItemStack(WorkshopContent.BIOPROTEIN.get(),4));
         crisis=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
         h.assertTrue(crisis.deliverCommunity(a,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.OK&&crisis.credits(b)==92&&crisis.protein()==8&&parcel.isEmpty(),"Persistent emergency settlement, owner and inventory");
         h.assertTrue(crisis.deliverCommunity(b,parcel,2)==WorkshopLedger.CommunityResult.NOT_OWNER&&crisis.community.interested(a)&&!crisis.community.interested(b),"No repeated payment; preference persists");
+        h.assertTrue(crisis.linkReceipts(b).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.COMMUNITY_FOOD&&x.detail().contains("4 bioproteína, 0 carne, 0 cuerpos")),"Receipt identifies delivered provisions");
         var freight=new WorkshopLedger();freight.bindMap();freight.enableSewer();freight.enableBioFood();freight.enableAgriculture();
         for(int i=0;i<WorkshopLedger.DAY+7200;i++)freight.advance(true,false);
         for(int i=0;i<8;i++)freight.serveNeighborhood();freight.serveResident(WorkerNpc.Role.SIMA);
