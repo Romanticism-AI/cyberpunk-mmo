@@ -31,6 +31,10 @@ final class StarterGuide {
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Flete · "+r.label,"Reserva hasta "+n+" CH en "+r.label+" y entrega en Fundición. Confirma en el patio de carga.",r.pickup));
                 }
             }
+            if(focus==WorkshopLedger.Profession.RECOVERY&&l.metroSorting.open()){
+                for(var mode:MetroSorting.Mode.values())if(l.sortingProcessable(id,inv,slots,mode))
+                    result.add(new Opportunity(WelcomeContract.Path.RECOVERY,focus,mode.label(),"Nadir: tratamiento de lote original T2 por 4 cr, martillo T2. /district metro sorting "+mode.name().toLowerCase(java.util.Locale.ROOT),MetroSorting.BENCH));
+            }
             if(focus==WorkshopLedger.Profession.MECHANIC){
                 int n=l.foundryOffer(id);
                 if(n>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Fundición","Bram: fabrica hasta "+n+" kits a 18 cr/unidad con insumos del almacén local. Confirma atención.",MetroFoundryService.BENCH));
@@ -62,7 +66,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
