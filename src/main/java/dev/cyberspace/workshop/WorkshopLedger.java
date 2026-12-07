@@ -1375,7 +1375,7 @@ final class WorkshopLedger extends SavedData {
      * Daily external trade remains an explicitly abstract GDD import/export.
      */
     void advance(boolean districtActive,boolean ownerOnline){
-        if(!districtActive)return;
+        if(!districtActive||alphaInstalled&&!alphaOpened)return;
         activeTicks++;
         combat.expire(activeTicks);
         expireDeliveries();
