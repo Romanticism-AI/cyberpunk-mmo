@@ -13,6 +13,12 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(redact('user@example.com /home/person/project'), '[email] [home]/project')
         self.assertNotIn('ghp_' + 'a'*40, redact('ghp_' + 'a'*40))
 
+    def test_closed_alpha_markers_not_lost_in_noise(self):
+        lines = ["startup"] + ["ordinary tick"] * 100
+        marker = "ND_CLOSED_ALPHA_FAIL: S03/Q03 floor missing"
+        lines += [marker] + ["ordinary tick"] * 100
+        self.assertIn(marker, select(lines))
+
     def test_bounds(self):
         self.assertLessEqual(len(select(['error ' + str(i) for i in range(500)])), 90)
         self.assertLessEqual(len(select(['error ' + 'x'*5000])[0]), 1600)

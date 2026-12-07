@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 SIGNAL = re.compile(r'\b(?:fail(?:ed|ure|ing)?|exception|assertion|error|timed out|timeout|crash(?:ed)?|missing|could not|not found)\b', re.I)
+ALPHA_SIGNAL = re.compile(r"\b(?:ND_CLOSED_ALPHA_(?:FAIL|PENDING|PASS)|ND_DEDICATED_RESTART_PASS|CV_ALPHA_OPENING_PASS)\b")
 STACK = re.compile(r'^\s*(?:at |\.{3} \d+ more)')
 MARKER = re.compile(r'\bCV_GT_PASS [a-z0-9_]+')
 EMAIL = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')
@@ -15,7 +16,7 @@ def redact(s):
     return HOME.sub('[home]', KEY.sub('[credential]', EMAIL.sub('[email]', s)))
 
 def select(lines, limit=90):
-    signals = [i for i, s in enumerate(lines) if SIGNAL.search(s) and not STACK.match(s)]
+    signals = [i for i, s in enumerate(lines) if (SIGNAL.search(s) or ALPHA_SIGNAL.search(s)) and not STACK.match(s)]
     chosen = set()
     # Preserve early root cause and late summaries, not just Gradle's trailing stack.
     for i in signals[:35] + signals[-35:]:

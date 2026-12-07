@@ -309,8 +309,10 @@ public final class DistrictMapGameTests {
         for(var marker:markers)before.put(marker.pos(),level.getBlockState(marker.pos()));
         try{
             // The void-world street has no supporting terrain at Y63. Never use falling blocks.
-            for(int x=106;x<=126;x++)for(int z=96;z<=98;z++)
-                h.assertTrue(level.getBlockState(new BlockPos(x,64,z)).is(net.minecraft.world.level.block.Blocks.ANDESITE),"Stable frontier road at "+x+","+z);
+            for(int x=106;x<=126;x++)for(int z=96;z<=98;z++){
+                var expected=x<=107?net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS:net.minecraft.world.level.block.Blocks.ANDESITE;
+                h.assertTrue(level.getBlockState(new BlockPos(x,64,z)).is(expected),"Stable frontier road at "+x+","+z);
+            }
             String error=AlphaInstall.preflight(source,ledger,factions);
             h.assertTrue(error==null,"Complete authored alpha preflight: "+error);
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==1,"Complete alpha activation");
