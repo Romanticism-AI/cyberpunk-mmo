@@ -74,6 +74,7 @@ final class LinkConversations extends SavedData {
                 case NELA->status+(l.cleanup(CleanupJob.Kind.MARKET)!=null&&l.cleanup(CleanupJob.Kind.MARKET).owner()==null&&l.cleanup(CleanupJob.Kind.MARKET).remaining()>0?"Hay residuos pendientes en el mercado; consulta condiciones en "+g.merchant().toShortString()+".":"No hay limpieza comercial libre en este momento.");
                 case IVO->status+(l.kitchenOffer(player)>0?"Hay pedidos de cocina disponibles en "+g.food().toShortString()+".":"No tengo pedidos libres ahora.");
                 case TARO->status+(l.mechanicOffer(player)>0?"Hay un pedido de fabricación disponible. Consulta el banco "+g.mechanic().toShortString()+".":"No tengo un pedido de fabricación disponible para ti.");
+                case SABLE->status+(!l.chemicalEligible(player)?"No puedo ofrecerte acceso a Q01.":!l.chemicalTrained(player)?"Completa los dos suministros de mantenimiento en Q01.":l.chemicalOffer(player)>0?"Hay un pedido de preparación disponible. Confirma condiciones en Q01.":"No hay un pedido disponible para ti en este momento.");
                 default->"No gestiono contratos directamente. Consulta con Mara si buscas trabajo.";
             };
         }
@@ -83,6 +84,7 @@ final class LinkConversations extends SavedData {
             case TARO->status+"El taller registra "+l.scrap()+" CH, "+l.electronics()+" EL y "+l.workshopKits()+" kits. También fabrico equipo común por encargo, mejoras y suministros con materiales propios. Consulta presencial en "+g.mechanic().toShortString()+".";
             case IVO->status+"Perritos: "+l.rations()+"; pizza: "+l.menuStock(MenuFood.PIZZA)+"; plato fresco: "+l.menuStock(MenuFood.FRESH)+". Comedor: "+g.food().toShortString()+".";
             case VERA->status+(l.home(player)>0?"Tu unidad asignada es la "+l.home(player)+".":"No tienes vivienda asignada. Consulta recepción en "+g.reception().toShortString()+".");
+            case SABLE->status+(l.chemicalEligible(player)?"Preparación y mantenimiento en Q01. Existencias de celdas: "+l.chemicalStock()+". Confirma precios y acceso presencialmente.":"El acceso a Q01 está restringido.");
             default->"Puedes encontrar servicios de comercio, vivienda y reparación en los puestos del distrito.";
         };
     }

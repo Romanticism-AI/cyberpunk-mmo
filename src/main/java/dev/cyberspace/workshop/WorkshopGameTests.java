@@ -525,10 +525,26 @@ public final class WorkshopGameTests {
         h.assertTrue(l.chemicalSupply(a,inv,4,false)==WorkshopLedger.Trade.SOLD&&l.chemicalTrained(a)&&l.credits(a)==32&&l.chemicalFunds()==208,"Both favors unlock");
         h.assertTrue(l.acceptChemical(a,2)!=WorkshopLedger.ChemicalResult.OK&&l.acceptChemical(a,1)==WorkshopLedger.ChemicalResult.OK,"Batch gate and escrow");
         var j=l.chemicalJob().id();h.assertTrue(!l.prepareChemical()&&l.completeChemical(j,b)==WorkshopLedger.ChemicalResult.NOT_OWNER,"Exclusive reservation");
+        var phoneContacts=new LinkPersonalData();
+        var phoneInbox=new LinkInboxData();
+        var phoneReplies=new LinkReplies();
+        var phone=DistrictInboxService.phoneView(l,phoneContacts,phoneInbox,phoneReplies,a,24,117);
+        h.assertTrue(phone.messages().stream().anyMatch(row->row.id().equals("CHEMICAL_ACTIVE")&&row.key().equals(j.toString())&&row.title().equals("Dra. Selene Voss"))
+            &&phone.contacts().stream().anyMatch(row->row.id().equals("SABLE")&&row.key().equals("station"))
+            &&DistrictInboxService.phoneView(l,phoneContacts,phoneInbox,phoneReplies,b,24,117).messages().stream().noneMatch(row->row.id().equals("CHEMICAL_ACTIVE")),"Private Q01 assignment and contact");
+        h.assertTrue(LinkContactGuide.resolve(l,phoneContacts,a,"contact:SABLE").target().equals(ChemicalService.OPERATOR)
+            &&LinkContactGuide.resolve(l,phoneContacts,b,"contact:SABLE")==null,"Known Q01 station only");
+        var cancelled=WorkshopLedger.load(l.save(new CompoundTag(),h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(cancelled.cancelChemical(a)==WorkshopLedger.ChemicalResult.OK&&DistrictInboxService.reachableNotices(cancelled,phoneContacts,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.CIVIL_RESULT&&n.sender().equals("Dra. Selene Voss"))
+            &&DistrictInboxService.reachableNotices(cancelled,phoneContacts,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.CIVIL_RESULT),"Private cancellation from actual Q01 operator");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.chemicalTrained(a)&&l.chemicalJob().id().equals(j),"Persist training and job");
         h.assertTrue(l.completeChemical(j,a)==WorkshopLedger.ChemicalResult.OK&&l.credits(a)==35&&l.chemicalFunds()==205&&l.chemicalRaw()==2&&l.chemicalStock()==1&&l.chemicalCalibration()==1&&l.profession(a,WorkshopLedger.Profession.CHEMIST).xp()==10,"Actual conversion");
         h.assertTrue(l.completeChemical(j,a)==WorkshopLedger.ChemicalResult.STALE&&l.chemicalOffer(a)==0,"No repeat pay");
+        h.assertTrue(DistrictInboxService.reachableNotices(l,phoneContacts,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.RECEIPT&&n.sender().equals("Dra. Selene Voss"))
+            &&DistrictInboxService.reachableNotices(l,phoneContacts,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.RECEIPT),"Private paid Q01 receipt");
+        for(var contact:LinkPersonalData.Contact.values())phoneContacts.discover(a,contact,true);
+        h.assertTrue(LinkPhoneView.decode(DistrictInboxService.phoneView(l,phoneContacts,phoneInbox,phoneReplies,a,24,117).encode()).contacts().size()==10,"Full contact book fits wire snapshot");
         h.assertTrue(l.prepareChemical()&&l.chemicalCalibration()==0&&l.chemicalRaw()==0,"NPC uses actual machine life");
         h.assertTrue(l.buyChemical(a,inv,4,1)==WorkshopLedger.Trade.BOUGHT&&l.chemicalFunds()==217,"Sales fund input");
         for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);

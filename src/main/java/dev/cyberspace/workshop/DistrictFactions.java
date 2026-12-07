@@ -190,7 +190,11 @@ public final class DistrictFactions {
         if(state.retreating.contains(p))line="Ahora no. Necesito descansar.";
         if(!state.retreating.contains(p))line+=" Equipo de servicio: "+CombatRules.npcWeapon(p.id).label+".";
         if(p==Person.BRONCE&&FixerNet.openSalvage(player))return;
-        if(p==Person.SABLE&&FixerNet.openChemical(player))return;
+        if(p==Person.SABLE&&FixerNet.openChemical(player)){
+            if(LinkPersonalData.get(player.serverLevel()).discover(player.getUUID(),LinkPersonalData.Contact.SABLE,true))
+                player.sendSystemMessage(Component.literal("[District Link] Contacto conocido en persona: Dra. Selene Voss"));
+            return;
+        }
         player.sendSystemMessage(Component.literal(p.name+" · "+faction+": "+line));
     }
     public static void stopped(ServerStoppedEvent e){LIVE.clear();}

@@ -12,7 +12,7 @@ final class LinkContactGuide {
         var g=WorkerCycle.Layout.district();
         return switch(c){
             case MARA->g.fixer();case NELA->g.merchant();case TARO->g.mechanic();
-            case IVO->g.food();case VERA->g.reception();
+            case IVO->g.food();case VERA->g.reception();case SABLE->ChemicalService.OPERATOR;
             default->null;
         };
     }
@@ -23,6 +23,6 @@ final class LinkContactGuide {
         var target=station(ledger,contact);
         if(target==null)return null;
         return new LinkMissionGuide.Objective(PREFIX+contact.name(),contact.label+" · "+contact.occupation,
-            ledger.workHours()?"Puesto habitual · confirma atención al llegar":"Fuera del horario general · puesto habitual",target,-1,"");
+            (contact==LinkPersonalData.Contact.SABLE?ledger.chemicalHours():ledger.workHours())?"Puesto habitual · confirma atención al llegar":"Fuera del horario de atención · puesto habitual",target,-1,"");
     }
 }

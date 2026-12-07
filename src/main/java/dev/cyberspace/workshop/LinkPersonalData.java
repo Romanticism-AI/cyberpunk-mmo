@@ -17,11 +17,13 @@ final class LinkPersonalData extends SavedData {
     enum Contact {
         MARA("Mara", "Fixer"), NELA("Nela", "Comerciante"), TARO("Taro", "Mecánico"),
         IVO("Ivo", "Comedor"), VERA("Vera", "Recepción"), ADA("Ada", "Auxiliar de taller"),
-        ROOK("Rook", "Repartidor"), SIMA("Sima", "Recolectora"), LIO("Lio", "Recolector");
+        ROOK("Rook", "Repartidor"), SIMA("Sima", "Recolectora"), LIO("Lio", "Recolector"),
+        SABLE("Dra. Selene Voss", "Laboratorio Q01");
         final String label, occupation;
         Contact(String label, String occupation) { this.label = label; this.occupation = occupation; }
         static Contact parse(String value) {
             if (value == null) return null;
+            if (SABLE.label.equalsIgnoreCase(value)) return SABLE;
             try { return valueOf(value.toUpperCase(java.util.Locale.ROOT)); }
             catch (IllegalArgumentException ex) { return null; }
         }
