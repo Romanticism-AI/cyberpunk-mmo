@@ -69,7 +69,7 @@ public final class LiveLinkSmoke {
             request("untrack","");advance(3);
         }else if(stage==3&&!row.choice().equals("TRACKED")){
             active=false;mc.setScreen(null);
-            TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; CV_UI_SELECTION_PASS desks=7; CV_LINK_WIRE_PASS open=1 track=1 clear=1; fixture screenshots saved");
+            LiveDeskSmoke.start(mc);
         }
     }
 }
