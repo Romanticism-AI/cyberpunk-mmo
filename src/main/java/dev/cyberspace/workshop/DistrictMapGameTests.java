@@ -311,7 +311,18 @@ public final class DistrictMapGameTests {
             var player=java.util.UUID.randomUUID();
             h.assertTrue(ledger.credits(player)==0&&ledger.home(player)==0&&ledger.starterEligible(player),"Fresh alpha player begins without artificial grants");
             var restored=WorkshopLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
-            h.assertTrue(restored.mapBound()&&restored.housingExpansion()&&restored.danger.installed()&&restored.inventoryLimited(),"All alpha activation flags survive serialization");
+            h.assertTrue(restored.mapBound()&&restored.housingExpansion()&&restored.danger.installed()&&restored.inventoryLimited()
+                &&restored.alphaInstalled()&&!restored.alphaOpened(),"All alpha activation flags survive serialization before first player");
+            long initialTicks=restored.activeTicks();int initialFood=restored.rations(),initialBudget=restored.foodBudget();
+            for(int i=0;i<100;i++)restored.advance(true,false);
+            h.assertTrue(restored.activeTicks()==initialTicks&&restored.rations()==initialFood&&restored.foodBudget()==initialBudget,"Closed alpha cannot consume opening-day resources");
+            h.assertTrue(restored.alphaArrival(player)&&restored.alphaOpened()&&!restored.alphaArrival(player)&&restored.credits(player)==0,"First actual arrival opens economy once, no currency grant");
+            restored.advance(true,false);h.assertTrue(restored.activeTicks()==initialTicks+1,"Opened alpha runs normally");
+            restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
+            var second=java.util.UUID.randomUUID();
+            h.assertTrue(restored.alphaOpened()&&!restored.alphaArrival(player)&&restored.alphaArrival(second)&&restored.credits(second)==0,"Independent arrivals persist across save/reload");
+            h.assertTrue(restored.starterHome(player,5)&&restored.starterHome(second,6)&&restored.home(player)==5&&restored.home(second)==6
+                &&!restored.starterHome(second,5)&&restored.occupant(5).equals(player),"Distinct initial households without duplicate subsidy");
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&factions.identities.size()==8&&WorkerCycle.inhabitants(level,ledger).size()==9,"Reactivation cannot duplicate population");
             LogUtils.getLogger().info("CV_GT_PASS district_full_alpha_binding");
         }finally{
