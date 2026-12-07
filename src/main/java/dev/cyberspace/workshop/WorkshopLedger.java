@@ -796,6 +796,7 @@ final class WorkshopLedger extends SavedData {
             if(credits(id)<cost||salvageFunds>Integer.MAX_VALUE-cost)return Trade.NO_FUNDS;
             return InventoryOps.planAdd(inv,slots,WorkshopContent.ELECTRONICS.get(),quantity)==null?Trade.FULL:Trade.BOUGHT;
         }
+        if(MetroCrime.selectedStolen(inv,slots,WorkshopContent.SCRAP.get(),quantity))return Trade.INVALID;
         if(salvageRaw+quantity>SALVAGE_RAW_CAP)return Trade.FULL;
         int pay=ResourceQuality.quote(inv,slots,WorkshopContent.SCRAP.get(),quantity,SALVAGE_BUY_RAW);
         if(salvageFunds<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
@@ -1611,7 +1612,7 @@ final class WorkshopLedger extends SavedData {
         if(player==null||inv==null||slots<1||slots>inv.getContainerSize()||!TradeBatch.validQuantity(quantity))return Trade.INVALID;
         boolean food=item==WorkshopContent.RATION.get();
         int unit=food?(buy?RATION_BUY:RATION_SELL):(buy?buyPrice(item):sellPrice(item));
-        if(unit<=0)return Trade.INVALID;
+        if(unit<=0||!buy&&MetroCrime.selectedStolen(inv,slots,item,quantity))return Trade.INVALID;
         int amount=buy?unit*quantity:ResourceQuality.quote(inv,slots,item,quantity,unit),treasury=food?foodBudget:merchantBudget;
         if(buy){
             if(tradeStock(item)<quantity)return Trade.NO_STOCK;
@@ -1651,14 +1652,27 @@ final class WorkshopLedger extends SavedData {
         if(!metroEnabled||!alphaOpened||!welcomeEnabled(id)||phase()!=3||!metroCrime.available(id,site,activeTicks/DAY))return false;
         var item=site.item();int quantity=site.quantity;
         if(tradeStock(item)<quantity)return false;
-        var plan=InventoryOps.planAdd(inv,slots,item,quantity);if(plan==null)return false;
+        var plan=InventoryOps.planAdd(inv,slots,MetroCrime.stolenStack(item,quantity),quantity);if(plan==null)return false;
         if(!metroCrime.take(id,site,activeTicks/DAY))return false;
         InventoryOps.apply(inv,plan);
         if(item==WorkshopContent.RATION.get())rations-=quantity;
         else if(item==WorkshopContent.SCRAP.get())merchantScrap-=quantity;
         else merchantElectronics-=quantity;
-        // Stolen items use retail provenance; no extraction XP or fabricated money.
+        // Stolen goods are explicitly marked; no extraction XP or fabricated money.
         security.recordTheft(id,activeTicks,witnessed);factionPenalty(id,FactionAffinity.Faction.MILITECH,witnessed?12:8);setDirty();return true;
+    }
+    boolean metroFence(UUID id,Container inv,int slots,int selected){
+        if(!metroEnabled||!alphaOpened||!salvageHours()||!salvageEligible(id)||affinity.member(id)==FactionAffinity.Faction.MILITECH||inv==null||selected<0||selected>=DistrictInventory.usable(inv,slots))return false;
+        var stack=inv.getItem(selected);
+        if(stack.isEmpty()||!MetroCrime.stolen(stack))return false;
+        boolean scrap=stack.is(WorkshopContent.SCRAP.get()),electronic=stack.is(WorkshopContent.ELECTRONICS.get());
+        if(!scrap&&!electronic)return false;
+        int pay=scrap?3:8;
+        if(salvageFunds<pay||credits(id)>Integer.MAX_VALUE-pay||scrap&&salvageRaw>=SALVAGE_RAW_CAP||electronic&&salvageElectronics>=SALVAGE_OUTPUT_CAP)return false;
+        var remaining=stack.copy();remaining.shrink(1);inv.setItem(selected,remaining.isEmpty()?ItemStack.EMPTY:remaining);inv.setChanged();
+        if(scrap)salvageRaw++;else salvageElectronics++;
+        salvageFunds-=pay;balances.put(id,credits(id)+pay);factionAward(id,FactionAffinity.Faction.CHATARREROS,4);
+        receipt(id,LinkReceipts.Kind.SALVAGE_SELL,pay,"Mercancía clandestina");setDirty();return true;
     }
     boolean urbanDemand(UrbanEvents.Kind kind){
         if(kind==null)return false;

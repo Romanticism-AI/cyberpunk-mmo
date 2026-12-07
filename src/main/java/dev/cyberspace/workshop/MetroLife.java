@@ -16,6 +16,7 @@ public final class MetroLife {
     record Residence(int x,int z,int first,int floors,String label){}
     static final List<Residence> HOMES=List.of(new Residence(-192,-64,21,6,"LB"),new Residence(-320,-192,45,1,"BP"),new Residence(448,0,49,1,"PS"));
     static BlockPos p(int x,int z){return new BlockPos(x,65,z);}
+    static final BlockPos SPAWN=p(-160,-24);
     static final BlockPos FOOD=p(-160,-36),ARMORY=p(-160,-28),MARKET=p(-352,100);
     static final List<BlockPos> DESKS=List.of(p(-158,-32),p(-286,-160),p(482,32));
     static Residence residence(int id){return HOMES.stream().filter(h->id>=h.first&&id<h.first+4*h.floors).findFirst().orElse(null);}
@@ -37,6 +38,7 @@ public final class MetroLife {
     static boolean atHousing(ServerPlayer p,int id){return staffed(p,reception(id));}
     static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
+        if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
         var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET));
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
         for(var pos:sites)if(!fixture(level,pos))return "Falta puesto V8: "+pos.toShortString();
@@ -53,6 +55,11 @@ public final class MetroLife {
         switch(action){
             case "food" -> {if(!at(p,FOOD)||l.workHours()&&!staffed(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
                 var r=l.buyRation(id,p.getInventory(),36);return say(p,"Comedor satélite · "+r,r==WorkshopLedger.Trade.BOUGHT);}
+            case "aid","water" -> {if(!staffed(p,FOOD))return say(p,"Visita el comedor de Los Bloques durante atención.",false);
+                var r=l.drinkingTrade(id,p.getInventory(),36,action.equals("aid"));return say(p,"Comedor · "+r,r==WorkshopLedger.Trade.BOUGHT);}
+            case "fence" -> {if(!SalvageService.accessible(p))return say(p,"Consulta a los Chatarreros S02 durante su turno con la mercancía en mano.",false);
+                boolean ok=l.metroFence(id,p.getInventory(),36,p.getInventory().selected);
+                return say(p,ok?"Chatarreros · mercancía aceptada, créditos de caja y afinidad.":"Mercancía, afiliación, capacidad o fondos no válidos.",ok);}
             case "market" -> {if(!staffed(p,MARKET))return say(p,"Acércate a Calderas durante el turno.",false);
                 var selected=switch(item){case "scrap"->WorkshopContent.SCRAP.get();case "electronics"->WorkshopContent.ELECTRONICS.get();case "repair"->WorkshopContent.REPAIR_KIT.get();default->null;};
                 if(selected==null)return say(p,"/district metro market scrap|electronics|repair · compra del inventario comercial compartido.",true);
@@ -70,7 +77,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro food|market|sell|armory|raid · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
@@ -130,7 +137,7 @@ public final class MetroLife {
     record Address(String key,String label,BlockPos marker,String detail){}
     static final List<Address> ADDRESSES=List.of(
         new Address("MEGA_RENT","Los Bloques · administración",DESKS.get(0),"24 unidades privadas · /district rent 21–44"),
-        new Address("MEGA_FOOD","Los Bloques · comedor",FOOD,"Dispensario · /district metro food"),
+        new Address("MEGA_FOOD","Los Bloques · comedor",FOOD,"Dispensario · /district metro food, aid, water"),
         new Address("MEGA_ARMORY","Los Bloques · armería",ARMORY,"Encargos de equipo · /district metro armory"),
         new Address("CALDERAS_TRADE","Calderas · comercio",MARKET,"Compra y venta · /district metro market|sell"),
         new Address("BP_RENT","Bajo Puente · viviendas",DESKS.get(1),"4 unidades · /district rent 45–48"),

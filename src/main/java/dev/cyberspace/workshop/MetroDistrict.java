@@ -94,7 +94,7 @@ final class MetroDistrict {
             }
             changed.put(m.pos(),previous);
         }
-        l.enableMetro();
+        l.enableMetro();AlphaWorldRules.configure(world);
         source.sendSuccess(()->Component.literal("V7 · 9 sectores, 24 nodos y 3 turnos vinculados. Retira tickets de instalación antes de abrir la alfa."),true);
         return 1;
     }

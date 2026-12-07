@@ -23,7 +23,7 @@ public final class WorkshopClock {
                 if(!p.isAlive()||p.isCreative()||p.isSpectator()||!SewerZone.playerArea(ledger,p.position()))continue;
                 if(ledger.alphaArrival(p.getUUID())){
                     p.sendSystemMessage(net.minecraft.network.chat.Component.literal("NEON DISTRICT // Bienvenido al Distrito 01. Pulsa J para abrir District Link y P para consultar atributos y talentos."));
-                    p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Visita a Mara, Nela o Ivo para comenzar. Los encargos son voluntarios; no recibes créditos gratuitos. Vera gestiona tu vivienda inicial y el almacén privado."));
+                    p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ledger.metroEnabled()?"Los Bloques · recepción, vivienda y comedor en el atrio. Solicita asistencia con /district metro aid. District Link te indica los puestos de Mara y el resto del distrito.":"Visita a Mara, Nela o Ivo para comenzar. Los encargos son voluntarios; no recibes créditos gratuitos. Vera gestiona tu vivienda inicial y el almacén privado."));
                     p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Inventario: nueve espacios. Agua y comida tienen existencias reales; consulta el comedor. La frontera requiere reputación o progreso."));
                 }
             }

@@ -58,6 +58,7 @@ neoForge {
             systemProperty 'cyberspace.pack.expected', packIds
             systemProperty 'cyberspace.tacz.presentation', taczPresentation.toString()
             systemProperty 'cyberspace.map.geometry', project.file('world/district_01/data/cyberspace_map/function/geometry.mcfunction').absolutePath
+            systemProperty 'cyberspace.metro.geometry', project.file('build/world/district-01-metro-v7.zip').absolutePath
             systemProperty 'cyberspace.map.export', project.file("build/world/native-${packProfile}").absolutePath
         }
     }

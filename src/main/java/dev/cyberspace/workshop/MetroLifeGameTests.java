@@ -21,6 +21,10 @@ public final class MetroLifeGameTests {
         h.assertTrue(restored.take(b,MetroCrime.Site.PUERTO,1)&&restored.take(a,MetroCrime.Site.CALDERAS,2),"Distinct stock opportunity and next day");
         var security=new MilitechSecurity();security.recordTheft(a,10,true);
         h.assertTrue(security.flagged(a,10)&&!security.flagged(a,10+MilitechSecurity.ALERT),"Witnessed crime has temporary alert");
+        var item=MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2);
+        h.assertTrue(MetroCrime.stolen(item)&&!ResourceQuality.harvested(item),"Stolen provenance never counts as recovered");
+        var inv=new net.minecraft.world.SimpleContainer(2);inv.setItem(0,item);
+        h.assertTrue(MetroCrime.selectedStolen(inv,2,WorkshopContent.SCRAP.get(),1),"Legal retail recognizes stolen first unit");
         h.succeed();
     }
     @GameTest(template="lab_flat",timeoutTicks=100)

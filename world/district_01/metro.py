@@ -192,7 +192,9 @@ def v8_barriers(x,X,z,Z):
     for wall,crossings in BARRIERS:
         if not x<=wall<=X:continue
         r += [fill(wall,57,z,wall+2,63,Z,"deepslate_bricks"),
-              fill(wall,65,z,wall+2,76,Z,"deepslate_bricks")]
+              fill(wall,65,z,wall+2,76,Z,"deepslate_bricks"),
+              fill(wall,77,z,wall+2,77,Z,"waxed_oxidized_cut_copper" if wall<0 else "polished_blackstone"),
+              fill(wall+1,78,z,wall+1,78,Z,"waxed_cut_copper" if wall<0 else "iron_block")]
         for bridge in crossings:
             lo=max(z,bridge-4);hi=min(Z,bridge+4)
             if lo<=hi:r += [fill(wall,65,lo,wall+2,76,hi,"air"),
@@ -296,7 +298,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V8 metropolitan superblocks"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -346,6 +348,22 @@ def verify_routes(files):
         for z in range(MIN_Z+1,MAX_Z):
             if any(abs(z-c)<=4 for c in crossings):assert seen[idx(wall,z)],("crossing",wall,z)
             else:assert layers[2][idx(wall,z)],("barrier",wall,z)
+    assert seen[idx(-160,-24)],"spawn"
+    # The actual generated graph must force detours around the industrial dividers.
+    def distance(sx,sz,tx,tz):
+        a,b=idx(sx,sz),idx(tx,tz)
+        assert walk[a] and walk[b],("detour endpoint",sx,sz,tx,tz)
+        visited=bytearray(size);visited[a]=1;queue=deque([(a,0)])
+        while queue:
+            k,d=queue.popleft()
+            if k==b:return d
+            for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
+                if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
+        raise AssertionError("no detour")
+    west=distance(-193,-32,-189,-32)
+    east=distance(255,32,259,32)
+    assert west>=200 and east>=180,(west,east)
+    print(f"METRO_DETOUR_STATIC west={west} east={east}")
     assert count>=350000, count
     return count
 

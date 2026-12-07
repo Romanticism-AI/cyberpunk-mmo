@@ -84,8 +84,8 @@ final class UrbanDistrict {
         if(!dimension&&!outside)return;
         // Void fall / dimension return is safety recovery, not a simulated crime.
         boolean crossing=!dimension&&p.getY()>=64&&!(l.metroEnabled()?MetroDistrict.horizontal(p.getX(),p.getZ()):horizontal(p.getX(),p.getZ()));
-        var target=crossing?(l.metroEnabled()?MetroDistrict.nearestGate(p.position()):nearestGate(p.position())):new BlockPos(48,65,96);
-        if(!world.hasChunkAt(target)||!DistrictMap.walkable(world,target))target=new BlockPos(48,65,96);
+        var target=crossing?(l.metroEnabled()?MetroDistrict.nearestGate(p.position()):nearestGate(p.position())):AlphaWorldRules.spawn(l);
+        if(!world.hasChunkAt(target)||!DistrictMap.walkable(world,target))target=AlphaWorldRules.spawn(l);
         if(crossing&&l.security.record(p.getUUID(),l.activeTicks())){
             l.factionPenalty(p.getUUID(),FactionAffinity.Faction.MILITECH,4);l.setDirty();
         }

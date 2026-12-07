@@ -14,6 +14,22 @@ final class MetroCrime {
         Site(int x,int z,int quantity){pos=new BlockPos(x,65,z);this.quantity=quantity;}
         Item item(){return switch(this){case SUMIDERO->WorkshopContent.SCRAP.get();case PUERTO->WorkshopContent.ELECTRONICS.get();case CALDERAS->WorkshopContent.RATION.get();};}
     }
+    static net.minecraft.world.item.ItemStack stolenStack(Item item,int quantity){
+        var s=new net.minecraft.world.item.ItemStack(item,quantity);
+        var tag=new CompoundTag();tag.putBoolean("NdStolen",true);
+        s.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(tag));
+        s.set(net.minecraft.core.component.DataComponents.LORE,new net.minecraft.world.item.component.ItemLore(java.util.List.of(net.minecraft.network.chat.Component.literal("Mercancía sustraída · no aceptada por comercio regular"))));
+        return s;
+    }
+    static boolean stolen(net.minecraft.world.item.ItemStack s){
+        var tag=s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);return tag!=null&&tag.copyTag().getBoolean("NdStolen");
+    }
+    static boolean selectedStolen(net.minecraft.world.Container inv,int slots,Item item,int n){
+        for(int i=0;i<DistrictInventory.usable(inv,slots)&&n>0;i++){
+            var s=inv.getItem(i);if(!s.is(item))continue;if(stolen(s))return true;n-=s.getCount();
+        }
+        return false;
+    }
     private long day=-1;
     private final EnumSet<Site> hit=EnumSet.noneOf(Site.class);
     private final HashSet<UUID> accounts=new HashSet<>();

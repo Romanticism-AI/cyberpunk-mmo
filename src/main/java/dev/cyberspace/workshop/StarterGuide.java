@@ -52,13 +52,13 @@ final class StarterGuide {
             return goal("Una mano en el distrito · recompensa",detail,g.fixer());
         }
         if(l.drinkingCheck(id,inv,slots,true)==WorkshopLedger.Trade.BOUGHT)
-            return goal("Primeros pasos · asistencia de Ivo","Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",g.food());
+            return goal("Primeros pasos · asistencia",l.metroEnabled()?"Comedor de Los Bloques: /district metro aid. Existencias y cupo diario compartidos.":"Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",l.metroEnabled()?MetroLife.FOOD:g.food());
         if(stage==WelcomeContract.Stage.NEW&&l.workHours())
             return goal("Una mano en el distrito · Mara","Acepta el encargo de confianza antes de realizar tu primer trabajo. Elige entre varias rutas.",g.fixer());
         if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.welcome.focus(id)==null)
             return goal("Tu oficio · elección definitiva","Escoge una sola especialización con Mara. Las actividades básicas, ventas y recados civiles no quedan bloqueados.",g.fixer());
         if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.canRenew(id))
-            return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
+            return goal("Siguiente objetivo · renta","Renueva en administración por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",l.home(id)>HousingService.LAST?MetroLife.reception(l.home(id)):g.reception());
         if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
             return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
         // World objectives are separately visible in Encargos; do not hijack the personal survival/career guide.
