@@ -57,9 +57,10 @@ final class LinkPublicDirectory {
             if(station==null||!level.hasChunkAt(station)){result.put(c,"Sin información en vivo");continue;}
             if(!l.workHours()){result.put(c,"Fuera del horario de atención");continue;}
             var worker=workers.get(WorkerNpc.Role.valueOf(c.name()));
+            if(!WorkerCycle.stationPresent(level,WorkerCycle.Layout.district(),WorkerNpc.Role.valueOf(c.name()))){
+                result.put(c,"Puesto sin infraestructura confirmada");continue;
+            }
             boolean open=WorkerCycle.at(worker,station)&&!worker.panicked(l.activeTicks());
-            if(c==LinkPersonalData.Contact.TARO)
-                open=open&&level.hasChunkAt(station.south())&&level.getBlockState(station.south()).is(Blocks.SMITHING_TABLE);
             result.put(c,open?"Atención disponible al consultar":"Sin atención confirmada");
         }
         return result;
