@@ -55,7 +55,7 @@ final class MetroSorting {
     static ItemStack[] processing(Container inv,int slots,Mode mode){
         if(mode==null)return null;var c=IndustrialInventory.copy(inv,slots);
         if(c==null||!removeOriginal(c,mode.item(),mode.input,mode.grade))return null;
-        var plan=InventoryOps.planAdd(c,c.getContainerSize(),ResourceQuality.harvested(mode.item(),mode.output,mode.outGrade,2));
+        var plan=InventoryOps.planAdd(c,c.getContainerSize(),ResourceQuality.harvested(mode.item(),mode.output,mode.outGrade,2),mode.output);
         return plan;
     }
     String status(long now){
