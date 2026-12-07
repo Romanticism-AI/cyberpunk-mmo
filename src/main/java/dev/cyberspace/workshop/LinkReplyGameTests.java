@@ -57,10 +57,10 @@ public final class LinkReplyGameTests {
         h.assertTrue(l.linkReceipts(a).isEmpty(),"Reservation produces no receipt");
         h.assertTrue(l.pickUpDelivery(lot,a,"merchant")&&l.completeDelivery(lot,a,"workshop"),"Real settlement");
         h.assertTrue(!l.completeDelivery(lot,a,"workshop"),"No repeated settlement");
-        h.assertTrue(l.linkReceipts(a).size()==1&&l.linkReceipts(a).getFirst().credits()==255&&l.linkReceipts(b).isEmpty(),"Exact private settlement receipt");
+        h.assertTrue(l.linkReceipts(a).size()==1&&l.linkReceipts(a).getFirst().credits()==25&&l.linkReceipts(b).isEmpty(),"Exact private settlement receipt");
         h.assertTrue(DistrictInboxService.reachableNotices(l,p,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.RECEIPT),"Recipient receives acknowledgement");
         l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
-        h.assertTrue(l.linkReceipts(a).size()==1&&l.linkReceipts(a).getFirst().credits()==2,"Receipt survives restart");
+        h.assertTrue(l.linkReceipts(a).size()==1&&l.linkReceipts(a).getFirst().credits()==25,"Receipt survives restart");
         var journal=new LinkReceipts();
         for(int i=0;i<LinkReceipts.LIMIT+4;i++)journal.add(a,LinkReceipts.Kind.DELIVERY,i,i);
         h.assertTrue(journal.forPlayer(a).size()==LinkReceipts.LIMIT&&journal.forPlayer(a).getFirst().credits()==4,"Bounded receipt journal");
