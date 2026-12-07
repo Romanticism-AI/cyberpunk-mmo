@@ -21,7 +21,11 @@ public final class RecoveryWork {
     private record Node(ServerLevel level,BlockPos pos){}
     private record Job(Node node,RecoveryNodeBlock block,long start,int duration,boolean attempted,int precisionBonus){}
     private static final Map<UUID,Job> jobs=new HashMap<>();
-    private static final Map<UUID,net.minecraft.world.item.ItemStack> toolLocks=new HashMap<>();
+    /** Empty hands share ItemStack.EMPTY: the slot must also remain the same. */
+    record ToolLock(int slot,net.minecraft.world.item.ItemStack stack){
+        boolean matches(int selected,net.minecraft.world.item.ItemStack held){return slot==selected&&stack==held;}
+    }
+    private static final Map<UUID,ToolLock> toolLocks=new HashMap<>();
     private static final Map<Node,UUID> owners=new HashMap<>();
     private static final Map<Node,UUID> breachOwners=new HashMap<>();
     // NPC lease is separate from player jobs. Renewed only while at an eligible node.
@@ -69,7 +73,11 @@ public final class RecoveryWork {
         var level=p.serverLevel();var state=level.getBlockState(pos);
         var advanced=DangerZones.deposit(pos);if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(level),p.getUUID())<DistrictBalance.FRONTIER_LEVEL)){p.displayClientMessage(Component.literal("Acceso T3 no autorizado."),true);return;}
         var existing=jobs.get(p.getUUID());
-        if(existing!=null&&existing.node().level()==level&&existing.node().pos().equals(pos)){precision(p,existing);return;}
+        if(existing!=null&&existing.node().level()==level&&existing.node().pos().equals(pos)){
+            var lock=toolLocks.get(p.getUUID());
+            if(lock!=null&&!lock.matches(p.getInventory().selected,p.getMainHandItem())){release(p.getUUID());p.displayClientMessage(Component.literal("Extracción cancelada: herramienta o ranura cambiada."),true);return;}
+            precision(p,existing);return;
+        }
         if(!state.is(block)||!visible(p,pos,4.5)||!p.isAlive()||p.isCreative()||p.isSpectator())return;
         if(state.getValue(RecoveryNodeBlock.DEPLETED)){message(p,"depleted");return;}
         int ticks=CyberwareRuntime.profile(p).recoveryTicks();
@@ -79,9 +87,9 @@ public final class RecoveryWork {
             ticks=WorkshopLedger.get(level).professionalTalents.recoveryTicks(p.getUUID(),ticks);
         }
         boolean mapped=professionalNode(level,pos);var held=p.getMainHandItem();
-        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowedFor(node,DistrictTalents.level(WorkshopLedger.get(level),p.getUUID()),rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector N"+node.rank()+" · poder "+node.power()+" · personaje N"+ResourceAccess.level(node.tier())+(node.required()==null?"":" · "+node.required().label)),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
+        if(mapped){var node=RecoveryTiers.node(pos,block);int rank=WorkshopLedger.get(level).profession(p.getUUID(),WorkshopLedger.Profession.RECOVERY).level();if(!RecoveryTiers.allowedFor(node,DistrictTalents.level(WorkshopLedger.get(level),p.getUUID()),rank,held)){p.displayClientMessage(Component.literal(node.label()+" · T"+node.tier()+" · Recolector R"+node.rank()+" · poder "+node.power()+" · personaje N"+ResourceAccess.level(node.tier())+(node.required()==null?"":" · "+node.required().label)),true);return;}ticks=RecoveryTiers.duration(node,held,ticks-40);}
         if(!reserve(p.getUUID(),level,pos,block,level.getGameTime(),ticks)){message(p,"busy");return;}
-        if(mapped)toolLocks.put(p.getUUID(),held);
+        if(mapped)toolLocks.put(p.getUUID(),new ToolLock(p.getInventory().selected,held));
         p.displayClientMessage(Component.literal((mapped?RecoveryTiers.node(pos,block).label()+" · T"+RecoveryTiers.node(pos,block).tier():"Clasificando residuos")+" · "+ticks/20.0+" s"+(DistrictTalentRuntime.recoveryPerks(p).contains(DistrictTalents.Talent.PRECISE_HANDS)?" · pulsa otra vez en la ventana de precisión":"")),true);
     }
     static boolean precisionWindow(int elapsed,int duration,java.util.EnumSet<DistrictTalents.Talent> perks){
@@ -120,7 +128,7 @@ public final class RecoveryWork {
                 release(id);if(p!=null)p.displayClientMessage(Component.literal("Recuperación cancelada."),true);continue;
             }
             var advanced=DangerZones.deposit(key.pos());if(advanced!=null&&(!DangerZones.insideAllowed(p,DangerZones.zone(advanced))||DistrictTalents.level(WorkshopLedger.get(key.level()),id)<DistrictBalance.FRONTIER_LEVEL)){release(id);continue;}
-            var locked=toolLocks.get(id);var w=WorkshopLedger.get(key.level());var nodeCheck=RecoveryTiers.node(key.pos(),job.block());int rankCheck=w.profession(id,WorkshopLedger.Profession.RECOVERY).level();if(locked!=null&&(p.getMainHandItem()!=locked||!RecoveryTiers.allowedFor(nodeCheck,DistrictTalents.level(w,id),rankCheck,locked))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
+            var locked=toolLocks.get(id);var w=WorkshopLedger.get(key.level());var nodeCheck=RecoveryTiers.node(key.pos(),job.block());int rankCheck=w.profession(id,WorkshopLedger.Profession.RECOVERY).level();if(locked!=null&&(!locked.matches(p.getInventory().selected,p.getMainHandItem())||!RecoveryTiers.allowedFor(nodeCheck,DistrictTalents.level(w,id),rankCheck,locked.stack()))){release(id);p.displayClientMessage(Component.literal("Extracción cancelada: herramienta cambiada."),true);continue;}
             var state=key.level().getBlockState(key.pos());
             if(!state.is(job.block())||state.getValue(RecoveryNodeBlock.DEPLETED)){release(id);message(p,"invalid");continue;}
             long elapsed=key.level().getGameTime()-job.start();
@@ -156,7 +164,9 @@ public final class RecoveryWork {
     }
     public static boolean accelerate(ServerPlayer p){
         var id=p.getUUID();var job=jobs.get(id);
-        if(job==null||p.serverLevel()!=job.node().level()||!visible(p,job.node().pos(),4.5))return false;
+        if(job==null||p.serverLevel()!=job.node().level()||!p.isAlive()||p.isCreative()||p.isSpectator()||!visible(p,job.node().pos(),4.5))return false;
+        var lock=toolLocks.get(id);
+        if(lock!=null&&!lock.matches(p.getInventory().selected,p.getMainHandItem())){release(id);return false;}
         long elapsed=p.serverLevel().getGameTime()-job.start();
         if(elapsed<0||elapsed>=job.duration())return false;
         int next=acceleratedDuration(job.duration(),elapsed);
