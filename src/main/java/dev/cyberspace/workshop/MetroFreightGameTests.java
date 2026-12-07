@@ -146,4 +146,34 @@ public final class MetroFreightGameTests {
         h.assertTrue(reload(h,l).metroMicrozones.stock()==1,"Stock and collective opening persist");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroSortingCollective(GameTestHelper h){
+        var s=UUID.randomUUID();var c=UUID.randomUUID();var t=UUID.randomUUID();var m=UUID.randomUUID();
+        var l=fixture(h,s,c,t,m);
+        var people=new UUID[]{s,c,t,m};var paths=new WelcomeContract.Path[]{WelcomeContract.Path.RECOVERY,WelcomeContract.Path.LOGISTICS,WelcomeContract.Path.LOGISTICS,WelcomeContract.Path.TECHNICAL};
+        var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RECOVERY,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.MECHANIC};
+        for(int i=0;i<people.length;i++){var id=people[i];l.welcome.start(id);l.welcome.complete(id,paths[i]);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[i]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        for(var key:new String[]{"RecoveryProgress","MechanicProgress"}){var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(2));row.putLong("Day",DistrictBalance.day());tag.getCompound(key).put((key.equals("RecoveryProgress")?s:m).toString(),row);}
+        tag.getCompound("CharacterXP").putInt(s.toString(),DistrictBalance.threshold(6));tag.getCompound("Balances").putInt(s.toString(),20);l=WorkshopLedger.load(tag,reg);
+        var materials=new SimpleContainer(9);
+        materials.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),4,1,2));materials.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,1,2));
+        h.assertTrue(!l.buySortingMaterials(t,materials,9)&&!l.inspectSorting(c)&&l.inspectSorting(s)&&!l.inspectSorting(s),"Order and specialty enforced");
+        if(l.metroRecovery.shipment(MetroRecovery.Route.SUMP)==null)l.metroRecovery.replenish(1000);
+        var route=MetroRecovery.Route.SUMP;
+        h.assertTrue(l.pickupRegionalSupply(c,route)&&!l.deliverRegionalSupply(c,route)&&l.inspectRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&l.metroSorting.supplied(),"Actual regional manifest, scale and delivery");
+        l=reload(h,l);int cash=l.budget();
+        var fake=new SimpleContainer(9);fake.setItem(0,ResourceQuality.retail(WorkshopContent.SCRAP.get(),4,1,2));fake.setItem(1,materials.getItem(1).copy());
+        h.assertTrue(!l.buySortingMaterials(t,fake,9)&&l.budget()==cash&&l.buySortingMaterials(t,materials,9)&&materials.isEmpty()&&l.budget()==cash-160&&!l.buySortingMaterials(t,materials,9),"Original material, real cost and no duplicate");
+        l=reload(h,l);var kits=new SimpleContainer(9);kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),1));
+        h.assertTrue(!l.installSorting(m,kits,9)&&!l.metroSorting.open(),"Insufficient actual repair kits");
+        kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(l.installSorting(m,kits,9)&&kits.isEmpty()&&l.metroSorting.open()&&l.budget()==cash-305&&!l.installSorting(m,kits,9),"Permanent opening after four professions");
+        l=reload(h,l);var batch=new SimpleContainer(9);batch.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),3,0,2));
+        h.assertTrue(!l.processSorting(t,batch,9,MetroSorting.Mode.CLEAN_CH)&&l.processSorting(s,batch,9,MetroSorting.Mode.CLEAN_CH)&&InventoryOps.count(batch,9,WorkshopContent.SCRAP.get())==2&&ResourceQuality.firstGrade(batch,9,WorkshopContent.SCRAP.get())==1,"Conserved processing: three contaminated to two standard");
+        h.assertTrue(l.processSorting(s,batch,9,MetroSorting.Mode.SELECT_CH)&&InventoryOps.count(batch,9,WorkshopContent.SCRAP.get())==1&&ResourceQuality.firstGrade(batch,9,WorkshopContent.SCRAP.get())==2&&!l.processSorting(s,batch,9,MetroSorting.Mode.SELECT_CH),"Selection consumes units and cannot repeat on selected output");
+        h.assertTrue(l.credits(s)==12&&l.budget()==cash-297&&reload(h,l).metroSorting.used(l.activeTicks())==2,"Fees and work history persistent");
+        h.succeed();
+    }
 }
