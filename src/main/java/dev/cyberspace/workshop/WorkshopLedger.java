@@ -1447,21 +1447,31 @@ final class WorkshopLedger extends SavedData {
     int scrap(){return scrap;} int electronics(){return electronics;} int budget(){return budget;}
     UUID owner(){return owner;}
     boolean available(){return owner==null&&budget-reservedDeliveryBudget()>=supplyPay()&&(scrap<6||electronics<3)&&scrap+carrierScrap+reservedDeliveryUnits()+3<=12&&electronics+carrierElectronics+1<=6;}
-    Result accept(UUID player){
+    Result supplyAcceptCheck(UUID player){
+        if(player==null)return Result.NO_DEMAND;
         if(owner!=null)return Result.BUSY;
         // A published offer is a reserved commitment, not a fresh demand calculation.
         if(mapBound){
             if(!canAcceptJob(player,supplyPriority)||!workHours()||!published()||budget-reservedDeliveryBudget()<supplyPay()||scrap+carrierScrap+reservedDeliveryUnits()+3>12||electronics+carrierElectronics+1>6)return Result.NO_DEMAND;
         }else if(!available())return Result.NO_DEMAND;
+        return Result.ACCEPTED;
+    }
+    Result accept(UUID player){
+        var quote=supplyAcceptCheck(player);if(quote!=Result.ACCEPTED)return quote;
         owner=player;supplyContractId=UUID.randomUUID();supplyDeadline=mapBound?Math.addExact(activeTicks,DAY):0;offerUntil=0;contractTicks=0;setDirty();return Result.ACCEPTED;
     }
     Result cancel(UUID player){
         if(!player.equals(owner))return Result.NO_CONTRACT;
         releaseSupply();civilOutcome(player,CivilOutcomes.Kind.SUPPLY,CivilOutcomes.Reason.CANCELLED,0);setDirty();return Result.CANCELLED;
     }
+    Result supplyDeliveryCheck(UUID player,Container inv,int slots){
+        if(player==null||!player.equals(owner))return Result.NO_CONTRACT;
+        if(budget-reservedDeliveryBudget()<supplyPay()||scrap+carrierScrap+reservedDeliveryUnits()+3>12||electronics+carrierElectronics+1>6||credits(player)>Integer.MAX_VALUE-supplyPay())return Result.NO_DEMAND;
+        if(inv==null||slots<1||slots>inv.getContainerSize()||InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<3||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<1)return Result.INSUFFICIENT;
+        return Result.DELIVERED;
+    }
     Result deliver(UUID player,Container inv,int slots){
-        if(!player.equals(owner))return Result.NO_CONTRACT;
-        if(budget-reservedDeliveryBudget()<supplyPay()||scrap+carrierScrap+reservedDeliveryUnits()+3>12||electronics+carrierElectronics+1>6)return Result.NO_DEMAND;
+        var quote=supplyDeliveryCheck(player,inv,slots);if(quote!=Result.DELIVERED)return quote;
         int pay=supplyPay();int balance=Math.addExact(credits(player),pay);
         boolean urgent=supplyPriority;int nextTrust=Math.addExact(trust(player),urgent?5:0);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
