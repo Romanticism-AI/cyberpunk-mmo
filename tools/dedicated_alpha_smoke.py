@@ -154,8 +154,14 @@ def smoke(directory, logs):
         first.stop()
     finally:
         first.close()
-    if not (directory / "world/level.dat").is_file():
-        raise RuntimeError("No persisted world after shutdown")
+    # The dedicated SavedData files, not just level.dat, must exist after a clean shutdown.
+    for rel in ("level.dat", "data/cyberspace_workshop_experiment.dat", "data/cyberspace_factions_experiment.dat"):
+        p = directory / "world" / rel
+        if not p.is_file() or p.stat().st_size == 0:
+            raise RuntimeError("Missing persisted world state: " + rel)
+    # Entity loading after restart is asynchronous. Confirm actual region files exist too.
+    if not any(p.stat().st_size > 0 for p in (directory / "world/entities").glob("r.*.*.mca")):
+        raise RuntimeError("Missing persisted physical population regions")
     second = Console(directory, logs / "dedicated-restart.log")
     try:
         second.expect(DONE, 180)
