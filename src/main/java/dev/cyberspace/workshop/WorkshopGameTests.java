@@ -227,6 +227,26 @@ public final class WorkshopGameTests {
         h.assertTrue(city.community.depot()>0&&city.residentMissed()>0,"Paid import depot and missed meal persistence");
         var cityReload=WorkshopLedger.load(city.save(new CompoundTag(),reg),reg);
         h.assertTrue(cityReload.community.depot()==city.community.depot()&&cityReload.residentMissed()==city.residentMissed(),"Community balances survive reload");
+        // Purchases depend on physical stock across the whole supply chain, not just depot capacity.
+        var importLedger=new WorkshopLedger();importLedger.bindMap();importLedger.enableSewer();importLedger.enableBioFood();importLedger.enableAgriculture();
+        h.assertTrue(importLedger.community.rawImportNeed(importLedger)==6,"Initial kitchen stock reduces raw import demand");
+        for(int i=0;i<WorkshopLedger.DAY;i++)importLedger.advance(true,false);
+        h.assertTrue(importLedger.ingredients()==12&&importLedger.community.depot()==6&&importLedger.community.rawImportNeed(importLedger)==0
+            &&importLedger.foodBudget()==74&&importLedger.agriculture.drinkingStock()==10,"Pay exactly for water, seeds and missing substrate");
+        for(int i=0;i<WorkshopLedger.DAY;i++)importLedger.advance(true,false);
+        h.assertTrue(importLedger.community.depot()==6&&importLedger.ingredients()==12&&importLedger.foodBudget()==94
+            &&importLedger.agriculture.drinkingStock()==12,"No unnecessary raw imports on the next day");
+        var transitTag=importLedger.save(new CompoundTag(),reg);
+        var transitSupply=transitTag.getCompound("CommunitySupply");
+        transitSupply.putInt("Depot",0);transitSupply.putInt("Cargo",6);transitTag.put("CommunitySupply",transitSupply);
+        importLedger=WorkshopLedger.load(transitTag,reg);
+        h.assertTrue(importLedger.community.rawImportNeed(importLedger)==0,"Cargo in transit counts toward the same procurement target");
+        var lowBudgetTag=importLedger.save(new CompoundTag(),reg);
+        var lowFood=lowBudgetTag.getCompound("FoodProduction");lowFood.putInt("Ingredients",0);lowBudgetTag.put("FoodProduction",lowFood);
+        var lowSupply=lowBudgetTag.getCompound("CommunitySupply");lowSupply.putInt("Cargo",0);lowBudgetTag.put("CommunitySupply",lowSupply);
+        var depleted=WorkshopLedger.load(lowBudgetTag,reg);
+        h.assertTrue(depleted.community.rawImportNeed(depleted)==12,"Procurement remains capped at twelve raw units per day");
+
         // Isolated shortage fixture: reserved meals are existing rations, not new stock.
         var rationing=new WorkshopLedger();rationing.bindMap();rationing.enableSewer();rationing.enableBioFood();rationing.enableAgriculture();
         for(int i=0;i<WorkshopLedger.PHASE;i++)rationing.advance(true,false);
