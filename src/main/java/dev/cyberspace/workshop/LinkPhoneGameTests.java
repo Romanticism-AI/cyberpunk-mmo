@@ -27,7 +27,7 @@ public final class LinkPhoneGameTests {
         var gson=new com.google.gson.Gson();
         for(String desk:new String[]{"MARA","NELA","TARO","IVO","VERA","S02","Q01"}){
             var fixture=UiFixtureViews.deskFixture(desk);
-            h.assertTrue(FixerNet.View.decode(gson.toJson(fixture)).equals(fixture),"Complete fixture menu round trip "+desk);
+            h.assertTrue(FixerNet.View.decode(fixture.encode()).equals(fixture),"Complete fixture menu round trip "+desk);
         }
         for(String action:new String[]{"water_buy","water_relief","farm_kit","farm_refill","bat_meal_buy","buy_pizza","lotbuy_35"})
             h.assertTrue(DeskMenu.accepts("buy",action)&&!DeskMenu.accepts("sell",action),"Commercial purchase classification "+action);
@@ -38,6 +38,12 @@ public final class LinkPhoneGameTests {
         h.assertTrue(DeskMenu.accepts("jobs","community_emergency")&&DeskMenu.accepts("jobs","hunt_accept")
             &&DeskMenu.accepts("mechanic","tool_cutter")&&DeskMenu.accepts("mechanic","repair_tool_drill")
             &&DeskMenu.accepts("factions","faction_leave")&&!DeskMenu.accepts("invalid","cook_pizza"),"Professional and faction categories");
+        var longProfile=FixerDesk.profile(WorkerNpc.Role.NELA);
+        h.assertTrue(longProfile.detail().length()>300&&longProfile.valid(),"Regression reproduces original client rejection");
+        boolean duplicateRejected=false,oversizeRejected=false;
+        try{new FixerNet.View(true,0,java.util.List.of(longProfile,longProfile),"NELA").encode();}catch(IllegalArgumentException expected){duplicateRejected=true;}
+        try{new FixerNet.View(true,0,java.util.List.of(FixerDesk.row("npc_profile","NELA","Perfil","x".repeat(641),"Perfil",false)),"NELA").encode();}catch(IllegalArgumentException expected){oversizeRejected=true;}
+        h.assertTrue(duplicateRejected&&oversizeRejected,"Invalid server-generated rows cannot cross the wire");
         var equipmentFixture=UiFixtureViews.equipmentFixture();
         h.assertTrue(EquipmentNet.View.decode(gson.toJson(equipmentFixture)).equals(equipmentFixture),"Complete equipment fixture round trip");
         for(var phoneFixture:java.util.List.of(UiFixtureViews.phoneFixture(),UiFixtureViews.careersFixture(),UiFixtureViews.cookTreeFixture()))
