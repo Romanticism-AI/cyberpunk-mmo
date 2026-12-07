@@ -163,4 +163,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroSortingNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
+        var level=h.getLevel();
+        for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t01_09.mcfunction");
+                h.assertTrue(entry!=null,"Sorting chamber tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-367,65,351)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid sorting chamber command "+line);
+                    level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                h.assertTrue(MetroSorting.validate(level,false)==null&&!MetroSorting.reconcile(level,false),"Closed shutter and both terminals");
+                h.assertTrue(!DistrictMap.walkable(level,new BlockPos(-367,65,348)),"Physical barrier");
+                h.assertTrue(MetroSorting.reconcile(level,true)&&MetroSorting.validate(level,true)==null&&MetroSorting.reconcile(level,true),"Irreversible, idempotent physical opening");
+                h.assertTrue(DistrictMap.walkable(level,new BlockPos(-367,65,348))&&level.getBlockState(new BlockPos(-367,70,348)).is(Blocks.WAXED_WEATHERED_CUT_COPPER),"Only shutter removed; roof remains");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("SORTING_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Sorting chamber NPC navigation endpoints");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_SORTING_NATIVE_PASS closed=1 opened=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
