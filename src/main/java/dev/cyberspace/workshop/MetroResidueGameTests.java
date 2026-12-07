@@ -57,4 +57,22 @@ public final class MetroResidueGameTests {
         h.assertTrue(a.distManhattan(approach)>=15&&b.distManhattan(approach)>=15&&a.getZ()==b.getZ(),"Patrol anchors separated from Sumidero reception");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroExposedMaterialQuality(GameTestHelper h){
+        var tool=new net.minecraft.world.item.ItemStack(RecoveryTiers.Tool.CUTTER.item());
+        var node=new RecoveryTiers.Node("Chatarra",2,2,2,260,10);
+        var sump=new net.minecraft.core.BlockPos(-218,65,346);var port=new net.minecraft.core.BlockPos(486,65,38);
+        var covered=new net.minecraft.core.BlockPos(38,65,422);
+        int risk=0,expert=0,precise=0,safe=0;
+        for(int roll=0;roll<100;roll++){
+            if(RecoveryTiers.regionalGrade(sump,node,tool,false,2,roll)==0)risk++;
+            if(RecoveryTiers.regionalGrade(port,node,tool,false,5,roll)==0)expert++;
+            if(RecoveryTiers.regionalGrade(sump,node,tool,true,5,roll)==0)precise++;
+            if(RecoveryTiers.regionalGrade(covered,node,tool,false,2,roll)==0)safe++;
+        }
+        h.assertTrue(risk==18&&expert==9&&precise==3&&safe==0,"Specific exposed stock and bounded mastery mitigation");
+        h.assertTrue(RecoveryTiers.regionalGrade(sump,node,tool,false,2,0)==ResourceQuality.PREMIUM,"Contamination does not erase good-grade outcomes");
+        h.succeed();
+    }
 }
