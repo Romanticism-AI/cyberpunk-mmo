@@ -64,7 +64,7 @@ final class MetroMeals {
     int served(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(servedMask&(1<<b.ordinal()))!=0)n++;return n;}
     int missed(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(missedMask&(1<<b.ordinal()))!=0)n++;return n;}
     String status(Route r){
-        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida registrada ayer "+missed(r)+"/"+diners(r) · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. ";
+        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida registrada ayer "+missed(r)+"/"+diners(r)+" · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. ";
     }
     CompoundTag save(){
         var t=new CompoundTag();t.putIntArray("Stock",stock);t.putLong("Day",mealDay);t.putInt("Served",servedMask);t.putInt("Missed",missedMask);
