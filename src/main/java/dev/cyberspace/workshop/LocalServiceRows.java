@@ -109,18 +109,16 @@ final class LocalServiceRows {
                 }
             }
             if(l.bioFood()){
-                boolean rank=l.profession(id,WorkshopLedger.Profession.COOK).level()>=1;
-                var stick=net.minecraft.world.item.Items.STICK;
-                boolean wood=InventoryOps.count(inv,slots,stick)>0;
-                rows.add(FixerDesk.row("knife_make","food:knife","Montar cuchillo de cocina","1 chatarra + 1 vara. Reutilizable.","Montar",wood&&InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())>0));
-                rows.add(FixerDesk.row("rat_butcher","food:butcher","Despiece · cuerpo de rata","Cocinero R1, cuchillo y cuerpo. Obtienes carne sin procesar; el cuchillo no se consume.","Procesar",rank&&InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())>0&&InventoryOps.count(inv,slots,WorkshopContent.RAT_CARCASS.get())>0));
+
+                rows.add(FixerDesk.row("knife_make","food:knife","Montar cuchillo de cocina","1 chatarra + 1 vara. Reutilizable.","Montar",l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.KNIFE)));
+                rows.add(FixerDesk.row("rat_butcher","food:butcher","Despiece · cuerpo de rata","Cocinero R1, cuchillo y cuerpo. Obtienes carne sin procesar; el cuchillo no se consume.","Procesar",l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.RAT_BUTCHER)));
                 if(l.bioFood()&&l.sewerEnabled()){
                     for(boolean carcass:new boolean[]{true,false})rows.add(FixerDesk.row(carcass?"bat_carcass_sell":"bat_meat_sell","bat:sell:"+l.batSupplyPay(inv,slots,carcass),carcass?"Vender cuerpo de murciélago":"Vender carne T2",l.batSupplyPay(inv,slots,carcass)+" cr · almacén "+l.batRawStock()+"/4.","Vender",l.batSupplyCheck(id,inv,slots,carcass)==WorkshopLedger.Trade.SOLD));
                     rows.add(FixerDesk.row("bat_butcher","bat:butcher","Despiece de murciélago","N6 + Cocinero R2 + cuchillo. 12 XP de cocina; conserva calidad.","Procesar",l.canButcherBat(id,inv,slots)));
                     rows.add(FixerDesk.row("bat_cook","bat:cook","Brocheta de murciélago","N6 + Cocinero R2 · carne T2 y vara. 16 XP de cocina.","Cocinar",l.canCookBat(id,inv,slots)));
                     rows.add(FixerDesk.row("bat_meal_buy","bat:meal","Comprar brocheta T2",WorkshopLedger.BAT_MEAL_PRICE+" cr · stock "+l.batMealStock()+"/4. Elaborada por Ivo.","Comprar",l.batMealCheck(id,inv,slots)==WorkshopLedger.Trade.BOUGHT));
                 }
-                rows.add(FixerDesk.row("rat_skewer","food:skewer","Cocinar brocheta de rata","Cocinero R1 · 1 carne + 1 vara. Alimento comestible.","Cocinar",rank&&wood&&InventoryOps.count(inv,slots,WorkshopContent.SEWER_MEAT.get())>0));
+                rows.add(FixerDesk.row("rat_skewer","food:skewer","Cocinar brocheta de rata","Cocinero R1 · 1 carne + 1 vara. Alimento comestible.","Cocinar",l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.RAT_SKEWER)));
             }
             var j=l.kitchenJob();
             if(j!=null&&j.owner().equals(id)){
