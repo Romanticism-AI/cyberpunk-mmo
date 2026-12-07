@@ -43,7 +43,7 @@ final class MetroResidues {
         int start=cursor;
         for(int k=0;k<NODES.size()&&units<DAILY_UNITS;k++){
             int i=(start+k)%NODES.size();var n=NODES.get(i);
-            if(n.source!=Source.CONTRACTOR||stock[i]>=CAP||n.price()>room-spent)continue;
+            if(n.source!=Source.CONTRACTOR||stock[i]>=INITIAL||n.price()>room-spent)continue;
             stock[i]++;spent+=n.price();units++;
         }
         cursor=(start+1)%NODES.size();return spent;
