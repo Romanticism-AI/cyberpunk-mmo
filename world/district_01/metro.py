@@ -158,7 +158,7 @@ STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"f
 INFRA += STREET_PARCELS
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
-IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,344,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
+IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
 UTILITIES += IMPORTS
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
 STAFF += [(481,104,486,104),(481,48,485,48)]
@@ -558,7 +558,7 @@ def verify_routes(files):
         capital_routes.append(route)
     print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo} works={works} capital={capital_routes}")
     import_routes=[]
-    for x,z,sx,sz in [(-288,344,-160,168),(32,424,416,232),(352,-100,416,232),(480,48,480,104)]:
+    for x,z,sx,sz in [(-288,340,-160,168),(32,424,416,232),(352,-100,416,232),(480,48,480,104)]:
         d=distance(480,105,sx,sz+1)+distance(sx,sz+1,x,z+1);import_routes.append(d)
     assert min(import_routes[:3])>=450 and 40<=import_routes[3]<=180,import_routes
     print(f"METRO_IMPORT_ROUTES {import_routes}")

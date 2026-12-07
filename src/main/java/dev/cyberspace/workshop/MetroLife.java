@@ -144,7 +144,7 @@ public final class MetroLife {
                 case "FOUNDRY_SHIFT"->UrbanEvents.state(l,UrbanEvents.Kind.INDUSTRY)+" · "+UrbanEvents.Kind.INDUSTRY.requirement()+" · recepción de carga en Fundición.";
                 case "IMPORT_DISPATCH","IMPORT_DOCK"->MetroImportService.status(l)+" · /district metro supply";
                 case "WEIGH_EAST"->"Registra el manifiesto en la báscula que corresponde a tu ruta. No se crea carga en tránsito.";
-                case "WASTE_GUIDE"->"Chatarra compacta T2 en el vertedero. N6, R2 y martillo T2. Las placas sirven para herramientas y obra; la reposición avanzada depende de lotes comprados por el distrito.";
+                case "WASTE_GUIDE"->"Chatarra compacta T2 en el vertedero. N6, R2 y martillo T2. Las placas sirven para herramientas y obra; la reposición depende de los fletes desde Puerto Seco.";
                 case "SUMP_GUIDE"->"Chatarra suelta y electrónica recuperable. La chatarra T2 del patio requiere martillo; no confundas estos nodos con bastidores de obra irrepetibles.";
                 default->"/district housing y /district rent <unidad>";
             };

@@ -4,7 +4,7 @@ V11 validated baseline: 101 required tests. No real world migration required. T2
 
 | Destination | Node family | Inspection | Receiver | Wage |
 |---|---|---|---|---|
-| Sumidero | CH T2 node 2 | west -160,168 | -288,344 | 36 + 2/u |
+| Sumidero | CH T2 node 2 | west -160,168 | -288,340 | 36 + 2/u |
 | Escorias | CH T2 nodes 0,1 | east 416,232 | 32,424 | 28 + 2/u |
 | Cordón | EL T2 nodes 3,4 | east | 352,-100 | 30 + 2/u |
 | Puerto | EL T2 node 5 | direct local | 480,48 | 12 + 2/u |

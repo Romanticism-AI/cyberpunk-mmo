@@ -20,7 +20,7 @@ final class MetroRecovery {
     static BlockPos p(int x,int z){return new BlockPos(x,65,z);}
     static final BlockPos ORIGIN=p(480,104),WEST_SCALE=p(-160,168),EAST_SCALE=p(416,232);
     enum Route {
-        SUMP("sumidero","Sumidero",2,-1,4,36,p(-288,344),WEST_SCALE),
+        SUMP("sumidero","Sumidero",2,-1,4,36,p(-288,340),WEST_SCALE),
         WASTE("escorias","Vertedero",0,1,3,28,p(32,424),EAST_SCALE),
         CORP("corporativo","Cordón Corporativo",3,4,3,30,p(352,-100),EAST_SCALE),
         DOCK("puerto","Puerto Seco",5,-1,4,12,p(480,48),null);
