@@ -918,6 +918,11 @@ public final class WorkshopGameTests {
         var level=h.getLevel();var pos=h.absolutePos(new BlockPos(2,2,3));var node=WorkshopContent.SCRAP_NODE.get();
         level.setBlockAndUpdate(pos,node.defaultBlockState());
         var a=java.util.UUID.randomUUID();var b=java.util.UUID.randomUUID();var bag=new SimpleContainer(1);
+        var emptyLock=new RecoveryWork.ToolLock(0,ItemStack.EMPTY);
+        h.assertTrue(emptyLock.matches(0,ItemStack.EMPTY)&&!emptyLock.matches(1,ItemStack.EMPTY),"Empty-hand extraction cannot move to another empty hotbar slot");
+        var wrench=new ItemStack(WorkshopContent.RECOVERY_WRENCH.get());
+        var toolLock=new RecoveryWork.ToolLock(2,wrench);
+        h.assertTrue(toolLock.matches(2,wrench)&&!toolLock.matches(3,wrench)&&!toolLock.matches(2,wrench.copy()),"Extraction requires the exact tool instance and slot");
         h.assertTrue(RecoveryWork.reserve(a,level,pos,node,0,40),"One player reserves node");
         h.assertTrue(!RecoveryWork.reserve(b,level,pos,node,0,40),"Second player cannot reserve same node");
         h.assertTrue(node.extract(level,pos,bag,1)==RecoveryNodeBlock.Result.BUSY&&bag.isEmpty(),"NPC cannot take reserved lot");
