@@ -60,23 +60,9 @@ jobs:
           python3 tools/prepare_modpack.py experimental --export-jar build/libs/cyberspace-0.1.0-spike.jar
           python3 world/district_01/export_pack.py
           test -f build/world/district-01-vanilla.zip
-      - name: Show bounded diagnostic tail
+      - name: Report test diagnostics
         if: always()
-        run: |
-          python3 - <<'PY'
-          import json
-          from collections import deque
-          from pathlib import Path
-          for p in Path('ci-evidence').glob('local-*/summary.json'):
-              print(p.read_text(encoding='utf-8'))
-              rows = json.loads(p.read_text(encoding='utf-8')).get('stages', [])
-              for row in rows:
-                  if row['status'] in ('failed', 'running'):
-                      log = p.parent / row['log']
-                      if log.is_file():
-                          with log.open(encoding='utf-8', errors='replace') as f:
-                              print(''.join(deque(f, maxlen=100)))
-          PY
+        run: python3 tools/report_qa.py
       - name: Upload private evidence only
         if: always() && github.event.repository.visibility == 'private'
         uses: actions/upload-artifact@v4

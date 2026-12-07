@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Print bounded, useful diagnostics without publishing build artifacts."""
+import json
+import re
+from pathlib import Path
+
+SIGNAL = re.compile(r'\b(?:fail(?:ed|ure|ing)?|exception|assertion|error|timed out|timeout|crash(?:ed)?|missing|could not|not found)\b', re.I)
+STACK = re.compile(r'^\s*(?:at |\.{3} \d+ more)')
+MARKER = re.compile(r'\bCV_GT_PASS [a-z0-9_]+')
+EMAIL = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')
+KEY = re.compile(r'(?:github_pat_|gh[pousr]_|sk-)[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}')
+HOME = re.compile(r'(?i)(?:[A-Z]:\\Users\\|/(?:home|Users)/)[^/\\\s]+')
+
+def redact(s):
+    return HOME.sub('[home]', KEY.sub('[credential]', EMAIL.sub('[email]', s)))
+
+def select(lines, limit=90):
+    signals = [i for i, s in enumerate(lines) if SIGNAL.search(s) and not STACK.match(s)]
+    chosen = set()
+    # Preserve early root cause and late summaries, not just Gradle's trailing stack.
+    for i in signals[:35] + signals[-35:]:
+        chosen.update(range(max(0, i-1), min(len(lines), i+2)))
+    chosen.update(range(min(8, len(lines))))
+    chosen.update(range(max(0, len(lines)-8), len(lines)))
+    ordered = sorted(chosen)
+    if len(ordered) > limit:
+        ordered = ordered[:limit//2] + ordered[-(limit-limit//2):]
+    return [redact(lines[i])[:1600] for i in ordered]
+
+def main():
+    for p in sorted(Path('ci-evidence').glob('local-*/summary.json')):
+        report = json.loads(p.read_text(encoding='utf-8'))
+        print(json.dumps(report, indent=2))
+        for row in report.get('stages', []):
+            log = p.parent / row['log']
+            if not log.is_file():
+                continue
+            lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+            if row['stage'].endswith('-gametest'):
+                observed = {m.group(0).split()[1] for s in lines for m in MARKER.finditer(s)}
+                manifest = json.loads(Path('tools/gametest-markers.json').read_text(encoding='utf-8'))
+                print('Observed common markers:', len(observed.intersection(manifest['common'])))
+                print('Missing common markers:', ', '.join(n for n in manifest['common'] if n not in observed))
+            if row['status'] in ('failed', 'running'):
+                print('Diagnostics:', row['stage'])
+                print('\n'.join(select(lines)))
+
+if __name__ == '__main__':
+    main()
