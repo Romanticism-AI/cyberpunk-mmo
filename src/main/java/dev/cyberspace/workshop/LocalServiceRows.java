@@ -24,6 +24,7 @@ final class LocalServiceRows {
         var rows=new ArrayList<FixerNet.Row>();rows.add(FixerDesk.quotaRow(l,id));rows.add(FixerDesk.profile(role));rows.addAll(DistrictStory.rows(l,id,role));
         var lot=l.activeDelivery(id);
         if(role==WorkerNpc.Role.NELA){
+            rows.addAll(MarketProcurement.rows(l,id,inv,slots));
             if(lot!=null){
                 String key=lot.id()+":"+lot.state();
                 if(lot.state()==DeliveryLot.State.RESERVED)rows.add(FixerDesk.row("transport_pickup",key,"Recoger carga · "+lot.quantity()+" CH","La carga queda en custodia lógica por dos días activos. Entrega a Taro o devuelve aquí antes del vencimiento.","Recoger",l.deliveryRemaining(lot.id())>0));

@@ -26,6 +26,7 @@ final class StarterGuide {
         if(l.huntOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.FOOD,null,"Abastecimiento U01","Ivo: entrega dos cuerpos de rata o carnes. Consulta condiciones antes de entrar en U01.",g.food()));
         if(l.community.offer(l)&&!l.community.emergency(l))result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.LOGISTICS,"Provisiones","Ivo: reúne cuatro unidades proteicas.",g.food()));
         if(l.specialOffer(id,MenuFood.PIZZA)||l.specialOffer(id,MenuFood.FRESH))result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.COOK,"Cocina especializada","Ivo: consulta recetas de tu rango.",g.food()));
+        for(var kind:MarketProcurement.Kind.values()){var offer=l.procurement.offer(l,id,kind);if(offer!=null)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.TRADER,"Abastecimiento comercial", "Nela: entrega "+offer.quantity()+" "+kind.label+" T1 estándar de recuperación original por "+offer.pay()+" cr. Oferta al contado, no reservada.",g.merchant()));}
         if(l.chemicalOffer(id)>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.CHEMIST,"Preparación Q01","Selene Voss: pedido de celdas de esfuerzo; confirma acceso y calibración.",ChemicalService.OPERATOR));
         return List.copyOf(result);
     }

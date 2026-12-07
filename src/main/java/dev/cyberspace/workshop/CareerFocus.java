@@ -30,7 +30,7 @@ final class CareerFocus {
             case COOK->rank<2?"R2: talento para pizza; N6 para despiece T2.":rank<3?"R3: pedidos de cuatro raciones.":"R4: plato fresco con talentos; atiende escasez y recetas.";
             case CHEMIST->!l.alchemistTrained(id)?"Acreditación: dos prácticas U02 o dos favores distintos Q01.":rank<2?"R2: cultivos reforzados y talentos.":"Q01: preparación según calibración; U02: sueros y cultivo.";
             case RIPPERDOC->l.clinicalPractice(id)<2?"C01: dos prácticas distintas de fabricación, con materiales propios.":"Atiende pacientes reales con consentimiento. R4 y talento amplían catálogo.";
-            case TRADER->rank<2?"R2: chaleco con Mara y talento comercial.":"R4: lotes de tres con talentos; vende recursos originales, no reventas.";
+            case TRADER->rank<2?"Pedidos de Nela por escasez real; R2: chaleco con Mara y talento comercial.":"Pedidos de Nela y R4: lotes de tres con talentos; vende recursos originales, no reventas.";
         };
         return ProfessionCatalog.Job.valueOf(skill.name()).label+" · R"+rank+"/5 · "+p.xp()+" XP"+(rank<5?" / "+p.nextThreshold():"")+" · "+next;
     }

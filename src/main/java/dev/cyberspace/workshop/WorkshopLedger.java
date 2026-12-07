@@ -26,6 +26,7 @@ final class WorkshopLedger extends SavedData {
     final CommunitySupply community=new CommunitySupply();
     final WelcomeContract welcome=new WelcomeContract();
     final DistrictStory story=new DistrictStory();
+    final MarketProcurement procurement=new MarketProcurement();
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
@@ -1628,6 +1629,17 @@ final class WorkshopLedger extends SavedData {
         receipt(player,kind,amount,marketDetail(item)+(quantity==1?"":" ×"+quantity));if(harvested>0)awardProfession(player,Profession.TRADER,Math.min(10,harvested*3),1);
         setDirty();return check;
     }
+    boolean completeProcurement(UUID id,Container inv,int slots,MarketProcurement.Kind kind){
+        var offer=procurement.offer(this,id,kind);if(offer==null)return false;
+        var plan=MarketProcurement.plan(inv,slots,offer);if(plan==null)return false;
+        if(!procurement.settle(offer))return false;
+        InventoryOps.apply(inv,plan);
+        if(kind==MarketProcurement.Kind.SCRAP)merchantScrap+=offer.quantity();else merchantElectronics+=offer.quantity();
+        merchantBudget-=offer.pay();balances.put(id,credits(id)+offer.pay());
+        awardProfession(id,Profession.TRADER,offer.quantity()*(4+professionalTalents.traderXp(id,1)),1);
+        settleJob(id,false,45+5*offer.quantity(),1,WelcomeContract.Path.LOGISTICS);
+        receipt(id,LinkReceipts.Kind.MARKET_PROCUREMENT,offer.pay(),kind.label+" ×"+offer.quantity());setDirty();return true;
+    }
     Trade sell(UUID player,Container inv,int slots,Item item){return sellPrice(item)==0?Trade.INVALID:trade(player,inv,slots,item,false,1);}
     Trade buyMaterial(UUID player,Container inv,int slots,Item item){return buyPrice(item)==0?Trade.INVALID:trade(player,inv,slots,item,true,1);}
     Trade sellRation(UUID player,Container inv,int slots){return trade(player,inv,slots,WorkshopContent.RATION.get(),false,1);}
@@ -1641,7 +1653,7 @@ final class WorkshopLedger extends SavedData {
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
         tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
-        var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());}
+        var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
@@ -1704,6 +1716,7 @@ final class WorkshopLedger extends SavedData {
         if(!ledger.alphaArrivals.isEmpty())ledger.alphaOpened=true;
         if(ledger.alphaInstalled&&tag.contains("WelcomeContract"))ledger.welcome.load(tag.getCompound("WelcomeContract"));
         if(ledger.alphaInstalled&&tag.contains("DistrictStory"))ledger.story.load(tag.getCompound("DistrictStory"));
+        if(ledger.alphaInstalled&&tag.contains("MarketProcurement"))ledger.procurement.load(tag.getCompound("MarketProcurement"));
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
         if(ledger.sewerEnabled){ledger.sewerScrap=tag.contains("SewerScrap")?tag.getInt("SewerScrap"):2;ledger.sewerElectronics=tag.contains("SewerElectronics")?tag.getInt("SewerElectronics"):1;ledger.sewerElectronicResidue=tag.getInt("SewerElectronicResidue");
             if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");if(tag.contains("SewerEcology"))ledger.sewerEcology.load(tag.getCompound("SewerEcology"),ledger.activeTicks);if(tag.contains("BatColony"))ledger.batColony.load(tag.getCompound("BatColony"),ledger.activeTicks);if(tag.contains("WildPatches"))ledger.wild.load(tag.getCompound("WildPatches"),ledger.activeTicks);}ledger.offerUntil=tag.getLong("OfferUntil");ledger.supplyOfferId=ledger.offerUntil>0&&tag.hasUUID("SupplyOfferId")?tag.getUUID("SupplyOfferId"):null;ledger.supplyPriority=tag.getBoolean("SupplyPriority");ledger.supplyQuotedPay=tag.contains("SupplyQuotedPay")?Math.clamp(tag.getInt("SupplyQuotedPay"),70,138):PAYMENT;var dw=tag.getCompound("DeliveryWages");for(String k:dw.getAllKeys())try{ledger.deliveryWages.put(UUID.fromString(k),Math.clamp(dw.getInt(k),0,80));}catch(IllegalArgumentException ignored){}ledger.criticalSupplySince=tag.contains("CriticalSupplySince")?tag.getLong("CriticalSupplySince"):-1;ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);

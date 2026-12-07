@@ -379,6 +379,7 @@ public final class DistrictMapGameTests {
             &&story.advance(l,player,DistrictStory.Action.FOOD)&&story.stage(player)==DistrictStory.Stage.PROOF,"Witness and physical filter evidence sequence");
         var snapshot=DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96, DistrictStory.OBJECTIVE,inv,9);
         h.assertTrue(LinkPhoneView.decode(snapshot.encode()).jobs().stream().anyMatch(r->r.id().equals(DistrictStory.OBJECTIVE)&&r.choice().equals("TRACKED")),"Story tracking survives wire");
+        verifyMarketProcurement(h,l.save(new net.minecraft.nbt.CompoundTag(),reg),player,other);
         int xp=l.profession(player,WorkshopLedger.Profession.TRADER).xp();
         inv.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.STANDARD,1));
         h.assertTrue(l.trade(player,inv,9,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD&&l.profession(player,WorkshopLedger.Profession.TRADER).xp()>xp
@@ -412,6 +413,26 @@ public final class DistrictMapGameTests {
                 &&branch.story.stage(other)==DistrictStory.Stage.NEW&&DistrictStory.objective(branch,player,inv,9)==null,"Completed branch persists independently");
         }
         LogUtils.getLogger().info("CV_GT_PASS district_story_cases");
+    }
+    private static void verifyMarketProcurement(GameTestHelper h,net.minecraft.nbt.CompoundTag source,java.util.UUID player,java.util.UUID other){
+        var reg=h.getLevel().registryAccess();var l=WorkshopLedger.load(source.copy(),reg);
+        var kind=MarketProcurement.Kind.SCRAP;var offer=l.procurement.offer(l,player,kind);
+        h.assertTrue(offer!=null&&offer.quantity()>0&&l.procurement.offer(l,other,kind)==null,"Actual shortage and exclusive merchant permit");
+        var inv=new net.minecraft.world.SimpleContainer(5);
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),offer.quantity()));
+        h.assertTrue(!l.completeProcurement(player,inv,5,kind),"Retail stock cannot fulfill special demand");
+        inv.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),offer.quantity(),ResourceQuality.STANDARD,1));
+        inv.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.PREMIUM,3));
+        var row=MarketProcurement.rows(l,player,inv,5).stream().filter(r->r.id().equals("procure_scrap")).findFirst().orElseThrow();
+        h.assertTrue(row.enabled()&&row.detail().contains(offer.pay()+" cr")&&FixerDesk.resolve(LocalServiceRows.rows(l,player,WorkerNpc.Role.NELA,inv,5,true,false),row.id(),row.key())!=null,"Exact actionable market quote");
+        int funds=l.merchantBudget(),credits=l.credits(player),stock=l.merchantScrap(),quota=l.daily(player).ordinary();
+        h.assertTrue(l.completeProcurement(player,inv,5,kind)&&!l.completeProcurement(player,inv,5,kind)
+            &&l.merchantBudget()==funds-offer.pay()&&l.credits(player)==credits+offer.pay()&&l.merchantScrap()==stock+offer.quantity()
+            &&inv.getItem(0).getCount()==offer.quantity()&&inv.getItem(1).isEmpty()&&ResourceQuality.tier(inv.getItem(2))==3
+            &&l.daily(player).ordinary()==quota+1&&l.story.stage(player)==DistrictStory.Stage.DECISION,"One exact professional settlement, preservation of other grades and story progress");
+        l=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        h.assertTrue(l.procurement.offer(l,player,kind)==null&&l.linkReceipts(player).stream().anyMatch(r->r.kind()==LinkReceipts.Kind.MARKET_PROCUREMENT&&r.credits()==offer.pay()),"Same-day offer cannot replay after reload");
+        LogUtils.getLogger().info("CV_GT_PASS district_merchant_procurement");
     }
     private static void verifyFullAlphaBinding(GameTestHelper h){
         var level=h.getLevel();

@@ -18,7 +18,7 @@ final class FixerDesk {
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
                  "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","fertilizer_sell_2","fertilizer_sell_3","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","fresh_produce_sell","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","bat_butcher","bat_cook","bat_carcass_sell","bat_meat_sell","bat_meal_buy","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","npc_profile","progression_info","next_objective","opportunity_board","welcome_accept","welcome_claim","welcome_salvage","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
-            default->id.equals("story_info")||DistrictStory.action(id)!=null||CareerFocus.action(id)||id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|[12][0-9]|3[0-5])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
+            default->MarketProcurement.Kind.parse(id)!=null||id.equals("story_info")||DistrictStory.action(id)!=null||CareerFocus.action(id)||id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|[12][0-9]|3[0-5])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
     static FixerNet.Row profile(WorkerNpc.Role role){return row("npc_profile",role.name(),role.label,role.biography(),"Perfil",false);}
@@ -129,6 +129,8 @@ final class FixerDesk {
     }
     static void execute(ServerPlayer p,String id){
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
+        var procurement=MarketProcurement.Kind.parse(id);
+        if(procurement!=null){boolean ok=l.completeProcurement(player,p.getInventory(),36,procurement);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Nela · Pedido comercial liquidado. Consulta el recibo de District Link.":"La demanda, materiales o caja cambiaron; consulta la oferta."));return;}
         if(DistrictStory.action(id)!=null){
             var step=DistrictStory.action(id);boolean ok=l.story.advance(l,player,step);
             if(ok){l.setDirty();p.sendSystemMessage(net.minecraft.network.chat.Component.literal(DistrictStory.result(l,player,step)));}

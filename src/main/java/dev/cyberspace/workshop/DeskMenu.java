@@ -20,7 +20,7 @@ public final class DeskMenu {
             case "cook"->id.equals("food_info")||id.equals("knife_make")||id.equals("rat_butcher")||id.equals("rat_skewer")
                 ||id.equals("bat_butcher")||id.equals("bat_cook")||id.startsWith("cook_");
             case "equipment"->id.equals("open_equipment");
-            case "jobs"->id.startsWith("story_")||id.startsWith("welcome_")||id.equals("next_objective")||id.equals("opportunity_board")||id.startsWith("transport_")||id.startsWith("supply_")||id.startsWith("market_")
+            case "jobs"->id.startsWith("procure_")||id.startsWith("story_")||id.startsWith("welcome_")||id.equals("next_objective")||id.equals("opportunity_board")||id.startsWith("transport_")||id.startsWith("supply_")||id.startsWith("market_")
                 ||id.startsWith("incident_")||id.startsWith("hunt_")||id.startsWith("community_")||id.startsWith("cook_");
             default->false;
         };
