@@ -21,6 +21,7 @@
     "workshop_scrap_supply",
     "district_map_geometry",
     "district_native_binding",
+    "district_full_alpha_binding",
     "workshop_fixer_offers",
     "workshop_retail",
     "workshop_combined_cargo",
