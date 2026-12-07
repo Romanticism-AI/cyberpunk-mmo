@@ -124,7 +124,7 @@ public final class MetroLife {
         new Employee("GALLERY_WATER","Elena · Encargada de reserva",MetroMicrozones.WATER,p(80,-177),p(84,-177)),
         new Employee("GALLERY_PIPE","Rita · Operaria de tuberías",MetroMicrozones.SURVEY,p(95,-158),p(95,-152)),
         new Employee("GALLERY_CIVIL","Gael · Vecino del Reservorio",MetroMicrozones.SURVEY,p(99,-158),p(99,-152)),
-        new Employee("CAL_PORTER","Simón · Mozo de Calderas",MARKET,p(-350,96),p(-347,96)),
+        new Employee("CAL_PORTER","Simón · Mozo de Calderas",MARKET,p(-354,96),p(-358,96)),
         new Employee("DOCK_PORTER","Yara · Estibadora",MetroRecovery.ORIGIN,p(476,104),p(476,108)));
     static boolean staffed(ServerPlayer p,BlockPos terminal){
         if(!at(p,terminal))return false;
