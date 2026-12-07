@@ -2,7 +2,6 @@ package dev.cyberspace.workshop;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -189,6 +188,8 @@ final class DistrictStory {
         return List.copyOf(rows);
     }
     private static LinkMissionGuide.Objective goal(String title,String detail,BlockPos target){return new LinkMissionGuide.Objective(OBJECTIVE,title,detail,target,-1,"");}
+    private static String workHint(WorkshopLedger.Profession p){return switch(p){
+        case RECOVERY->"Cuenta extracción limpia o limpieza completa.";case LOGISTICS->"Cuenta transporte, suministro o abastecimiento comunitario liquidado.";case MECHANIC->"Cuenta un pedido de fabricación liquidado.";case COOK->"Cuenta un pedido de cocina o cosecha propia válida.";case CHEMIST->"Cuenta suero fabricado o pedido Q01 liquidado.";case RIPPERDOC->"Cuenta pieza donada, acreditación completa o tratamiento consentido.";case TRADER->"Cuenta venta original de materiales o pedido de Nela.";};}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!eligible(l,id))return null;
         var g=WorkerCycle.Layout.district();var s=l.story;var skill=l.welcome.focus(id);
@@ -199,9 +200,9 @@ final class DistrictStory {
         }else if(s.stage==Stage.NETWORK&&s.work.values().stream().noneMatch(w->w.id().equals(id)||w.skill()==skill)){
             var offers=StarterGuide.ordinary(l,id,inv,slots);
             var chosen=offers.stream().filter(o->o.skill()==skill).findFirst().orElse(null);
-            if(chosen!=null)return goal(s.title(),chosen.action()+" El trabajo válido cuenta para toda la comunidad.",chosen.target());
+            if(chosen!=null)return goal(s.title(),chosen.action()+" "+workHint(skill),chosen.target());
             var practice=CareerFocus.practice(l,id,inv,slots,skill);
-            if(practice!=null)return goal(s.title(),practice.action()+" Consulta los servicios válidos del pacto con Mara.",practice.target());
+            if(practice!=null)return goal(s.title(),practice.action()+" "+workHint(skill),practice.target());
         }else if(s.stage==Stage.RELAY){
             var w=witness(l,id);
             if(s.supplier==null)return goal(s.title(),"Aporta 2 CH y 1 EL T1 estándar originales en Nela.",g.merchant());
@@ -210,6 +211,11 @@ final class DistrictStory {
             if(s.delivered&&unique(List.of(s.supplier,s.courier),w))return goal(s.title(),"Activa la reserva de calibración en U02: agáchate, mano vacía, clic derecho.",AgricultureService.FILTER);
         }else if(s.stage==Stage.PACT&&s.canVote(l,id))return goal(s.title(),"Consulta las dos vías del pacto en Mara; la mayoría decide.",g.fixer());
         return null; // Waiting for others never hijacks personal guidance.
+    }
+    void validateParticipants(WorkshopLedger l){
+        var people=new ArrayList<Witness>();people.addAll(evidence.values());people.addAll(work.values());votes.values().forEach(b->people.add(b.witness()));
+        if(supplier!=null)people.add(supplier);if(courier!=null)people.add(courier);if(installer!=null)people.add(installer);
+        if(people.stream().anyMatch(w->!eligible(l,w.id())||l.welcome.focus(w.id())!=w.skill()))throw new IllegalStateException("Campaign participant lacks matching persistent specialization");
     }
     static LinkInboxData.Notice notice(WorkshopLedger l,UUID id){
         if(!l.welcomeEnabled(id))return null;

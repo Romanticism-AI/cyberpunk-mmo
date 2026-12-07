@@ -45,7 +45,7 @@ final class AlphaReadiness {
     static int verifyClosed(CommandSourceStack source){
         var level=source.getLevel();var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
         if(source.getEntity()!=null||level!=source.getServer().overworld()||!ledger.alphaInstalled()||ledger.alphaOpened()||ledger.alphaProvisioning()
-            ||ledger.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()){
+            ||ledger.activeTicks()!=0||ledger.story.stage()!=DistrictStory.Stage.SURVEY||ledger.story.evidenceCount()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: state installed="+ledger.alphaInstalled()+" opened="+ledger.alphaOpened()+" provisioning="+ledger.alphaProvisioning()+" ticks="+ledger.activeTicks()+" players="+source.getServer().getPlayerList().getPlayers().size()));return 0;
         }
         for(int x=0;x<128;x+=16)for(int z=32;z<128;z+=16)if(!level.hasChunkAt(new BlockPos(x,65,z))){

@@ -79,7 +79,7 @@ final class LinkConversations extends SavedData {
             };
         }
         return switch(contact){
-            case MARA->status+"Gestiono emergencias, referencias e intervenciones voluntarias. Taro gestiona suministros ordinarios y transporte. Confianza actual: "+l.trust(player)+". Mi puesto: "+g.fixer().toShortString()+".";
+            case MARA->status+"Gestiono emergencias, referencias e intervenciones voluntarias. Taro gestiona suministros ordinarios y transporte. Confianza actual: "+l.trust(player)+". "+(l.alphaInstalled()?l.story.title()+" · "+l.story.progress()+". ":"")+"Mi puesto: "+g.fixer().toShortString()+".";
             case NELA->status+"Inventario registrado: "+l.merchantScrap()+" CH, "+l.merchantElectronics()+" EL y "+l.merchantKits()+" kits. Puesto: "+g.merchant().toShortString()+". Confirma existencias al llegar.";
             case TARO->status+"El taller registra "+l.scrap()+" CH, "+l.electronics()+" EL y "+l.workshopKits()+" kits. También fabrico equipo común por encargo, mejoras y suministros con materiales propios. Consulta presencial en "+g.mechanic().toShortString()+".";
             case IVO->status+"Perritos: "+l.rations()+"; pizza: "+l.menuStock(MenuFood.PIZZA)+"; plato fresco: "+l.menuStock(MenuFood.FRESH)+". Comedor: "+g.food().toShortString()+".";

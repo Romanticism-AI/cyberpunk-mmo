@@ -124,7 +124,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY, STORY -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.

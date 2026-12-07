@@ -361,59 +361,93 @@ public final class DistrictMapGameTests {
         verifyDistrictStory(h,source,player,other);
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
     }
+    /** Synthetic accounts exist only inside this copied GameTest ledger, not in the opening world. */
+    private static void storyResident(GameTestHelper h,WorkshopLedger l,java.util.UUID id,WorkshopLedger.Profession skill){
+        if(!l.welcomeEnabled(id))h.assertTrue(l.alphaArrival(id),"Independent fixture arrival");
+        if(l.welcome.stage(id)==WelcomeContract.Stage.NEW)h.assertTrue(l.acceptWelcome(id),"Introductory fixture");
+        h.assertTrue(l.welcome.complete(id,WelcomeContract.Path.LOGISTICS)
+            &&l.claimWelcome(id,new net.minecraft.world.SimpleContainer(9),9)
+            &&l.chooseCareerFocus(id,skill),"Fixture resident has exactly one profession");
+    }
     private static void verifyDistrictStory(GameTestHelper h,net.minecraft.nbt.CompoundTag source,java.util.UUID player,java.util.UUID other){
-        var reg=h.getLevel().registryAccess();var l=WorkshopLedger.load(source.copy(),reg);
-        var inv=new net.minecraft.world.SimpleContainer(9);var delivery=java.util.UUID.randomUUID();
-        h.assertTrue(l.reserveDelivery(delivery,player,1)&&l.pickUpDelivery(delivery,player,"merchant")&&l.completeDelivery(delivery,player,"workshop")
-            &&l.claimWelcome(player,inv,9)&&l.chooseCareerFocus(player,WorkshopLedger.Profession.TRADER),"Real introduction before dossier");
-        var story=l.story;
-        h.assertTrue(DistrictStory.notice(l,other)==null&&DistrictStory.canBegin(l,player)&&!story.advance(l,player,DistrictStory.Action.FOOD)
-            &&!story.advance(l,other,DistrictStory.Action.START),"Private and ordered narrative");
-        var start=DistrictStory.rows(l,player,WorkerNpc.Role.MARA).getFirst();
-        h.assertTrue(FixerDesk.resolve(FixerDesk.rows(l,player,false,true,inv,9),start.id(),start.key())!=null
-            &&story.advance(l,player,DistrictStory.Action.START)&&!story.advance(l,player,DistrictStory.Action.START)
-            &&DistrictStory.objective(l,player,inv,9).target().equals(WorkerCycle.Layout.district().merchant()),"Explicit acceptance and private destination");
-        h.assertTrue(DistrictStory.rows(l,player,WorkerNpc.Role.TARO).isEmpty()
-            &&DistrictStory.rows(l,player,WorkerNpc.Role.NELA).stream().anyMatch(r->r.id().equals("story_market")&&r.enabled())
-            &&DistrictStory.rows(l,other,WorkerNpc.Role.NELA).isEmpty(),"Correct physical desk and owner");
-        h.assertTrue(story.advance(l,player,DistrictStory.Action.MARKET)&&story.advance(l,player,DistrictStory.Action.WORKSHOP)
-            &&story.stage(player)==DistrictStory.Stage.FILTER&&!story.advance(l,player,DistrictStory.Action.FOOD)
-            &&!story.inspectFilter(l,other)&&story.inspectFilter(l,player)&&!story.inspectFilter(l,player)
-            &&story.advance(l,player,DistrictStory.Action.FOOD)&&story.stage(player)==DistrictStory.Stage.PROOF,"Witness and physical filter evidence sequence");
-        var snapshot=DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96, DistrictStory.OBJECTIVE,inv,9);
-        h.assertTrue(LinkPhoneView.decode(snapshot.encode()).jobs().stream().anyMatch(r->r.id().equals(DistrictStory.OBJECTIVE)&&r.choice().equals("TRACKED")),"Story tracking survives wire");
+        var reg=h.getLevel().registryAccess();var fixture=source.copy();fixture.putInt("MerchantScrap",6);
+        var l=WorkshopLedger.load(fixture,reg);
+        var mechanic=java.util.UUID.randomUUID();var sameTrade=java.util.UUID.randomUUID();
+        storyResident(h,l,player,WorkshopLedger.Profession.TRADER);
+        storyResident(h,l,other,WorkshopLedger.Profession.LOGISTICS);
+        storyResident(h,l,mechanic,WorkshopLedger.Profession.MECHANIC);
+        storyResident(h,l,sameTrade,WorkshopLedger.Profession.TRADER);
+        var inv=new net.minecraft.world.SimpleContainer(9);var s=l.story;
+        h.assertTrue(!s.frontierOpen()&&!s.advance(l,player,DistrictStory.Action.CIVIC)
+            &&!s.contribute(l,player,DistrictStory.Work.TRADE),"Later phases cannot precede shared evidence");
+        // Explicit fixture merit, no actual player accounts or free production rewards.
+        for(int i=0;i<12;i++)l.recordMaraJob(player);
+        var merit=l.save(new net.minecraft.nbt.CompoundTag(),reg);merit.getCompound("CharacterXP").putInt(player.toString(),DistrictBalance.threshold(15));
+        l=WorkshopLedger.load(merit,reg);s=l.story;
+        h.assertTrue(!DangerZones.entryAllowed(l,player,DangerZones.Zone.YARD),"Personal merit cannot bypass world lock");
+        var quote=DistrictStory.rows(l,player,WorkerNpc.Role.NELA).stream().filter(r->r.id().equals("story_market")).findFirst().orElseThrow();
+        h.assertTrue(FixerDesk.resolve(LocalServiceRows.rows(l,player,WorkerNpc.Role.NELA,inv,9,true,false),quote.id(),quote.key())!=null
+            &&s.advance(l,player,DistrictStory.Action.MARKET)&&!s.advance(l,player,DistrictStory.Action.WORKSHOP)
+            &&!s.advance(l,sameTrade,DistrictStory.Action.WORKSHOP)&&!s.inspectFilter(l,player)
+            &&s.evidenceCount()==1,"One account and one profession can register only one report");
+        h.assertTrue(DistrictStory.notice(l,player).key().equals(DistrictStory.notice(l,other).key())
+            &&DistrictStory.objective(l,player,inv,9)==null&&DistrictStory.objective(l,other,inv,9).target().equals(WorkerCycle.Layout.district().mechanic()),"Shared phase, individual contribution guidance");
+        l=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);s=l.story;
+        h.assertTrue(s.evidenceCount()==1&&s.advance(l,other,DistrictStory.Action.WORKSHOP)&&s.stage()==DistrictStory.Stage.SURVEY
+            &&s.inspectFilter(l,mechanic)&&s.stage()==DistrictStory.Stage.NETWORK&&!s.inspectFilter(l,mechanic),"Asynchronous evidence survives restart");
         verifyMarketProcurement(h,l.save(new net.minecraft.nbt.CompoundTag(),reg),player,other);
-        int xp=l.profession(player,WorkshopLedger.Profession.TRADER).xp();
-        inv.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.STANDARD,1));
-        h.assertTrue(l.trade(player,inv,9,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD&&l.profession(player,WorkshopLedger.Profession.TRADER).xp()>xp
-            &&story.stage(player)==DistrictStory.Stage.DECISION,"An actual original material sale advances the case");
-        int credits=l.credits(player),dayJobs=l.daily(player).ordinary();
-        var decision=l.save(new net.minecraft.nbt.CompoundTag(),reg);
-        for(var route:new DistrictStory.Route[]{DistrictStory.Route.PUBLIC,DistrictStory.Route.PRIVATE}){
-            var branch=WorkshopLedger.load(decision.copy(),reg);var s=branch.story;
-            boolean open=route==DistrictStory.Route.PUBLIC;
-            h.assertTrue(s.advance(branch,player,open?DistrictStory.Action.PUBLIC:DistrictStory.Action.PRIVATE)
-                &&!s.advance(branch,player,open?DistrictStory.Action.PRIVATE:DistrictStory.Action.PUBLIC)
-                &&!s.advance(branch,player,open?DistrictStory.Action.SEAL:DistrictStory.Action.REGISTER)
-                &&s.advance(branch,player,open?DistrictStory.Action.REGISTER:DistrictStory.Action.SEAL),"Irreversible route and correct recipient");
-            h.assertTrue(s.stage(player)==DistrictStory.Stage.FIRST_DONE&&!s.advance(branch,player,DistrictStory.Action.NEXT)
-                &&branch.credits(player)==credits&&branch.daily(player).ordinary()==dayJobs,"No duplicated pay, quota or premature sequel");
-            var nextTag=branch.save(new net.minecraft.nbt.CompoundTag(),reg);nextTag.getCompound("CharacterXP").putInt(player.toString(),DistrictBalance.threshold(6));
-            branch=WorkshopLedger.load(nextTag,reg);s=branch.story;
-            h.assertTrue(s.route(player)==route&&s.advance(branch,player,DistrictStory.Action.NEXT)
-                &&!s.advance(branch,player,open?DistrictStory.Action.WITNESS_NELA:DistrictStory.Action.WITNESS_VERA)
-                &&s.advance(branch,player,open?DistrictStory.Action.WITNESS_VERA:DistrictStory.Action.WITNESS_NELA),"Sequel preserves branch and uses different witness");
-            // A cancelled transport and unrelated professional action do not settle case two.
-            var cancelled=java.util.UUID.randomUUID();
-            h.assertTrue(branch.reserveDelivery(cancelled,player,1)&&branch.cancelDeliveryReservation(cancelled,player)
-                &&s.stage(player)==DistrictStory.Stage.SECOND_PROOF,"Cancellation does not close sequel");
-            var actual=java.util.UUID.randomUUID();
-            h.assertTrue(branch.reserveDelivery(actual,player,1)&&branch.pickUpDelivery(actual,player,"merchant")
-                &&branch.completeDelivery(actual,player,"workshop")&&s.stage(player)==DistrictStory.Stage.FINAL
-                &&s.advance(branch,player,DistrictStory.Action.CLOSE)&&!s.advance(branch,player,DistrictStory.Action.CLOSE),"Real settlement closes sequel once");
+        l.awardProfession(player,WorkshopLedger.Profession.TRADER,100);
+        h.assertTrue(s.workCount()==0,"Generic XP does not advance world history");
+        inv.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.STANDARD,1));
+        h.assertTrue(l.trade(player,inv,9,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD&&s.workCount()==1,"Actual material sale");
+        inv.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.STANDARD,1));
+        h.assertTrue(l.trade(sameTrade,inv,9,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD&&s.workCount()==1,"A second account of same profession cannot advance the milestone");
+        var cancelled=java.util.UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(cancelled,other,1)&&l.cancelDeliveryReservation(cancelled,other)&&s.workCount()==1,"Cancelled transport is not a service");
+        var lot=java.util.UUID.randomUUID();
+        h.assertTrue(l.reserveDelivery(lot,other,1)&&l.pickUpDelivery(lot,other,"merchant")&&l.completeDelivery(lot,other,"workshop")&&s.workCount()==2,"Real transport");
+        h.assertTrue(l.acceptMechanic(mechanic,1)==WorkshopLedger.MechanicResult.OK
+            &&l.completeMechanic(l.mechanicJob().id(),mechanic)==WorkshopLedger.MechanicResult.OK
+            &&s.stage()==DistrictStory.Stage.RELAY&&s.workCount()==3,"Real production unlocks cooperative project");
+        int water=l.agriculture.filterCharges(),cash=l.credits(player),budget=l.budget(),market=l.merchantScrap();
+        inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
+        inv.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,1));
+        h.assertTrue(!s.advance(l,player,DistrictStory.Action.DEPOSIT,inv,9),"Retail cannot satisfy relay origin");
+        inv.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.STANDARD,1));
+        h.assertTrue(s.advance(l,player,DistrictStory.Action.DEPOSIT,inv,9)&&inv.getItem(0).isEmpty()&&inv.getItem(1).isEmpty()
+            &&!s.advance(l,player,DistrictStory.Action.PICKUP)&&!s.advance(l,sameTrade,DistrictStory.Action.PICKUP)
+            &&s.advance(l,other,DistrictStory.Action.PICKUP)&&!s.advance(l,mechanic,DistrictStory.Action.DELIVER)
+            &&!s.inspectFilter(l,mechanic),"Real escrow; two distinct occupations and owner-only custody");
+        var custody=l.save(new net.minecraft.nbt.CompoundTag(),reg);
+        var expired=custody.copy();expired.putLong("ActiveTicks",custody.getCompound("DistrictStory").getLong("Deadline"));
+        var returned=WorkshopLedger.load(expired,reg);returned.story.expire(returned);
+        h.assertTrue(!returned.story.advance(returned,other,DistrictStory.Action.DELIVER)
+            &&returned.story.advance(returned,mechanic,DistrictStory.Action.PICKUP)
+            &&returned.story.advance(returned,mechanic,DistrictStory.Action.DELIVER)
+            &&returned.story.inspectFilter(returned,other),"Expired custody can be reassigned, no new material payment");
+        l=WorkshopLedger.load(custody,reg);s=l.story;
+        h.assertTrue(s.advance(l,other,DistrictStory.Action.DELIVER)&&!s.inspectFilter(l,other)&&!s.inspectFilter(l,player)
+            &&s.inspectFilter(l,mechanic)&&!s.inspectFilter(l,mechanic)&&s.stage()==DistrictStory.Stage.PACT
+            &&water==0&&l.agriculture.filterCharges()==4&&l.credits(player)==cash&&l.budget()==budget&&l.merchantScrap()==market,"Third specialist installs finite shared calibration without minting cash");
+        var snapshot=DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96,DistrictStory.OBJECTIVE,inv,9).withDirectory(java.util.List.of(DistrictStory.publicRow(l)));
+        var decoded=LinkPhoneView.decode(snapshot.encode());
+        h.assertTrue(decoded.jobs().stream().anyMatch(r->r.id().equals(DistrictStory.OBJECTIVE)&&r.choice().equals("TRACKED"))
+            &&decoded.district().stream().anyMatch(r->r.id().equals("world_story")),"Public milestone and trackable contribution survive wire");
+        var pact=l.save(new net.minecraft.nbt.CompoundTag(),reg);
+        for(var route:new DistrictStory.Route[]{DistrictStory.Route.CIVIC,DistrictStory.Route.COMMERCIAL}){
+            var branch=WorkshopLedger.load(pact.copy(),reg);var story=branch.story;
+            var vote=route==DistrictStory.Route.CIVIC?DistrictStory.Action.CIVIC:DistrictStory.Action.COMMERCIAL;
+            var dissent=route==DistrictStory.Route.CIVIC?DistrictStory.Action.COMMERCIAL:DistrictStory.Action.CIVIC;
+            h.assertTrue(story.advance(branch,player,vote)&&!story.advance(branch,player,dissent)&&!story.advance(branch,sameTrade,vote)
+                &&story.advance(branch,other,dissent)&&!story.frontierOpen()&&story.voteCount()==2,"One voice per profession and no single or two-person verdict");
+            branch=WorkshopLedger.load(branch.save(new net.minecraft.nbt.CompoundTag(),reg),reg);story=branch.story;
+            h.assertTrue(story.advance(branch,mechanic,vote)&&story.frontierOpen()&&story.route()==route
+                &&!story.advance(branch,mechanic,dissent)&&DangerZones.entryAllowed(branch,player,DangerZones.Zone.YARD)
+                &&!DangerZones.entryAllowed(branch,other,DangerZones.Zone.YARD),"Collective majority unlocks territory, not personal permits");
             branch=WorkshopLedger.load(branch.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
-            h.assertTrue(branch.story.stage(player)==DistrictStory.Stage.DONE&&branch.story.route(player)==route
-                &&branch.story.stage(other)==DistrictStory.Stage.NEW&&DistrictStory.objective(branch,player,inv,9)==null,"Completed branch persists independently");
+            var late=java.util.UUID.randomUUID();h.assertTrue(branch.alphaArrival(late)&&branch.story.frontierOpen()
+                &&branch.story.route()==route&&branch.story.voteCount()==3&&DistrictStory.notice(branch,late).key().equals(DistrictStory.notice(branch,player).key())
+                &&!branch.story.advance(branch,late,DistrictStory.Action.MARKET)&&branch.credits(late)==0,"Late arrival inherits world history but not personal rewards");
         }
         LogUtils.getLogger().info("CV_GT_PASS district_story_cases");
     }
@@ -432,7 +466,7 @@ public final class DistrictMapGameTests {
         h.assertTrue(l.completeProcurement(player,inv,5,kind)&&!l.completeProcurement(player,inv,5,kind)
             &&l.merchantBudget()==funds-offer.pay()&&l.credits(player)==credits+offer.pay()&&l.merchantScrap()==stock+offer.quantity()
             &&inv.getItem(0).getCount()==offer.quantity()&&inv.getItem(1).isEmpty()&&ResourceQuality.tier(inv.getItem(2))==3
-            &&l.daily(player).ordinary()==quota+1&&l.story.stage(player)==DistrictStory.Stage.DECISION,"One exact professional settlement, preservation of other grades and story progress");
+            &&l.daily(player).ordinary()==quota+1&&l.story.stage()==DistrictStory.Stage.NETWORK&&l.story.workCount()==1,"One exact professional settlement, preservation of other grades and world contribution");
         l=WorkshopLedger.load(l.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
         h.assertTrue(l.procurement.offer(l,player,kind)==null&&l.linkReceipts(player).stream().anyMatch(r->r.kind()==LinkReceipts.Kind.MARKET_PROCUREMENT&&r.credits()==offer.pay()),"Same-day offer cannot replay after reload");
         LogUtils.getLogger().info("CV_GT_PASS district_merchant_procurement");

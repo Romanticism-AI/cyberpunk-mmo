@@ -364,6 +364,7 @@ final class WorkshopLedger extends SavedData {
         if(welcomeEnabled(id)&&welcome.focus(id)==null)return "Elige con Mara una única especialización definitiva. Los recados civiles y la supervivencia siguen disponibles.";
         if(welcome.focus(id)!=null)return CareerFocus.summary(this,id,welcome.focus(id));
         if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 420 cr para la renta al llegar a nivel 6; equipa tu mochila y prepara herramientas de tu oficio.";
+        if(alphaInstalled&&!story.frontierOpen())return "Frontera cerrada por el hito del mundo. "+story.progress()+". Consulta District Link; conserva tus actividades civiles.";
         if(!DangerZones.entryAllowed(this,id,DangerZones.Zone.YARD)&&!DangerZones.entryAllowed(this,id,DangerZones.Zone.DEEP))return "Frontera: N"+level+"/15 · Mara "+maraJobs(id)+"/12 encargos o aliado de la banda local. Mara solo liquida emergencias; Taro y otros profesionales gestionan pedidos ordinarios.";
         if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";
         if(affinity.member(id)==null)return "Explora S03 y Q03 según permisos. Elige colaborar o afiliarte: 60 afinidad y nivel 8. Los depósitos T3 requieren personaje N15, Recolector R3 y herramienta T3.";
@@ -436,6 +437,7 @@ final class WorkshopLedger extends SavedData {
         var result=clinicalPracticeCheck(id,part,inv,slots);if(result!=Clinic.OK)return result;
         if(clinicStock(part)<2){InventoryOps.take(inv,slots,WorkshopContent.SCRAP.get(),2);InventoryOps.take(inv,slots,WorkshopContent.ELECTRONICS.get(),1);inv.setChanged();clinicStock.put(part,clinicStock(part)+1);story.contribute(this,id,DistrictStory.Work.CLINIC);}
         clinicalPractice.merge(id,clinicalPracticeBit(part),(a,b)->a|b);
+        if(clinicalPractice(id)==2)story.contribute(this,id,DistrictStory.Work.CLINIC);
         awardProfession(id,Profession.RIPPERDOC,15);practiceXP(id,30,1);setDirty();return Clinic.OK;
     }
     private net.minecraft.core.BlockPos clinicStation;
@@ -1285,7 +1287,7 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<bodies;i++)if(!sewerEcology.acceptCarcass())throw new IllegalStateException("Body capacity changed");
         inv.setChanged();protein+=cultured;
         boolean emergency=community.order().emergency();int pay=community.order().pay();balances.put(id,credits(id)+pay);community.finish(activeTicks/DAY);
-        awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1,WelcomeContract.Path.FOOD);
+        awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1,WelcomeContract.Path.FOOD);story.contribute(this,id,DistrictStory.Work.DELIVER);
         String detail="Provisiones: "+cultured+" bioproteína, "+meat+" carne, "+bodies+" cuerpos";
         receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,pay,detail);setDirty();return CommunityResult.OK;
     }
@@ -1827,6 +1829,7 @@ final class WorkshopLedger extends SavedData {
         ledger.legacyProgress=false;
         // Settlement may award affinity, progression and receipts: restore them first.
         ledger.expireCleanup();ledger.expireCommunityOrder();
+        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);}
         return ledger;
     }
 }

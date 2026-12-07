@@ -174,7 +174,7 @@ final class DistrictAgriculture {
         if(secured(index)&&(!l.alchemistTrained(owner)||l.profession(owner,WorkshopLedger.Profession.CHEMIST).level()<2||!p.owner().equals(owner)&&l.activeTicks()<p.ready()+WorkshopLedger.DAY))return Result.LOCKED;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{},new ItemStack[]{ResourceQuality.stack(p.grade()==0?(p.crop().beet?WorkshopContent.TAINTED_BEET.get():WorkshopContent.TAINTED_WHEAT.get()):p.crop().item(),p.yield(),p.grade()),new ItemStack(p.crop().seed())}))return Result.FULL;
         plots[index]=null;
-        if(owner.equals(p.owner())){l.awardProfession(owner,WorkshopLedger.Profession.COOK,p.crop().secure?16:8,p.crop().secure?2:1);l.practiceXP(owner,p.crop().secure?4:2,p.crop().secure?2:1);if(p.crop().secure&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,8,2);}
+        if(owner.equals(p.owner())){l.awardProfession(owner,WorkshopLedger.Profession.COOK,p.crop().secure?16:8,p.crop().secure?2:1);l.story.contribute(l,owner,DistrictStory.Work.COOK);l.practiceXP(owner,p.crop().secure?4:2,p.crop().secure?2:1);if(p.crop().secure&&l.alchemistTrained(owner))l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,8,2);}
         l.setDirty();return Result.OK;
     }
     boolean raid(WorkshopLedger l,int index){
