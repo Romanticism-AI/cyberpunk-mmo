@@ -1336,9 +1336,15 @@ final class WorkshopLedger extends SavedData {
         if(foodBudget<100)foodBudget+=Math.min(30,100-foodBudget);
         if(mapBound){
             // Import raw portions, not finished rations. No external debt or infinite refill.
-            int n=Math.min(12,Math.min(agriculture.enabled()?community.room():INGREDIENT_CAP-ingredients,foodBudget/2));
-            if(agriculture.enabled())community.importRaw(n);else ingredients+=n;foodBudget-=2*n;
-            if(agriculture.enabled()){int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;int drinks=Math.min(4,Math.min(agriculture.drinkRoom(),foodBudget/3));agriculture.importDrinks(drinks);foodBudget-=3*drinks;}
+            // Clean water and seed packs are essential supplies; buy them before industrial substrate.
+            if(agriculture.enabled()){
+                int drinks=Math.min(4,Math.min(agriculture.drinkRoom(),foodBudget/3));agriculture.importDrinks(drinks);foodBudget-=3*drinks;
+                int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;
+            }
+            int need=agriculture.enabled()?community.rawImportNeed(this):Math.min(12,INGREDIENT_CAP-ingredients);
+            int n=Math.min(need,foodBudget/2);
+            if(agriculture.enabled())community.importRaw(n);else ingredients+=n;
+            foodBudget-=2*n;
             // Rare real food arrives as a paid raw parcel, never as a finished dish.
             if(bioFood&&(agriculture.enabled()?FreshProduceBalance.importFallback(rations,freshIngredients,freshStock,foodBudget):freshIngredients<2&&foodBudget>=40)){freshIngredients++;foodBudget-=12;}
             int reagent=Math.min(6,Math.min(Math.max(0,4-chemicalRaw),chemicalFunds/3));chemicalRaw+=reagent;chemicalFunds-=3*reagent;
