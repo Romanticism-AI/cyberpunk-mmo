@@ -42,7 +42,7 @@ public final class MetroLifeGameTests {
     @GameTest(template="lab_flat",timeoutTicks=100)
     public static void metroCivilianSchedules(GameTestHelper h){
         var ids=new java.util.HashSet<String>();var positions=new java.util.HashSet<net.minecraft.core.BlockPos>();
-        h.assertTrue(MetroPopulation.ALL.size()==10&&MetroLife.EMPLOYEES.size()==38,"Ten additional named residents, 38 metropolitan identities");
+        h.assertTrue(MetroPopulation.ALL.size()==10&&MetroLife.EMPLOYEES.size()==41,"Ten scheduled civilians, 41 metropolitan identities");
         for(var routine:MetroPopulation.ALL){
             var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals(routine.key())).findFirst().orElseThrow();
             h.assertTrue(ids.add(routine.key())&&positions.add(e.station())&&positions.add(e.rest())&&positions.add(routine.social()),"Unique civilian stops");
