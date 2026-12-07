@@ -9,6 +9,9 @@ import net.minecraft.core.BlockPos;
 final class LinkMissionGuide {
     record Objective(String id, String title, String action, BlockPos target, long seconds, String timing) {}
     static List<Objective> objectives(WorkshopLedger ledger, UUID player) {
+        return objectives(ledger,player,null,0);
+    }
+    static List<Objective> objectives(WorkshopLedger ledger, UUID player,net.minecraft.world.Container inventory,int slots) {
         if (!ledger.mapBound()) return List.of();
         var result = new ArrayList<Objective>();
         var g = WorkerCycle.Layout.district();
@@ -32,7 +35,13 @@ final class LinkMissionGuide {
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Objective("cook","Cocina de Ivo","Preparar "+kitchen.label()+" junto a Ivo",g.food(),Math.max(0,(kitchen.deadline()-ledger.activeTicks())/20),"s activos"));
         var hunt=ledger.huntOrder();
-        if(hunt!=null&&player.equals(hunt.owner()))result.add(new Objective("hunt","Abastecimiento U01","Recoge 2 cuerpos de rata o carnes en U01 y entrégalas a Ivo en el comedor",SewerZone.APPROACH,Math.max(0,(hunt.deadline()-ledger.activeTicks())/20),"s activos"));
+        if(hunt!=null&&player.equals(hunt.owner())){
+            int carried=inventory==null||slots<1||slots>inventory.getContainerSize()?0:
+                Math.min(HuntOrder.QUANTITY,InventoryOps.count(inventory,slots,WorkshopContent.RAT_CARCASS.get())+InventoryOps.count(inventory,slots,WorkshopContent.SEWER_MEAT.get()));
+            boolean ready=carried>=HuntOrder.QUANTITY;
+            String action=ready?"Entrega las 2 provisiones a Ivo":"Recoge cuerpos de rata o carne en U01 · "+carried+"/"+HuntOrder.QUANTITY;
+            result.add(new Objective("hunt","Abastecimiento U01",action,ready?g.food():SewerZone.APPROACH,Math.max(0,(hunt.deadline()-ledger.activeTicks())/20),"s activos"));
+        }
         var chemical=ledger.chemicalJob();
         if(chemical!=null&&player.equals(chemical.owner()))result.add(new Objective("chemist","Laboratorio Q01","Preparar "+chemical.quantity()+" celdas junto a Dra. Selene Voss",ChemicalService.OPERATOR,Math.max(0,(chemical.deadline()-ledger.activeTicks())/20),"s activos"));
         for (var kind : CleanupJob.Kind.values()) {
