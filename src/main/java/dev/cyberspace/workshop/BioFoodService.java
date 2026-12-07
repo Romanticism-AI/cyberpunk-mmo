@@ -17,6 +17,7 @@ public final class BioFoodService {
     static boolean tank(ServerLevel l,int n){
         var p=TANKS[n];return l.hasChunkAt(p)&&l.getBlockState(p).is(Blocks.SLIME_BLOCK)&&l.getBlockState(p.above()).is(Blocks.LIME_STAINED_GLASS);
     }
+    static boolean evidence(ServerLevel l){return java.util.Arrays.stream(TANKS).anyMatch(p->l.getBlockState(p).is(Blocks.SLIME_BLOCK)||l.getBlockState(p.above()).is(Blocks.LIME_STAINED_GLASS));}
     static boolean present(ServerLevel l){return tank(l,0)&&tank(l,1);}
     static void npcStep(ServerLevel level,WorkshopLedger l,WorkerNpc ivo){
         if(!l.bioFood()||!tank(level,0)||!WorkerCycle.at(ivo,WorkerCycle.Layout.district().food())||ivo.panicked(l.activeTicks()))return;
