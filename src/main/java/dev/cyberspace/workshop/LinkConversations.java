@@ -62,7 +62,7 @@ final class LinkConversations extends SavedData {
         var contact=LinkPersonalData.Contact.parse(notice.sender());
         if(contact==null||!LinkReplies.offer(notice.channel()))return;
         String question=choice==LinkReplies.Choice.INTERESTED?"Me interesa.":"Ahora no.";
-        String answer=choice==LinkReplies.Choice.INTERESTED?"Pásate por mi puesto "+LinkReplies.issuer(notice.channel()).toShortString()+". Si sigue disponible, hablamos.":"Entendido. Lo ofreceré a quien pueda venir.";
+        String answer=choice==LinkReplies.Choice.INTERESTED?"Pásate por mi puesto "+LinkReplies.issuer(notice).toShortString()+". Si sigue disponible, hablamos.":"Entendido. Lo ofreceré a quien pueda venir.";
         append(player,contact,Topic.OFFER,question,answer,tick);
     }
     static String answer(WorkshopLedger l,UUID player,LinkPersonalData.Contact contact,Topic topic,boolean available){
