@@ -15,7 +15,8 @@ final class BackpackService {
     static int equip(ServerPlayer p){
         if(!eligible(p))return 0;
         var item=p.getMainHandItem();var l=ledger(p);if(!BackpackStorage.valid(item)||!l.back(p.getUUID()).isEmpty())return say(p,"Espalda ocupada o mochila no válida.",false);
-        p.closeContainer();if(!l.equipBack(p.getUUID(),item))return 0;
+        if(l.welcomeEnabled(p.getUUID())&&l.welcome.stage(p.getUUID())!=WelcomeContract.Stage.CLAIMED)return say(p,"Completa Una mano en el distrito con Mara antes de equipar una mochila.",false);
+        p.closeContainer();if(!l.equipBack(p.getUUID(),item))return say(p,"No puedes equipar esta mochila todavía.",false);
         p.getInventory().setItem(p.getInventory().selected,ItemStack.EMPTY);p.getInventory().setChanged();
         return say(p,"Mochila equipada · /district backpack para abrir.",true);
     }

@@ -1,5 +1,7 @@
 # Distrito 01 — Ciclo de supervivencia y progresión (prototipo, no release)
  
+**Documento histórico.** Para las reglas vigentes de mochila, guía, niveles y misiones iniciales, consultar [ciclo V3](DISTRICT_PLAY_LOOP_V3.md) y el balance V2. Las cifras de este prototipo no prevalecen.
+
 ## Objetivo
 Un distrito compacto al estilo de Watson debe proporcionar una campaña local, incidentes y contratos de demanda real, no una sucesión de barras de experiencia. Las afiliaciones son Militech, Chatarreros y Quimiobarones; patrocinador y rival son roles de un contrato, no organizaciones.
  

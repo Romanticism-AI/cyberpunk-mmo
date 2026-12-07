@@ -8,6 +8,8 @@ Identidad técnica: [IDENTITY.md](docs/IDENTITY.md). Los comandos `/district` y 
 
 Minecraft Java 1.21.1 / NeoForge 21.1.267 / Java 21 / ModDevGradle 2.0.148 / Gradle 9.2.1. Python 3.11+ para herramientas y pruebas. No se redistribuyen dependencias externas ni se publica un lanzamiento sin aprobación. El proyecto es un desarrollo fan no oficial, sin afiliación ni respaldo de los titulares de las franquicias mencionadas. Las licencias de terceros se mantienen; la visibilidad del código no declara una licencia general de código abierto.
 
+**Ciclo jugable vigente:** [inicio, recompensa de mochila, especialización y metas de distrito](docs/DISTRICT_PLAY_LOOP_V3.md). La primera mochila se gana con Mara; no se compra al entrar. Las oportunidades consultan demanda y reservas reales.
+
 ## 1. Qué se entrega
 
 - `src/main/java/dev/cyberspace/core/`: política de estados, temporizadores, autorización y geometría estática, Java puro.

@@ -68,12 +68,14 @@ public final class OpeningClientSmoke {
                 }
                 if(v.credits()!=0||v.renown()!=0||!v.receipts().isEmpty()||!v.jobs().isEmpty()||!guide.title().contains("Ivo"))
                     throw new IllegalStateException("Fresh player has grants, work or incorrect first guidance");
+                if(v.careers().stream().filter(r->r.key().equals("milestone")).count()!=5||v.careers().stream().noneMatch(r->r.id().equals("MILESTONE_WELCOME")&&r.subtitle().equals("Por aceptar")))
+                    throw new IllegalStateException("Missing introductory commission or progression milestones");
                 if(ticks-stageAt>=10){request("directory",GUIDE);next(2);}
             }else if(stage==2&&guide!=null&&guide.choice().equals("TRACKED")&&ticks-stageAt>=10){
                 request("untrack","");next(3);
             }else if(stage==3&&guide!=null&&!guide.choice().equals("TRACKED")){
                 mc.setScreen(null);
-                finish(mc,true,"CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1 forcedChunks=0");
+                finish(mc,true,"CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1 forcedChunks=0 campaign=1");
             }
         }catch(RuntimeException ex){finish(mc,false,"Opening smoke failed: "+ex);}
     }

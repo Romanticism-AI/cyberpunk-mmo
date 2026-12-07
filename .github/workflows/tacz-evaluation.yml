@@ -118,7 +118,7 @@ jobs:
           cp -a "$staging/server/world" "$client/saves/nd-alpha-opening"
           rm -f "$client/saves/nd-alpha-opening/session.lock" "$client/nd-alpha-opening-result.txt"
           LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null xvfb-run -a timeout 360s gradle --no-daemon --console=plain -PpackProfile=tacz-evaluation -PalphaOpeningSmoke=true runClient 2>&1 | tee build/tacz-api-audit/alpha-opening.log
-          grep -F "PASS CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1 forcedChunks=0" "$client/nd-alpha-opening-result.txt"
+          grep -F "PASS CV_ALPHA_OPENING_PASS spawn=1 inventory=9 credits=0 items=0 home=1 guide=1 track=1 clear=1 forcedChunks=0 campaign=1" "$client/nd-alpha-opening-result.txt"
       - name: Report bounded client diagnostics
         if: failure()
         run: |
