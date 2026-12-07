@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 /** Latest non-completion civil contract result per owner. Actual paid work remains in receipts. */
 final class CivilOutcomes {
     enum Kind {
-        COOK("Ivo","Preparación de raciones"), HUNT("Ivo","Abastecimiento U01"), CHEMIST("Sable","Preparación Q01"), SUPPLY("Mara","Suministros"), MECHANIC("Taro","Fabricación profesional"),
+        COOK("Ivo","Preparación de raciones"), HUNT("Ivo","Abastecimiento U01"), COMMUNITY("Ivo","Abastecimiento comunitario"), CHEMIST("Sable","Preparación Q01"), SUPPLY("Mara","Suministros"), MECHANIC("Taro","Fabricación profesional"),
         MARKET("Nela","Limpieza comercial"), INCIDENT("Mara","Limpieza de incidente");
         final String sender,label;
         Kind(String sender,String label){this.sender=sender;this.label=label;}
