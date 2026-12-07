@@ -23,7 +23,12 @@ final class AlphaInstall {
         error=DangerZones.validateInfrastructure(l,false);if(error!=null)return error;
         return null;
     }
-    static int bind(CommandSourceStack source){return bind(source,WorkshopLedger.get(source.getLevel()),DistrictFactions.State.get(source.getLevel()));}
+    static int bind(CommandSourceStack source){
+        var level=source.getLevel();
+        int result=bind(source,WorkshopLedger.get(level),DistrictFactions.State.get(level));
+        if(result==1)AlphaWorldRules.configure(level);
+        return result;
+    }
     static int bind(CommandSourceStack source,WorkshopLedger ledger,DistrictFactions.State factions){
         String error=preflight(source,ledger,factions);
         if(error!=null)return fail(source,error);
