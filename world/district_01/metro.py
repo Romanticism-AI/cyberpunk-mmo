@@ -153,22 +153,54 @@ CAPITAL_STAFF=[(-287,416,-282,416),(353,-96,358,-96),(481,96,486,96)]
 CAPITAL_FRAMES=[(x+dx,z+dz) for x,z in CAPITAL_DEPOTS for dz in (-18,14) for dx in (-24,-14,12,22)]
 UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
-INFRA += [(x-32,z-32,"capital_yard") for x,z in CAPITAL_DEPOTS]
+INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
+STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
+INFRA += STREET_PARCELS
+STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
 SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
     r=[]
-    if kind=="capital_yard":
-        # Three differentiated finite-stock yards; aisles, fenced sides, no renewable frame nodes.
+    if kind.startswith("capital_"):
+        # Finite-stock yards: separate demolition, corporate retirement and cargo identities.
         for a,b in ((5,25),(39,59)):
             r += [fill(x+a,64,z+5,x+b,64,z+24,"polished_andesite"),fill(x+a,64,z+39,x+b,64,z+58,"polished_andesite"),
                   fill(x+a,65,z+5,x+b,68,z+5,"iron_bars"),fill(x+a,65,z+58,x+b,68,z+58,"iron_bars")]
         r += [fill(x+24,72,z+27,x+39,72,z+37,"waxed_weathered_cut_copper"),fill(x+24,65,z+27,x+24,71,z+27,"iron_block"),fill(x+39,65,z+37,x+39,71,z+37,"iron_block")]
+        if kind=="capital_demolition":
+            for a,b,h in ((7,15,67),(19,24,69),(41,48,68),(51,57,66)):
+                r += [fill(x+a,65,z+7,x+b,h,z+9,"cobbled_deepslate"),fill(x+a,h+1,z+7,x+b,h+1,z+7,"weathered_cut_copper")]
+        elif kind=="capital_corporate":
+            for a,b in ((7,16),(40,48)):
+                r += [fill(x+a,65,z+7,x+b,72,z+10,"light_gray_concrete"),fill(x+a+2,68,z+7,x+b-2,70,z+7,"blue_stained_glass"),fill(x+a,73,z+7,x+b,73,z+10,"polished_blackstone")]
+            r += [fill(x+25,77,z+27,x+38,77,z+37,"iron_bars"),fill(x+24,72,z+27,x+24,77,z+27,"iron_block")]
+        else:
+            for a,b in ((7,17),(41,51)):
+                r += [fill(x+a,65,z+7,x+b,68,z+10,"waxed_weathered_cut_copper"),fill(x+a+1,69,z+7,x+b-1,71,z+10,"blue_terracotta")]
         for i,(u,v) in enumerate(CAPITAL_FRAMES):
             if not x<=u<=x+63 or not z<=v<=z+63:continue
             r += [setb(u,65,v,"lodestone"),fill(u-1,65,v+2,u-1,67,v+2,"iron_block"),fill(u+1,65,v+2,u+1,67,v+2,"iron_block"),fill(u-1,68,v+2,u+1,68,v+2,"iron_block"),sign(u+2,65,v,["BASTIDOR",f"ND-{i+1:02}","LOTE FINITO","NO REPUESTO"])]
+    elif kind in ("smoke_passage","shift_courts","furnace_lane"):
+        # A continuous arterial road and deliberately staggered secondary paths. No invisible collision.
+        wall,glass,roof=PALETTE["exchange" if kind=="smoke_passage" else "residential" if kind=="shift_courts" else "works"]
+        for a,b,gap in ((4,25,18),(39,59,46)):
+            for v,g in ((20,gap),(43,gap-5)):
+                r += [fill(x+a,65,z+v,x+b,68,z+v,wall),fill(x+g,65,z+v,x+g+3,68,z+v,"air"),fill(x+g,64,z+v,x+g+3,64,z+v,"gray_concrete")]
+        if kind=="smoke_passage":
+            for a,b in ((5,24),(40,59)):
+                r += [fill(x+a,70,z+5,x+b,70,z+15,"waxed_weathered_cut_copper"),fill(x+a,65,z+5,x+a,69,z+5,wall),fill(x+b,65,z+15,x+b,69,z+15,wall)]
+                for u in range(a+2,b-1,6):r += [fill(x+u,65,z+8,x+u+2,65,z+11,"polished_andesite"),setb(x+u,69,z+9,"sea_lantern")]
+        elif kind=="shift_courts":
+            for a,b in ((5,24),(40,59)):
+                r+=building(x+a,x+b,z+5,z+15,wall,glass,roof,85)
+                r += [fill(x+a,64,z+48,x+b,64,z+57,"polished_andesite"),fill(x+a+3,65,z+51,x+a+7,65,z+53,"spruce_slab[type=bottom]")]
+        else:
+            for a,b in ((5,24),(40,59)):
+                r += [fill(x+a,65,z+5,x+b,75,z+14,"bricks"),fill(x+a+2,68,z+14,x+b-2,72,z+14,"orange_stained_glass"),fill(x+a,76,z+5,x+b,76,z+14,"polished_deepslate"),fill(x+a+2,77,z+7,x+a+4,86,z+9,"deepslate_bricks")]
+        for u,v in ((x+27,z+17),(x+37,z+47)):
+            r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
     elif kind=="aqueduct_interchange":
         # Broad freight arch with sidewalk and covered scales; pedestrian alleys remain open.
         for u in (x+18,x+46):
@@ -388,8 +420,8 @@ def geometry(id,b):
     for _,sx,sz,label,k in SITES:
         if x<=sx<=X and z<=sz<=Z:
             r += [sign(sx-6,65,sz+6,[label,"SECTOR V7","",""]),setb(sx-6,66,sz+6,"sea_lantern")]
-    for sx,sz,label in SUBZONES:
-        if x<=sx<=X and z<=sz<=Z:r.append(sign(sx-3,65,sz+5,[label,"SECTOR INDUSTRIAL","ACCESO PEATONAL",""]))
+    for sx,sz,label in SUBZONES+STREETS:
+        if x<=sx<=X and z<=sz<=Z:r.append(sign(sx-3,65,sz+5,[label,"SECTOR URBANO","ACCESO PEATONAL",""]))
     for sx,sz,k in NODES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"raw_iron_block" if k=="scrap" else "redstone_block"))
     for sx,sz,k in EVENTS:
@@ -435,7 +467,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V11 regional economy and civil network"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -469,7 +501,7 @@ def verify_routes(files):
         for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
             if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
     for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
-    for x,z,label in SUBZONES:assert seen[idx(x,z)],("industrial subzone",label)
+    for x,z,label in SUBZONES+STREETS:assert seen[idx(x,z)],("urban subzone",label)
     for x,z,label in SUBZONES:
         assert seen[idx(x+4,z)] and seen[idx(x+6,z-5)] and seen[idx(x+6,z+5)],("industrial yard aisle",label)
     for x,z,_ in NODES+EVENTS+SERVICES+FREIGHT+UTILITIES:
@@ -503,7 +535,9 @@ def verify_routes(files):
     west=distance(-193,-32,-189,-32)
     east=distance(255,32,259,32)
     assert west>=200 and east>=180,(west,east)
-    print(f"METRO_DETOUR_STATIC west={west} east={east}")
+    street_detours=[distance(x+7,z+18,x+7,z+22) for x,z,_ in STREET_PARCELS]
+    assert min(street_detours)>=12,street_detours
+    print(f"METRO_DETOUR_STATIC west={west} east={east} secondary={street_detours}")
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
     assert seen[idx(-288,-149)],"Bajo Puente clinic approach"

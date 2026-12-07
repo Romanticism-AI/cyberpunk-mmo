@@ -39,7 +39,7 @@ public final class MetroLife {
     static boolean atHousing(ServerPlayer p,int id){return staffed(p,reception(id));}
     static boolean atArmory(ServerPlayer p){return staffed(p,ARMORY)&&!WorkshopLedger.get(p.serverLevel()).security.flagged(p.getUUID(),WorkshopLedger.get(p.serverLevel()).activeTicks());}
     static String validate(ServerLevel level,boolean bound){
-        for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
+        for(var pos:List.of(MetroDistrict.p(-224,352),MetroDistrict.p(288,-160),MetroDistrict.p(416,32),MetroDistrict.p(-224,-32),MetroDistrict.p(-96,-32),MetroDistrict.p(352,352)))if(!DistrictMap.walkable(level,pos))return "Subzona industrial obstruida: "+pos.toShortString();
         if(!DistrictMap.walkable(level,SPAWN))return "Llegada V8 no transitable.";
         var sites=new ArrayList<>(DESKS);sites.addAll(List.of(FOOD,ARMORY,MARKET,CLINIC_DESK,WASTE_DESK,SUMP_DESK));sites.addAll(MetroCollective.terminals());
         for(var site:MetroCrime.Site.values())sites.add(site.pos);
@@ -188,7 +188,10 @@ public final class MetroLife {
         new Address("FRAME_WEST","Desguace de estructuras",MetroCapital.DEPOTS.get(0),"Inez · 8 bastidores finitos; recogida de paquetes de obra"),
         new Address("FRAME_NORTH","Almacén de equipos retirados",MetroCapital.DEPOTS.get(1),"Noa · 8 bastidores finitos; recogida de paquetes de obra"),
         new Address("FRAME_EAST","Depósito de carga abandonada",MetroCapital.DEPOTS.get(2),"León · 8 bastidores finitos; recogida de paquetes de obra"),
-        new Address("BP_CLINIC","Bajo Puente · clínica de barrio",CLINIC_BENCH,"Iris Vega · implantes y formación con stock C01 compartido"));
+        new Address("BP_CLINIC","Bajo Puente · clínica de barrio",CLINIC_BENCH,"Iris Vega · implantes y formación con stock C01 compartido"),
+        new Address("SMOKE_PASSAGE","Pasaje del Humo",p(-224,-32),"Arcadas, pasajes y accesos occidentales al acueducto"),
+        new Address("SHIFT_COURTS","Patios de Turno",p(-96,-32),"Patios de vecindad y edificios públicos de la franja residencial"),
+        new Address("FURNACE_LANE","Calle de los Hornos",p(352,352),"Viales de servicio de la Fundición y portones industriales"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;

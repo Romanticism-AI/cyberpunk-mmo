@@ -76,4 +76,37 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroCapitalNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
+        var level=h.getLevel();var chunks=new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for(int[] origin:new int[][]{{-20,24},{20,-8},{28,4},{-20,-12}})for(int dx=0;dx<4;dx++)for(int dz=0;dz<4;dz++){
+            var c=new net.minecraft.world.level.ChunkPos(origin[0]+dx,origin[1]+dz);chunks.add(c);level.setChunkForced(c.x,c.z,true);level.getChunk(c.x,c.z);
+        }
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-288,65,416)).withPermission(4).withSuppressedOutput();
+                for(String tile:new String[]{"t02_10","t12_02","t14_05","t02_01"}){
+                    var entry=zip.getEntry("data/cyberspace_metro/function/build/"+tile+".mcfunction");h.assertTrue(entry!=null,"Capital/clinic map tile "+tile);
+                    var content=new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                    for(String line:content.split("\\R")){
+                        if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                        var parsed=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parsed.getReader().canRead(),"Invalid capital geometry command: "+line);
+                        level.getServer().getCommands().performPrefixedCommand(src,line);
+                    }
+                }
+                for(int i=0;i<24;i++)h.assertTrue(MetroCapital.intact(level,i)&&DistrictMap.walkable(level,MetroCapital.marker(i).north()),"Native finite frame "+i);
+                h.assertTrue(level.getBlockState(MetroLife.CLINIC_BENCH).is(Blocks.SMITHING_TABLE)&&MetroLife.fixture(level,MetroLife.CLINIC_DESK)&&DistrictMap.walkable(level,MetroLife.CLINIC_BENCH.south()),"Native satellite clinic");
+                var tag=new net.minecraft.nbt.CompoundTag();tag.putInt("Schema",3);
+                var rows=new net.minecraft.nbt.ListTag();var row=new net.minecraft.nbt.CompoundTag();row.putInt("Frame",0);row.putUUID("Supplier",java.util.UUID.randomUUID());row.putString("Phase","STORED");rows.add(row);tag.put("Lots",rows);
+                var project=new MetroCollective();project.load(tag);MetroCapital.reconcile(level,project);MetroCapital.reconcile(level,project);
+                h.assertTrue(MetroCapital.metal(0).stream().allMatch(p->level.getBlockState(p).isAir())&&MetroCapital.intact(level,1)&&MetroLife.fixture(level,MetroCapital.marker(0)),"Only certified finite structure is dismantled");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CAPITAL_NATIVE_PASS frames=24 clinic=1 irreversible=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(var c:chunks)level.setChunkForced(c.x,c.z,false);}
+            h.succeed();
+        });
+    }
 }
