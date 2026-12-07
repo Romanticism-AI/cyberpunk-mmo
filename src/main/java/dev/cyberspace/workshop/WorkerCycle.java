@@ -67,7 +67,7 @@ final class WorkerCycle {
             case NELA->g.merchant();case IVO->g.food();case MARA->g.fixer();case VERA->g.reception();case ADA->l.phase()==1?g.assistant():g.dispatch();default->g.origin();
         });
     }
-    private static boolean go(WorkerNpc w,BlockPos target,String activity){
+    private static boolean go(WorkshopLedger l,WorkerNpc w,BlockPos target,String activity){
         if(w==null)return false;
         w.activity(activity);
         if(at(w,target)){w.getNavigation().stop();return true;}
@@ -75,7 +75,7 @@ final class WorkerCycle {
         if(target.equals(w.navigationTarget)&&!w.getNavigation().isDone())return false;
         w.navigationTarget=target;
         var path=DistrictRoutes.nextPath(w,target);
-        if(path!=null&&path.canReach()){var ledger=w.level() instanceof ServerLevel sl?WorkshopLedger.get(sl):null;w.getNavigation().moveTo(path,ledger!=null&&ledger.agriculture.enabled()&&ledger.residentHungry(w.role())?.8:1.0);}
+        if(path!=null&&path.canReach()){w.getNavigation().moveTo(path,l.agriculture.enabled()&&l.residentHungry(w.role())?.8:1.0);}
         else {w.getNavigation().stop();w.activity("Ruta bloqueada");}
         return false;
     }
@@ -83,7 +83,7 @@ final class WorkerCycle {
         if(resident==null)return false;
         if(!l.residentMealDue(resident.role())){if(resident.role()==Role.VERA||resident.role()==Role.ADA)resident.readyAtBench(false);return false;}
         var approach=g.food().south();
-        boolean arrived=go(resident,approach,"Descanso · acudir al comedor");
+        boolean arrived=go(l,resident,approach,"Descanso · acudir al comedor");
         boolean open=at(ivo,g.food())&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get());
         if(arrived)resident.activity(open&&(l.rations()>0||l.civicGarden.stock()>0)?"Comer · descanso":"Esperar servicio de comedor");
         if(resident.readyAtBench(arrived&&open&&(l.rations()>0||l.civicGarden.stock()>0))&&l.serveResident(resident.role()))LogUtils.getLogger().info("CV_WORK {} bought a resident meal at Ivo",resident.role());
@@ -92,24 +92,24 @@ final class WorkerCycle {
     private static boolean civicGarden(ServerLevel level,WorkshopLedger l,Layout g,WorkerNpc ada,WorkerNpc ivo,WorkerNpc nela){
         if(ada==null||!l.agriculture.enabled()||!AgricultureService.civicPresent(level))return false;
         if(l.civicGarden.cargo()>0){
-            if(go(ada,g.food().south(),"Entregar remolachas vecinales")&&at(ivo,g.food())&&l.civicGarden.deliver(l))LogUtils.getLogger().info("CV_WORK Ada delivered civic garden vegetables");
+            if(go(l,ada,g.food().south(),"Entregar remolachas vecinales")&&at(ivo,g.food())&&l.civicGarden.deliver(l))LogUtils.getLogger().info("CV_WORK Ada delivered civic garden vegetables");
             return true;
         }
         if(l.civicGarden.wantsHarvest(l,ada.getUUID())){
-            if(go(ada,AgricultureService.CIVIC_APPROACH,"Cosechar huerto comunitario")&&l.civicGarden.harvest(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada harvested civic garden");
+            if(go(l,ada,AgricultureService.CIVIC_APPROACH,"Cosechar huerto comunitario")&&l.civicGarden.harvest(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada harvested civic garden");
             return true;
         }
         if(l.civicGarden.wantsFertilizer(l)&&at(nela,g.merchant())&&level.hasChunkAt(g.merchant().north())&&level.getBlockState(g.merchant().north()).is(WorkshopContent.MARKET.get())){
-            if(go(ada,g.market(),"Comprar nutriente para huerto")&&l.purchaseCivicFertilizer())LogUtils.getLogger().info("CV_WORK Ada bought emergency garden fertilizer from Nela");
+            if(go(l,ada,g.market(),"Comprar nutriente para huerto")&&l.purchaseCivicFertilizer())LogUtils.getLogger().info("CV_WORK Ada bought emergency garden fertilizer from Nela");
             return true;
         }
         if(l.civicGarden.wantsPlant(l)){
-            if(go(ada,AgricultureService.CIVIC_APPROACH,"Sembrar huerto comunitario")&&l.civicGarden.plant(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada planted civic garden");
+            if(go(l,ada,AgricultureService.CIVIC_APPROACH,"Sembrar huerto comunitario")&&l.civicGarden.plant(l,ada.getUUID()))LogUtils.getLogger().info("CV_WORK Ada planted civic garden");
             return true;
         }
         return false;
     }
-    private static void home(WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
+    private static void home(WorkshopLedger l,WorkerNpc w,Layout g){if(w!=null&&g.homes().containsKey(w.role())&&go(l,w,g.homes().get(w.role()),"Regreso a casa"))w.activity("Descanso");}
     static void step(ServerLevel level,WorkshopLedger l,Layout g,List<WorkerNpc> workers,boolean active){
         if(!active){for(WorkerNpc w:workers){w.getNavigation().stop();w.readyAtRecovery(null,false);w.readyAtBench(false);}return;}
         if(l.activeTicks()%20!=0)return;
@@ -120,7 +120,7 @@ final class WorkerCycle {
                 if(w.panicked(l.activeTicks())){
                     w.readyAtRecovery(null,false);w.readyAtBench(false);
                     BlockPos refuge=DistrictFactions.civilRefuge(w);
-                    if(go(w,refuge,"Buscar refugio"))w.activity("Esperar seguridad");
+                    if(go(l,w,refuge,"Buscar refugio"))w.activity("Esperar seguridad");
                     byRole.remove(entry.getKey());
                 }
             }
@@ -134,37 +134,37 @@ final class WorkerCycle {
         }
         WorkerNpc sima=byRole.get(Role.SIMA),rook=byRole.get(Role.ROOK),taro=byRole.get(Role.TARO),nela=byRole.get(Role.NELA),ivo=byRole.get(Role.IVO);
         if(l.workHours()){
-            go(nela,g.merchant(),"Comercio");
+            go(l,nela,g.merchant(),"Comercio");
             boolean cook=l.mapBound()&&(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood()||l.canPrepareFresh());
-            boolean atFood=go(ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
+            boolean atFood=go(l,ivo,g.food(),l.kitchenJob()!=null?"Supervisar cocina":cook?"Preparar raciones":"Puesto de alimentos");
             if(l.mapBound()&&atFood&&level.hasChunkAt(g.food().north())&&level.getBlockState(g.food().north()).is(WorkshopContent.FOOD_STALL.get())){
                 BioFoodService.npcStep(level,l,ivo);
                 if(l.agriculture.enabled()&&l.residentMealDue(Role.IVO))l.serveResident(Role.IVO);
                 if(l.activeTicks()%100==0&&l.serveNeighborhood())LogUtils.getLogger().info("CV_WORK N02 fulfilled neighborhood meal demand");
                 if(ivo.readyAtBench(l.canPrepareFood()||l.canPreparePizza()||l.canProcessSewerMeat()||l.canProcessBatFood()||l.canPrepareFresh())){if(l.processSewerMeat())LogUtils.getLogger().info("CV_WORK N02 processed U01 protein");else if(l.prepareFood())LogUtils.getLogger().info("CV_WORK N02 prepared ration batch");else if(l.preparePizza())LogUtils.getLogger().info("CV_WORK N02 prepared cultured pizza");else if(l.processBatFood())LogUtils.getLogger().info("CV_WORK N02 processed T2 bat food");else if(l.prepareFresh())LogUtils.getLogger().info("CV_WORK N02 prepared fresh produce");}
             }else if(ivo!=null)ivo.readyAtBench(false);
-        }else{home(nela,g);home(ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
+        }else{home(l,nela,g);home(l,ivo,g);if(ivo!=null)ivo.readyAtBench(false);}
         WorkerNpc mara=byRole.get(Role.MARA);
         if(l.mapBound()){
             if(l.workHours()){
-                boolean arrived=go(mara,g.fixer(),"Oficina de encargos");
+                boolean arrived=go(l,mara,g.fixer(),"Oficina de encargos");
                 if(arrived&&l.activeTicks()%600==0&&l.prioritySupplyReady()&&l.publishOffer())LogUtils.getLogger().info("CV_WORK N01 escalated industrial shortage");
-            }else {l.closeOffer();home(mara,g);}
+            }else {l.closeOffer();home(l,mara,g);}
         }
         if(l.mapBound()){
             WorkerNpc vera=byRole.get(Role.VERA),ada=byRole.get(Role.ADA);
             if(l.workHours()){
                 if(!mealBreak(level,l,g,vera,ivo)){
-                    if(l.phase()==1)go(vera,g.reception(),"Recepción de viviendas");
-                    else go(vera,g.inspection(),"Inspección de zonas comunes");
+                    if(l.phase()==1)go(l,vera,g.reception(),"Recepción de viviendas");
+                    else go(l,vera,g.inspection(),"Inspección de zonas comunes");
                 }
                 if(!mealBreak(level,l,g,ada,ivo)){
                     if(!civicGarden(level,l,g,ada,ivo,nela)){
-                        if(l.phase()==1)go(ada,g.assistant(),"Revisar insumos del taller");
-                        else go(ada,g.dispatch(),"Preparar entregas");
+                        if(l.phase()==1)go(l,ada,g.assistant(),"Revisar insumos del taller");
+                        else go(l,ada,g.dispatch(),"Preparar entregas");
                     }
                 }
-            }else{home(vera,g);home(ada,g);}
+            }else{home(l,vera,g);home(l,ada,g);}
         }
         WorkerNpc lio=byRole.get(Role.LIO);
         if(lio!=null&&!g.scrapNodes().isEmpty()){
@@ -176,47 +176,47 @@ final class WorkerCycle {
             }
             if(l.collectorScrap()>0){
                 lio.readyAtRecovery(null,false);
-                if(go(lio,g.depot().offset(0,0,1),"Depositar chatarra")&&l.depositScrap())LogUtils.getLogger().info("CV_WORK N06 deposited scrap");
+                if(go(l,lio,g.depot().offset(0,0,1),"Depositar chatarra")&&l.depositScrap())LogUtils.getLogger().info("CV_WORK N06 deposited scrap");
             }else if(target!=null){
-                if(lio.readyAtRecovery(target,go(lio,target.north(),"Recuperar chatarra"))){
+                if(lio.readyAtRecovery(target,go(l,lio,target.north(),"Recuperar chatarra"))){
                     var cargo=new SimpleContainer(1);
                     if(WorkshopContent.SCRAP_NODE.get().extract(level,target,cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){l.recordScrap();LogUtils.getLogger().info("CV_WORK N06 extracted scrap");}
                 }
-            }else {lio.readyAtRecovery(null,false);if(l.workHours())go(lio,g.scrapNodes().get(0).north(),"Esperar chatarra");else home(lio,g);}
+            }else {lio.readyAtRecovery(null,false);if(l.workHours())go(l,lio,g.scrapNodes().get(0).north(),"Esperar chatarra");else home(l,lio,g);}
         }
         if(l.collectorCargo()>0){
             if(sima!=null)sima.readyAtRecovery(null,false);
-            if(go(sima,g.depot().west(),"Depositar electrónica")&&l.depositCollection())LogUtils.getLogger().info("CV_WORK N07 deposited electronics");
+            if(go(l,sima,g.depot().west(),"Depositar electrónica")&&l.depositCollection())LogUtils.getLogger().info("CV_WORK N07 deposited electronics");
         }else if(l.canCollect()&&level.hasChunkAt(g.node())&&level.getBlockState(g.node()).is(WorkshopContent.ELECTRONICS_NODE.get())&&!level.getBlockState(g.node()).getValue(RecoveryNodeBlock.DEPLETED)){
-            if(sima!=null&&sima.readyAtRecovery(g.node(),go(sima,g.collect(),"Recuperar componentes"))){
+            if(sima!=null&&sima.readyAtRecovery(g.node(),go(l,sima,g.collect(),"Recuperar componentes"))){
                 var cargo=new SimpleContainer(1);
                 if(WorkshopContent.ELECTRONICS_NODE.get().extract(level,g.node(),cargo,1)==RecoveryNodeBlock.Result.EXTRACTED){
                     l.recordCollection();LogUtils.getLogger().info("CV_WORK N07 extracted electronics");
                 }
             }
-        }else {if(sima!=null)sima.readyAtRecovery(null,false);if(l.workHours())go(sima,g.collect(),"Esperar recursos");else home(sima,g);}
+        }else {if(sima!=null)sima.readyAtRecovery(null,false);if(l.workHours())go(l,sima,g.collect(),"Esperar recursos");else home(l,sima,g);}
         if(l.workHours()){
             boolean serving=l.mapBound()&&(MechanicService.busy(level)||EquipmentCommission.busy(level));
-            boolean ready=go(taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos");
+            boolean ready=go(l,taro,g.mechanic(),serving?"Atender banco de jugador":l.canProduce()?"Fabricar kits":"Esperar insumos");
             if(ready&&l.mapBound()&&l.activeTicks()%600==0&&!l.prioritySupplyReady())l.publishOffer();
             if(taro!=null&&taro.readyAtBench(ready&&!serving&&l.canProduce())&&l.produceOne())LogUtils.getLogger().info("CV_WORK N04 fabricated kit");
-        }else {if(taro!=null)taro.readyAtBench(false);home(taro,g);}
+        }else {if(taro!=null)taro.readyAtBench(false);home(l,taro,g);}
         // Carrying goods takes precedence over the schedule. Cargo is persisted in the ledger.
         if(l.hasSupplyCargo()){
             int ch=l.carrierScrap(),el=l.carrierElectronics();
-            if(go(rook,g.workshop(),"Entregar insumos")&&l.deliverSupplies())LogUtils.getLogger().info("CV_WORK N08 delivered inputs CH={} EL={}",ch,el);
+            if(go(l,rook,g.workshop(),"Entregar insumos")&&l.deliverSupplies())LogUtils.getLogger().info("CV_WORK N08 delivered inputs CH={} EL={}",ch,el);
         }else if(l.carrierKits()>0){
             if(!l.workHours()||l.merchantKits()+l.carrierKits()>10||l.merchantBudget()<32*l.carrierKits()){
-                if(go(rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
-            }else if(go(rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
+                if(go(l,rook,g.workshop(),"Devolver carga")&&l.returnKits())LogUtils.getLogger().info("CV_WORK N08 returned kits");
+            }else if(go(l,rook,g.market(),"Entregar kits")&&at(nela,g.merchant())&&l.deliverKits())LogUtils.getLogger().info("CV_WORK N08 delivered kits to N03");
         }else if(l.community.cargo()>0){
-            if(go(rook,g.food().south(),"Entregar sustrato al comedor")&&at(ivo,g.food())&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
+            if(go(l,rook,g.food().south(),"Entregar sustrato al comedor")&&at(ivo,g.food())&&l.deliverCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 delivered paid community raw imports");
         }else if(l.community.wantsCargo(l)){
-            if(go(rook,g.market(),"Recoger sustrato del almacén")&&at(nela,g.merchant())&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
+            if(go(l,rook,g.market(),"Recoger sustrato del almacén")&&at(nela,g.merchant())&&l.loadCommunityCargo())LogUtils.getLogger().info("CV_WORK N08 collected paid community raw imports");
         }else if(l.canLoadElectronics()||l.canLoadScrap()){
-            if(go(rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
+            if(go(l,rook,g.depot(),"Recoger insumos")&&l.loadSupplies())LogUtils.getLogger().info("CV_WORK N08 loaded inputs CH={} EL={}",l.carrierScrap(),l.carrierElectronics());
         }else if(l.canLoadKits()){
-            if(go(rook,g.workshop(),"Recoger kits")&&l.loadKits())LogUtils.getLogger().info("CV_WORK N08 loaded kits");
-        }else if(l.workHours())go(rook,g.workshop(),"Esperar carga");else home(rook,g);
+            if(go(l,rook,g.workshop(),"Recoger kits")&&l.loadKits())LogUtils.getLogger().info("CV_WORK N08 loaded kits");
+        }else if(l.workHours())go(l,rook,g.workshop(),"Esperar carga");else home(l,rook,g);
     }
 }

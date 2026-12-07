@@ -18,7 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Cyberspace.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=82000)
+    @GameTest(template="lab_flat",timeoutTicks=160000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -727,12 +727,113 @@ public final class DistrictMapGameTests {
                     h.assertTrue(runtime.starts>0&&runtime.ends>0&&!runtime.active(),"Natural faction incident closes within joint day");
                     h.assertTrue(ledger.workshopFunds()>0,"A physical kit delivery still succeeds with factions active");
                     h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"Shared clock completes one day");
-                    workers.forEach(w->w.discard());
-                    for(var entity:level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
-                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
                     LogUtils.getLogger().info("CV_GT_PASS district_joint_day census=17 incidents={} commerce={} civilPanic={}",runtime.starts,ledger.workshopFunds(),panic[0]);
-                    phase[0]=null;h.succeed();
+                    enduranceDays(h,phase,ledger,state,runtime,workers,g);
                 }
         };
     }
+
+    /** Continue the same physical town for three complete days with the current food economy.
+     * No extra player supplies, no replacement workers, no teleporting and no daily stock reset.
+     * Save/load at midnight checks persistence; this is not a whole-server restart.
+     */
+    private static void enduranceDays(GameTestHelper h,Runnable[] phase,WorkshopLedger initial,
+            DistrictFactions.State originalState,DistrictFactions originalRuntime,
+            java.util.List<WorkerNpc> workers,WorkerCycle.Layout g){
+        var level=h.getLevel();var reg=level.registryAccess();
+        initial.enableSewer();initial.enableBioFood();initial.enableAgriculture();
+        var ledgers=new WorkshopLedger[]{initial};
+        var states=new DistrictFactions.State[]{originalState};
+        var runtimes=new DistrictFactions[]{originalRuntime};
+        long start=initial.activeTicks();
+        int days=3;
+        long[] lastTick={level.getGameTime()};
+        int[] samples={0},daysDone={0},served={0},firstIncidents={originalState.incidentId};
+        int[] blocked=new int[WorkerNpc.Role.values().length],home=new int[blocked.length],panic=new int[blocked.length];
+        int[] maxBlocked=new int[blocked.length],consecutiveBlocked=new int[blocked.length];
+        var allAway=java.util.EnumSet.noneOf(WorkerNpc.Role.class);
+        var identities=new java.util.EnumMap<WorkerNpc.Role,java.util.UUID>(WorkerNpc.Role.class);
+        workers.forEach(w->identities.put(w.role(),w.getUUID()));
+        phase[0]=()->{
+            if(lastTick[0]==level.getGameTime())return;
+            lastTick[0]=level.getGameTime();
+            var l=ledgers[0];var state=states[0];var runtime=runtimes[0];
+            long previous=l.activeTicks();
+            long merchantTotal=(long)l.merchantBudget()+l.workshopFunds();
+            int oldKits=l.merchantKits(),oldEl=l.merchantElectronics(),oldCh=l.merchantScrap();
+            l.advance(true,false);
+            h.assertTrue(l.activeTicks()==previous+1,"Endurance clock advances exactly once");
+            long elapsed=l.activeTicks()-start;
+            boolean midnight=elapsed%WorkshopLedger.DAY==0;
+            int export=32*(oldKits-l.merchantKits())+18*(oldEl-l.merchantElectronics())+6*(oldCh-l.merchantScrap());
+            h.assertTrue(export>=0&&export<=120&&(midnight||export==0),"Endurance export is bounded and daily");
+            h.assertTrue(l.merchantBudget()+ (long)l.workshopFunds()==merchantTotal+export,"Endurance export conservation");
+            runtime.step(l.activeTicks(),workers);
+            WorkerCycle.step(level,l,g,workers,true);
+            if(l.activeTicks()%20==0){
+                samples[0]++;
+                h.assertTrue(l.merchantBudget()+ (long)l.workshopFunds()==merchantTotal+export,"Endurance physical workshop transfers conserve credits");
+                h.assertTrue(l.foodBudget()>=0&&l.budget()>=0&&l.merchantBudget()>=0&&l.workshopFunds()>=0,"No negative treasury");
+                h.assertTrue(l.rations()>=0&&l.rations()<=WorkshopLedger.FOOD_CAP&&l.protein()>=0&&l.protein()<=WorkshopLedger.PROTEIN_CAP
+                    &&l.ingredients()>=0&&l.ingredients()<=WorkshopLedger.INGREDIENT_CAP,"Bounded food inventory");
+                h.assertTrue(l.mealDemand()+l.mealServed()<=8&&l.residentMealsServed()<=9&&l.community.depot()+l.community.cargo()<=CommunitySupply.DEPOT_CAP,"Bounded demand and physical cargo");
+                h.assertTrue(l.civicGarden.stock()+l.civicGarden.cargo()<=CivicGarden.CAP,"Bounded civic food");
+                h.assertTrue(state.identities.size()==DistrictFactions.Person.values().length,"Persistent faction census");
+                for(var w:workers){
+                    int i=w.role().ordinal();
+                    h.assertTrue(w.isAlive()&&w.getHealth()==w.getMaxHealth()&&level.getEntity(identities.get(w.role()))==w
+                        &&WorkerCycle.DISTRICT_AREA.contains(w.position()),"Endurance civilian safety and identity "+w.role());
+                    if(WorkerCycle.at(w,g.homes().get(w.role())))home[i]++;
+                    if(w.position().distanceToSqr(Vec3.atBottomCenterOf(g.homes().get(w.role())))>16)allAway.add(w.role());
+                    if(w.panicked(l.activeTicks()))panic[i]++;
+                    if(w.activityText().equals("Ruta bloqueada")){
+                        blocked[i]++;consecutiveBlocked[i]++;maxBlocked[i]=Math.max(maxBlocked[i],consecutiveBlocked[i]);
+                    }else consecutiveBlocked[i]=0;
+                }
+            }
+            if(midnight){
+                int day=++daysDone[0];served[0]+=l.residentMealsServed();
+                h.assertTrue(!runtime.active()&&!l.published(),"Endurance rest closes incidents and offers");
+                h.assertTrue(WorkerCycle.inhabitants(level,l).size()==workers.size(),"No additional or missing civil identity");
+                int prevId=-1;
+                for(var report:state.history){
+                    h.assertTrue(report.id()>prevId&&report.end()>=report.start()&&report.hits()<=report.shots(),"Ordered incident history");
+                    prevId=report.id();
+                }
+                LogUtils.getLogger().info("ND_ENDURANCE_DAY day={} ticks={} food={} protein={} substrate={} served={} resident={} missedPrevious={} water={} merchant={} workshop={} incidents={} gardenStock={} gardenCargo={}",
+                    day,l.activeTicks(),l.rations(),l.protein(),l.ingredients(),l.mealServed(),l.residentMealsServed(),l.residentMissed(),l.agriculture.drinkingStock(),l.merchantBudget(),l.workshopFunds(),state.incidentId,l.civicGarden.stock(),l.civicGarden.cargo());
+                // Verify pause does not import, export, advance deadlines or create new jobs.
+                var snapshot=l.save(new net.minecraft.nbt.CompoundTag(),reg);
+                for(int i=0;i<100;i++)l.advance(false,false);
+                h.assertTrue(snapshot.equals(l.save(new net.minecraft.nbt.CompoundTag(),reg)),"Inactive district preserves exact ledger");
+                var loaded=WorkshopLedger.load(snapshot,reg);
+                var factionSnapshot=state.save(new net.minecraft.nbt.CompoundTag(),reg);
+                var restored=DistrictFactions.State.load(factionSnapshot,reg);
+                var after=loaded.save(new net.minecraft.nbt.CompoundTag(),reg);
+                for(String key:java.util.List.of("ActiveTicks","FoodBudget","Rations","FoodProduction","Agriculture","CommunitySupply","CivicGarden","MerchantBudget","MerchantKits","WorkshopFunds","Scrap","Electronics","Budget","SewerEcology")){
+                    h.assertTrue(java.util.Objects.equals(snapshot.get(key),after.get(key)),"Endurance persistent field "+key);
+                }
+                h.assertTrue(restored.identities.equals(state.identities)&&restored.incidentId==state.incidentId
+                    &&restored.lastEnd==state.lastEnd&&restored.history.size()==state.history.size(),"Endurance faction save/load");
+                if(day<days){
+                    ledgers[0]=loaded;states[0]=restored;runtimes[0]=new DistrictFactions(level,restored);
+                }else{
+                    h.assertTrue(elapsed==3L*WorkshopLedger.DAY&&allAway.size()==workers.size()&&served[0]>0,"Three full food-economy days with actual resident service");
+                    h.assertTrue(state.incidentId>=firstIncidents[0],"Incident sequence never resets across save/load");
+                    for(var role:WorkerNpc.Role.values()){
+                        int i=role.ordinal();
+                        LogUtils.getLogger().info("ND_ENDURANCE_NPC role={} samples={} home={} panic={} blocked={} longestBlockedTicks={}",
+                            role,samples[0],home[i],panic[i],blocked[i],20*maxBlocked[i]);
+                    }
+                    workers.forEach(w->w.discard());
+                    for(var entity:level.getEntitiesOfClass(dev.cyberspace.game.StreetNpc.class,WorkerCycle.DISTRICT_AREA,w->!w.districtIdentity().isEmpty()))entity.discard();
+                    for(int x=0;x<6;x++)for(int z=4;z<8;z++)level.setChunkForced(x,z,false);
+                    for(int x=0;x<4;x++)for(int z=2;z<4;z++)level.setChunkForced(x,z,false);
+                    LogUtils.getLogger().info("CV_GT_PASS district_endurance_three_days days=3 ticks={} residentMeals={} samples={}",elapsed,served[0],samples[0]);
+                    phase[0]=null;h.succeed();
+                }
+            }
+        };
+    }
+
 }

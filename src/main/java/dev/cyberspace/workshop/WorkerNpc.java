@@ -81,6 +81,7 @@ public final class WorkerNpc extends PathfinderMob {
     @Override protected void registerGoals(){}
     public Role role(){return role;}
     public void assign(Role role){releaseRecovery();this.role=role;entityData.set(OUTFIT,dev.cyberspace.gear.DistrictGear.outfitForRole(role.name()));entityData.set(IMPLANTS,dev.cyberspace.cyberware.NpcCyberware.visual(implantProfile()));dev.cyberspace.cyberware.CyberwareRuntime.apply(this,implantProfile());activity="";activity("Descanso");setCustomNameVisible(true);}
+    String activityText(){return activity;}
     void activity(String value){if(!value.equals(activity)){activity=value;setCustomName(Component.literal(role.label+" · "+value));}}
     @Override protected InteractionResult mobInteract(Player player,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
