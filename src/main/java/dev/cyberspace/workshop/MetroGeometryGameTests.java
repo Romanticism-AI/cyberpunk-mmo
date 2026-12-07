@@ -182,8 +182,10 @@ public final class MetroGeometryGameTests {
                 }
                 h.assertTrue(MetroSorting.validate(level,false)==null&&!MetroSorting.reconcile(level,false),"Closed shutter and both terminals");
                 h.assertTrue(!DistrictMap.walkable(level,new BlockPos(-367,65,348)),"Physical barrier");
+                h.assertTrue(MetroLocalRoutes.route(level,MetroSorting.DESK.south(),MetroSorting.BENCH.south()).isEmpty(),"Worker navigation cannot enter sealed hall");
                 h.assertTrue(MetroSorting.reconcile(level,true)&&MetroSorting.validate(level,true)==null&&MetroSorting.reconcile(level,true),"Irreversible, idempotent physical opening");
                 h.assertTrue(DistrictMap.walkable(level,new BlockPos(-367,65,348))&&level.getBlockState(new BlockPos(-367,70,348)).is(Blocks.WAXED_WEATHERED_CUT_COPPER),"Only shutter removed; roof remains");
+                var route=MetroLocalRoutes.route(level,MetroSorting.DESK.south(),MetroSorting.BENCH.south());h.assertTrue(!route.isEmpty()&&route.stream().anyMatch(p->p.getZ()==348&&p.getX()>=-368&&p.getX()<=-366),"Actual local path passes through the opened shutter");
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("SORTING_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Sorting chamber NPC navigation endpoints");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_SORTING_NATIVE_PASS closed=1 opened=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
@@ -213,6 +215,8 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(level.getBlockState(new BlockPos(-374,66,106)).is(Blocks.WAXED_CUT_COPPER)&&level.getBlockState(new BlockPos(-369,70,110)).is(Blocks.DARK_OAK_PLANKS),"Food counter and covered public hall");
                 var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals("CAL_MEALS")).findFirst().orElseThrow();
                 h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Luma service route");
+                for(String key:new String[]{"CAL_TRADE","CAL_PORTER","CIV_CAL"}){var worker=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals(key)).findFirst().orElseThrow();var route=MetroLocalRoutes.route(level,worker.station(),terminal.south());h.assertTrue(!route.isEmpty()&&route.getFirst().equals(worker.station())&&route.getLast().equals(terminal.south()),"Loaded physical walking route to meal seat: "+key);}
+                var social=MetroPopulation.byKey("CIV_CAL").social();h.assertTrue(!MetroLocalRoutes.route(level,social,terminal.south()).isEmpty(),"Bastian can reach meal from social stop");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CALDERAS_NATIVE_PASS stall=1 public=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
             finally{for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++)level.setChunkForced(x,z,false);}
