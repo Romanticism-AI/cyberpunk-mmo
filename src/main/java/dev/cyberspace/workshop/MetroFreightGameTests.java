@@ -176,4 +176,22 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.credits(s)==12&&l.budget()==cash-297&&reload(h,l).metroSorting.used(l.activeTicks())==2,"Fees and work history persistent");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroCalderasFood(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var l=fixture(h,a,b);
+        l.welcome.start(a);l.welcome.complete(a,WelcomeContract.Path.LOGISTICS);l.welcome.claim(a);l.welcome.chooseFocus(a,WorkshopLedger.Profession.LOGISTICS);
+        var route=MetroMeals.Route.CALDERAS;int central=l.rations(),cash=l.budget();
+        h.assertTrue(MetroMeals.diners(route)==3&&l.metroMeals.marketShortage(6000)&&!l.metroMeals.marketShortage(5999)&&!l.metroMeals.marketShortage(15000),"Lunch shortage is timed and stock dependent");
+        h.assertTrue(l.metroMeals.stock(route)==0&&l.pickupMealShipment(a,route)&&l.rations()==central-4&&l.budget()==cash-12-route.wage,"Real source and paid shipment");
+        l=reload(h,l);
+        h.assertTrue(!l.deliverMealShipment(a,MetroMeals.Route.FOUNDRY)&&l.deliverMealShipment(a,route)&&l.metroMeals.stock(route)==4&&!l.metroMeals.marketShortage(6000),"Delivery only to proper market; scarcity clears");
+        var meals=l.metroMeals;meals.beginDay(0);
+        h.assertTrue(meals.serve(MetroMeals.Break.TESS,8000)&&!meals.serve(MetroMeals.Break.TESS,8001)&&meals.serve(MetroMeals.Break.SIMON,10600)&&meals.serve(MetroMeals.Break.BASTIAN,13200)&&meals.served(route)==3&&meals.stock(route)==1&&meals.marketShortage(13200),"Three actual worker meals trigger shortage again");
+        h.assertTrue(!meals.consume(route,2)&&meals.stock(route)==1,"No partial theft from one ration");
+        meals.beginDay(1);h.assertTrue(meals.missed(route)==0&&meals.served(route)==0,"Daily meal history");
+        var saved=meals.save();var restored=new MetroMeals();restored.load(saved,WorkshopLedger.DAY);h.assertTrue(restored.stock(route)==1,"Market stock persists separately");
+        var legacy=new CompoundTag();legacy.putIntArray("Stock",new int[]{2,3});legacy.putLong("Day",-1);var old=new MetroMeals();old.load(legacy,0);h.assertTrue(old.stock(route)==0&&old.stock(MetroMeals.Route.FOUNDRY)==2&&old.stock(MetroMeals.Route.DOCK)==3,"Old two-route ledger extends without stock creation");
+        h.succeed();
+    }
 }
