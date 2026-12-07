@@ -46,7 +46,7 @@ final class FixerDesk {
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
         if(incident!=null&&id.equals(incident.owner())){
             String key=incident.source()+":"+incident.deadline()+":"+incident.remaining();
-            rows.add(row("incident_finish",key,"Limpieza de incidente","Residuos pendientes: "+incident.remaining()+". Regresa tras completar la recogida.","Finalizar",cleanupSite&&incident.remaining()==0));
+            rows.add(row("incident_finish",key,"Limpieza de incidente","Residuos pendientes: "+incident.remaining()+". Regresa tras completar la recogida; pago automático al vencer si terminaste.","Finalizar",cleanupSite&&incident.remaining()==0));
             rows.add(row("incident_cancel",key,"Limpieza · cancelar","Liquida sólo el trabajo realmente realizado según el contrato existente.","Cancelar",cleanupSite));
         }else rows.add(row("incident_accept",incident==null?"none":Long.toString(incident.source()),"Limpieza de incidente",
             cleanupDetail(l,id,CleanupJob.Kind.INCIDENT,"Consulta el contenedor señalado en District Link."),"Aceptar",cleanupSite&&l.cleanupOffer(CleanupJob.Kind.INCIDENT,id)==WorkshopLedger.CleanupResult.OK));
