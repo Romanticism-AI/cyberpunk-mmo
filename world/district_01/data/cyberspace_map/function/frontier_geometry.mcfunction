@@ -114,4 +114,4 @@ fill 85 54 111 90 54 111 minecraft:oxidized_cut_copper keep
 setblock 85 53 115 minecraft:green_stained_glass keep
 setblock 85 54 115 minecraft:sea_lantern keep
 setblock 88 50 119 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"Q03"}','{"text":"ZONA PROFUNDA"}','{"text":"QUIMIOBARONES"}','{"text":"NO BEBER"}']}} keep
-tellraw @s {"text":"S03/Q03 construidos. Ejecuta /district bind_frontier para activar permisos, nodos y habitantes.","color":"aqua"}
+tellraw @s {"text":"S03/Q03 construidos. Con el resto del mapa completo, ejecuta /district alpha_bind.","color":"aqua"}
