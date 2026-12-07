@@ -84,7 +84,7 @@ public final class WorkshopGameTests {
         h.assertTrue(l.owner()==null&&l.supplyContractId()==null&&l.credits(a)==0&&l.civilOutcome(a).reason()==CivilOutcomes.Reason.EXPIRED,"Offline player cannot hold shared offer forever");
         h.assertTrue(l.civilOutcome(b)==null&&DistrictInboxService.notices(l,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.CIVIL_RESULT),"Private actual outcome");
         h.assertTrue(l.publishOffer()&&l.accept(b)==WorkshopLedger.Result.ACCEPTED&&!key.equals(l.supplyContractId()),"New offer cannot reuse old active identity");
-        h.assertTrue(l.cancel(b)==WorkshopLedger.Result.CANCELLED&&l.civilOutcome(b).kind()==CivilOutcomes.Kind.SUPPLY,"Explicit cancellation");
+        h.assertTrue(l.cancel(b)==WorkshopLedger.Result.CANCELLED&&l.civilOutcome(b).kind()==CivilOutcomes.Kind.SUPPLY_WORKSHOP&&l.civilOutcome(b).notice().sender().equals("Taro"),"Ordinary cancellation names the actual workshop issuer");
         h.assertTrue(l.acceptMechanic(a,1)==WorkshopLedger.MechanicResult.OK&&l.cancelMechanic(a)==WorkshopLedger.MechanicResult.OK&&l.civilOutcome(a).kind()==CivilOutcomes.Kind.MECHANIC,"Professional cancellation captured");
         var outcome=l.civilOutcome(a);l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(outcome.equals(l.civilOutcome(a))&&l.credits(a)==0&&l.completedDistrictJobs(a)==0,"Persistent outcome does not award anything");
