@@ -1,0 +1,163 @@
+"""Boot and restart the actual packaged NeoForge dedicated server in disposable CI.
+No offline accounts, no public listener, no production save and no artifact upload.
+The caller supplies an already installed loader and explicitly accepted test EULA.
+"""
+import argparse
+import os
+import queue
+import re
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+CLOSED = re.compile(r"ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=(\d+(?:,\d+){8}) census=([0-9a-f-]{36})$")
+DONE = re.compile(r'Done \([0-9.]+s\)! For help, type "help"')
+PREFIX = "[ND dedicated QA]"
+
+
+class Console:
+    def __init__(self, directory, logfile):
+        self.log = logfile.open("w", encoding="utf-8")
+        self.lines = queue.Queue()
+        self.process = subprocess.Popen(["bash", "run.sh", "--nogui"], cwd=directory,
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                        errors="replace", bufsize=1, start_new_session=True)
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.log.write(line)
+            self.log.flush()
+            self.lines.put(line.rstrip())
+        self.lines.put(None)
+
+    def send(self, command):
+        if self.process.poll() is not None:
+            raise RuntimeError("Dedicated process exited before command")
+        self.process.stdin.write(command + "\n")
+        self.process.stdin.flush()
+
+    def expect(self, pattern, timeout):
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("Timed out waiting for " + pattern.pattern)
+            try:
+                line = self.lines.get(timeout=remaining)
+            except queue.Empty:
+                raise RuntimeError("Timed out waiting for " + pattern.pattern) from None
+            if line is None:
+                raise RuntimeError("Dedicated process ended before " + pattern.pattern)
+            match = pattern.search(line)
+            if match:
+                return match
+
+    def barrier(self, label, timeout=90):
+        marker = "ND_QA_BARRIER_" + label
+        self.send("say " + marker)
+        self.expect(re.compile(re.escape(marker) + "$"), timeout)
+
+    def wait_chunks(self, timeout=120):
+        # All installation volumes must be genuinely loaded; no sleep-only assumption.
+        deadline = time.monotonic() + timeout
+        positions = [(x, z) for x in range(0, 128, 16) for z in range(32, 128, 16)]
+        # The native command predicate is the same as the map preflight.
+        command = "execute " + " ".join(f"if loaded {x} 64 {z}" for x, z in positions)
+        while time.monotonic() < deadline:
+            self.send(command + " run say ND_QA_CHUNKS_READY")
+            self.barrier("chunks", 30)
+            # barrier consumed prior lines, so issue a second identical check after synchronization
+            # and accept only the actual positive result, not a guessed wait.
+            self.send(command + " run say ND_QA_CHUNKS_CONFIRMED")
+            try:
+                self.expect(re.compile(r"ND_QA_CHUNKS_CONFIRMED$"), 5)
+                return
+            except RuntimeError:
+                if self.process.poll() is not None:
+                    raise
+        raise RuntimeError("Installation chunks never became loaded")
+
+    def snapshot(self):
+        self.send("district alpha_verify_closed")
+        return self.expect(CLOSED, 45).groups()
+
+    def stop(self):
+        self.send("save-all flush")
+        self.barrier("saved", 120)
+        self.send("stop")
+        code = self.process.wait(timeout=120)
+        if code != 0:
+            raise RuntimeError(f"Dedicated shutdown returned {code}")
+
+    def close(self):
+        if self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGTERM)
+            try:
+                self.process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.process.pid, signal.SIGKILL)
+                self.process.wait(timeout=15)
+        self.reader.join(timeout=10)
+        self.log.close()
+
+
+def smoke(directory, logs):
+    logs.mkdir(parents=True, exist_ok=True)
+    if (directory / "world/level.dat").exists():
+        raise ValueError("Dedicated QA requires an unused world")
+    if not (directory / "run.sh").is_file():
+        raise ValueError("Missing official loader run.sh")
+    # Do not alter EULA or authentication here.
+    props = dict(line.split("=", 1) for line in (directory / "server.properties").read_text().splitlines()
+                 if "=" in line and not line.startswith("#"))
+    if any(props.get(k) != v for k, v in {"server-ip": "127.0.0.1", "online-mode": "true",
+                                          "white-list": "true", "enforce-whitelist": "true"}.items()):
+        raise ValueError("Dedicated QA requires loopback and authenticated whitelist")
+    first = Console(directory, logs / "dedicated-first.log")
+    try:
+        first.expect(DONE, 180)
+        first.send("forceload add 0 32 127 127")
+        first.wait_chunks()
+        for name in ("build", "housing_build", "frontier_build"):
+            first.send("execute positioned 48 65 96 run function cyberspace_map:" + name)
+            first.barrier(name, 120)
+        first.send("execute positioned 48 65 96 run district alpha_bind")
+        first.expect(re.compile(r"ALFA · 11/11 módulos vinculados\."), 60)
+        before = first.snapshot()
+        first.stop()
+    finally:
+        first.close()
+    if not (directory / "world/level.dat").is_file():
+        raise RuntimeError("No persisted world after shutdown")
+    second = Console(directory, logs / "dedicated-restart.log")
+    try:
+        second.expect(DONE, 180)
+        second.wait_chunks()
+        after = second.snapshot()
+        if before != after:
+            raise RuntimeError("Population or opening stocks changed during restart")
+        second.send("execute positioned 48 65 96 run district alpha_bind")
+        second.expect(re.compile(r"La instalación de alfa exige un mundo nuevo sin vincular\."), 45)
+        if second.snapshot() != before:
+            raise RuntimeError("Repeated binding altered saved world")
+        second.stop()
+    finally:
+        second.close()
+    print("ND_DEDICATED_RESTART_PASS boots=2 modules=11 workers=9 factions=8 ticks=0 sameStocks=1 sameCensus=1 repeatBind=0")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("logs", type=Path)
+    args = parser.parse_args()
+    smoke(args.directory.resolve(), args.logs.resolve())
+
+
+if __name__ == "__main__":
+    main()
