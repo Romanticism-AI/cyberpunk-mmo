@@ -51,7 +51,8 @@ final class RecoveryNodeBlock extends Block {
         if(RecoveryWork.reserved(level,pos))return Result.BUSY;
         var ledger=WorkshopLedger.get(level);
         boolean regional=level==level.getServer().overworld()&&ledger.metroEnabled()&&MetroRecovery.isNode(pos,electronic);
-        if(regional){quantity=ResourceYield.limit(quantity,ledger.metroRecovery.available(pos,ledger.activeTicks()));if(quantity==0)return Result.DEPLETED;}
+        boolean residue=level==level.getServer().overworld()&&ledger.metroEnabled()&&MetroResidues.isNode(pos,electronic);
+        if(regional||residue){quantity=ResourceYield.limit(quantity,regional?ledger.metroRecovery.available(pos,ledger.activeTicks()):ledger.metroResidues.available(pos,ledger.activeTicks()));if(quantity==0)return Result.DEPLETED;}
         if(SewerZone.wasteNode(level,pos)){quantity=ResourceYield.limit(quantity,ledger.sewerWaste(electronic));if(quantity==0)return Result.DEPLETED;}
         var plan=InventoryOps.planAdd(inv,slots,ResourceQuality.family(output)>=0?ResourceQuality.harvested(output,quantity,grade,RecoveryTiers.node(pos,this).tier()):ResourceQuality.stack(output,quantity,grade),quantity);
         if(plan==null)return Result.FULL;
@@ -65,12 +66,12 @@ final class RecoveryNodeBlock extends Block {
             InventoryOps.apply(inv,plan);return Result.EXTRACTED;
         }
         if(!level.setBlock(pos,state.setValue(DEPLETED,true),Block.UPDATE_ALL))return Result.INVALID;
-        if(regional){if(!ledger.metroRecovery.take(pos,quantity,ledger.activeTicks())){level.setBlock(pos,state,Block.UPDATE_ALL);return Result.INVALID;}ledger.setDirty();}
+        if(regional||residue){if(!(regional?ledger.metroRecovery.take(pos,quantity,ledger.activeTicks()):ledger.metroResidues.take(pos,quantity,ledger.activeTicks()))){level.setBlock(pos,state,Block.UPDATE_ALL);return Result.INVALID;}ledger.setDirty();}
         InventoryOps.apply(inv,plan);
-        if(!regional)level.scheduleTick(pos,this,cooldown());return Result.EXTRACTED;
+        if(!regional&&!residue)level.scheduleTick(pos,this,cooldown());return Result.EXTRACTED;
     }
     @Override protected void tick(BlockState state,ServerLevel level,BlockPos pos,RandomSource random){
-        if(DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos)||organicKind!=0||level==level.getServer().overworld()&&WorkshopLedger.get(level).metroEnabled()&&MetroRecovery.isNode(pos,electronic))return;
+        if(DangerZones.deposit(pos)!=null||SewerZone.wasteNode(level,pos)||organicKind!=0||level==level.getServer().overworld()&&WorkshopLedger.get(level).metroEnabled()&&(MetroRecovery.isNode(pos,electronic)||MetroResidues.isNode(pos,electronic)))return;
         if(state.getValue(DEPLETED))level.setBlock(pos,state.setValue(DEPLETED,false),Block.UPDATE_ALL);
     }
     @Override protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,BlockState state,Level level,BlockPos pos,Player player,net.minecraft.world.InteractionHand hand,BlockHitResult hit){
