@@ -48,6 +48,7 @@ final class AlphaReadiness {
         long ok=checks.stream().filter(Check::ready).count();
         source.sendSuccess(()->Component.literal("Instalación "+ok+"/"+checks.size()+" · Los chunks no cargados cuentan como pendientes. No certifica multijugador ni balance."),false);
         var ledger=WorkshopLedger.get(level);
+        if(ledger.alphaProvisioning())source.sendSuccess(()->Component.literal("ALFA · instalación incompleta, economía detenida. No admitas jugadores."),false);
         if(ledger.alphaInstalled())source.sendSuccess(()->Component.literal(ledger.alphaOpened()?"ALFA · economía iniciada":"ALFA · reservas iniciales protegidas hasta el primer ingreso en supervivencia"),false);
         return ok==checks.size()?1:0;
     }
