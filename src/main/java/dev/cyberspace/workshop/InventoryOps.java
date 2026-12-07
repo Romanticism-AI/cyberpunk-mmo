@@ -51,6 +51,17 @@ final class InventoryOps {
         ItemStack[] plan=new ItemStack[slots];for(int i=0;i<slots;i++)plan[i]=copy.getItem(i).copy();
         return plan;
     }
+    /** Consume the selected physical stack, not the first matching item elsewhere in the bag. */
+    static ItemStack[] planConsumeSlot(Container inv,int slots,int selected,ItemStack expected,ItemStack output){
+        if(inv==null||slots<1||slots>inv.getContainerSize()||expected==null||expected.isEmpty()||output==null||output.isEmpty())return null;
+        slots=DistrictInventory.usable(inv,slots);
+        if(selected<0||selected>=slots||!ItemStack.matches(inv.getItem(selected),expected))return null;
+        var copy=new net.minecraft.world.SimpleContainer(slots);
+        for(int i=0;i<slots;i++)copy.setItem(i,inv.getItem(i).copy());
+        var remaining=copy.getItem(selected);remaining.shrink(1);
+        copy.setItem(selected,remaining.isEmpty()?ItemStack.EMPTY:remaining);
+        return planAdd(copy,slots,output,output.getCount());
+    }
     static boolean exchange(Container inv,int slots,ItemStack[] inputs,ItemStack[] outputs){
         var plan=planExchange(inv,slots,inputs,outputs);if(plan==null)return false;
         apply(inv,plan);return true;

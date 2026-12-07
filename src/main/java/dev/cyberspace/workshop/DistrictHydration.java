@@ -18,7 +18,7 @@ public final class DistrictHydration {
     static boolean eligible(ServerPlayer p){
         var level=p.serverLevel();
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!level.hasChunkAt(DistrictMap.TERMINAL)||!level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()))return false;
-        var l=WorkshopLedger.get(level);return l.mapBound()&&l.agriculture.enabled()&&SewerZone.playerArea(l,p.position());
+        var l=WorkshopLedger.get(level);return l.mapBound()&&!l.alphaProvisioning()&&l.agriculture.enabled()&&SewerZone.playerArea(l,p.position());
     }
     public record Snapshot(int water) implements CustomPacketPayload{
         public static final Type<Snapshot> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("cyberspace","hydration"));

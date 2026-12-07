@@ -303,6 +303,19 @@ public final class WorkshopGameTests {
         thirst=WorkshopLedger.load(thirst.save(new CompoundTag(),reg),reg);
         h.assertTrue(thirst.hydration.water(a)==6&&thirst.hydration.water(b)==19&&thirst.hydration.drink(a,8)&&thirst.hydration.drink(a,8)&&!thirst.hydration.drink(a,8),"Hydration persists and cannot drink above cap");
         thirst.hydration.dirtyDrink(b,true);h.assertTrue(thirst.hydration.water(b)==18,"Dirty water illness can worsen hydration");thirst.hydration.dirtyDrink(b,false);h.assertTrue(thirst.hydration.water(b)==20,"Dirty water restores less, capped");
+        // Drinking consumes the selected bottle, even with an earlier stack of the same item.
+        var drinks=new SimpleContainer(3);
+        drinks.setItem(0,new ItemStack(WorkshopContent.FILTERED_WATER.get(),4));
+        drinks.setItem(1,new ItemStack(Items.STONE,64));
+        drinks.setItem(2,new ItemStack(WorkshopContent.FILTERED_WATER.get()));
+        var consumed=InventoryOps.planConsumeSlot(drinks,3,2,drinks.getItem(2),new ItemStack(Items.GLASS_BOTTLE));
+        h.assertTrue(consumed!=null&&drinks.getItem(0).getCount()==4&&drinks.getItem(2).is(WorkshopContent.FILTERED_WATER.get()),"Consumption preview does not mutate");
+        InventoryOps.apply(drinks,consumed);
+        h.assertTrue(drinks.getItem(0).getCount()==4&&drinks.getItem(2).is(Items.GLASS_BOTTLE),"Selected single bottle frees its own slot");
+        drinks.setItem(2,new ItemStack(WorkshopContent.FILTERED_WATER.get(),2));
+        h.assertTrue(InventoryOps.planConsumeSlot(drinks,3,2,drinks.getItem(2),new ItemStack(Items.GLASS_BOTTLE))==null
+            &&InventoryOps.planConsumeSlot(drinks,3,2,new ItemStack(WorkshopContent.RAW_WATER.get(),2),new ItemStack(Items.GLASS_BOTTLE))==null
+            &&drinks.getItem(0).getCount()==4&&drinks.getItem(2).getCount()==2,"Full inventory and changed drink reject without consuming");
         var city=new WorkshopLedger();city.bindMap();city.enableSewer();city.enableBioFood();city.enableAgriculture();
         for(int i=0;i<WorkshopLedger.PHASE;i++)city.advance(true,false);
         h.assertTrue(city.residentMealTarget()==9&&city.residentMealDue(WorkerNpc.Role.SIMA)==false,"Expanded residents have staggered breaks");
