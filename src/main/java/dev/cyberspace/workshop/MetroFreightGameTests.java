@@ -199,4 +199,32 @@ public final class MetroFreightGameTests {
         var legacy=new CompoundTag();legacy.putIntArray("Stock",new int[]{2,3});legacy.putLong("Day",-1);var old=new MetroMeals();old.load(legacy,0);h.assertTrue(old.stock(route)==0&&old.stock(MetroMeals.Route.FOUNDRY)==2&&old.stock(MetroMeals.Route.DOCK)==3,"Old two-route ledger extends without stock creation");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroSubstationChain(GameTestHelper h){
+        var s=UUID.randomUUID();var t=UUID.randomUUID();var m=UUID.randomUUID();var c=UUID.randomUUID();var other=UUID.randomUUID();
+        var l=fixture(h,s,t,m,c,other);
+        var people=new UUID[]{s,t,m,c,other};var paths=new WelcomeContract.Path[]{WelcomeContract.Path.RECOVERY,WelcomeContract.Path.LOGISTICS,WelcomeContract.Path.TECHNICAL,WelcomeContract.Path.LOGISTICS,WelcomeContract.Path.LOGISTICS};
+        var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RECOVERY,WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.MECHANIC,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.LOGISTICS};
+        for(int i=0;i<people.length;i++){var id=people[i];l.welcome.start(id);l.welcome.complete(id,paths[i]);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[i]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        for(var key:new String[]{"RecoveryProgress","MechanicProgress"}){var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(2));row.putLong("Day",DistrictBalance.day());tag.getCompound(key).put((key.equals("RecoveryProgress")?s:m).toString(),row);}
+        l=WorkshopLedger.load(tag,reg);int cash=l.budget();
+        var parts=new SimpleContainer(9);parts.setItem(0,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,1,2));parts.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,2));
+        h.assertTrue(!l.inspectSubstation(t)&&l.inspectSubstation(s)&&!l.inspectSubstation(s)&&!l.supplySubstation(t,parts,9),"Real selected material required after independent survey");
+        parts.setItem(0,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,2,2));
+        h.assertTrue(l.supplySubstation(t,parts,9)&&parts.isEmpty()&&l.budget()==cash-130,"Selected parts and shielding consumed");
+        l=reload(h,l);var kits=new SimpleContainer(9);kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(l.installSubstation(m,kits,9)&&kits.isEmpty()&&l.metroSubstation.open()&&l.budget()==cash-275&&!l.installSubstation(m,kits,9),"Permanent rehabilitation and cost");
+        var batch=new SimpleContainer(9);batch.setItem(0,ResourceQuality.retail(WorkshopContent.ELECTRONICS.get(),3,1,1));
+        h.assertTrue(!l.certifySubstationLot(t,batch,9),"No repurchased goods");
+        batch.setItem(0,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),3,1,1));
+        int before=l.metroFoundry.electronics();
+        h.assertTrue(l.certifySubstationLot(t,batch,9)&&batch.isEmpty()&&l.metroSubstation.reserved()==3&&l.metroFoundry.electronics()==before&&l.budget()==cash-375,"Physical lot and escrow; no remote refill");
+        h.assertTrue(l.pickupSubstation(c)&&!l.pickupSubstation(other)&&!l.canAcceptJob(c,false)&&!l.deliverSubstation(c),"Exclusive cargo and mandatory weighing");
+        l=reload(h,l);h.assertTrue(l.returnSubstation(c)&&l.pickupSubstation(other)&&l.budget()==cash-375&&!l.inspectSubstationFreight(c),"Reassigned cargo is not purchased twice");
+        h.assertTrue(l.inspectSubstationFreight(other)&&!l.inspectSubstationFreight(other)&&l.deliverSubstation(other)&&!l.deliverSubstation(other)&&l.metroFoundry.electronics()==before+3&&l.credits(other)==40&&l.metroSubstation.reserved()==0,"Single freight settlement and actual foundry receipt");
+        l=reload(h,l);h.assertTrue(l.metroSubstation.open()&&!l.metroSubstation.prepared()&&l.metroFoundry.electronics()==before+3,"Persistent completion and conserved components");
+        h.succeed();
+    }
 }
