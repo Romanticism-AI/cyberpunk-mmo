@@ -26,16 +26,24 @@ public final class FixerNet {
     }
     public record View(boolean accessible,int credits,List<Row> rows,String desk){
         View(boolean accessible,int credits,List<Row> rows){this(accessible,credits,rows,"MARA");}
+        public String encode(){
+            validate(this);
+            String json=GSON.toJson(this);
+            if(json.length()>30000)throw new IllegalArgumentException("Fixer view size");
+            return json;
+        }
         public static View decode(String json){
             if(json==null||json.length()>30000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
+            validate(v);return v;
+        }
+        private static void validate(View v){
             if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
             var ids=new java.util.HashSet<String>();
             for(var row:v.rows){
                 if(row==null||!row.valid())throw new IllegalArgumentException("Invalid fixer row in "+v.desk+": "+(row==null?"null":row.id()));
                 if(!ids.add(row.id()))throw new IllegalArgumentException("Duplicate fixer row in "+v.desk+": "+row.id());
             }
-            return v;
         }
     }
     private static ResourceLocation key(String id){return ResourceLocation.fromNamespaceAndPath("cyberspace",id);}
@@ -72,7 +80,16 @@ public final class FixerNet {
     private static void send(ServerPlayer p,boolean open){
         var s=sessions.get(p);boolean live=s!=null&&accessible(p,s.role(),s.desk());
         var view=live?new View(true,WorkshopLedger.get(p.serverLevel()).credits(p.getUUID()),deskRows(p,s),s.desk()):new View(false,0,List.of());
-        PacketDistributor.sendToPlayer(p,new Snapshot(GSON.toJson(view),live?s.token():"",open));
+        String json;
+        try{json=view.encode();}
+        catch(IllegalArgumentException invalid){
+            // Never send a malformed or oversized packet into the player's client.
+            com.mojang.logging.LogUtils.getLogger().warn("Invalid native desk snapshot: {}",invalid.getMessage());
+            sessions.remove(p);last.remove(p);lastPoll.remove(p);
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal("El puesto no pudo actualizar sus servicios. Vuelve a consultar."));
+            json=new View(false,0,List.of()).encode();live=false;
+        }
+        PacketDistributor.sendToPlayer(p,new Snapshot(json,live?s.token():"",open));
     }
     private static List<Row> deskRows(ServerPlayer p,Session s){
         if(s.role()!=null)return FixerDesk.rows(p,s.role());
