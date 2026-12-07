@@ -210,7 +210,7 @@ public final class MetroGeometryGameTests {
                 }
                 var terminal=MetroMeals.Route.CALDERAS.terminal;
                 h.assertTrue(MetroLife.fixture(level,terminal)&&DistrictMap.walkable(level,terminal.south()),"Real stall, accessible customer and break position");
-                h.assertTrue(level.getBlockState(new BlockPos(-374,66,106)).is(Blocks.SMOKER)&&level.getBlockState(new BlockPos(-369,70,110)).is(Blocks.DARK_OAK_PLANKS),"Food counter and covered public hall");
+                h.assertTrue(level.getBlockState(new BlockPos(-374,66,106)).is(Blocks.WAXED_CUT_COPPER)&&level.getBlockState(new BlockPos(-369,70,110)).is(Blocks.DARK_OAK_PLANKS),"Food counter and covered public hall");
                 var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals("CAL_MEALS")).findFirst().orElseThrow();
                 h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Luma service route");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CALDERAS_NATIVE_PASS stall=1 public=1");
