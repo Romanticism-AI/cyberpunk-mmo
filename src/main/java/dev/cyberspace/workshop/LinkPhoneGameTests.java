@@ -78,12 +78,17 @@ public final class LinkPhoneGameTests {
         h.assertTrue(supplyLedger.publishOffer()&&supplyLedger.supplyAcceptCheck(supplier)==WorkshopLedger.Result.ACCEPTED
             &&supplyLedger.accept(supplier)==WorkshopLedger.Result.ACCEPTED,"Authoritative ordinary offer and acceptance agree");
         supplyBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),3));
+        var supplyRoute=LinkMissionGuide.objectives(supplyLedger,supplier,supplyBag,4).stream().filter(o->o.id().equals("supply")).findFirst().orElseThrow();
+        h.assertTrue(supplyRoute.target().equals(WorkerCycle.Layout.district().depot())&&supplyRoute.action().contains("EL 0/1"),"Missing material routes to recovery depot");
         var incomplete=LocalServiceRows.rows(supplyLedger,supplier,WorkerNpc.Role.TARO,supplyBag,4,true,false);
         h.assertTrue(incomplete.stream().anyMatch(row->row.id().equals("supply_deliver")&&!row.enabled()&&row.detail().contains("Faltan"))
             &&supplyLedger.supplyDeliveryCheck(supplier,supplyBag,4)==WorkshopLedger.Result.INSUFFICIENT
             &&supplyLedger.deliver(supplier,supplyBag,4)==WorkshopLedger.Result.INSUFFICIENT
             &&supplyBag.getItem(0).getCount()==3,"Incomplete physical lot remains intact");
         supplyBag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.ELECTRONICS.get()));
+        supplyRoute=LinkMissionGuide.objectives(supplyLedger,supplier,supplyBag,4).stream().filter(o->o.id().equals("supply")).findFirst().orElseThrow();
+        h.assertTrue(supplyRoute.target().equals(WorkerCycle.Layout.district().mechanic())&&supplyRoute.action().contains("Entregar"),"Complete industrial lot routes to Taro");
+
         h.assertTrue(LocalServiceRows.rows(supplyLedger,supplier,WorkerNpc.Role.TARO,supplyBag,4,true,false).stream().anyMatch(row->row.id().equals("supply_deliver")&&row.enabled())
             &&LocalServiceRows.rows(supplyLedger,b,WorkerNpc.Role.TARO,supplyBag,4,true,false).stream().noneMatch(row->row.id().equals("supply_deliver"))
             &&supplyLedger.deliver(supplier,supplyBag,4)==WorkshopLedger.Result.DELIVERED&&supplyBag.isEmpty(),
