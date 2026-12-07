@@ -16,8 +16,8 @@ final class ResidentialStash extends SimpleContainer {
     ResidentialStash(WorkshopLedger ledger,UUID owner){super(27);this.ledger=ledger;this.owner=owner;}
     @Override public void setChanged(){super.setChanged();ledger.setDirty();}
     @Override public boolean stillValid(Player player){
-        if(!(player instanceof ServerPlayer p)||!owner.equals(p.getUUID())||ledger.overdue(owner)||WorkshopLedger.get(p.serverLevel())!=ledger)return false;
-        var unit=HousingService.unit(ledger.home(owner));return unit!=null&&HousingService.ready(p.serverLevel(),unit)&&p.distanceToSqr(Vec3.atCenterOf(unit.storage()))<=64;
+        if(!(player instanceof ServerPlayer p)||!owner.equals(p.getUUID())||!p.isAlive()||p.isSpectator()||p.isCreative()||ledger.overdue(owner)||WorkshopLedger.get(p.serverLevel())!=ledger)return false;
+        var unit=HousingService.unit(ledger.home(owner));return unit!=null&&HousingService.storageReady(p.serverLevel(),unit)&&p.distanceToSqr(Vec3.atCenterOf(unit.storage()))<=64;
     }
     boolean migrate(Container old){
         if(old.isEmpty())return true;
