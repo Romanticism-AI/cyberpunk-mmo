@@ -52,7 +52,7 @@ final class MetroImportService {
     static void interact(ServerPlayer p,BlockPos pos,boolean confirm){
         var l=WorkshopLedger.get(p.serverLevel());var r=l.metroRecovery.custody(p.getUUID());
         if(!confirm){execute(p,"status");return;}
-        if(r==null&&pos.equals(MetroRecovery.ORIGIN)){for(var route:MetroRecovery.Route.values()){var s=l.metroRecovery.shipment(route);if(s!=null&&s.owner()==null){execute(p,route.key);return;}}msg(p,"No hay manifiestos disponibles.",false);return;}
+        if(r==null&&pos.equals(MetroRecovery.ORIGIN)){for(var route:MetroRecovery.Route.values()){if(l.regionalSupplyOffer(p.getUUID(),route)>0){execute(p,route.key);return;}}msg(p,"No hay manifiestos disponibles.",false);return;}
         if(r!=null&&pos.equals(r.scale))execute(p,"inspect");
         else if(r!=null&&pos.equals(r.dest))execute(p,"deliver");
         else execute(p,"status");

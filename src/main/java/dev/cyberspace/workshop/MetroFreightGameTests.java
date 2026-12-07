@@ -62,7 +62,9 @@ public final class MetroFreightGameTests {
         l.welcome.start(a);l.welcome.complete(a,WelcomeContract.Path.TECHNICAL);l.welcome.claim(a);l.welcome.chooseFocus(a,WorkshopLedger.Profession.MECHANIC);
         var bag=new SimpleContainer(9);int core=l.scrap(),cash=l.budget();
         h.assertTrue(!l.acceptFoundry(a,1)&&l.buyFoundryKit(a,bag,9)==WorkshopLedger.Trade.NO_STOCK,"No production or retail without physical stock");
+        h.assertTrue(StarterGuide.ordinary(l,a,bag,9).stream().noneMatch(o->o.title().equals("Fundición")),"No fictitious foundry offer");
         l.metroFoundry.receive(2,1);
+        h.assertTrue(StarterGuide.ordinary(l,a,bag,9).stream().anyMatch(o->o.title().equals("Fundición")&&o.target().equals(MetroFoundryService.BENCH)),"Live foundry offer directs to actual bench");
         h.assertTrue(l.acceptFoundry(a,1)&&l.budget()==cash-MetroFoundry.PAY&&!l.canAcceptJob(a,false)&&l.metroFoundry.scrap()==2,"Stock and wages reserved");
         var job=l.metroFoundry.job();l=reload(h,l);
         h.assertTrue(l.metroFoundry.job().equals(job)&&l.completeFoundry(a,job.id())&&!l.completeFoundry(a,job.id()),"Persisted reservation settles once");
@@ -76,8 +78,11 @@ public final class MetroFreightGameTests {
         var a=UUID.randomUUID();var l=fixture(h,a);
         l.welcome.start(a);l.welcome.complete(a,WelcomeContract.Path.LOGISTICS);l.welcome.claim(a);l.welcome.chooseFocus(a,WorkshopLedger.Profession.LOGISTICS);
         var r=MetroMeals.Route.FOUNDRY;int central=l.rations(),food=l.foodBudget(),cash=l.budget();
+        h.assertTrue(l.mealShipmentOffer(a,r)&&l.rations()==central&&l.budget()==cash,"Read-only quote cannot buy stock");
+        h.assertTrue(StarterGuide.ordinary(l,a,new SimpleContainer(9),9).stream().anyMatch(o->o.title().equals("Comidas · "+r.label)),"Canteen job discoverable");
         h.assertTrue(l.pickupMealShipment(a,r)&&l.rations()==central-4&&l.foodBudget()==food+12&&l.budget()==cash-12-r.wage&&!l.canAcceptJob(a,false),"Four real rations purchased once, wages funded");
-        h.assertTrue(l.returnMealShipment(a)&&l.pickupMealShipment(a,r)&&l.rations()==central-4&&l.budget()==cash-12-r.wage,"Returned lot not repurchased");
+        h.assertTrue(!l.mealShipmentOffer(a,r),"No duplicate offer while in custody");
+        h.assertTrue(l.returnMealShipment(a)&&l.mealShipmentOffer(a,r)&&l.pickupMealShipment(a,r)&&l.rations()==central-4&&l.budget()==cash-12-r.wage,"Returned lot not repurchased");
         l=reload(h,l);
         h.assertTrue(l.metroMeals.carrying(a)&&!l.deliverMealShipment(a,MetroMeals.Route.DOCK)&&l.deliverMealShipment(a,r)&&!l.deliverMealShipment(a,r),"Destination and replay validated");
         h.assertTrue(l.metroMeals.stock(r)==4&&l.credits(a)==r.wage,"Physical local inventory");

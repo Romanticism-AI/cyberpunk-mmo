@@ -1701,11 +1701,17 @@ final class WorkshopLedger extends SavedData {
         if(!metroEnabled||!story.frontierOpen()||!DistrictStory.eligible(this,id)||amount!=MetroCollective.DONATION||credits(id)<amount||!metroCollective.acceptDonation(amount))return false;
         balances.put(id,credits(id)-amount);receipt(id,LinkReceipts.Kind.WORKS_DONATION,amount,"Aporte voluntario de capital");setDirty();return true;
     }
+    boolean mealShipmentOffer(UUID id,MetroMeals.Route route){
+        if(id==null||route==null||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||deliveryLimit(id)<MetroMeals.PACK)return false;
+        var shipment=metroMeals.shipment(route);
+        if(shipment!=null)return shipment.owner()==null;
+        int cost=MetroMeals.PACK*MetroMeals.WHOLESALE+route.wage;
+        return metroMeals.needs(route)&&rations-MetroMeals.PACK>=Math.max(12,residentRationReserve()+6)&&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-160>=cost&&foodBudget<=Integer.MAX_VALUE-MetroMeals.PACK*MetroMeals.WHOLESALE-foodEscrow();
+    }
     boolean pickupMealShipment(UUID id,MetroMeals.Route route){
-        if(route==null||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||deliveryLimit(id)<MetroMeals.PACK)return false;
+        if(!mealShipmentOffer(id,route))return false;
         if(metroMeals.shipment(route)==null){
             int cost=MetroMeals.PACK*MetroMeals.WHOLESALE+route.wage;
-            if(!metroMeals.needs(route)||rations-MetroMeals.PACK<Math.max(12,residentRationReserve()+6)||budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-160<cost||foodBudget>Integer.MAX_VALUE-MetroMeals.PACK*MetroMeals.WHOLESALE-foodEscrow())return false;
             if(!metroMeals.procure(route))return false;
             rations-=MetroMeals.PACK;foodBudget+=MetroMeals.PACK*MetroMeals.WHOLESALE;budget-=cost;
         }
@@ -1755,9 +1761,13 @@ final class WorkshopLedger extends SavedData {
         if(!metroFoundry.sellKit())return Trade.NO_STOCK;
         InventoryOps.apply(inv,plan);budget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.RETAIL_BUY,price,"Kit de Fundición");setDirty();return Trade.BOUGHT;
     }
-    boolean pickupRegionalSupply(UUID id,MetroRecovery.Route r){
+    int regionalSupplyOffer(UUID id,MetroRecovery.Route r){
         var manifest=r==null?null:metroRecovery.shipment(r);
-        if(manifest==null||manifest.quantity()>deliveryLimit(id)||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||!metroRecovery.pickup(r,id,activeTicks))return false;
+        if(id==null||manifest==null||manifest.owner()!=null||manifest.quantity()>deliveryLimit(id)||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false))return 0;
+        return manifest.quantity();
+    }
+    boolean pickupRegionalSupply(UUID id,MetroRecovery.Route r){
+        if(regionalSupplyOffer(id,r)==0||!metroRecovery.pickup(r,id,activeTicks))return false;
         setDirty();return true;
     }
     boolean inspectRegionalSupply(UUID id,MetroRecovery.Route r){

@@ -15,6 +15,25 @@ final class StarterGuide {
         var g=WorkerCycle.Layout.district();
         var result=new ArrayList<Opportunity>();
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.of();
+        if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
+            var focus=l.welcome.focus(id);
+            if(focus==WorkshopLedger.Profession.LOGISTICS){
+                for(var r:MetroRecovery.Route.values()){
+                    int n=l.regionalSupplyOffer(id,r);
+                    if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Ciro: retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma atención en la aduana.",MetroRecovery.ORIGIN));
+                }
+                for(var r:MetroMeals.Route.values())if(l.mealShipmentOffer(id,r))
+                    result.add(new Opportunity(WelcomeContract.Path.FOOD,focus,"Comidas · "+r.label,"Ivo: recoge cuatro raciones para "+r.label+" por "+r.wage+" cr. Confirma atención.",g.food()));
+                for(var r:MetroFreight.Route.values()){
+                    int n=l.metroDeliveryOffer(id,r);
+                    if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Flete · "+r.label,"Reserva hasta "+n+" CH en "+r.label+" y entrega en Fundición. Confirma en el patio de carga.",r.pickup));
+                }
+            }
+            if(focus==WorkshopLedger.Profession.MECHANIC){
+                int n=l.foundryOffer(id);
+                if(n>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Fundición","Bram: fabrica hasta "+n+" kits a 18 cr/unidad con insumos del almacén local. Confirma atención.",MetroFoundryService.BENCH));
+            }
+        }
         int delivery=l.deliveryOffer(id);
         if(delivery>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Transporte","Taro: reserva hasta "+delivery+" CH, recoge con Nela y entrega en taller. Sin adelantar créditos.",g.mechanic()));
         if(l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK)result.add(new Opportunity(WelcomeContract.Path.RECOVERY,WorkshopLedger.Profession.RECOVERY,"Limpieza comercial","Nela: retira "+l.cleanup(CleanupJob.Kind.MARKET).remaining()+" residuos. No requiere comprar insumos.",g.merchant()));
@@ -33,7 +52,7 @@ final class StarterGuide {
     static String board(WorkshopLedger l,UUID id,Container inv,int slots){
         var offers=ordinary(l,id,inv,slots);
         String text=offers.isEmpty()?(l.workHours()?(!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"No hay pedidos ordinarios confirmados por el registro."):"Comercios fuera de horario."):
-            offers.stream().map(o->o.title()+" · "+o.path().label).collect(java.util.stream.Collectors.joining("; "))+". Consulta al emisor.";
+            offers.stream().limit(10).map(o->o.title()+" · "+o.path().label).collect(java.util.stream.Collectors.joining("; "))+(offers.size()>10?"; "+(offers.size()-10)+" más en la guía.":".")+" Consulta al emisor.";
         if(l.welcomeEnabled(id)&&l.welcome.stage(id)!=WelcomeContract.Stage.NEW)text+=" Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias. Las rutas nuevas son opcionales; no otorgan pagos adicionales.";
         return text;
     }
@@ -41,7 +60,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroImportService.ID.equals(o.id())&&!MetroFoundryService.ID.equals(o.id())&&!MetroMealService.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());

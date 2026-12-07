@@ -380,11 +380,10 @@ def superblock(x,z,floors):
 def courtyard_housing(x,z):
     r=superblock(x,z,2)
     # A low-rise courtyard, open to daylight, with guarded galleries and two public stair flights.
-    for y in (69,74,80):
-        r.append(fill(x+27,y,z+27,x+37,y,z+36,"air"))
-        if y<80:
-            for u in (x+26,x+38):r.append(fill(u,y+1,z+26,u,y+1,z+37,"iron_bars"))
-            for v in (z+26,z+37):r.append(fill(x+27,y+1,v,x+37,y+1,v,"iron_bars"))
+    r.append(fill(x+27,69,z+27,x+37,80,z+36,"air"))
+    for y in (69,74):
+        for u in (x+26,x+38):r.append(fill(u,y+1,z+26,u,y+1,z+37,"iron_bars"))
+        for v in (z+26,z+37):r.append(fill(x+27,y+1,v,x+37,y+1,v,"iron_bars"))
     r += [fill(x+28,64,z+28,x+36,64,z+35,"polished_andesite"),
           fill(x+28,65,z+30,x+28,65,z+33,"spruce_slab[type=bottom]"),
           fill(x+36,65,z+30,x+36,65,z+33,"spruce_slab[type=bottom]")]
