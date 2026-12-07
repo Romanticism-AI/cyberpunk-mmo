@@ -24,7 +24,10 @@ final class MetroPopulation {
         new Routine("CIV_WASTE",p(29,431),1600,11300,16600,"Si el lote avanzado no llega, la chatarra compacta se termina. Fenn controla la clasificación."),
         new Routine("CIV_CORP",p(285,-176),2600,12100,17600,"La estación conserva equipamiento retirado; la frontera de Militech no es un acceso público."),
         new Routine("CIV_FOUNDRY",p(349,274),1400,10400,16000,"Bram fabrica repuestos con material de almacén. La planta no funciona sin ese suministro."),
-        new Routine("CIV_DOCK",p(477,16),1000,10900,16600,"Entre turnos descansamos cerca de los almacenes. Los manifiestos de Ciro deben llegar a su barrio.")
+        new Routine("CIV_DOCK",p(477,16),1000,10900,16600,"Entre turnos descansamos cerca de los almacenes. Los manifiestos de Ciro deben llegar a su barrio."),
+        new Routine("SORTING_YARD",p(-371,354),2000,11400,17100,"Entre turnos me reúno en el refugio del patio. La clasificación no genera materia prima."),
+        new Routine("SUBSTATION_YARD",p(432,-169),3100,12700,18200,"Vigilo los equipos externos. El patio es público, el banco necesita calibración."),
+        new Routine("TRIAGE_CIVIL",p(-273,-80),2300,10800,16200,"El refugio conserva asientos para los desplazados. La sala de atención sólo funciona con suministros y personal.")
     );
     static Routine byKey(String key){return ALL.stream().filter(r->r.key.equals(key)).findFirst().orElse(null);}
 }
