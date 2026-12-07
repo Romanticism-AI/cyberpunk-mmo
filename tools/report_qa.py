@@ -28,7 +28,7 @@ def select(lines, limit=90):
     return [redact(lines[i])[:1600] for i in ordered]
 
 # Only the known numeric telemetry schema is emitted, not arbitrary log content.
-DAY = re.compile(r"\bND_ENDURANCE_DAY day=[1-3] ticks=\d+ food=\d+ protein=\d+ substrate=\d+ served=\d+ resident=\d+ missedPrevious=\d+ water=\d+ merchant=\d+ workshop=\d+ incidents=\d+ gardenStock=\d+ gardenCargo=\d+\s*$")
+DAY = re.compile(r"\bND_ENDURANCE_DAY day=[1-3] ticks=\d+ food=\d+ protein=\d+ substrate=\d+ served=\d+ resident=\d+ missedCurrent=\d+ missedPrevious=\d+ water=\d+ merchant=\d+ workshop=\d+ incidents=\d+ gardenStock=\d+ gardenCargo=\d+ foodFunds=\d+ rawDepot=\d+ rawCargo=\d+ cultureHarvests=\d+\s*$")
 NPC = re.compile(r"\bND_ENDURANCE_NPC role=(?:SIMA|ROOK|TARO|NELA|IVO|LIO|MARA|VERA|ADA) samples=\d+ home=\d+ panic=\d+ blocked=\d+ longestBlockedTicks=\d+\s*$")
 
 def endurance_telemetry(lines):
