@@ -22,14 +22,19 @@ public final class FixerNet {
     private static final WeakHashMap<ServerPlayer,Session> sessions=new WeakHashMap<>();
     private static final WeakHashMap<ServerPlayer,Long> last=new WeakHashMap<>(),lastPoll=new WeakHashMap<>();
     public record Row(String id,String key,String title,String detail,String button,boolean enabled){
-        boolean valid(){return FixerDesk.action(id)&&key!=null&&key.length()<=96&&title!=null&&title.length()<=96&&detail!=null&&detail.length()<=300&&button!=null&&button.length()<=32;}
+        boolean valid(){return FixerDesk.action(id)&&key!=null&&key.length()<=96&&title!=null&&title.length()<=96&&detail!=null&&detail.length()<=640&&button!=null&&button.length()<=32;}
     }
     public record View(boolean accessible,int credits,List<Row> rows,String desk){
         View(boolean accessible,int credits,List<Row> rows){this(accessible,credits,rows,"MARA");}
         public static View decode(String json){
             if(json==null||json.length()>30000)throw new IllegalArgumentException("Fixer view size");
             var v=GSON.fromJson(json,View.class);
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64||v.rows.stream().anyMatch(r->r==null||!r.valid())||v.rows.stream().map(Row::id).distinct().count()!=v.rows.size())throw new IllegalArgumentException("Invalid fixer view");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
+            var ids=new java.util.HashSet<String>();
+            for(var row:v.rows){
+                if(row==null||!row.valid())throw new IllegalArgumentException("Invalid fixer row in "+v.desk+": "+(row==null?"null":row.id()));
+                if(!ids.add(row.id()))throw new IllegalArgumentException("Duplicate fixer row in "+v.desk+": "+row.id());
+            }
             return v;
         }
     }
