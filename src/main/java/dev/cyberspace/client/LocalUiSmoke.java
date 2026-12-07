@@ -30,6 +30,7 @@ public final class LocalUiSmoke {
     private static void open(Minecraft mc){
         try{
             frames=0;capturing=false;
+            com.mojang.logging.LogUtils.getLogger().info("ND_UI_STAGE index={} file={}",index,FILES[index]);
             var gson=new com.google.gson.Gson();
             expected=switch(index){
                 case 0,1,2,3,4->FixerScreen.fixture(FixerNet.View.decode(gson.toJson(UiFixtureViews.desk(new String[]{"MARA","NELA","TARO","IVO","VERA"}[index]))));
@@ -45,7 +46,7 @@ public final class LocalUiSmoke {
                 default->throw new IllegalStateException("Unexpected UI stage");
             };
             mc.setScreen(expected);
-        }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI fixture failed: "+ex);}
+        }catch(RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI fixture failed at "+FILES[index]+": "+ex);}
     }
     @SubscribeEvent public static void render(ScreenEvent.Render.Post event){
         if(!active()||capturing||event.getScreen()!=expected||++frames<3)return;
@@ -61,7 +62,7 @@ public final class LocalUiSmoke {
                         active=false;mc.setScreen(null);
                         TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; fixture screenshots saved");
                     }else open(mc);
-                }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed: "+ex);}
+                }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed at "+file+": "+ex);}
             }));
         }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI render capture failed: "+ex);}
     }
