@@ -21,6 +21,7 @@ MEMBERS = {PACK, WORLD, "LEEME.md"}
 MAX_MEMBER = 256 * 1024 * 1024
 PROPERTIES = ("online-mode=true\nwhite-list=true\nenforce-whitelist=true\n"
               "level-name=world\nlevel-type=minecraft:flat\n"
+              'generator-settings={"biome":"minecraft:the_void","layers":[{"block":"minecraft:bedrock","height":1}],"structure_overrides":[]}\n'
               "generate-structures=false\ngamemode=survival\n"
               "spawn-protection=0\nforce-gamemode=true\n")
 
