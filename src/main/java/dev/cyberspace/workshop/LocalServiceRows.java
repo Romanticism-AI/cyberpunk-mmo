@@ -135,8 +135,8 @@ final class LocalServiceRows {
         }else if(role==WorkerNpc.Role.VERA){
             if(l.inventoryLimited()){
                 var quote=l.backpackCheck(id,inv,slots);
-                String why=switch(quote){case NO_STOCK->"Material libre insuficiente.";case NO_FUNDS->"Saldo o caja insuficiente.";case FULL->"Necesitas espacio en el inventario.";case INVALID->"No disponible o ya tienes una mochila.";default->"Disponible.";};
-                rows.add(FixerDesk.row("backpack_buy","backpack","Mochila · "+WorkshopLedger.BACKPACK_PRICE+" cr","Nueve espacios propios. Consume 2 CH libres del mercado. "+why,"Comprar",quote==WorkshopLedger.Trade.BOUGHT));
+                String why=switch(quote){case NO_STOCK->"Material libre insuficiente.";case NO_FUNDS->"Saldo o caja insuficiente.";case FULL->"Necesitas espacio en el inventario.";case INVALID->l.alphaInstalled()&&l.welcome.stage(id)!=WelcomeContract.Stage.CLAIMED?"Consigue tu primera mochila con Mara: Una mano en el distrito.":"No disponible o ya tienes una mochila.";default->"Disponible.";};
+                rows.add(FixerDesk.row("backpack_buy","backpack",(l.alphaInstalled()?"Mochila de reposición · ":"Mochila · ")+WorkshopLedger.BACKPACK_PRICE+" cr","Nueve espacios propios. Consume 2 CH libres del mercado. "+why,"Comprar",quote==WorkshopLedger.Trade.BOUGHT));
             }
             int home=l.home(id);
             if(home>0){

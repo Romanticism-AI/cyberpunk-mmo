@@ -17,7 +17,7 @@ final class FixerDesk {
                  "transport_pickup","transport_deliver","transport_return","market_accept","market_finish","market_cancel",
                  "buy_scrap","buy_electronics","buy_repair_kit","sell_scrap","sell_electronics","sell_repair_kit",
                  "mechanic_1","mechanic_2","mechanic_work","mechanic_cancel","open_equipment",
-                 "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","fertilizer_sell_2","fertilizer_sell_3","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","fresh_produce_sell","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","bat_butcher","bat_cook","bat_carcass_sell","bat_meat_sell","bat_meal_buy","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","npc_profile","progression_info","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
+                 "buy_ration","sell_ration","chemical_info","mutant_sell","chemical_buy_1","chemical_buy_2","chemical_supply_board","chemical_supply_casing","chemical_job_1","chemical_job_2","chemical_work","chemical_cancel","salvage_info","salvage_sell_1","salvage_sell_3","salvage_buy_1","salvage_buy_2","food_info","substrate_sell","fertilizer_sell_2","fertilizer_sell_3","community_accept","community_emergency","community_deliver","community_cancel","community_subscribe","community_unsubscribe","water_buy","water_relief","farm_kit","farm_refill","flour_sell","flour_sell_3","fresh_produce_sell","rat_carcass_sell_3","sewer_meat_sell_3","knife_make","rat_butcher","rat_skewer","bat_butcher","bat_cook","bat_carcass_sell","bat_meat_sell","bat_meal_buy","hunt_accept","hunt_deliver","hunt_cancel","rat_carcass_sell","sewer_meat_sell","protein_sell_1","protein_sell_4","cook_pizza","cook_fresh","buy_pizza","buy_fresh","cook_2","cook_4","cook_work","cook_cancel","npc_profile","progression_info","next_objective","welcome_accept","welcome_claim","backpack_buy","home_info","rent_renew","rent_5","rent_6","rent_7","rent_8","uniform_RECOVERY","uniform_LOGISTICS","uniform_MECHANIC","uniform_TRADER"->true;
             default->id.matches("rent_(?:[5-9]|1[0-9]|20)")||id.matches("faction_(militech|chatarreros|quimiobarones|leave)")||id.matches("transport_[1-8]")||id.matches("lotbuy_(?:[0-9]|[12][0-9]|3[0-5])")||TradeBatch.parse(id)!=null||id.startsWith("tool_")&&RecoveryTiers.Tool.parse(id.substring(5))!=null||id.startsWith("repair_tool_")&&RecoveryTiers.Tool.parse(id.substring(12))!=null;
         };
     }
@@ -44,6 +44,8 @@ final class FixerDesk {
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         rows.add(quotaRow(l,id));rows.add(profile(WorkerNpc.Role.MARA));
+        if(l.welcomeEnabled(id))rows.add(welcomeRow(l,id,inv,slots));
+        rows.add(row("next_objective","next","Tu próximo objetivo",l.progression(id),"Consultar",false));
         rows.addAll(supplyRows(l,id,true,inv,slots));
         if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente. "+l.jobBlockReason(id,true),"Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
@@ -75,6 +77,15 @@ final class FixerDesk {
             }
         }
         return List.copyOf(rows);
+    }
+    static FixerNet.Row welcomeRow(WorkshopLedger l,UUID id,net.minecraft.world.Container inv,int slots){
+        String title="Una mano en el distrito";
+        return switch(l.welcome.stage(id)){
+            case NEW->row("welcome_accept","welcome:new",title,"Mara: demuestra que puedes cumplir. Completa un encargo ordinario real de logística, limpieza, alimentación o taller. Conserva su salario; te entregaré una mochila de 9 espacios al volver.","Aceptar",true);
+            case ACTIVE->row("welcome_claim","welcome:active",title,"Trabajo pendiente · 0/1. Consulta a Taro, Nela o Ivo. Solo cuenta la liquidación completa del encargo, no compras, cancelaciones ni repetir diálogos.","En curso",false);
+            case READY->{var quote=l.welcomeRewardCheck(id,inv,slots);String detail=switch(quote){case FULL->"Libera una ranura accesible.";case NO_STOCK->"Faltan 2 CH libres para preparar una nueva mochila.";case NO_FUNDS->"Presupuesto de reposición insuficiente.";case INVALID->"Ya llevas una mochila o el servicio está cerrado.";default->"Recompensa preparada.";};yield row("welcome_claim","welcome:ready",title,"Trabajo acreditado · 1/1. Mochila de nueve espacios sin coste ni XP adicional. "+detail,"Reclamar",quote==WorkshopLedger.Trade.BOUGHT);}
+            case CLAIMED->row("welcome_claim","welcome:claimed",title,"Completado. Mochila entregada una sola vez. Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias de trabajos ordinarios. Prueba otras rutas cuando haya demanda.","Completado",false);
+        };
     }
     static List<FixerNet.Row> supplyRows(WorkshopLedger l,UUID id,boolean urgent,net.minecraft.world.Container inv,int slots){
         if(l.supplyPriority()!=urgent)return List.of();var rows=new ArrayList<FixerNet.Row>();
@@ -181,6 +192,8 @@ final class FixerDesk {
                 var result=l.claimUniform(player,skill,p.getInventory(),36);
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Uniforme profesional: "+result));
             }
+            case "welcome_accept"->{boolean ok=l.acceptWelcome(player);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mara · Una mano en el distrito: completa un encargo ordinario y vuelve. Consulta District Link.":"Encargo introductorio no disponible."));}
+            case "welcome_claim"->{boolean ok=l.claimWelcome(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mara · Te lo ganaste. Equipa la mochila con clic derecho; K abre sus nueve espacios.":"Recompensa no disponible; consulta requisitos."));}
             case "backpack_buy"->{boolean ok=l.buyBackpack(player,p.getInventory(),36);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mochila comprada. Clic derecho para equipar; /district backpack para abrir sus 9 espacios.":"Mochila no disponible, sin materiales, saldo o espacio."));}
             case "rent_renew"->HousingService.renew(p);
             case "rent_5","rent_6","rent_7","rent_8"->HousingService.rent(p,Integer.parseInt(id.substring(5)));

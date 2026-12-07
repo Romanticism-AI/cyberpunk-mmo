@@ -24,6 +24,7 @@ final class WorkshopLedger extends SavedData {
     final HydrationLedger hydration=new HydrationLedger();
     final MilitechSecurity security=new MilitechSecurity();
     final CommunitySupply community=new CommunitySupply();
+    final WelcomeContract welcome=new WelcomeContract();
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
     // Counts settled contracts, not XP, credits, kills, accepted or cancelled orders.
@@ -85,12 +86,13 @@ final class WorkshopLedger extends SavedData {
         if(!daily(id).can(urgent))return urgent?"Cupo extraordinario diario agotado.":"Cupo ordinario diario agotado.";
         return canAcceptJob(id,urgent)?"":urgent?"Ya tienes un encargo extraordinario activo.":"Ya tienes un encargo ordinario activo.";
     }
-    void settleJob(UUID id,boolean urgent,int xp,int tier){
+    void settleJob(UUID id,boolean urgent,int xp,int tier){settleJob(id,urgent,xp,tier,null);}
+    private void settleJob(UUID id,boolean urgent,int xp,int tier,WelcomeContract.Path path){
         if(!mapBound)return;
         var day=daily(id);
         // Pre-v2 saves may contain several already accepted jobs. Honor their reserved pay without extra XP or reputation.
         if(!day.can(urgent)){setDirty();return;}
-        dailyProgress.put(id,day.settle(urgent));if(xp>0){recordDistrictJob(id);awardCharacter(id,xp,tier,false);if(urgent)recordMaraJob(id);}setDirty();
+        dailyProgress.put(id,day.settle(urgent));if(xp>0){recordDistrictJob(id);awardCharacter(id,xp,tier,false);if(urgent)recordMaraJob(id);else if(alphaInstalled&&path!=null)welcome.complete(id,path);}setDirty();
     }
     /** One shared settlement for an actual rival withdrawal; replay cannot grant global XP. */
     boolean settleIntervention(UUID id,dev.cyberspace.core.Rules.Role defeated,String target,dev.cyberspace.core.CombatRules.Family family){
@@ -133,7 +135,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),job.pay());
         scrap-=job.scrap();electronics-=job.electronics();workshopKits+=job.quantity();workshopWaste(job.quantity());
         balances.put(player,balance);mechanicJob=null;mechanicCompletedDay=activeTicks/DAY;
-        awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)),job.quantity()>1?2:1);settleJob(player,false,quantityXp(job.quantity(),65,125),job.quantity()>1?2:1);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
+        awardProfession(player,Profession.MECHANIC,job.quantity()*(MechanicJob.XP+professionalTalents.mechanicXp(player)),job.quantity()>1?2:1);settleJob(player,false,quantityXp(job.quantity(),65,125),job.quantity()>1?2:1,WelcomeContract.Path.TECHNICAL);receipt(player,LinkReceipts.Kind.MECHANIC,job.pay());setDirty();return MechanicResult.OK;
     }
     MechanicResult cancelMechanic(UUID player){return cancelMechanic(player,CivilOutcomes.Reason.CANCELLED);}
     private MechanicResult cancelMechanic(UUID player,CivilOutcomes.Reason reason){
@@ -201,7 +203,7 @@ final class WorkshopLedger extends SavedData {
         int balance=Math.addExact(credits(player),wage);
         if(kind==CleanupJob.Kind.MARKET)merchantBudget=Math.addExact(merchantBudget,refund);else budget=Math.addExact(budget,refund);
         balances.put(player,balance);
-        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus,kind==CleanupJob.Kind.INCIDENT?2:1);settleJob(player,kind==CleanupJob.Kind.INCIDENT,kind==CleanupJob.Kind.INCIDENT?150:55,kind==CleanupJob.Kind.INCIDENT?2:1);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
+        if(job.remaining()==0){cleanupJobs.remove(kind);if(!cancel){awardProfession(player,Profession.RECOVERY,kind.bonus,kind==CleanupJob.Kind.INCIDENT?2:1);settleJob(player,kind==CleanupJob.Kind.INCIDENT,kind==CleanupJob.Kind.INCIDENT?150:55,kind==CleanupJob.Kind.INCIDENT?2:1,WelcomeContract.Path.RECOVERY);factionAward(player,FactionAffinity.Faction.MILITECH,kind==CleanupJob.Kind.INCIDENT?6:3);receipt(player,kind==CleanupJob.Kind.MARKET?LinkReceipts.Kind.MARKET:LinkReceipts.Kind.INCIDENT,wage);}}
         else cleanupJobs.put(kind,job.release());
         if(cancel){
             if(wage>0)settleJob(player,kind==CleanupJob.Kind.INCIDENT,0,1);
@@ -288,7 +290,7 @@ final class WorkshopLedger extends SavedData {
     void beginAlphaProvisioning(){if(!alphaInstalled&&!alphaProvisioning){alphaProvisioning=true;setDirty();}}
     boolean activateAlpha(){
         if(!mapBound||!sewerEnabled||!bioFood||!agriculture.enabled()||!housingExpansion||!danger.installed()||!inventoryLimited||alphaInstalled)return false;
-        alphaInstalled=true;alphaProvisioning=false;setDirty();return true;
+        alphaInstalled=true;alphaProvisioning=false;welcome.initialize();setDirty();return true;
     }
     /** Only actual survival arrivals call this, never loading or opening an administrative menu. */
     boolean alphaArrival(UUID id){
@@ -304,8 +306,30 @@ final class WorkshopLedger extends SavedData {
     ItemStack back(UUID id){return backEquipment.getOrDefault(id,ItemStack.EMPTY);}
     boolean equipBack(UUID id,ItemStack item){if(!mapBound||!inventoryLimited||!back(id).isEmpty()||!BackpackStorage.valid(item))return false;backEquipment.put(id,item.copy());setDirty();return true;}
     boolean unequipBack(UUID id,Container inv,int slots){var item=back(id);if(item.isEmpty())return false;var plan=InventoryOps.planAdd(inv,slots,item,1);if(plan==null)return false;InventoryOps.apply(inv,plan);backEquipment.remove(id);setDirty();return true;}
+    boolean welcomeEnabled(UUID id){return id!=null&&alphaInstalled&&alphaOpened&&alphaArrivals.contains(id)&&inventoryLimited;}
+    boolean acceptWelcome(UUID id){
+        if(!welcomeEnabled(id)||!workHours()||!welcome.start(id))return false;
+        setDirty();return true;
+    }
+    Trade welcomeRewardCheck(UUID id,Container inv,int slots){
+        if(!welcomeEnabled(id)||!workHours()||welcome.stage(id)!=WelcomeContract.Stage.READY||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return Trade.INVALID;
+        if(welcome.stock()==0){
+            int cost=2*buyPrice(WorkshopContent.SCRAP.get());
+            if(tradeStock(WorkshopContent.SCRAP.get())<2)return Trade.NO_STOCK;
+            if(budget-reservedDeliveryBudget()-supplyPay()*reservedContract()<cost||merchantBudget>Integer.MAX_VALUE-cost)return Trade.NO_FUNDS;
+        }
+        return InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1)==null?Trade.FULL:Trade.BOUGHT;
+    }
+    boolean claimWelcome(UUID id,Container inv,int slots){
+        if(welcomeRewardCheck(id,inv,slots)!=Trade.BOUGHT)return false;
+        var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1);if(plan==null)return false;
+        if(welcome.stock()==0){int cost=2*buyPrice(WorkshopContent.SCRAP.get());budget-=cost;merchantBudget+=cost;merchantScrap-=2;}
+        if(!welcome.claim(id))throw new IllegalStateException("Introductory claim changed");
+        InventoryOps.apply(inv,plan);setDirty();return true;
+    }
     Trade backpackCheck(UUID id,Container inv,int slots){
-        if(id==null||inv==null||slots<1||slots>inv.getContainerSize()||!mapBound||!inventoryLimited||!workHours()||!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return Trade.INVALID;
+        if(id==null||inv==null||slots<1||slots>inv.getContainerSize()||!mapBound||!inventoryLimited||!workHours()||!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0||alphaInstalled&&welcome.stage(id)!=WelcomeContract.Stage.CLAIMED)return Trade.INVALID;
         if(tradeStock(WorkshopContent.SCRAP.get())<2)return Trade.NO_STOCK;
         if(credits(id)<BACKPACK_PRICE||merchantBudget>Integer.MAX_VALUE-BACKPACK_PRICE)return Trade.NO_FUNDS;
         return InventoryOps.planAdd(inv,slots,WorkshopContent.BACKPACK.get(),1)==null?Trade.FULL:Trade.BOUGHT;
@@ -318,8 +342,9 @@ final class WorkshopLedger extends SavedData {
     }
     String progression(UUID id){
         int level=DistrictTalents.level(this,id),jobs=completedDistrictJobs(id);
+        if(welcomeEnabled(id)&&welcome.stage(id)!=WelcomeContract.Stage.CLAIMED)return "Una mano en el distrito · "+switch(welcome.stage(id)){case NEW->"Habla con Mara para aceptar tu primer encargo de confianza.";case ACTIVE->"Completa un trabajo ordinario real (logística, recuperación, alimentación o taller).";case READY->"Regresa con Mara y reclama tu mochila de nueve espacios.";case CLAIMED->"";};
         if(jobs==0)return "Primer encargo: habla con Mara, Nela o Ivo. Completa un trabajo real para ganar créditos y experiencia.";
-        if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 420 cr para la renta al llegar a nivel 6; mochila 140 cr si habilitada.";
+        if(level<=5)return "Establécete: prepara comida, agua y equipo. Ahorra 420 cr para la renta al llegar a nivel 6; equipa tu mochila y prepara herramientas de tu oficio.";
         if(!DangerZones.entryAllowed(this,id,DangerZones.Zone.YARD)&&!DangerZones.entryAllowed(this,id,DangerZones.Zone.DEEP))return "Frontera: N"+level+"/15 · Mara "+maraJobs(id)+"/12 encargos o aliado de la banda local. Mara solo liquida emergencias; Taro y otros profesionales gestionan pedidos ordinarios.";
         if(!danger.installed())return "Frontera aún no vinculada. Continúa encargos de comercio, logística, cocina, caza e intervenciones.";
         if(affinity.member(id)==null)return "Explora S03 y Q03 según permisos. Elige colaborar o afiliarte: 60 afinidad y nivel 8. Los depósitos T3 requieren personaje N15, Recolector R3 y herramienta T3.";
@@ -698,7 +723,7 @@ final class WorkshopLedger extends SavedData {
         int wage=deliveryWage(lot);int playerNext=Math.addExact(credits(player),wage);
         DeliveryLot next=lot.deliver(player,station);
         scrap+=quantity;budget-=deliveryCost(lot);merchantBudget=merchantNext;
-        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player),quantity>=4?2:1);settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1);receipt(player,LinkReceipts.Kind.DELIVERY,wage);setDirty();return true;
+        balances.put(player,playerNext);archiveDelivery(next);deliveryDeadlines.remove(id);deliveryOutcomes.remove(player);awardProfession(player,Profession.LOGISTICS,4*quantity+professionalTalents.deliveryXp(player),quantity>=4?2:1);settleJob(player,false,quantity>=4?110:60,quantity>=4?2:1,WelcomeContract.Path.LOGISTICS);receipt(player,LinkReceipts.Kind.DELIVERY,wage);setDirty();return true;
     }
     private int scrap=4,electronics=2,budget=600;
     // Separate budgets: materials merchant N03 and food merchant N02 (GDD 08).
@@ -827,7 +852,7 @@ final class WorkshopLedger extends SavedData {
         if(!owner.equals(j.owner()))return ChemicalResult.NOT_OWNER;
         if(!chemicalHours()||!chemicalEligible(owner)||!chemicalTrained(owner)||activeTicks>=j.deadline()||!chemicalInputs(j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return ChemicalResult.CLOSED;
         convertChemical(j.quantity());balances.put(owner,credits(owner)+j.pay());chemicalJob=null;chemicalCompletedDay=activeTicks/DAY;
-        awardProfession(owner,Profession.CHEMIST,j.quantity()*(ChemicalJob.XP+professionalTalents.chemistXp(owner)),j.quantity()>1?2:1);settleJob(owner,false,j.quantity()>1?125:75,j.quantity()>1?2:1);
+        awardProfession(owner,Profession.CHEMIST,j.quantity()*(ChemicalJob.XP+professionalTalents.chemistXp(owner)),j.quantity()>1?2:1);settleJob(owner,false,j.quantity()>1?125:75,j.quantity()>1?2:1,WelcomeContract.Path.TECHNICAL);
         factionAward(owner,FactionAffinity.Faction.QUIMIOBARONES,6);receipt(owner,LinkReceipts.Kind.CHEMICAL_WORK,j.pay(),"Celdas de esfuerzo ×"+j.quantity());setDirty();return ChemicalResult.OK;
     }
     ChemicalResult cancelChemical(UUID owner){return releaseChemical(owner,CivilOutcomes.Reason.CANCELLED);}
@@ -1051,7 +1076,7 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.take(inv,slots,WorkshopContent.SEWER_MEAT.get(),HuntOrder.QUANTITY-bodies);inv.setChanged();
         for(int i=0;i<HuntOrder.QUANTITY;i++)if(!(i<bodies?sewerEcology.acceptCarcass():sewerEcology.acceptRaw()))throw new IllegalStateException("Reserved raw storage unavailable");
         int pay=huntOrder.pay();balances.put(id,credits(id)+pay);huntOrder=null;huntCompletedDay=activeTicks/DAY;
-        settleJob(id,false,60,1);
+        settleJob(id,false,60,1,WelcomeContract.Path.FOOD);
         receipt(id,LinkReceipts.Kind.HUNT,pay,"Carne U01 ×"+HuntOrder.QUANTITY);setDirty();return HuntResult.OK;
     }
     HuntResult cancelHunt(UUID id){return releaseHunt(id,CivilOutcomes.Reason.CANCELLED);}
@@ -1203,7 +1228,7 @@ final class WorkshopLedger extends SavedData {
         if(!j.owner().equals(owner))return KitchenResult.NOT_OWNER;
         if(!workHours()||activeTicks>=j.deadline()||!canMenu(j.recipe(),j.quantity())||credits(owner)>Integer.MAX_VALUE-j.pay())return KitchenResult.CLOSED;
         consumeRecipe(j.recipe(),j.quantity());addMenu(j.recipe(),j.quantity());foodPreparedPhase+=j.quantity();balances.put(owner,credits(owner)+j.pay());
-        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(j.recipe().xp+professionalTalents.cookXp(owner)),j.recipe()==MenuFood.FRESH?3:j.recipe()==MenuFood.PIZZA||j.quantity()>2?2:1);settleJob(owner,false,j.quantity()>2?100:55,j.quantity()>2?2:1);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.label()+" preparado");setDirty();return KitchenResult.OK;
+        kitchenJob=null;kitchenCompletedPhase=activeTicks/PHASE;awardProfession(owner,Profession.COOK,j.quantity()*(j.recipe().xp+professionalTalents.cookXp(owner)),j.recipe()==MenuFood.FRESH?3:j.recipe()==MenuFood.PIZZA||j.quantity()>2?2:1);settleJob(owner,false,j.quantity()>2?100:55,j.quantity()>2?2:1,WelcomeContract.Path.FOOD);receipt(owner,LinkReceipts.Kind.COOK,j.pay(),j.label()+" preparado");setDirty();return KitchenResult.OK;
     }
     KitchenResult cancelKitchen(UUID owner){return releaseKitchen(owner,CivilOutcomes.Reason.CANCELLED);}
     private KitchenResult releaseKitchen(UUID owner,CivilOutcomes.Reason reason){
@@ -1240,7 +1265,7 @@ final class WorkshopLedger extends SavedData {
         for(int i=0;i<bodies;i++)if(!sewerEcology.acceptCarcass())throw new IllegalStateException("Body capacity changed");
         inv.setChanged();protein+=cultured;
         boolean emergency=community.order().emergency();int pay=community.order().pay();balances.put(id,credits(id)+pay);community.finish(activeTicks/DAY);
-        awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1);
+        awardProfession(id,Profession.LOGISTICS,20,emergency?2:1);settleJob(id,emergency,emergency?130:65,emergency?2:1,WelcomeContract.Path.FOOD);
         String detail="Provisiones: "+cultured+" bioproteína, "+meat+" carne, "+bodies+" cuerpos";
         receipt(id,LinkReceipts.Kind.COMMUNITY_FOOD,pay,detail);setDirty();return CommunityResult.OK;
     }
@@ -1518,7 +1543,7 @@ final class WorkshopLedger extends SavedData {
         boolean urgent=supplyPriority;int nextTrust=Math.addExact(trust(player),urgent?5:0);
         if(!InventoryOps.takeDelivery(inv,slots))return Result.INSUFFICIENT;
         // Single server-thread operation. Repeated clicks cannot settle the same contract.
-        scrap+=3;electronics++;budget-=pay;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12,urgent?2:1);settleJob(player,urgent,urgent?150:70,urgent?2:1);receipt(player,mapBound&&!urgent?LinkReceipts.Kind.SUPPLY_WORKSHOP:LinkReceipts.Kind.SUPPLY,pay);setDirty();
+        scrap+=3;electronics++;budget-=pay;balances.put(player,balance);trust.put(player,nextTrust);releaseSupply();awardProfession(player,Profession.LOGISTICS,12,urgent?2:1);settleJob(player,urgent,urgent?150:70,urgent?2:1,WelcomeContract.Path.LOGISTICS);receipt(player,mapBound&&!urgent?LinkReceipts.Kind.SUPPLY_WORKSHOP:LinkReceipts.Kind.SUPPLY,pay);setDirty();
         return Result.DELIVERED;
     }
     /** Sell one selected material at the GDD buy price. Separate finite inventory and funds. */
@@ -1597,7 +1622,7 @@ final class WorkshopLedger extends SavedData {
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
         tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
-        var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);
+        var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled)tag.put("WelcomeContract",welcome.save());
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
         tag.putInt("ScrapNodesPhase",scrapNodesPhase);tag.putInt("ScrapLoadedPhase",scrapLoadedPhase);
@@ -1658,6 +1683,7 @@ final class WorkshopLedger extends SavedData {
         ledger.alphaInstalled=tag.getBoolean("AlphaInstalled");ledger.alphaOpened=ledger.alphaInstalled&&tag.getBoolean("AlphaOpened");ledger.alphaProvisioning=!ledger.alphaInstalled&&tag.getBoolean("AlphaProvisioning");
         var arrivals=tag.getCompound("AlphaArrivals");if(ledger.alphaInstalled)for(String key:arrivals.getAllKeys())try{if(arrivals.getBoolean(key))ledger.alphaArrivals.add(UUID.fromString(key));}catch(IllegalArgumentException ignored){}
         if(!ledger.alphaArrivals.isEmpty())ledger.alphaOpened=true;
+        if(ledger.alphaInstalled){if(tag.contains("WelcomeContract"))ledger.welcome.load(tag.getCompound("WelcomeContract"));else ledger.welcome.initialize();}
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
         if(ledger.sewerEnabled){ledger.sewerScrap=tag.contains("SewerScrap")?tag.getInt("SewerScrap"):2;ledger.sewerElectronics=tag.contains("SewerElectronics")?tag.getInt("SewerElectronics"):1;ledger.sewerElectronicResidue=tag.getInt("SewerElectronicResidue");
             if(ledger.sewerScrap<0||ledger.sewerScrap>12||ledger.sewerElectronics<0||ledger.sewerElectronics>6||ledger.sewerElectronicResidue<0||ledger.sewerElectronicResidue>3)throw new IllegalStateException("Invalid U01 waste stock");if(tag.contains("SewerEcology"))ledger.sewerEcology.load(tag.getCompound("SewerEcology"),ledger.activeTicks);if(tag.contains("BatColony"))ledger.batColony.load(tag.getCompound("BatColony"),ledger.activeTicks);if(tag.contains("WildPatches"))ledger.wild.load(tag.getCompound("WildPatches"),ledger.activeTicks);}ledger.offerUntil=tag.getLong("OfferUntil");ledger.supplyOfferId=ledger.offerUntil>0&&tag.hasUUID("SupplyOfferId")?tag.getUUID("SupplyOfferId"):null;ledger.supplyPriority=tag.getBoolean("SupplyPriority");ledger.supplyQuotedPay=tag.contains("SupplyQuotedPay")?Math.clamp(tag.getInt("SupplyQuotedPay"),70,138):PAYMENT;var dw=tag.getCompound("DeliveryWages");for(String k:dw.getAllKeys())try{ledger.deliveryWages.put(UUID.fromString(k),Math.clamp(dw.getInt(k),0,80));}catch(IllegalArgumentException ignored){}ledger.criticalSupplySince=tag.contains("CriticalSupplySince")?tag.getLong("CriticalSupplySince"):-1;ledger.loadFood(tag);ledger.loadSalvage(tag);ledger.loadChemical(tag);
