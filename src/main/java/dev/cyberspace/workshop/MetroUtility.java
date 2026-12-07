@@ -10,24 +10,26 @@ import net.minecraft.server.level.ServerPlayer;
 final class MetroUtility {
     static final int MAX=12,PAY=65;
     static final BlockPos PUMP=MetroDistrict.p(32,-92);
-    private int wear;
+    private int wear,half;
     int wear(){return wear;}
     boolean degraded(){return wear>=MAX;}
-    int importLimit(){return degraded()?1:Math.min(4,MAX-wear);}
-    void imported(int amount){
-        if(amount<0||amount>importLimit())throw new IllegalArgumentException("Pump capacity");
-        if(!degraded())wear+=amount;
+    int importLimit(){return importLimit(false);}
+    int importLimit(boolean redundant){return degraded()?(redundant?2:1):Math.min(redundant?6:4,redundant?2*(MAX-wear)-half:MAX-wear); }
+    void imported(int amount){imported(amount,false);}
+    void imported(int amount,boolean redundant){
+        if(amount<0||amount>importLimit(redundant))throw new IllegalArgumentException("Pump capacity");
+        if(!degraded()){if(redundant){int n=half+amount;wear+=n/2;half=n%2;}else{wear+=amount;half=0;}}
     }
-    boolean repair(){if(!degraded())return false;wear=0;return true;}
-    String detail(){return "Desgaste "+wear+"/"+MAX+" · "+(degraded()?"Bomba degradada: 1 botella importada/día como máximo. Mecánico R2: trae 1 kit de reparación por "+PAY+" cr y restablece el servicio.":"Capacidad de importación: hasta "+importLimit()+" botellas en el próximo día activo, según fondos y espacio.")+" · Las entregas voluntarias de agua siguen disponibles.";
-    }
-    CompoundTag save(){var t=new CompoundTag();t.putInt("Wear",wear);return t;}
-    void load(CompoundTag t){int value=t.getInt("Wear");if(value<0||value>MAX)throw new IllegalStateException("Invalid pump wear");wear=value;}
+    boolean repair(){if(!degraded())return false;wear=0;half=0;return true;}
+    String detail(){return detail(false);}
+    String detail(boolean redundant){return "Desgaste "+wear+"/"+MAX+" · "+(degraded()?"Bomba degradada: "+importLimit(redundant)+" botellas/día como máximo. Mecánico R2: 1 kit por "+PAY+" cr para restablecer.":"Próxima importación: hasta "+importLimit(redundant)+" botellas/día según fondos y espacio.")+(redundant?" · Alimentación redundante restaurada: menor desgaste por unidad.":" · Alimentación auxiliar desconectada en el conducto oriental.")+" · Entregas voluntarias disponibles.";}
+    CompoundTag save(){var t=new CompoundTag();t.putInt("Wear",wear);t.putInt("Half",half);return t;}
+    void load(CompoundTag t){int value=t.getInt("Wear"),partial=t.getInt("Half");if(value<0||value>MAX||partial<0||partial>1||value==MAX&&partial!=0)throw new IllegalStateException("Invalid pump wear");wear=value;half=partial;}
     static String validate(ServerLevel level){return MetroLife.fixture(level,PUMP)&&DistrictMap.walkable(level,PUMP.south())?null:"Planta de Bombeo V9 incompleta.";}
     static int execute(ServerPlayer p,String action){
         var l=WorkshopLedger.get(p.serverLevel());
         if(!MetroLife.at(p,PUMP))return msg(p,"Acércate a la consola de la Planta de Bombeo.",false);
-        if(!"repair".equals(action))return msg(p,l.metroUtility.detail()+" · /district metro pump repair",true);
+        if(!"repair".equals(action))return msg(p,l.metroUtility.detail(l.metroCollective.open())+" · /district metro pump repair",true);
         boolean ok=l.repairMetroPump(p.getUUID(),p.getInventory(),36);
         return msg(p,ok?"Bomba reparada. Se consumió un kit y se pagó el trabajo. Próxima importación recuperada.":"No hay avería o faltan rango, kit, horario, fondos o cupo.",ok);
     }

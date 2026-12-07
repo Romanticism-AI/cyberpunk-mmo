@@ -433,7 +433,7 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V10 public works and freight"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V11 regional economy and civil network"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
         "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
@@ -513,7 +513,13 @@ def verify_routes(files):
     assert west_cargo>=850 and east_cargo>=300,(west_cargo,east_cargo)
     works=distance(480,45,416,229)+distance(416,229,242,35)
     assert works>=500,works
-    print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo} works={works}")
+    capital_routes=[]
+    for i,(x,z) in enumerate(CAPITAL_DEPOTS):
+        sx,sz=(-160,164) if i==0 else (416,228)
+        route=distance(x,z+1,sx,sz+1)+distance(sx,sz+1,242,35)
+        assert route>=400,(i,route)
+        capital_routes.append(route)
+    print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo} works={works} capital={capital_routes}")
     # Strict surface graph excludes ladders; verify the separately authored lower passage below.
     verify_underpass(files)
     verify_underpass(files,EAST_UNDERPASS,WORK_SECTIONS)

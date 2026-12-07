@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 
-/** Four rubble sections. Each pair of installed packages clears and reinforces one section. */
+/** Four rubble sections. Six installed packages clear and reinforce each section. */
 final class MetroPassage {
     static final int WEST=-208,EAST=-180,Z=-32;
     static final int EAST_WEST=240,EAST_EAST=274,EAST_Z=32;

@@ -1515,8 +1515,8 @@ final class WorkshopLedger extends SavedData {
             // Import raw portions, not finished rations. No external debt or infinite refill.
             // Clean water and seed packs are essential supplies; buy them before industrial substrate.
             if(agriculture.enabled()){
-                int drinks=Math.min(metroEnabled?metroUtility.importLimit():4,Math.min(agriculture.drinkRoom(),foodBudget/3));agriculture.importDrinks(drinks);foodBudget-=3*drinks;
-                if(metroEnabled)metroUtility.imported(drinks);
+                int drinks=Math.min(metroEnabled?metroUtility.importLimit(metroCollective.open()):4,Math.min(agriculture.drinkRoom(),foodBudget/3));agriculture.importDrinks(drinks);foodBudget-=3*drinks;
+                if(metroEnabled)metroUtility.imported(drinks,metroCollective.open());
                 int packs=Math.min(2,Math.min(agriculture.supplyRoom(),foodBudget));agriculture.restock(packs);foodBudget-=packs;
             }
             int need=agriculture.enabled()?community.rawImportNeed(this):Math.min(12,INGREDIENT_CAP-ingredients);

@@ -132,7 +132,7 @@ final class MetroCollective {
     }
     String detail(WorkshopLedger l){
         if(!l.story.frontierOpen())return "Obra clausurada. Falta el pacto de Folio 17.";
-        return "Obra oriental · "+installed()+"/"+PACKAGES+" módulos instalados · "+lots.size()+"/"+PACKAGES+" estructuras recuperadas · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados · capital "+capital+"/"+CAPITAL_CAP+" cr. "+(open()?"Paso público operativo.":"1 bastidor irrepetible + 10 CH T1, 2 CH T2, 2 EL T1, 2 EL T2 originales estándar; 2 kits por montaje. Pagos 212/60/140 cr.");
+        return "Obra oriental · "+installed()+"/"+PACKAGES+" módulos instalados · "+lots.size()+"/"+PACKAGES+" estructuras recuperadas · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados · capital "+capital+"/"+CAPITAL_CAP+" cr. "+(open()?"Paso público operativo; red hidráulica redundante conectada.":"1 bastidor irrepetible + 10 CH T1, 2 CH T2, 2 EL T1, 2 EL T2 originales estándar; 2 kits por montaje. Pagos 212/60/140 cr.");
     }
     static List<BlockPos> terminals(){var result=new ArrayList<>(List.of(DEPOT,SCALE,TERMINAL,MetroCapital.WEST_SCALE));result.addAll(MetroCapital.DEPOTS);result.addAll(MetroCapital.markers());result.addAll(MetroPassage.workstations());return List.copyOf(result);}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
@@ -163,12 +163,13 @@ final class MetroCollective {
         }
         if("install".equals(action))return MetroWorksService.start(p,l);
         if("deposit".equals(action))return MetroSalvageWork.start(p,l,frame);
+        if(!List.of("pickup","inspect","deliver","return").contains(action))return msg(p,c.detail(l)+" · Agáchate y pulsa para la etapa local; /district metro relay return para devolver carga.",true);
         boolean ok=switch(action){
             case "pickup"->site>=0&&MetroLife.staffed(p,MetroCapital.DEPOTS.get(site))&&c.pickup(l,id,site);
             case "inspect"->cargo>=0&&MetroLife.at(p,MetroCapital.scale(cargo))&&c.inspect(l,id);
             case "deliver"->MetroLife.at(p,TERMINAL)&&c.deliver(l,id);
             case "return"->cargo>=0&&MetroLife.at(p,MetroCapital.DEPOTS.get(cargo))&&c.returnCargo(l,id);
-            default->{return msg(p,c.detail(l)+" · Agáchate y pulsa para la etapa local; /district metro relay return para devolver carga.",true);}
+            default->false;
         };
         
         return msg(p,(ok?"Operación certificada. ":"No disponible: comprueba oficio, rango, plazo, fondos, materiales, horario y cupo. ")+c.detail(l),ok);

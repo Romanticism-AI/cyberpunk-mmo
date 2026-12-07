@@ -435,7 +435,7 @@ public final class DistrictMapGameTests {
             &&s.stage()==DistrictStory.Stage.RELAY&&s.workCount()==3,"Real production unlocks cooperative project");
         int water=l.agriculture.filterCharges(),cash=l.credits(player),budget=l.budget(),market=l.merchantScrap();
         inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
-        inv.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,ResourceQuality.STANDARD,1));
+        inv.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,1));
         h.assertTrue(!s.advance(l,player,DistrictStory.Action.DEPOSIT,inv,9),"Retail cannot satisfy relay origin");
         inv.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.STANDARD,1));
         h.assertTrue(s.advance(l,player,DistrictStory.Action.DEPOSIT,inv,9)&&inv.getItem(0).isEmpty()&&inv.getItem(1).isEmpty()
@@ -486,13 +486,13 @@ public final class DistrictMapGameTests {
             var materials=new net.minecraft.world.SimpleContainer(9);
             materials.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),10,ResourceQuality.STANDARD,1));
             materials.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.STANDARD,2));
-            materials.setItem(2,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,ResourceQuality.STANDARD,1));
+            materials.setItem(2,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,ResourceQuality.STANDARD,1));
             materials.setItem(3,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,ResourceQuality.STANDARD,2));
-            int cash=city.budget(),oldPay=city.credits(late),courierPay=city.credits(other),mechanicPay=city.credits(mechanic);
+            int projectOperating=city.budget(),oldPay=city.credits(late),courierPay=city.credits(other),mechanicPay=city.credits(mechanic);
             var wrong=materials.getItem(1).copy();materials.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.PREMIUM,2));
-            h.assertTrue(!city.metroCollective.deposit(city,late,materials,9,0)&&materials.getItem(0).getCount()==10&&city.budget()==cash,"Premium stock not accidentally charged at standard rate");materials.setItem(1,wrong);
+            h.assertTrue(!city.metroCollective.deposit(city,late,materials,9,0)&&materials.getItem(0).getCount()==10&&city.budget()==projectOperating,"Premium stock not accidentally charged at standard rate");materials.setItem(1,wrong);
             h.assertTrue(!city.metroCollective.deposit(city,mechanic,materials,9,0)&&city.metroCollective.deposit(city,late,materials,9,0)&&materials.isEmpty(),"Original mixed-tier package consumed");
-            h.assertTrue(city.budget()==cash&&city.metroCollective.capital()==MetroCollective.PACKAGE_COST&&city.credits(late)==oldPay+MetroCollective.RECOVERY_PAY&&city.metroCollective.escrow()==MetroCollective.COURIER_PAY+MetroCollective.INSTALL_PAY&&city.metroCollective.frameUsed(0),"Entire package funded once");
+            h.assertTrue(city.budget()==projectOperating&&city.metroCollective.capital()==MetroCollective.PACKAGE_COST&&city.credits(late)==oldPay+MetroCollective.RECOVERY_PAY&&city.metroCollective.escrow()==MetroCollective.COURIER_PAY+MetroCollective.INSTALL_PAY&&city.metroCollective.frameUsed(0),"Entire package funded once");
             h.assertTrue(!city.metroCollective.pickup(city,other,1)&&city.metroCollective.pickup(city,other,0)&&!city.canAcceptJob(other,false)&&!city.metroCollective.deliver(city,other)&&!city.metroCollective.inspect(city,late),"Custody blocks other jobs and requires inspection");
             city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
             h.assertTrue(city.metroCollective.carrying(other)&&city.metroCollective.inspect(city,other)&&city.metroCollective.deliver(city,other)&&!city.metroCollective.deliver(city,other)&&city.credits(other)==courierPay+MetroCollective.COURIER_PAY&&city.metroCollective.escrow()==MetroCollective.INSTALL_PAY,"Persisted real project cargo pays once");

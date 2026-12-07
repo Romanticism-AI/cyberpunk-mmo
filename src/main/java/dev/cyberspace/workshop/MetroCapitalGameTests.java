@@ -22,6 +22,7 @@ public final class MetroCapitalGameTests {
             if(project.spend(MetroCollective.PACKAGE_COST))funded++;
         }
         h.assertTrue(funded>0&&!project.spend(1),"Capital available only for complete contracts");
+        var pump=new MetroUtility();pump.imported(6,true);h.assertTrue(pump.wear()==3&&pump.importLimit(true)==6,"Redundant supply improves actual throughput and wear");pump.imported(5,true);var restoredPump=new MetroUtility();restoredPump.load(pump.save());restoredPump.imported(1,true);h.assertTrue(restoredPump.wear()==6,"Partial hydraulic wear survives reload");
         h.assertTrue(new HashSet<>(MetroCapital.markers()).size()==24&&MetroCapital.metal(0).size()==9,"Distinct finite geometry");
         var ids=new HashSet<String>();for(var d:MetroAtlas.ALL)h.assertTrue(ids.add(d.id())&&MetroAtlas.description(d.id()).length()<590,"Distinct bounded atlas entry");
         for(var s:MetroDistrict.SITES)h.assertTrue(MetroAtlas.byId(s.id())!=null,"Each public neighborhood has lore and current gameplay");
