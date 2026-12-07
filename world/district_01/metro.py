@@ -245,7 +245,7 @@ def infrastructure(x,z,kind):
             for v in (c+3,d-5):r += [fill(x+49,65,z+v,x+56,68,z+v+3,"waxed_oxidized_cut_copper")]
             r += [fill(x+43,64,z+c+1,x+46,64,z+d-1,"gray_concrete"),fill(x+a+1,64,z+c+10,x+b-1,64,z+c+12,"gray_concrete")]
         # A public street-food counter occupies the southern hall, with a separate worker aisle.
-        r += [fill(-374,65,106,-373,65,109,"polished_andesite"),fill(-374,66,106,-373,66,109,"smoker"),
+        r += [fill(-374,65,106,-373,65,109,"polished_andesite"),fill(-374,66,106,-373,66,109,"waxed_cut_copper"),
               fill(-375,67,106,-372,67,109,"iron_trapdoor"),fill(-372,65,115,-371,65,117,"spruce_slab[type=bottom]"),
               fill(-367,65,117,-365,65,118,"polished_andesite"),setb(-366,66,117,"lantern"),
               setb(-369,69,110,"sea_lantern"),sign(-371,65,110,["LUMA","RACIONES","5 CR","SEGUN STOCK"])]
@@ -676,6 +676,9 @@ def verify_routes(files):
             for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
+    market_food=distance(-65,96,-369,111)
+    assert market_food>=319,"Calderas food freight must cover the actual western streets"
+    print(f"METRO_CALDERAS_FOOD_ROUTE {market_food}")
     pump_kit=distance(352,301,32,-91)
     assert pump_kit>=700, 'Pump kit freight must traverse the district'
     print(f'METRO_PUMP_KIT_ROUTE {pump_kit}')
