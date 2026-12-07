@@ -293,6 +293,10 @@ public final class DistrictMapGameTests {
         interrupted=WorkshopLedger.load(interrupted.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
         h.assertTrue(interrupted.alphaProvisioning()&&!interrupted.alphaInstalled()&&!interrupted.alphaArrival(java.util.UUID.randomUUID())
             &&interrupted.activeTicks()==0,"Interrupted installation persists without opening the economy");
+        h.assertTrue(!AlphaAdmission.allowed(interrupted,false,false,false)&&!AlphaAdmission.allowed(interrupted,true,false,false)
+            &&!AlphaAdmission.allowed(interrupted,false,true,false)&&!AlphaAdmission.allowed(interrupted,false,false,true)
+            &&AlphaAdmission.allowed(interrupted,true,false,true)&&AlphaAdmission.allowed(interrupted,false,true,true)
+            &&AlphaAdmission.allowed(ledger,false,false,false),"Partial installation denies normal admission and allows maintenance operators only");
         var floor=new BlockPos(90,57,121);var originalFloor=level.getBlockState(floor);
         try{
             var path=Path.of(System.getProperty("cyberspace.map.geometry","")).resolveSibling("frontier_geometry.mcfunction");
@@ -323,6 +327,7 @@ public final class DistrictMapGameTests {
                 &&AlphaWorldRules.dayTime(3L*WorkshopLedger.PHASE)%24000==12000,"Commercial morning and afternoon match world daylight");
             h.assertTrue(AlphaReadiness.inspect(level,ledger,factions.enabled).stream().allMatch(AlphaReadiness.Check::ready)
                 &&ledger.inventoryLimited()&&!ledger.alphaProvisioning()&&factions.identities.size()==8&&ledger.danger.installed(),"All eleven modules enabled; canonical factions and nine-slot inventory");
+            h.assertTrue(AlphaAdmission.allowed(ledger,false,false,false)&&!ledger.alphaOpened(),"Completed closed alpha admits the first real player");
             var player=java.util.UUID.randomUUID();
             h.assertTrue(ledger.credits(player)==0&&ledger.home(player)==0&&ledger.starterEligible(player),"Fresh alpha player begins without artificial grants");
             var restored=WorkshopLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());

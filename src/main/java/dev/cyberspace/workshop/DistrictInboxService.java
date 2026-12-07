@@ -18,7 +18,7 @@ public final class DistrictInboxService {
     private static boolean available(ServerLevel level) {
         return level.hasChunkAt(DistrictMap.TERMINAL)
                 && level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())
-                && WorkshopLedger.get(level).mapBound();
+                && WorkshopLedger.get(level).mapBound() && !WorkshopLedger.get(level).alphaProvisioning();
     }
     private static boolean eligible(ServerPlayer p, ServerLevel level) {
         return p.serverLevel() == level && p.isAlive() && !p.isCreative() && !p.isSpectator()

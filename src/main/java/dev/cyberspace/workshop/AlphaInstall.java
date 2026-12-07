@@ -25,8 +25,8 @@ final class AlphaInstall {
     }
     static int bind(CommandSourceStack source){
         var level=source.getLevel();
-        if(source.getServer().getPlayerList().getPlayers().stream().anyMatch(p->!p.isCreative()&&!p.isSpectator()))
-            return fail(source,"Instala la alfa sin jugadores en supervivencia conectados.");
+        if(source.getServer().getPlayerList().getPlayers().stream().anyMatch(p->!AlphaAdmission.maintenanceOperator(p)))
+            return fail(source,"Instala la alfa sin jugadores conectados, salvo operadores en creativo o espectador.");
         int result=bind(source,WorkshopLedger.get(level),DistrictFactions.State.get(level));
         if(result==1)AlphaWorldRules.configure(level);
         return result;
