@@ -57,7 +57,7 @@ final class FixerDesk {
         if(contract!=null)rows.add(row("intervention_cancel",Long.toString(contract.expires()),"Intervención · "+DistrictCombat.label(contract.sponsor()),"Contrato voluntario activo. Consulta su estado en District Link.","Cancelar",combatEnabled));
         else {
             boolean ready=combatEnabled&&l.canAcceptJob(id,true)&&l.combat.restRemaining(id,now)==0;
-            String detail=!combatEnabled?"Intervenciones no disponibles en este distrito.":!ready?"Debes terminar el descanso entre intervenciones.":"Encargo voluntario; requiere equipo disponible. No implica afiliación permanente.";
+            String detail=!combatEnabled?"Intervenciones no disponibles en este distrito.":!l.canAcceptJob(id,true)?l.jobBlockReason(id,true):l.combat.restRemaining(id,now)>0?"Descanso restante: "+((l.combat.restRemaining(id,now)+19)/20)+" s activos.":"Encargo voluntario; requiere equipo disponible. No implica afiliación permanente.";
             rows.add(row("intervention_a","intervention_a","Apoyar a Chatarreros",detail,"Aceptar",ready));
             rows.add(row("intervention_b","intervention_b","Apoyar a Quimiobarones",detail,"Aceptar",ready));
         }
