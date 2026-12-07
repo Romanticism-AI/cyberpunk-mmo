@@ -76,6 +76,13 @@ final class RecoveryTiers {
     }
     static ResourceYield.Family family(RecoveryNodeBlock block){return block.organicKind()!=0?ResourceYield.Family.ORGANIC:block.electronic()?ResourceYield.Family.COMPONENT:ResourceYield.Family.SCRAP;}
     static int quantity(Node node,RecoveryNodeBlock block,ItemStack held,int rank,boolean precise,int roll){var t=Tool.of(held);return ResourceYield.roll(family(block),node.tier(),rank,t==null?0:t.power,precise,roll);}
+    /** Only weather-exposed metropolitan T2 salvage can arrive contaminated. The same roll
+     * determines the final grade; precision and professional rank mitigate damaged stock. */
+    static int regionalGrade(BlockPos pos,Node node,ItemStack held,boolean precise,int rank,int roll){
+        boolean exposed=node.tier()==2&&(pos.equals(new BlockPos(-218,65,346))||pos.equals(new BlockPos(486,65,38)));
+        if(exposed&&roll>=100-Math.max(3,18-3*Math.max(0,rank-2)-(precise?6:0)))return ResourceQuality.CONTAMINATED;
+        return grade(node,held,precise,rank,roll);
+    }
     static int grade(Node node,ItemStack held,boolean precise,int rank,int roll){
         if(manualGuano(node,held))return 0;
         var t=Tool.of(held);
