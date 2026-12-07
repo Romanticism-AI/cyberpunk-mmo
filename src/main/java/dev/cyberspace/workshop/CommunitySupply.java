@@ -33,7 +33,12 @@ final class CommunitySupply {
     void finish(long day){order=null;completedDay=day;}
     void release(){order=null;}
     int escrow(){return order==null?0:order.pay();}
+    static final int RAW_TARGET=18, RAW_DAILY_MAX=12;
     int room(){return DEPOT_CAP-depot-cargo;}
+    /** Budget imports against the entire physical chain, including freight in transit. */
+    int rawImportNeed(WorkshopLedger l){
+        return Math.max(0,Math.min(RAW_DAILY_MAX,Math.min(room(),RAW_TARGET-l.ingredients()-depot-cargo)));
+    }
     void importRaw(int n){if(n<0||n>room())throw new IllegalArgumentException("Raw import");depot+=n;}
     boolean wantsCargo(WorkshopLedger l){return l.agriculture.enabled()&&l.workHours()&&cargo==0&&depot>0&&l.ingredients()<8&&l.protein()<12&&(l.rations()<12||l.ingredients()<2);}
     boolean loadCargo(WorkshopLedger l){
