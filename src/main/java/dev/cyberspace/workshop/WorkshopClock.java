@@ -41,7 +41,7 @@ public final class WorkshopClock {
             active=roles==WorkerNpc.Role.values().length&&workers.size()==roles&&workers.stream().allMatch(w->level.isPositionEntityTicking(w.blockPosition()));
         }
         if(!active){
-            MechanicService.pause(level);MetroFoundryService.pause(level);MetroSortingService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);ChemicalService.pause(level);ClinicService.pause(level);
+            MetroLife.pause(level,ledger);MechanicService.pause(level);MetroFoundryService.pause(level);MetroSortingService.pause(level);EquipmentCommission.pause(level);KitchenService.pause(level);ChemicalService.pause(level);ClinicService.pause(level);
             for(WorkerNpc w:WorkerCycle.inhabitants(level))w.getNavigation().stop();
             if(ledger.mapBound()){DistrictFactions.pause(level);ledger.security.pause(level);}
             return;
