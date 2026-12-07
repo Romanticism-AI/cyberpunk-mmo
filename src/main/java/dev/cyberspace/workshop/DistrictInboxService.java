@@ -89,6 +89,9 @@ public final class DistrictInboxService {
             boolean urgent=ledger.community.emergency(ledger);
             result.add(new Notice(urgent?Channel.FOOD_EMERGENCY:Channel.FOOD_REQUEST,Long.toString(ledger.community.shortage()),urgent?"Mara":"Ivo",urgent?"Emergencia: el comedor casi no tiene raciones. Necesitamos 4 unidades proteicas (biomasa, carne o cuerpos de rata). Consulta mi oficina; entrega a Ivo. "+ledger.jobBlockReason(player,true):"Necesito provisiones para el comedor comunitario: 4 unidades proteicas (biomasa, carne o cuerpos de rata). Pásate por mi puesto si te interesa."));
         }
+        var hunt=ledger.huntOrder();
+        if(hunt!=null&&player.equals(hunt.owner()))result.add(new Notice(Channel.HUNT_ACTIVE,hunt.id().toString(),"Ivo",
+            "Abastecimiento U01: reúne 2 cuerpos de rata o carnes. Pago reservado: "+hunt.pay()+" cr. Plazo: "+Math.max(0,(hunt.deadline()-ledger.activeTicks())/20)+" s activos. Consulta Encargos para seguir la ruta."));
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Notice(Channel.COOK_ACTIVE,kitchen.id().toString(),"Ivo","Prepara "+kitchen.label()+" en mi comedor. Plazo: "+(kitchen.deadline()-ledger.activeTicks())/20+" s activos."));
         else if(ledger.kitchenOffer(player)>0||ledger.specialOffer(player,MenuFood.PIZZA)||ledger.specialOffer(player,MenuFood.FRESH))result.add(new Notice(Channel.COOK_OFFER,Long.toString(ledger.activeTicks()/WorkshopLedger.PHASE),"Ivo","Hay pedidos de cocina disponibles. Consulta el comedor y las recetas de tu rango."));
@@ -115,7 +118,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
