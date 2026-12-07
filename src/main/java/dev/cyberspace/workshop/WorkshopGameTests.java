@@ -578,6 +578,28 @@ public final class WorkshopGameTests {
         for(int i=600;i<WorkshopLedger.CULTURE_GROW;i++)l.advance(true,false);
         h.assertTrue(!l.harvestCulture(0,id,inv,2)&&l.harvestCulture(0,null,null,0)&&l.protein()==6&&!l.harvestCulture(0,null,null,0),"Only NPC harvests industrial reserve");
         h.assertTrue(!l.feedCulture(0,null)&&!l.feedCulture(1,id),"No repeat or public farming");
+        // Crisis-only second lot, paid and limited, with no public access.
+        var severe=l.save(new CompoundTag(),reg);var severeFood=severe.getCompound("FoodProduction");
+        severeFood.putInt("Protein",0);severe.put("FoodProduction",severeFood);severe.putInt("Rations",1);
+        var emergency=WorkshopLedger.load(severe,reg);
+        int substrate=emergency.ingredients(),drink=emergency.agriculture.drinkingStock(),funds=emergency.foodBudget();
+        h.assertTrue(emergency.industrialBatchesToday()==1&&emergency.feedCulture(0,null)
+            &&emergency.industrialBatchesToday()==2&&emergency.ingredients()==substrate-2
+            &&emergency.agriculture.drinkingStock()==drink-1&&emergency.foodBudget()==funds-4,
+            "Critical resident shortage permits exactly one additional paid lot");
+        emergency=WorkshopLedger.load(emergency.save(new CompoundTag(),reg),reg);
+        for(int i=0;i<WorkshopLedger.CULTURE_GROW;i++)emergency.advance(true,false);
+        h.assertTrue(emergency.harvestCulture(0,null,null,0)&&emergency.industrialBatchesToday()==2,
+            "Second lot quota persists across reload and harvest");
+        var exhausted=emergency.save(new CompoundTag(),reg);exhausted.getCompound("FoodProduction").putInt("Protein",0);
+        emergency=WorkshopLedger.load(exhausted,reg);
+        h.assertTrue(!emergency.feedCulture(0,null),"No third lot even under critical conditions");
+        var late=WorkshopLedger.load(severe,reg);
+        while(late.activeTicks()%WorkshopLedger.DAY<3L*WorkshopLedger.PHASE-WorkshopLedger.CULTURE_GROW)late.advance(true,false);
+        h.assertTrue(!late.feedCulture(0,null),"Extra lot cannot start too late to serve residents");
+        var old=severe.copy();old.getCompound("FoodProduction").remove("IndustrialCultureBatches");
+        h.assertTrue(WorkshopLedger.load(old,reg).industrialBatchesToday()==1,"Legacy daily marker migrates as one already paid lot");
+
         // Seed a historical public lot, and honor it without starting another.
         var legacy=l.save(new CompoundTag(),reg);var legacyFood=legacy.getCompound("FoodProduction");legacyFood.putLongArray("CultureReady",new long[]{-1,l.activeTicks()});legacyFood.putUUID("CultureOwner",id);legacy.put("FoodProduction",legacyFood);l=WorkshopLedger.load(legacy,reg);
         h.assertTrue(!l.harvestCulture(1,UUID.randomUUID(),inv,2)&&l.harvestCulture(1,id,inv,2)&&InventoryOps.count(inv,2,WorkshopContent.BIOPROTEIN.get())==4&&!l.harvestCulture(1,id,inv,2),"Honor exactly one historical public batch");
