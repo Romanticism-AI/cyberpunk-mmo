@@ -24,11 +24,15 @@ final class LinkReplies extends SavedData {
             default->false;
         };
     }
+    static BlockPos issuer(LinkInboxData.Notice notice){
+        if(notice.channel()==LinkInboxData.Channel.FIXER_OFFER&&"Taro".equals(notice.sender()))return WorkerCycle.Layout.district().mechanic();
+        return issuer(notice.channel());
+    }
     static BlockPos issuer(LinkInboxData.Channel c){
         var g=WorkerCycle.Layout.district();
         return switch(c){
-            case FIXER_OFFER,DELIVERY_OFFER,INCIDENT_OFFER,FOOD_EMERGENCY->g.fixer();
-            case MECHANIC_OFFER->g.mechanic();
+            case FIXER_OFFER,INCIDENT_OFFER,FOOD_EMERGENCY->g.fixer();
+            case DELIVERY_OFFER,MECHANIC_OFFER->g.mechanic();
             case MARKET_OFFER->g.merchant();case COOK_OFFER,FOOD_REQUEST->g.food();
             default->throw new IllegalArgumentException("Not an offer");
         };
