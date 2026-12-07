@@ -80,6 +80,8 @@ jobs:
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.client_smoke)
         run: |
           set -euo pipefail
+          python3 -m unittest discover -s tools -p 'test_dedicated_alpha_smoke.py'
+          python3 -m unittest discover -s tools -p 'test_stage_playtest_server.py'
           staging=$(mktemp -d)
           trap 'rm -rf "$staging"' EXIT
           mkdir -p "$staging/client/mods" "$staging/client/config"
