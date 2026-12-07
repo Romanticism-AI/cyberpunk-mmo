@@ -145,6 +145,7 @@ BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
 # V9 dispatch, weighbridges and regional freight infrastructure. All markers sit on road shoulders.
 FREIGHT=[(-352,104,"dispatch_west"),(480,40,"dispatch_east"),(-160,160,"weigh_west"),(416,224,"weigh_east"),(352,292,"receiving")]
 INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpworks")]
+UTILITIES=[(32,-92,"pump")]
 def infrastructure(x,z,kind):
     r=[]
     if kind=="aqueduct_interchange":
@@ -303,9 +304,9 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"raw_iron_block" if k=="scrap" else "redstone_block"))
     for sx,sz,k in EVENTS:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
-    for sx,sz,k in SERVICES+FREIGHT:
+    for sx,sz,k in SERVICES+FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
-    for sx,sz,k in FREIGHT:
+    for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
             r += [sign(sx+2,65,sz,["LOGISTICA",k.replace("_"," "),"/district metro","freight"]),setb(sx+2,67,sz,"sea_lantern")]
     r += [setb(x+1,55,z+1,"lodestone"),f"scoreboard players set {id} nd_metro 1"]
@@ -339,7 +340,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V9 metropolitan freight and infrastructure"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -373,7 +374,7 @@ def verify_routes(files):
         for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
             if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
     for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
-    for x,z,_ in NODES+EVENTS+SERVICES+FREIGHT:
+    for x,z,_ in NODES+EVENTS+SERVICES+FREIGHT+UTILITIES:
         assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
     for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
     for x in range(MIN_X,MAX_X+1):
@@ -405,7 +406,7 @@ def verify_routes(files):
     east=distance(255,32,259,32)
     assert west>=200 and east>=180,(west,east)
     print(f"METRO_DETOUR_STATIC west={west} east={east}")
-    for x,z,k in FREIGHT:assert seen[idx(x,z+1)],("freight approach",k)
+    for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     west_cargo=distance(-352,105,-160,161)+distance(-160,161,352,293)
     east_cargo=distance(480,41,416,225)+distance(416,225,352,293)
     assert west_cargo>=850 and east_cargo>=300,(west_cargo,east_cargo)

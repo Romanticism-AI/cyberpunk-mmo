@@ -47,13 +47,14 @@ public final class MetroLife {
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
         }
-        return MetroFreight.validate(level);
+        var freight=MetroFreight.validate(level);return freight!=null?freight:MetroUtility.validate(level);
     }
     static int execute(ServerPlayer p,String action,String item){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return say(p,"Servicios metropolitanos no disponibles.",false);
         switch(action){
             case "freight" -> {return MetroFreight.execute(p,item);}
+            case "pump" -> {return MetroUtility.execute(p,item);}
             case "food" -> {if(!at(p,FOOD)||l.workHours()&&!staffed(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
                 var r=l.buyRation(id,p.getInventory(),36);return say(p,"Comedor satélite · "+r,r==WorkshopLedger.Trade.BOUGHT);}
             case "aid","water" -> {if(!staffed(p,FOOD))return say(p,"Visita el comedor de Los Bloques durante atención.",false);
@@ -78,7 +79,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro freight|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro freight|pump|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
@@ -147,14 +148,15 @@ public final class MetroLife {
         new Address("FREIGHT_EAST","Puerto Seco · almacén de carga",MetroFreight.Route.EAST.pickup,"Transporte de chatarra · /district metro freight"),
         new Address("FREIGHT_WEIGH","Intercambiador del Acueducto",MetroFreight.Route.WEST.inspect,"Báscula de tránsito oeste"),
         new Address("FREIGHT_SWITCH","Patio de Agujas",MetroFreight.Route.EAST.inspect,"Báscula de tránsito este"),
-        new Address("FREIGHT_WORKS","Fundición · recepción de carga",MetroFreight.DEST,"Recepción de mercancía del taller"));
+        new Address("FREIGHT_WORKS","Fundición · recepción de carga",MetroFreight.DEST,"Recepción de mercancía del taller"),
+        new Address("PUMPWORKS","Planta de Bombeo",MetroUtility.PUMP,"Mantenimiento de agua · /district metro pump"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.metroEnabled())return List.of();
-        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
+        return ADDRESSES.stream().map(a->{var o=objective(LinkPublicDirectory.PREFIX+a.key);return new LinkPhoneView.Row(o.id(),"place",o.title(),LinkTracking.detail3d(o,x,y,z),a.key.equals("PUMPWORKS")?l.metroUtility.detail():o.action(),false,false,o.id().equals(tracking)?"TRACKED":"");}).toList();
     }
     private static int say(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}
 }
