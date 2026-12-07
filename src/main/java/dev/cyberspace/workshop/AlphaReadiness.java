@@ -63,7 +63,12 @@ final class AlphaReadiness {
         for(var n:members)ids.add(n.districtIdentity()+":"+n.getUUID());
         java.util.Collections.sort(ids);
         String fingerprint=java.util.UUID.nameUUIDFromBytes(String.join("|",ids).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-        String stocks=ledger.rations()+","+ledger.protein()+","+ledger.ingredients()+","+ledger.foodBudget()+","+ledger.merchantBudget()+","+ledger.workshopFunds()+","+ledger.scrap()+","+ledger.electronics()+","+ledger.budget();
+        int[] opening={ledger.rations(),ledger.protein(),ledger.ingredients(),ledger.foodBudget(),ledger.merchantBudget(),ledger.workshopFunds(),
+            ledger.scrap(),ledger.electronics(),ledger.budget(),ledger.agriculture.drinkingStock(),ledger.sewerWaste(false),ledger.sewerWaste(true),
+            ledger.danger.stock(DangerZones.Deposit.SCRAP),ledger.danger.stock(DangerZones.Deposit.COMPONENTS),ledger.danger.stock(DangerZones.Deposit.SUBSTRATE),
+            ledger.tradeStock(WorkshopContent.SCRAP.get()),ledger.tradeStock(WorkshopContent.ELECTRONICS.get()),ledger.tradeStock(WorkshopContent.REPAIR_KIT.get()),
+            ledger.salvageRaw(),ledger.salvageElectronics(),ledger.chemicalRaw(),ledger.chemicalStock(),ledger.housingFunds(),ledger.sewerEcology.organic()};
+        String stocks=java.util.Arrays.stream(opening).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(","));
         source.sendSuccess(()->Component.literal("ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks="+stocks+" census="+fingerprint),false);
         return 1;
     }
