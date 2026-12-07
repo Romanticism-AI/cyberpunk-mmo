@@ -382,6 +382,10 @@ public final class WorkshopGameTests {
         h.assertTrue(crisis.rations()==4&&crisis.community.emergency(crisis),"Prolonged critical shortage escalates at the next open shift");
         var strangers=new LinkPersonalData();
         h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Mara alert reaches unknown players");
+        var occupied=UUID.randomUUID();
+        h.assertTrue(crisis.combat.accept(occupied,dev.cyberspace.core.Rules.Role.A,crisis.activeTicks())&&!crisis.canAcceptJob(occupied,true),"Existing priority assignment");
+        h.assertTrue(DistrictInboxService.reachableNotices(crisis,strangers,occupied).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY)
+            &&DistrictInboxService.reachableNotices(crisis,strangers,b).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.FOOD_EMERGENCY),"Emergency offer never invites an ineligible player");
         int crisisFunds=crisis.foodBudget();
         h.assertTrue(crisis.acceptCommunity(b,true)==WorkshopLedger.CommunityResult.OK&&crisis.foodBudget()==crisisFunds-92,"Emergency offer reserves real budget");
         var communityBag=new SimpleContainer(3);
