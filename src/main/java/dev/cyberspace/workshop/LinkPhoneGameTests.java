@@ -39,15 +39,15 @@ public final class LinkPhoneGameTests {
         h.assertTrue(l.completeDelivery(delivery,a,"workshop")&&LocalServiceRows.rows(l,a,WorkerNpc.Role.TARO,bag,4,true,false).stream().noneMatch(row->row.id().equals("transport_deliver")),"Settled cargo removed from desk");
         h.assertTrue(WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get())==10&&WorkshopLedger.sellPrice(WorkshopContent.SCRAP.get())==6,"Same prices in quote and ledger");
         var dining=LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false);
-        h.assertTrue(dining.size()==9&&dining.stream().filter(row->TradeBatch.parse(row.id())!=null).allMatch(row->TradeBatch.parse(row.id()).product()==TradeBatch.Product.RATION),"Explicit food only");
+        h.assertTrue(dining.stream().filter(row->TradeBatch.parse(row.id())!=null).count()==6&&dining.stream().filter(row->TradeBatch.parse(row.id())!=null).allMatch(row->TradeBatch.parse(row.id()).product()==TradeBatch.Product.RATION),"Explicit food only");
         bag.setItem(1,new net.minecraft.world.item.ItemStack(WorkshopContent.RATION.get()));
         h.assertTrue(LocalServiceRows.rows(l,a,WorkerNpc.Role.IVO,bag,4,true,false).stream().anyMatch(row->row.id().equals("sell_ration")&&row.enabled()),"Food quote checks physical stock");
         var housing=LocalServiceRows.rows(l,a,WorkerNpc.Role.VERA,bag,4,true,false,n->n==5);
-        h.assertTrue(housing.size()==4&&housing.stream().filter(row->!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
-        h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().noneMatch(FixerNet.Row::enabled),"No housing without funds");
+        h.assertTrue(housing.stream().filter(row->row.id().startsWith("rent_")).count()==4&&housing.stream().anyMatch(row->row.id().equals("rent_5")&&row.enabled())&&housing.stream().filter(row->row.id().startsWith("rent_")&&!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
+        h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().anyMatch(row->row.id().startsWith("rent_")&&row.enabled()),"New residents may use the initial housing subsidy");
         var novice=UUID.randomUUID();
         h.assertTrue(CareerGuide.rows(l,novice).size()==7&&CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("TRADER"))&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
-        l.awardProfession(novice,WorkshopLedger.Profession.RECOVERY,30);
+        var rankReg=h.getLevel().registryAccess();var rankTag=l.save(new net.minecraft.nbt.CompoundTag(),rankReg);var rank=new net.minecraft.nbt.CompoundTag();rank.putInt("XP",600);rank.putLong("Day",DistrictBalance.day());rankTag.getCompound("RecoveryProgress").put(novice.toString(),rank);l=WorkshopLedger.load(rankTag,rankReg);
         h.assertTrue(CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("RECOVERY")&&row.choice().equals("CLAIMABLE")),"Rank reward available");
         h.assertTrue(FixerDesk.rows(l,novice,true,true).stream().anyMatch(row->row.id().equals("uniform_RECOVERY"))&&FixerDesk.rows(l,b,true,true).stream().noneMatch(row->row.id().equals("uniform_RECOVERY")),"Owner rank gate");
         var reward=new net.minecraft.world.SimpleContainer(4);
@@ -61,7 +61,7 @@ public final class LinkPhoneGameTests {
         var personal=new LinkPersonalData();var inbox=new LinkInboxData();var replies=new LinkReplies();
         h.assertTrue(!DistrictInboxService.phoneView(l,personal,inbox,replies,a,0,0).signal(),"Legacy offline");
         l.bindMap();for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
-        personal.discover(a,LinkPersonalData.Contact.MARA,true);
+        personal.discover(a,LinkPersonalData.Contact.TARO,true);
         var view=DistrictInboxService.phoneView(l,personal,inbox,replies,a,0,0);
         h.assertTrue(view.signal()&&!view.messages().isEmpty()&&view.contacts().size()==1,"Personal view");
         h.assertTrue(view.messages().stream().allMatch(LinkPhoneView.Row::unread),"Opening is not reading");

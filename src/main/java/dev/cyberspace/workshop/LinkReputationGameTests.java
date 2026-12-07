@@ -31,8 +31,11 @@ public final class LinkReputationGameTests {
             h.assertTrue(!l.completeDelivery(id,a,"workshop"),"Cannot repeat settlement");
         }
         h.assertTrue(l.completedDistrictJobs(a)==3&&l.completedDistrictJobs(b)==0,"Actual private completed count");
-        h.assertTrue(l.deliveryOffer(a)>0,"Demand remains");
-        var invitation=DistrictInboxService.reachableNotices(l,p,a).stream().filter(n->n.sender().equals("Mara")).findFirst().orElseThrow();
+        h.assertTrue(l.deliveryOffer(a)==0&&l.deliveryOffer(b)>0,"Daily ordinary quota blocks only the worker who used it");
+        h.assertTrue(l.produceOne()&&l.produceOne()&&l.electronics()==0&&l.publishOffer()&&!l.supplyPriority(),"Real industrial shortage first generates an ordinary offer");
+        for(int tick=0;tick<=WorkshopLedger.PHASE;tick++)l.advance(true,false);
+        h.assertTrue(l.prioritySupplyReady()&&l.publishOffer()&&l.supplyPriority()&&l.canAcceptJob(a,true),"Independent emergency remains possible after the full grace period");
+        var invitation=DistrictInboxService.reachableNotices(l,p,a).stream().filter(n->n.sender().equals("Mara")&&n.channel()==LinkInboxData.Channel.FIXER_OFFER).findFirst().orElseThrow();
         h.assertTrue(invitation.body().startsWith("He oído"),"Unknown Fixer introduces herself based on work");
         p.record(a,invitation,l.activeTicks());
         h.assertTrue(p.known(a,LinkPersonalData.Contact.MARA)&&!p.contacts(a).get(LinkPersonalData.Contact.MARA).met(),"Referral unlocks without fake meeting");

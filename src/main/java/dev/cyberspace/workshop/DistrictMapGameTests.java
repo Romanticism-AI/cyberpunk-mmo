@@ -18,7 +18,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Cyberspace.ID)
 @PrefixGameTestTemplate(false)
 public final class DistrictMapGameTests {
-    @GameTest(template="lab_flat",timeoutTicks=76000)
+    @GameTest(template="lab_flat",timeoutTicks=82000)
     public static void districtMapGeometry(GameTestHelper h) {
         var level=h.getLevel();
         // The game-test server is disposable. Load chunks before placing the independent map.
@@ -362,20 +362,47 @@ public final class DistrictMapGameTests {
                     h.assertTrue(ledger.activeTicks()==WorkshopLedger.DAY,"One complete 24000-tick day");
                     h.assertTrue(ledger.rations()>=12&&ledger.rations()<=20&&ledger.ingredients()<=WorkshopLedger.INGREDIENT_CAP,"Finite kitchen production and raw imports");
                     h.assertTrue(ledger.mealServed()>0,"Ivo fulfilled actual finite aggregate demand");
-                    h.assertTrue(ledger.localCulturesHarvested()>0,"Ivo grew and harvested biological stock at physical B01");
-                    LogUtils.getLogger().info("CV_GT_PASS district_bioculture_physical");
+                    h.assertTrue(ledger.localCulturesHarvested()==0,"Stable food supply does not trigger emergency industrial culture");
                     h.assertTrue(ledger.residentMealsServed()==2,"Both residents physically reached Ivo and bought a meal");
                     LogUtils.getLogger().info("CV_GT_PASS district_resident_meals physical=2");
                     h.assertTrue(ledger.workshopFunds()==64,"Workshop income not reset overnight");
                     for(var w:workers)w.discard();
-                    for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
                     LogUtils.getLogger().info("CV_GT_PASS district_physical_day workers=9 ticks={} workshopFunds={}",ledger.activeTicks(),ledger.workshopFunds());
                     LogUtils.getLogger().info("CV_GT_PASS district_civil_services census=9");
-                    verticalWalk(h,phase);
+                    emergencyCulture(h,g,phase);
                 }
         };
     }
 
+
+    /** Separate real shortage fixture, with the same physical stall and tank. */
+    private static void emergencyCulture(GameTestHelper h,WorkerCycle.Layout g,Runnable[] phase){
+        var level=h.getLevel();var reg=level.registryAccess();
+        var initial=new WorkshopLedger();initial.bindMap();initial.enableBioFood();
+        var tag=initial.save(new net.minecraft.nbt.CompoundTag(),reg);
+        tag.putInt("Rations",8);tag.getCompound("FoodProduction").putInt("Protein",2);
+        var ledger=WorkshopLedger.load(tag,reg);
+        for(int i=0;i<WorkshopLedger.PHASE;i++)ledger.advance(true,false);
+        h.assertTrue(ledger.canStartIndustrialCulture(),"Real shortage admits industrial culture");
+        var ivo=Cyberspace.WORKER.get().create(level);h.assertTrue(ivo!=null,"Cook created for shortage");
+        var home=g.homes().get(WorkerNpc.Role.IVO);ivo.assign(WorkerNpc.Role.IVO);
+        ivo.moveTo(home.getX()+.5,home.getY(),home.getZ()+.5,0,0);
+        h.assertTrue(level.addFreshEntity(ivo),"Cook spawned at home");
+        long[] last={level.getGameTime()};int[] ticks={0};boolean[] started={false};
+        phase[0]=()->{
+            if(last[0]==level.getGameTime())return;last[0]=level.getGameTime();ticks[0]++;
+            ledger.advance(true,false);WorkerCycle.step(level,ledger,g,java.util.List.of(ivo),true);
+            if(ledger.cultureRemaining(0)>=0){started[0]=true;h.assertTrue(WorkerCycle.at(ivo,g.food()),"Industrial batch requires physical presence");}
+            if(ledger.localCulturesHarvested()>0){
+                h.assertTrue(started[0]&&ledger.localCulturesHarvested()==1&&WorkerCycle.at(ivo,g.food()),"One physical emergency batch");
+                h.assertTrue(!ledger.canStartIndustrialCulture()&&ledger.cultureRemaining(0)<0,"No second emergency batch that day");
+                ivo.discard();
+                for(var m:DistrictMap.markers())level.setBlockAndUpdate(m.pos(),m.vanilla().defaultBlockState());
+                LogUtils.getLogger().info("CV_GT_PASS district_bioculture_physical ticks={}",ticks[0]);
+                verticalWalk(h,phase);
+            }else h.assertTrue(ticks[0]<5700,"Emergency cook failed to complete physical batch");
+        };
+    }
 
     /** Physical round trip on the existing first stair flight; no synthetic movement. */
     private static void verticalWalk(GameTestHelper h,Runnable[] phase){

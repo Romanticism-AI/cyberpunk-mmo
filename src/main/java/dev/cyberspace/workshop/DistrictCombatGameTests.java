@@ -28,14 +28,14 @@ public final class DistrictCombatGameTests{
         var registry=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),registry),registry);
         h.assertTrue(l.combat.claimant("B03",now).equals(a)&&!l.combat.canClaim(b,"B03",now),"Claim survives restart");
         h.assertTrue(l.combat.spend(a,now,25,20)&&!l.combat.spend(a,now,25,20)&&l.combat.stamina(a,now)==75,"Shared action delay");
-        h.assertTrue(l.combat.win(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT,now)&&!l.combat.win(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT,now),"One real settlement");
+        h.assertTrue(l.settleIntervention(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT)&&!l.settleIntervention(a,Rules.Role.B,"B03",CombatRules.Family.BLUNT),"One real settlement");
         h.assertTrue(l.combat.xp(a)==30&&l.combat.reputation(a,Rules.Role.A)==2&&l.combat.reputation(a,Rules.Role.B)==-3&&l.combat.mastery(a,CombatRules.Family.BLUNT)==1,"Standing, XP and familiarity");
-        h.assertTrue(!l.combat.accept(a,Rules.Role.A,now)&&l.credits(a)==0&&l.completedDistrictJobs(a)==0,"No instant farm or invented money");
+        h.assertTrue(!l.combat.accept(a,Rules.Role.A,now)&&l.credits(a)==0&&l.completedDistrictJobs(a)==1&&l.daily(a).priority()==1,"No instant farm or invented money");
         h.assertTrue(l.combat.claimant("B03",now)==null&&l.combat.blueprint(a,Weapon.INDUSTRIAL_RAM)&&!l.combat.blueprint(a,Weapon.ION_DRIVER)&&!l.combat.blueprint(b,Weapon.INDUSTRIAL_RAM),"Claim released and faction blueprint earned");
         h.assertTrue(l.combat.claim(b,"B03",now)&&l.combat.cancel(b,now)&&l.combat.claimant("B03",now)==null,"Cancellation releases reservation");
         var reg=h.getLevel().registryAccess();l=WorkshopLedger.load(l.save(new CompoundTag(),reg),reg);
         h.assertTrue(l.combat.xp(a)==30&&l.combat.stamina(a,now)==75&&!l.combat.ready(a,now)&&l.combat.xp(b)==0,"Persistence and isolation");
-        h.assertTrue(DistrictTalents.xp(l,a)==30,"Combat feeds RPG");
+        h.assertTrue(DistrictTalents.xp(l,a)==160&&l.maraJobs(a)==1,"Combat feeds RPG");
         var inv=new SimpleContainer(4);var scrap=WorkshopContent.SCRAP.get();var el=WorkshopContent.ELECTRONICS.get();
         inv.setItem(0,new ItemStack(scrap,5));inv.setItem(1,new ItemStack(el,2));
         h.assertTrue(CombatArsenal.craft(inv,4,CombatArsenal.item(Weapon.SIDEARM),1,5,2),"Physical weapon construction");
@@ -182,7 +182,7 @@ public final class DistrictCombatGameTests{
         var id=UUID.randomUUID();var other=UUID.randomUUID();var reg=h.getLevel().registryAccess();
         // Explicit save fixture for a character who has already earned the level and trust.
         var saved=l.save(new CompoundTag(),reg);var completed=saved.getCompound("CompletedDistrictJobs");completed.putInt(id.toString(),10);
-        var balances=saved.getCompound("Balances");balances.putInt(id.toString(),100);
+        var balances=saved.getCompound("Balances");balances.putInt(id.toString(),100);saved.getCompound("CharacterXP").putInt(id.toString(),DistrictBalance.threshold(10));
         var account=new CompoundTag();account.putInt("XP",300);account.putInt("Stamina",100);
         var mastery=new CompoundTag();mastery.putInt("SIDEARM",2);account.put("Mastery",mastery);saved.getCompound("Combat").put(id.toString(),account);
         l=WorkshopLedger.load(saved,reg);

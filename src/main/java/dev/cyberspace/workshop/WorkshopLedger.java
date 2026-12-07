@@ -87,6 +87,13 @@ final class WorkshopLedger extends SavedData {
         if(!day.can(urgent)){setDirty();return;}
         dailyProgress.put(id,day.settle(urgent));if(xp>0){recordDistrictJob(id);awardCharacter(id,xp,tier,false);if(urgent)recordMaraJob(id);}setDirty();
     }
+    /** One shared settlement for an actual rival withdrawal; replay cannot grant global XP. */
+    boolean settleIntervention(UUID id,dev.cyberspace.core.Rules.Role defeated,String target,dev.cyberspace.core.CombatRules.Family family){
+        if(!mapBound||!combat.win(id,defeated,target,family,activeTicks))return false;
+        var lost=defeated==dev.cyberspace.core.Rules.Role.A?FactionAffinity.Faction.CHATARREROS:FactionAffinity.Faction.QUIMIOBARONES;
+        var supported=defeated==dev.cyberspace.core.Rules.Role.A?FactionAffinity.Faction.QUIMIOBARONES:FactionAffinity.Faction.CHATARREROS;
+        settleJob(id,true,160,2);factionAward(id,supported,8);factionPenalty(id,lost,8);setDirty();return true;
+    }
     private static int quantityXp(int quantity,int single,int multiple){return quantity>1?multiple:single;}
     private void recordDistrictJob(UUID id){
         if(mapBound)completedDistrictJobs.put(id,Math.min(10000,completedDistrictJobs(id)+1));

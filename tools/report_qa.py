@@ -43,6 +43,9 @@ def main():
                 print('Missing common markers:', ', '.join(n for n in manifest['common'] if n not in observed))
             if row['status'] in ('failed', 'running'):
                 print('Diagnostics:', row['stage'])
+                failures = [redact(s)[:1600] for s in lines if 'LogTestReporter' in s and 'failed' in s.lower()]
+                for failure in failures[:100]:
+                    print(failure)
                 print('\n'.join(select(lines)))
 
 if __name__ == '__main__':

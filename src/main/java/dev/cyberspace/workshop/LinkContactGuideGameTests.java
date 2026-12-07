@@ -46,6 +46,7 @@ public final class LinkContactGuideGameTests {
         var inv=new net.minecraft.world.SimpleContainer(4);
         inv.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
         h.assertTrue(l.sell(a,inv,4,WorkshopContent.REPAIR_KIT.get())==WorkshopLedger.Trade.SOLD&&l.sell(a,inv,4,WorkshopContent.REPAIR_KIT.get())==WorkshopLedger.Trade.SOLD,"Earn real housing funds");
+        var moneyReg=h.getLevel().registryAccess();var money=l.save(new net.minecraft.nbt.CompoundTag(),moneyReg);money.getCompound("Balances").putInt(a.toString(),664);l=WorkshopLedger.load(money,moneyReg);
         h.assertTrue(l.rent(a,7)==WorkshopLedger.Housing.RENTED,"Allocate upper floor");
         var home=LinkTracking.personalHome(l,a,"home:own");
         h.assertTrue(home!=null&&home.target().equals(HousingService.unit(7).entrance())&&LinkTracking.personalHome(l,b,"home:own")==null,"Only occupant route");
