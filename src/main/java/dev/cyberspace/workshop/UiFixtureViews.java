@@ -65,6 +65,18 @@ public final class UiFixtureViews {
     static LinkPhoneView cookTreeFixture(){var l=ledger();var id=UUID.randomUUID();l.awardProfession(id,WorkshopLedger.Profession.COOK,60);l.professionalTalents.unlock(l,id,ProfessionalTalents.Node.COOK_SPEED);for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);l.awardProfession(id,WorkshopLedger.Profession.COOK,60);return DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),id,48,96);}
     public static LinkPhoneView careers(){gate();return careersFixture();}
     static LinkPhoneView careersFixture(){var l=ledger();var id=UUID.randomUUID();l.awardProfession(id,WorkshopLedger.Profession.RECOVERY,45);return DistrictInboxService.phoneView(l,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),id,48,96);}
+    /** Disposable integrated-server transport fixture, not a map installation test. */
+    public static void prepareLiveLink(net.minecraft.server.level.ServerPlayer player){
+        gate();
+        var level=player.serverLevel();
+        if(level.getServer().isDedicatedServer()||level!=level.getServer().overworld())throw new IllegalStateException("Live Link fixture requires integrated Overworld");
+        var ledger=WorkshopLedger.get(level);
+        if(!ledger.mapBound())ledger.bindMap();
+        level.getChunk(DistrictMap.TERMINAL);
+        level.setBlockAndUpdate(DistrictMap.TERMINAL,WorkshopContent.TERMINAL.get().defaultBlockState());
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.teleportTo(48.5,65,96.5);
+    }
     public static LinkPhoneView phone(){gate();return phoneFixture();}
     static LinkPhoneView phoneFixture(){
         var l=ledger();var id=UUID.randomUUID();
