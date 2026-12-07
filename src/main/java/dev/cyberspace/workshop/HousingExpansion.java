@@ -44,12 +44,22 @@ public final class HousingExpansion {
         }
     }
     static boolean contains(WorkshopLedger l,Vec3 p){return l.housingExpansion()&&AREA.contains(p);}
-    static int bind(CommandSourceStack source){
-        var level=source.getLevel();var l=WorkshopLedger.get(level);
-        if(level!=source.getServer().overworld()||!l.mapBound()||l.housingExpansion()||!level.hasChunkAt(MARKER)||!level.getBlockState(MARKER).is(Blocks.LODESTONE))return fail(source,"Construye H02/H03 con su función, en distrito vinculado.");
-        for(int id=9;id<=HousingService.LAST;id++)if(!HousingService.ready(level,HousingService.unit(id))||!DistrictMap.walkable(level,HousingService.unit(id).entrance()))return fail(source,"Unidad incompleta: "+HousingService.label(id));
-        for(int x:new int[]{4,34})for(int y=65;y<=85;y++)if(!level.hasChunkAt(new BlockPos(x+11,y,46))||!level.getBlockState(new BlockPos(x+11,y,46)).is(Blocks.LADDER))return fail(source,"Escalera residencial incompleta.");
-        for(int i=0;i<RESIDENTS;i++)if(!HousingService.ready(level,residentUnit(i))||!DistrictMap.walkable(level,residentUnit(i).bed().south()))return fail(source,"Vivienda NPC incompleta.");
+    static String validateInfrastructure(net.minecraft.server.level.ServerLevel level,boolean emptyUnits){
+        if(!level.hasChunkAt(MARKER)||!level.getBlockState(MARKER).is(Blocks.LODESTONE))return "H02/H03 no construido o sin chunks cargados.";
+        for(int id=9;id<=HousingService.LAST;id++){
+            var unit=HousingService.unit(id);
+            if(!HousingService.ready(level,unit)||!DistrictMap.walkable(level,unit.entrance()))return "Unidad incompleta: "+HousingService.label(id);
+            if(emptyUnits&&!HousingService.allocatable(level,unit))return "Unidad con almacenamiento previo: "+HousingService.label(id);
+        }
+        for(int x:new int[]{4,34})for(int y=65;y<=85;y++)if(!level.hasChunkAt(new BlockPos(x+11,y,46))||!level.getBlockState(new BlockPos(x+11,y,46)).is(Blocks.LADDER))return "Escalera residencial incompleta.";
+        for(int i=0;i<RESIDENTS;i++)if(!HousingService.ready(level,residentUnit(i))||!DistrictMap.walkable(level,residentUnit(i).bed().south()))return "Vivienda NPC incompleta.";
+        return null;
+    }
+    static int bind(CommandSourceStack source){return bind(source,WorkshopLedger.get(source.getLevel()));}
+    static int bind(CommandSourceStack source,WorkshopLedger l){
+        var level=source.getLevel();
+        if(level!=source.getServer().overworld()||!l.mapBound()||l.housingExpansion())return fail(source,"Construye H02/H03 con su función, en distrito vinculado.");
+        String error=validateInfrastructure(level,true);if(error!=null)return fail(source,error);
         l.enableHousingExpansion();source.sendSuccess(()->Component.literal("H02/H03 habilitados: 12 departamentos adicionales para jugadores, cuatro reservados para NPC."),true);return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
