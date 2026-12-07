@@ -17,6 +17,7 @@ final class LinkReceipts {
         DELIVERY("Taro","La carga llegó al taller. Gracias por la entrega."),
         REGIONAL_IMPORT("Ciro","Lote de recuperación entregado en su barrio."),
         FOUNDRY_PRODUCTION("Bram","Producción industrial almacenada."),
+        MEAL_FREIGHT("Ivo","Reparto de comidas certificado."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
         MARKET_PROCUREMENT("Nela","Lote de abastecimiento comercial recibido."),

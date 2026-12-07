@@ -159,9 +159,9 @@ INFRA += STREET_PARCELS
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
-UTILITIES += IMPORTS+[(352,300,"foundry_bench")]
+UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,112,"meals_dock")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
-STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300)]
+STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112)]
 SERVICES += [(-288,-152,"clinic_desk"),(32,420,"waste_guide"),(-288,348,"sump_guide")]
 
 def infrastructure(x,z,kind):
@@ -433,9 +433,12 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
-            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "FUNDICION" if k=="foundry_bench" else "LOGISTICA"
-            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "supply" if label=="IMPORTACION" else "foundry" if label=="FUNDICION" else "freight"
+            label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "FUNDICION" if k=="foundry_bench" else "COMEDOR" if k.startswith("meals_") else "LOGISTICA"
+            action="relay" if label=="OBRA PUBLICA" else "pump" if label=="AGUA" else "supply" if label=="IMPORTACION" else "foundry" if label=="FUNDICION" else "meals" if label=="COMEDOR" else "freight"
             r += [sign(sx+2,65,sz,[label,k.replace("_"," "),"/district metro",action]),setb(sx+2,67,sz,"sea_lantern")]
+    for ux,uz in ((352,312),(480,112)):
+        if x<=ux-5<=ux+7<=X and z<=uz-4<=uz+4<=Z:
+            r += [fill(ux-5,69,uz-4,ux+7,69,uz+4,"dark_oak_planks"),fill(ux-5,65,uz-4,ux-5,68,uz-4,"iron_block"),fill(ux+7,65,uz+4,ux+7,68,uz+4,"iron_block"),fill(ux-4,65,uz-2,ux-2,65,uz-2,"polished_andesite"),fill(ux-4,65,uz+2,ux-2,65,uz+2,"spruce_slab"),setb(ux-2,68,uz,"sea_lantern")]
     if x<=352<=X and z<=300<=Z:
         # Covered machining station on the loading lane; clear pedestrian approach at south.
         r += [fill(348,69,298,358,69,302,"waxed_cut_copper"),fill(348,65,298,348,68,298,"iron_block"),fill(358,65,302,358,68,302,"iron_block"),setb(350,65,299,"smithing_table"),setb(350,65,298,"blast_furnace")]

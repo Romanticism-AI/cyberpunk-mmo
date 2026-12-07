@@ -12,7 +12,7 @@ final class KitchenService {
     static boolean busy(ServerLevel l){return work.containsKey(l);}
     static void pause(ServerLevel l){work.remove(l);}
     static void clear(){work.clear();}
-    private static boolean near(ServerPlayer p,WorkshopLedger l){
+    static boolean near(ServerPlayer p,WorkshopLedger l){
         var level=p.serverLevel();var station=WorkerCycle.Layout.district().food();
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!l.mapBound()||!l.workHours()||!level.hasChunkAt(station.north())||!level.getBlockState(station.north()).is(WorkshopContent.FOOD_STALL.get()))return false;
         var ivo=WorkerCycle.unique(WorkerCycle.inhabitants(level,l)).get(WorkerNpc.Role.IVO);

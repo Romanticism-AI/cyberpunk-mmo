@@ -89,6 +89,7 @@ final class LinkMissionGuide {
         var metro=MetroCollective.objective(ledger,player,inventory,slots);if(metro!=null)result.add(metro);
         var supply=MetroImportService.objective(ledger,player);if(supply!=null)result.add(supply);
         var foundry=MetroFoundryService.objective(ledger,player);if(foundry!=null)result.add(foundry);
+        var meal=MetroMealService.objective(ledger,player);if(meal!=null)result.add(meal);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}

@@ -70,4 +70,22 @@ public final class MetroFreightGameTests {
         l=reload(h,l);h.assertTrue(l.metroFoundry.kits()==1&&l.buyFoundryKit(a,bag,9)==WorkshopLedger.Trade.NO_FUNDS,"Output persisted; retail cannot mint credit");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroMealDistribution(GameTestHelper h){
+        var a=UUID.randomUUID();var l=fixture(h,a);
+        l.welcome.start(a);l.welcome.complete(a,WelcomeContract.Path.LOGISTICS);l.welcome.claim(a);l.welcome.chooseFocus(a,WorkshopLedger.Profession.LOGISTICS);
+        var r=MetroMeals.Route.FOUNDRY;int central=l.rations(),food=l.foodBudget(),cash=l.budget();
+        h.assertTrue(l.pickupMealShipment(a,r)&&l.rations()==central-4&&l.foodBudget()==food+12&&l.budget()==cash-12-r.wage&&!l.canAcceptJob(a,false),"Four real rations purchased once, wages funded");
+        h.assertTrue(l.returnMealShipment(a)&&l.pickupMealShipment(a,r)&&l.rations()==central-4&&l.budget()==cash-12-r.wage,"Returned lot not repurchased");
+        l=reload(h,l);
+        h.assertTrue(l.metroMeals.carrying(a)&&!l.deliverMealShipment(a,MetroMeals.Route.DOCK)&&l.deliverMealShipment(a,r)&&!l.deliverMealShipment(a,r),"Destination and replay validated");
+        h.assertTrue(l.metroMeals.stock(r)==4&&l.credits(a)==r.wage,"Physical local inventory");
+        var bag=new SimpleContainer(9);h.assertTrue(l.buyRegionalMeal(a,bag,9,r)==WorkshopLedger.Trade.BOUGHT&&l.metroMeals.stock(r)==3&&l.rations()==central-4&&l.budget()==cash-12-r.wage+5,"Retail only consumes local stock");
+        var m=l.metroMeals;var b=MetroMeals.Break.RHEA;m.beginDay(0);
+        h.assertTrue(!m.serve(b,7999)&&m.serve(b,8000)&&!m.serve(b,8001)&&m.stock(r)==2,"Named worker consumes once during actual break");
+        m.beginDay(1);h.assertTrue(m.missed(r)==1&&m.served(r)==0,"Missed meal history by role");
+        var restored=new MetroMeals();restored.load(m.save(),WorkshopLedger.DAY);h.assertTrue(restored.stock(r)==2&&restored.missed(r)==1,"Local stock and history persist");
+        h.succeed();
+    }
 }
