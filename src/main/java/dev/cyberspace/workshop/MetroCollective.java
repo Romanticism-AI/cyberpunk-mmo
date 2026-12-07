@@ -17,7 +17,7 @@ final class MetroCollective {
     static final BlockPos TERMINAL=MetroDistrict.p(242,34),DEPOT=MetroDistrict.p(480,44),SCALE=MetroDistrict.p(416,228);
     static final int PACKAGES=8,CH=6,EL=2,RECOVERY_PAY=106,COURIER_PAY=48,INSTALL_PAY=80,
         PACKAGE_COST=RECOVERY_PAY+COURIER_PAY+INSTALL_PAY,OPERATING_RESERVE=120;
-    static final long CUSTODY=2L*WorkshopLedger.DAY,WORK_TICKS=200;
+    static final long CUSTODY=2L*WorkshopLedger.DAY,WORK_TICKS=400;
     enum Phase { STORED, CARRYING, CHECKED, DELIVERED, INSTALLED }
     private record Lot(UUID supplier,UUID courier,UUID installer,Phase phase,long deadline,long readyAt){}
     private final ArrayList<Lot> lots=new ArrayList<>();
@@ -78,13 +78,21 @@ final class MetroCollective {
     boolean deliver(WorkshopLedger l,UUID id){
         int i=custody(id);if(i<0||!working(l,id,WorkshopLedger.Profession.LOGISTICS,1)||!l.daily(id).can(false)||!l.canPayWorks(id,COURIER_PAY))return false;
         var x=lots.get(i);if(x.phase!=Phase.CHECKED||x.deadline<=l.activeTicks())return false;
-        lots.set(i,new Lot(x.supplier,id,null,Phase.DELIVERED,0,l.activeTicks()+WORK_TICKS));
+        lots.set(i,new Lot(x.supplier,id,null,Phase.DELIVERED,0,0));
         l.payWorks(id,COURIER_PAY,WorkshopLedger.Profession.LOGISTICS,25,100);l.setDirty();return true;
+    }
+    boolean installable(WorkshopLedger l,UUID id,Container inv,int slots){
+        int i=first(Phase.DELIVERED);
+        if(i<0||!working(l,id,WorkshopLedger.Profession.MECHANIC,2)||!l.canAcceptJob(id,false)||!l.canPayWorks(id,INSTALL_PAY))return false;
+        var x=lots.get(i);if(id.equals(x.supplier)||id.equals(x.courier))return false;
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return false;
+        for(int k=0;k<copy.getContainerSize();k++)if(copy.getItem(k).is(WorkshopContent.REPAIR_KIT.get())&&!MetroCrime.stolen(copy.getItem(k)))return true;
+        return false;
     }
     boolean install(WorkshopLedger l,UUID id,Container inv,int slots){
         int i=first(Phase.DELIVERED);
-        if(i<0||!working(l,id,WorkshopLedger.Profession.MECHANIC,2)||!l.canAcceptJob(id,false)||!l.canPayWorks(id,INSTALL_PAY))return false;
-        var x=lots.get(i);if(id.equals(x.supplier)||id.equals(x.courier)||l.activeTicks()<x.readyAt)return false;
+        if(!installable(l,id,inv,slots))return false;
+        var x=lots.get(i);
         var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return false;
         int n=copy.getContainerSize();boolean found=false;
         for(int k=0;k<n;k++){var s=copy.getItem(k);if(!s.is(WorkshopContent.REPAIR_KIT.get())||MetroCrime.stolen(s))continue;
@@ -107,7 +115,7 @@ final class MetroCollective {
         if(!l.story.frontierOpen())return "Obra clausurada. Falta el pacto de Folio 17.";
         return "Obra oriental · "+installed()+"/8 módulos instalados · "+lots.size()+"/8 financiados · almacén "+count(Phase.STORED)+" · tránsito "+(count(Phase.CARRYING)+count(Phase.CHECKED))+" · montaje "+count(Phase.DELIVERED)+" · "+escrow()+" cr reservados. "+(open()?"Paso público operativo.":"6 CH + 2 EL originales por módulo (1 T2+ de cada familia); 1 kit limpio por montaje. Pagos: 106/48/80 cr; caja industrial financia 234 cr por módulo.");
     }
-    static List<BlockPos> terminals(){return List.of(DEPOT,SCALE,TERMINAL);}
+    static List<BlockPos> terminals(){var result=new ArrayList<>(List.of(DEPOT,SCALE,TERMINAL));result.addAll(MetroPassage.workstations());return List.copyOf(result);}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,Container inv,int slots){
         var c=l.metroCollective;if(!l.metroEnabled()||!l.story.frontierOpen()||c.open()||!DistrictStory.eligible(l,id))return null;
         var skill=l.welcome.focus(id);int i=c.custody(id);
@@ -117,8 +125,8 @@ final class MetroCollective {
             return new LinkMissionGuide.Objective(ID,"Obra oriental · suministro","Aporta un lote original en Puerto Seco",DEPOT,-1,"");
         if(skill==WorkshopLedger.Profession.LOGISTICS&&c.first(Phase.STORED)>=0)
             return new LinkMissionGuide.Objective(ID,"Obra oriental · transporte","Retira un paquete de obra en Puerto Seco",DEPOT,-1,"");
-        if(skill==WorkshopLedger.Profession.MECHANIC&&l.profession(id,skill).level()>=2&&c.first(Phase.DELIVERED)>=0)
-            return new LinkMissionGuide.Objective(ID,"Obra oriental · montaje","Instala un módulo con un kit en la obra",TERMINAL,-1,"");
+        if(skill==WorkshopLedger.Profession.MECHANIC&&c.installable(l,id,inv,slots))
+            return new LinkMissionGuide.Objective(ID,"Obra oriental · montaje","Desciende y trabaja en el siguiente tramo con un kit limpio",MetroPassage.workstation(c.installed()),-1,"");
         return null;
     }
     static int execute(ServerPlayer p,String action){
@@ -129,18 +137,19 @@ final class MetroCollective {
         if("contribute".equals(action)){
             if(MetroLife.at(p,DEPOT))action=skill==WorkshopLedger.Profession.RECOVERY?"deposit":"pickup";
             else if(MetroLife.at(p,SCALE))action="inspect";
-            else action=c.carrying(id)?"deliver":"install";
+            else if(MetroLife.at(p,TERMINAL))action=c.carrying(id)?"deliver":"status";
+            else action="install";
         }
+        if("install".equals(action))return MetroWorksService.start(p,l);
         boolean ok=switch(action){
             case "deposit"->MetroLife.at(p,DEPOT)&&c.deposit(l,id,p.getInventory(),36);
             case "pickup"->MetroLife.at(p,DEPOT)&&c.pickup(l,id);
             case "inspect"->MetroLife.at(p,SCALE)&&c.inspect(l,id);
             case "deliver"->MetroLife.at(p,TERMINAL)&&c.deliver(l,id);
-            case "install"->MetroLife.at(p,TERMINAL)&&c.install(l,id,p.getInventory(),36);
             case "return"->MetroLife.at(p,DEPOT)&&c.returnCargo(l,id);
             default->{return msg(p,c.detail(l)+" · Agáchate y pulsa para la etapa local; /district metro relay return para devolver carga.",true);}
         };
-        if(ok)MetroPassage.reconcile(p.serverLevel(),c.installed());
+        
         return msg(p,(ok?"Operación certificada. ":"No disponible: comprueba oficio, rango, plazo, fondos, materiales, horario y cupo. ")+c.detail(l),ok);
     }
     CompoundTag save(){
@@ -157,13 +166,13 @@ final class MetroCollective {
         for(int i=0;i<list.size();i++){
             var row=list.getCompound(i);var x=new Lot(row.getUUID("Supplier"),row.hasUUID("Courier")?row.getUUID("Courier"):null,row.hasUUID("Installer")?row.getUUID("Installer"):null,Phase.valueOf(row.getString("Phase")),row.getLong("Deadline"),row.getLong("ReadyAt"));
             boolean transit=x.phase==Phase.CARRYING||x.phase==Phase.CHECKED;
-            if((x.phase!=Phase.STORED)!=(x.courier!=null)||(x.phase==Phase.INSTALLED)!=(x.installer!=null)||transit!=(x.deadline>0)||(x.phase==Phase.DELIVERED)!=(x.readyAt>0)||x.deadline<0||x.readyAt<0||x.supplier.equals(x.courier)||x.supplier.equals(x.installer)||x.courier!=null&&x.courier.equals(x.installer)||transit&&!inTransit.add(x.courier))throw new IllegalStateException("Invalid project custody");
+            if((x.phase!=Phase.STORED)!=(x.courier!=null)||(x.phase==Phase.INSTALLED)!=(x.installer!=null)||transit!=(x.deadline>0)||x.readyAt!=0||x.deadline<0||x.readyAt<0||x.supplier.equals(x.courier)||x.supplier.equals(x.installer)||x.courier!=null&&x.courier.equals(x.installer)||transit&&!inTransit.add(x.courier))throw new IllegalStateException("Invalid project custody");
             lots.add(x);
         }
     }
     void validateParticipants(WorkshopLedger l){
         for(var x:lots){
-            if(!allowed(l,x.supplier,WorkshopLedger.Profession.RECOVERY)||x.courier!=null&&!allowed(l,x.courier,WorkshopLedger.Profession.LOGISTICS)||x.installer!=null&&!allowed(l,x.installer,WorkshopLedger.Profession.MECHANIC)||x.deadline>l.activeTicks()+CUSTODY||x.readyAt>l.activeTicks()+WORK_TICKS||x.courier!=null&&carrying(x.courier)&&l.activeDelivery(x.courier)!=null)throw new IllegalStateException("Invalid public works participants");
+            if(!allowed(l,x.supplier,WorkshopLedger.Profession.RECOVERY)||x.courier!=null&&!allowed(l,x.courier,WorkshopLedger.Profession.LOGISTICS)||x.installer!=null&&!allowed(l,x.installer,WorkshopLedger.Profession.MECHANIC)||x.deadline>l.activeTicks()+CUSTODY||x.courier!=null&&carrying(x.courier)&&l.activeDelivery(x.courier)!=null)throw new IllegalStateException("Invalid public works participants");
         }expire(l);
     }
     private static int msg(ServerPlayer p,String text,boolean ok){p.sendSystemMessage(Component.literal(text));return ok?1:0;}

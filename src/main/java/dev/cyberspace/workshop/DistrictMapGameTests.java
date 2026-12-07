@@ -495,8 +495,8 @@ public final class DistrictMapGameTests {
             city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
             h.assertTrue(city.metroCollective.carrying(other)&&city.metroCollective.inspect(city,other)&&city.metroCollective.deliver(city,other)&&!city.metroCollective.deliver(city,other)&&city.credits(other)==courierPay+48&&city.metroCollective.escrow()==80,"Persisted real project cargo pays once");
             materials.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.REPAIR_KIT.get()));
-            h.assertTrue(!city.metroCollective.install(city,mechanic,materials,9),"Assembly curing time");
-            for(int tick=0;tick<MetroCollective.WORK_TICKS;tick++)city.advance(true,false);
+            h.assertTrue(city.metroCollective.installable(city,mechanic,materials,9)&&!city.metroCollective.installable(city,other,materials,9),"Only correct specialist can start physical installation");
+            // Ledger settlement is invoked by the live timed service only after the work session.
             h.assertTrue(city.metroCollective.install(city,mechanic,materials,9)&&materials.isEmpty()&&!city.metroCollective.open()&&city.metroCollective.installed()==1&&city.credits(mechanic)==mechanicPay+80&&city.metroCollective.escrow()==0,"One module cannot open public infrastructure");
             city=WorkshopLedger.load(city.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
             h.assertTrue(city.metroCollective.installed()==1&&!city.metroCollective.open()&&!city.metroCollective.install(city,mechanic,materials,9),"Partial progress persists without replay");

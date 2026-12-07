@@ -207,6 +207,7 @@ def underpass(x,X,z,Z,passage=UNDERPASS,gate=None):
     if gate is not None:
         for section in gate:
             if x<=section<=X:r.append(fill(section,58,v-1,section,61,v+1,"cobbled_deepslate"))
+            if x<=section-2<=X:r.append(setb(section-2,59,v-2,"lodestone"))
     for u in range(west+3,east,6):
         if x<=u<=X:r.append(setb(u,61,v+1,"sea_lantern"))
     return r
@@ -477,6 +478,8 @@ def verify_underpass(files,passage=UNDERPASS,gate=None):
             assert get(u,y,z)=="minecraft:ladder" and get(u-1,y,z)=="minecraft:deepslate_bricks"
     if gate is not None:
         for section in gate:
+            assert get(section-2,59,z-2)=="minecraft:lodestone"
+            assert get(section-2,58,z-1)=="minecraft:air" and get(section-2,59,z-1)=="minecraft:air"
             for y in range(58,62):
                 for v in range(z-1,z+2):assert get(section,y,v)=="minecraft:cobbled_deepslate"
     print(f"METRO_UNDERPASS_STATIC width={east-west+1} lower_y=58 gate={gate}")

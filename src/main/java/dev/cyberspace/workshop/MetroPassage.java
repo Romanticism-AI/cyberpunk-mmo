@@ -10,6 +10,8 @@ final class MetroPassage {
     static final int WEST=-208,EAST=-180,Z=-32;
     static final int EAST_WEST=240,EAST_EAST=274,EAST_Z=32;
     static final int[] SECTIONS={246,254,262,270};
+    static List<BlockPos> workstations(){return java.util.Arrays.stream(SECTIONS).mapToObj(x->new BlockPos(x-2,59,EAST_Z-2)).toList();}
+    static BlockPos workstation(int installed){return workstations().get(Math.min(SECTIONS.length-1,installed/2));}
     static List<BlockPos> section(int index){
         var result=new ArrayList<BlockPos>();
         for(int y=58;y<=61;y++)for(int z=EAST_Z-1;z<=EAST_Z+1;z++)result.add(new BlockPos(SECTIONS[index],y,z));
@@ -30,6 +32,7 @@ final class MetroPassage {
             if(!l.hasChunkAt(p)||!l.getBlockState(p).is(Blocks.LADDER)||!l.getBlockState(p.west()).is(Blocks.DEEPSLATE_BRICKS))return "Escalera de servicio incompleta: "+p.toShortString();
         }
         if(cleared>=0)for(int i=0;i<SECTIONS.length;i++){
+            var station=workstations().get(i);if(!MetroLife.fixture(l,station)||!DistrictMap.walkable(l,station.south().below()))return "Banco de montaje incompleto: "+station.toShortString();
             for(var p:section(i))if(!l.hasChunkAt(p)||!(i<cleared?l.getBlockState(p).isAir():l.getBlockState(p).is(Blocks.COBBLED_DEEPSLATE)))return "Obra oriental incompleta: "+p.toShortString();
             var beam=new BlockPos(SECTIONS[i],62,EAST_Z);
             if(!l.hasChunkAt(beam)||!(i<cleared?l.getBlockState(beam).is(Blocks.IRON_BLOCK):l.getBlockState(beam).is(Blocks.DEEPSLATE_BRICKS)))return "Refuerzo de obra incompleto: "+beam.toShortString();
