@@ -115,10 +115,15 @@ public final class DangerZones {
         var stations=new ArrayList<>(List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99)));stations.addAll(Arrays.asList(CREW_HOME));stations.addAll(Arrays.asList(RAT_HOMES));
         for(var p:stations)
             if(!DistrictMap.walkable(l,p))return fail(source,"Acceso bloqueado: "+p.toShortString());
-        if(!l.getBlockState(new BlockPos(90,57,121)).is(Blocks.LADDER)||!l.getBlockState(new BlockPos(90,50,121)).is(Blocks.LADDER))return fail(source,"Falta escalera profunda.");
-        var changed=new ArrayList<DistrictMap.Marker>();
-        for(var m:markers())if(l.setBlock(m.pos(),m.replacement().defaultBlockState(),Block.UPDATE_ALL))changed.add(m);else{
-            for(var old:changed)l.setBlockAndUpdate(old.pos(),old.vanilla().defaultBlockState());return fail(source,"No se pudo vincular el marcador.");
+        for(int y=50;y<=57;y++){
+            var pos=new BlockPos(90,y,121);
+            if(!l.hasChunkAt(pos)||!l.getBlockState(pos).is(Blocks.LADDER))return fail(source,"Falta escalera profunda en Y"+y);
+        }
+        var changed=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for(var m:markers()){
+            var prior=l.getBlockState(m.pos());
+            if(l.setBlock(m.pos(),m.replacement().defaultBlockState(),Block.UPDATE_ALL))changed.put(m.pos(),prior);
+            else{changed.forEach(l::setBlockAndUpdate);return fail(source,"No se pudo vincular el marcador.");}
         }
         d.installed=true;d.scrap=8;d.components=4;d.mutants.waste(6);w.setDirty();
         source.sendSuccess(()->Component.literal("S03/Q03 vinculados. Nodos T3, acceso individual y fauna profunda activos."),false);return 1;
