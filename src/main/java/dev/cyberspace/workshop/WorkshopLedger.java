@@ -1759,8 +1759,16 @@ final class WorkshopLedger extends SavedData {
         InventoryOps.apply(inv,plan);budget-=MetroSubstation.INSTALL_PAY;balances.put(id,credits(id)+MetroSubstation.INSTALL_PAY);
         awardProfession(id,Profession.MECHANIC,35,2);settleJob(id,false,120,2);receipt(id,LinkReceipts.Kind.SUBSTATION_INSTALL,MetroSubstation.INSTALL_PAY,"Subestación puesta en servicio");setDirty();return true;
     }
+    boolean substationDemand(){return metroEnabled&&metroSubstation.operational()&&!metroSubstation.prepared()&&metroFoundry.electronics()<=3&&budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-MetroSubstation.RESERVE>=MetroSubstation.SUPPLIER_PAY+MetroSubstation.FREIGHT_PAY;}
+    boolean substationMaintenanceOffer(UUID id,Container inv,int slots){
+        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.MECHANIC)&&profession(id,Profession.MECHANIC).level()>=2&&canAcceptJob(id,false)&&metroSubstation.open()&&!metroSubstation.operational()&&substationFunds(id,MetroSubstation.MAINTENANCE_PAY,MetroSubstation.MAINTENANCE_PAY)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()&&InventoryOps.planExchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.REPAIR_KIT.get())},new ItemStack[0])!=null;
+    }
+    boolean maintainSubstation(UUID id,Container inv,int slots){
+        if(!substationMaintenanceOffer(id,inv,slots))return false;var plan=InventoryOps.planExchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.REPAIR_KIT.get())},new ItemStack[0]);if(plan==null||!metroSubstation.maintain())return false;
+        InventoryOps.apply(inv,plan);budget-=MetroSubstation.MAINTENANCE_PAY;balances.put(id,credits(id)+MetroSubstation.MAINTENANCE_PAY);awardProfession(id,Profession.MECHANIC,20,2);settleJob(id,false,90,2);receipt(id,LinkReceipts.Kind.SUBSTATION_MAINTENANCE,MetroSubstation.MAINTENANCE_PAY,"Calibración restaurada");setDirty();return true;
+    }
     boolean substationLotOffer(UUID id,Container inv,int slots){
-        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.TRADER)&&canAcceptJob(id,false)&&metroSubstation.open()&&!metroSubstation.prepared()&&metroFoundry.electronics()<=3&&substationFunds(id,MetroSubstation.SUPPLIER_PAY+MetroSubstation.FREIGHT_PAY,MetroSubstation.SUPPLIER_PAY)&&MetroSubstation.lot(inv,slots)!=null;
+        return metroEnabled&&workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.TRADER)&&canAcceptJob(id,false)&&substationDemand()&&substationFunds(id,MetroSubstation.SUPPLIER_PAY+MetroSubstation.FREIGHT_PAY,MetroSubstation.SUPPLIER_PAY)&&MetroSubstation.lot(inv,slots)!=null;
     }
     boolean certifySubstationLot(UUID id,Container inv,int slots){
         if(!substationLotOffer(id,inv,slots))return false;var plan=MetroSubstation.lot(inv,slots);
