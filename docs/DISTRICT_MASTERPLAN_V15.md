@@ -34,7 +34,7 @@ District Link shows shared stage and active logistics objective. Commands: /dist
 | Elena | Water reserve operator; appears only after reopening | 80/-177 | 84/-177 |
 | Rita | Pipe worker, explains infrastructure | 95/-158 | 95/-152 |
 | Gael | Resident, describes local scarcity | 99/-158 | 99/-152 |
-| Simón | Calderas porter, explains trade movement | -350/96 | -347/96 |
+| Simón | Calderas porter, explains trade movement | -354/96 | -358/96 |
 | Yara | Dock worker, explains manifest depletion | 476/104 | 476/108 |
 
 28 named metropolitan staff/resident identities (27 before gallery opening) plus historical residents, faction NPCs and Militech patrols. Each new NPC uses existing persisted UUID, loaded chunk and proximity spawning, scheduled work/rest endpoints. Four are contextual NPCs, not vendors or simulated producers. They do not consume rations or have private homes assigned in this revision. Existing named worker meal behavior remains. No claim that all 28 are loaded simultaneously.
