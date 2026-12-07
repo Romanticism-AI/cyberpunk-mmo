@@ -117,4 +117,33 @@ public final class MetroFreightGameTests {
         l=reload(h,l);h.assertTrue(!l.repairMetroPump(m,bag,9)&&!l.metroKitFreight.stocked(),"No repair replay after restart");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroGalleryCollective(GameTestHelper h){
+        var s=UUID.randomUUID();var a=UUID.randomUUID();var b=UUID.randomUUID();var m=UUID.randomUUID();var l=fixture(h,s,a,b,m);
+        l.welcome.start(s);l.welcome.complete(s,WelcomeContract.Path.RECOVERY);l.welcome.claim(s);l.welcome.chooseFocus(s,WorkshopLedger.Profession.RECOVERY);
+        for(var courier:new UUID[]{a,b}){
+            l.welcome.start(courier);l.welcome.complete(courier,WelcomeContract.Path.LOGISTICS);l.welcome.claim(courier);l.welcome.chooseFocus(courier,WorkshopLedger.Profession.LOGISTICS);
+        }
+        l.welcome.start(m);l.welcome.complete(m,WelcomeContract.Path.TECHNICAL);l.welcome.claim(m);l.welcome.chooseFocus(m,WorkshopLedger.Profession.MECHANIC);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        var row=new CompoundTag();row.putInt("XP",DistrictBalance.professionThreshold(2));row.putLong("Day",DistrictBalance.day());tag.getCompound("MechanicProgress").put(m.toString(),row);
+        var wear=new CompoundTag();wear.putInt("Wear",12);tag.put("MetroUtility",wear);
+        tag.getCompound("MetroFoundry").putInt("Kits",2);l=WorkshopLedger.load(tag,reg);
+        l.agriculture.importDrinks(2);
+        h.assertTrue(!l.metroMicrozones.open()&&!l.galleryWaterOffer(a)&&!l.inspectGallery(a),"Closed gallery and no unqualified survey");
+        h.assertTrue(l.inspectGallery(s)&&!l.inspectGallery(s)&&!l.metroMicrozones.open(),"One collective survey");
+        l=reload(h,l);
+        h.assertTrue(l.metroMicrozones.surveyed()&&l.pickupPumpKit(a)&&l.deliverPumpKit(a)&&l.metroMicrozones.supplied()&&!l.metroMicrozones.open(),"Actual pump delivery advances only the second milestone");
+        h.assertTrue(l.repairMetroPump(m,new SimpleContainer(9),9)&&l.metroMicrozones.open(),"Independent mechanic consumes delivered kit, opens gallery");
+        l=reload(h,l);int source=l.agriculture.drinkingStock(),cash=l.budget();
+        h.assertTrue(l.metroMicrozones.open()&&l.metroMicrozones.stock()==0&&l.galleryWaterOffer(b),"Restored public depot begins empty");
+        h.assertTrue(l.pickupGalleryWater(b)&&l.agriculture.drinkingStock()==source-2&&l.budget()==cash-MetroMicrozones.WAGE&&!l.canAcceptJob(b,false)&&!l.pickupGalleryWater(a),"Real stock, wages and one custody");
+        l=reload(h,l);
+        h.assertTrue(l.returnGalleryWater(b)&&l.pickupGalleryWater(b)&&l.agriculture.drinkingStock()==source-2&&l.budget()==cash-MetroMicrozones.WAGE,"Returned load does not charge twice");
+        h.assertTrue(!l.deliverGalleryWater(a)&&l.deliverGalleryWater(b)&&!l.deliverGalleryWater(b)&&l.metroMicrozones.stock()==2,"Only correct courier settles once");
+        var bag=new SimpleContainer(9);h.assertTrue(l.buyGalleryWater(b,bag,9)==WorkshopLedger.Trade.BOUGHT&&l.metroMicrozones.stock()==1&&l.agriculture.drinkingStock()==source-2,"Purchase debits regional stock only");
+        h.assertTrue(reload(h,l).metroMicrozones.stock()==1,"Stock and collective opening persist");
+        h.succeed();
+    }
 }
