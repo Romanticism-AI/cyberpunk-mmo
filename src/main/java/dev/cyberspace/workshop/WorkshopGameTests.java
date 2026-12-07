@@ -152,6 +152,18 @@ public final class WorkshopGameTests {
         crowded.setItem(0,new ItemStack(WorkshopContent.RAT_CARCASS.get(),1));
         h.assertTrue(personalKitchen.canPersonalFood(a,crowded,3,WorkshopLedger.PersonalFood.RAT_BUTCHER)
             &&personalKitchen.butcherPlayer(a,crowded,3)&&crowded.getItem(0).is(WorkshopContent.SEWER_MEAT.get()),"Recipe may reuse the exact input slot it frees");
+        var cleanRaw=new SimpleContainer(4);
+        cleanRaw.setItem(0,ResourceQuality.harvested(WorkshopContent.RAT_CARCASS.get(),1,ResourceQuality.SELECT,1));
+        cleanRaw.setItem(1,new ItemStack(WorkshopContent.BUTCHER_KNIFE.get()));
+        h.assertTrue(personalKitchen.butcherPlayer(a,cleanRaw,4)&&ResourceQuality.harvested(cleanRaw.getItem(0))&&ResourceQuality.grade(cleanRaw.getItem(0))==ResourceQuality.SELECT,"Genuine recovered meat retains grade and provenance");
+        cleanRaw.setItem(0,ResourceQuality.retail(WorkshopContent.RAT_CARCASS.get(),1,ResourceQuality.SELECT,1));
+        h.assertTrue(personalKitchen.butcherPlayer(a,cleanRaw,4)&&!ResourceQuality.harvested(cleanRaw.getItem(0))&&ResourceQuality.grade(cleanRaw.getItem(0))==ResourceQuality.SELECT,"Resold carcass cannot turn into original harvested merchandise");
+        cleanRaw.setItem(0,ResourceQuality.harvested(WorkshopContent.SEWER_MEAT.get(),1,ResourceQuality.CONTAMINATED,1));
+        cleanRaw.setItem(2,new ItemStack(Items.STICK));
+        int beforeCookXp=personalKitchen.profession(a,WorkshopLedger.Profession.COOK).xp();
+        h.assertTrue(!personalKitchen.canPersonalFood(a,cleanRaw,4,WorkshopLedger.PersonalFood.RAT_SKEWER)
+            &&!personalKitchen.skewerPlayer(a,cleanRaw,4)&&cleanRaw.getItem(0).getCount()==1&&cleanRaw.getItem(2).getCount()==1
+            &&personalKitchen.profession(a,WorkshopLedger.Profession.COOK).xp()==beforeCookXp,"Contaminated meat cannot become personal cooked food");
         var crowdedKnife=new SimpleContainer(2);
         crowdedKnife.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),2));
         crowdedKnife.setItem(1,new ItemStack(Items.STICK,2));
