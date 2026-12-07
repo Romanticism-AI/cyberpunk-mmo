@@ -1088,36 +1088,50 @@ final class WorkshopLedger extends SavedData {
         awardSupplyTrade(id,quantity);
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Harina ×"+quantity);setDirty();return Trade.SOLD;
     }
-    boolean knifePlayer(UUID id,Container inv,int slots){
-        return mapBound&&bioFood&&workHours()&&InventoryOps.exchange(inv,slots,new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get()),new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK)},new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(WorkshopContent.BUTCHER_KNIFE.get())});
+    enum PersonalFood { KNIFE, RAT_BUTCHER, RAT_SKEWER, BAT_BUTCHER, BAT_SKEWER }
+    private ItemStack[] personalFoodPlan(UUID id,Container inv,int slots,PersonalFood recipe){
+        if(!mapBound||!bioFood||!workHours()||id==null||inv==null||slots<1||slots>inv.getContainerSize()||recipe==null)return null;
+        boolean bat=recipe==PersonalFood.BAT_BUTCHER||recipe==PersonalFood.BAT_SKEWER;
+        if(bat&&!ResourceAccess.butcher(DistrictTalents.level(this,id),profession(id,Profession.COOK).level(),2))return null;
+        ItemStack[] inputs;ItemStack output;
+        switch(recipe){
+            case KNIFE->{inputs=new ItemStack[]{new ItemStack(WorkshopContent.SCRAP.get()),new ItemStack(net.minecraft.world.item.Items.STICK)};output=new ItemStack(WorkshopContent.BUTCHER_KNIFE.get());}
+            case RAT_BUTCHER,BAT_BUTCHER->{
+                if(InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())<1)return null;
+                Item body=bat?WorkshopContent.BAT_CARCASS.get():WorkshopContent.RAT_CARCASS.get();
+                if(InventoryOps.count(inv,slots,body)<1)return null;
+                inputs=new ItemStack[]{new ItemStack(body)};
+                output=ResourceQuality.harvested(bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get(),1,ResourceQuality.firstGrade(inv,slots,body),bat?2:1);
+            }
+            case RAT_SKEWER,BAT_SKEWER->{inputs=new ItemStack[]{new ItemStack(bat?WorkshopContent.BAT_MEAT.get():WorkshopContent.SEWER_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)};output=new ItemStack(bat?WorkshopContent.BAT_SKEWER.get():WorkshopContent.RAT_SKEWER.get());}
+            default->throw new IllegalStateException("Unknown cooking recipe");
+        }
+        return InventoryOps.planExchange(inv,slots,inputs,new ItemStack[]{output});
     }
-    boolean butcherPlayer(UUID id,Container inv,int slots){
-        if(!mapBound||!bioFood||!workHours()||InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())<1)return false;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.RAT_CARCASS.get())},new ItemStack[]{ResourceQuality.harvested(WorkshopContent.SEWER_MEAT.get(),1,ResourceQuality.firstGrade(inv,slots,WorkshopContent.RAT_CARCASS.get()),1)}))return false;
-        awardProfession(id,Profession.COOK,5);practiceXP(id,1,1);setDirty();return true;
+    boolean canPersonalFood(UUID id,Container inv,int slots,PersonalFood recipe){return personalFoodPlan(id,inv,slots,recipe)!=null;}
+    private boolean makePersonalFood(UUID id,Container inv,int slots,PersonalFood recipe){
+        var plan=personalFoodPlan(id,inv,slots,recipe);if(plan==null)return false;
+        InventoryOps.apply(inv,plan);
+        switch(recipe){
+            case RAT_BUTCHER->{awardProfession(id,Profession.COOK,5);practiceXP(id,1,1);}
+            case RAT_SKEWER->{awardProfession(id,Profession.COOK,8);practiceXP(id,2,1);}
+            case BAT_BUTCHER->{awardProfession(id,Profession.COOK,12,2);practiceXP(id,3,2);}
+            case BAT_SKEWER->{awardProfession(id,Profession.COOK,16,2);practiceXP(id,4,2);}
+            case KNIFE->{}
+        }
+        setDirty();return true;
     }
-    boolean skewerPlayer(UUID id,Container inv,int slots){
-        if(!mapBound||!bioFood||!workHours())return false;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.SEWER_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)},new ItemStack[]{new ItemStack(WorkshopContent.RAT_SKEWER.get())}))return false;
-        awardProfession(id,Profession.COOK,8);practiceXP(id,2,1);setDirty();return true;
-    }
+    boolean knifePlayer(UUID id,Container inv,int slots){return makePersonalFood(id,inv,slots,PersonalFood.KNIFE);}
+    boolean butcherPlayer(UUID id,Container inv,int slots){return makePersonalFood(id,inv,slots,PersonalFood.RAT_BUTCHER);}
+    boolean skewerPlayer(UUID id,Container inv,int slots){return makePersonalFood(id,inv,slots,PersonalFood.RAT_SKEWER);}
     private int batBodies,batRaw,batMeals;
     static final int BAT_MEAL_PRICE=42,BAT_FOOD_CAP=4;
     int batMealStock(){return batMeals;}
     int batRawStock(){return batBodies+batRaw;}
-    boolean canButcherBat(UUID id,Container inv,int slots){return mapBound&&bioFood&&workHours()&&ResourceAccess.butcher(DistrictTalents.level(this,id),profession(id,Profession.COOK).level(),2)&&InventoryOps.count(inv,slots,WorkshopContent.BUTCHER_KNIFE.get())>0&&InventoryOps.count(inv,slots,WorkshopContent.BAT_CARCASS.get())>0;}
-    boolean butcherBat(UUID id,Container inv,int slots){
-        if(!canButcherBat(id,inv,slots))return false;
-        int grade=ResourceQuality.firstGrade(inv,slots,WorkshopContent.BAT_CARCASS.get());
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.BAT_CARCASS.get())},new ItemStack[]{ResourceQuality.harvested(WorkshopContent.BAT_MEAT.get(),1,grade,2)}))return false;
-        awardProfession(id,Profession.COOK,12,2);practiceXP(id,3,2);setDirty();return true;
-    }
-    boolean canCookBat(UUID id,Container inv,int slots){return mapBound&&bioFood&&workHours()&&ResourceAccess.butcher(DistrictTalents.level(this,id),profession(id,Profession.COOK).level(),2)&&InventoryOps.count(inv,slots,WorkshopContent.BAT_MEAT.get())>0&&InventoryOps.count(inv,slots,net.minecraft.world.item.Items.STICK)>0;}
-    boolean cookBat(UUID id,Container inv,int slots){
-        if(!canCookBat(id,inv,slots))return false;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{new ItemStack(WorkshopContent.BAT_MEAT.get()),new ItemStack(net.minecraft.world.item.Items.STICK)},new ItemStack[]{new ItemStack(WorkshopContent.BAT_SKEWER.get())}))return false;
-        awardProfession(id,Profession.COOK,16,2);practiceXP(id,4,2);setDirty();return true;
-    }
+    boolean canButcherBat(UUID id,Container inv,int slots){return canPersonalFood(id,inv,slots,PersonalFood.BAT_BUTCHER);}
+    boolean butcherBat(UUID id,Container inv,int slots){return makePersonalFood(id,inv,slots,PersonalFood.BAT_BUTCHER);}
+    boolean canCookBat(UUID id,Container inv,int slots){return canPersonalFood(id,inv,slots,PersonalFood.BAT_SKEWER);}
+    boolean cookBat(UUID id,Container inv,int slots){return makePersonalFood(id,inv,slots,PersonalFood.BAT_SKEWER);}
     Item batSupplyItem(boolean carcass){return carcass?WorkshopContent.BAT_CARCASS.get():WorkshopContent.BAT_MEAT.get();}
     int batSupplyPay(Container inv,int slots,boolean carcass){return ResourceQuality.quote(inv,slots,batSupplyItem(carcass),1,carcass?16:24);}
     Trade batSupplyCheck(UUID id,Container inv,int slots,boolean carcass){
