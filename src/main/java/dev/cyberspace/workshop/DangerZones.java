@@ -108,17 +108,22 @@ public final class DangerZones {
         new DistrictMap.Marker(SCRAP,Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()),
         new DistrictMap.Marker(COMPONENTS,Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()),
         new DistrictMap.Marker(SUBSTRATE,Blocks.BROWN_MUSHROOM_BLOCK,WorkshopContent.CONDENSED_NODE.get()));}
-    static int bind(CommandSourceStack source){
-        var l=source.getLevel();var w=WorkshopLedger.get(l);var d=w.danger;
-        if(l!=source.getServer().overworld()||!w.mapBound()||!w.agriculture.enabled()||!DistrictFactions.enabled(l)||d.installed)return fail(source,"Vincula distrito, U02 y organizaciones antes de instalar S03/Q03; una sola vez.");
-        for(var m:markers())if(!l.hasChunkAt(m.pos())||!l.getBlockState(m.pos()).is(m.vanilla()))return fail(source,"Marcador ausente: "+m.pos().toShortString());
+    static String validateInfrastructure(ServerLevel l,boolean bound){
+        for(var m:markers())if(!l.hasChunkAt(m.pos())||!l.getBlockState(m.pos()).is(bound?m.replacement():m.vanilla()))return "Marcador ausente: "+m.pos().toShortString();
         var stations=new ArrayList<>(List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99)));stations.addAll(Arrays.asList(CREW_HOME));stations.addAll(Arrays.asList(RAT_HOMES));
         for(var p:stations)
-            if(!DistrictMap.walkable(l,p))return fail(source,"Acceso bloqueado: "+p.toShortString());
+            if(!DistrictMap.walkable(l,p))return "Acceso bloqueado: "+p.toShortString();
         for(int y=50;y<=57;y++){
             var pos=new BlockPos(90,y,121);
-            if(!l.hasChunkAt(pos)||!l.getBlockState(pos).is(Blocks.LADDER))return fail(source,"Falta escalera profunda en Y"+y);
+            if(!l.hasChunkAt(pos)||!l.getBlockState(pos).is(Blocks.LADDER))return "Falta escalera profunda en Y"+y;
         }
+        return null;
+    }
+    static int bind(CommandSourceStack source){return bind(source,WorkshopLedger.get(source.getLevel()),DistrictFactions.enabled(source.getLevel()));}
+    static int bind(CommandSourceStack source,WorkshopLedger w,boolean factions){
+        var l=source.getLevel();var d=w.danger;
+        if(l!=source.getServer().overworld()||!w.mapBound()||!w.agriculture.enabled()||!factions||d.installed)return fail(source,"Vincula distrito, U02 y organizaciones antes de instalar S03/Q03; una sola vez.");
+        String error=validateInfrastructure(l,false);if(error!=null)return fail(source,error);
         var changed=new java.util.LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
         for(var m:markers()){
             var prior=l.getBlockState(m.pos());
