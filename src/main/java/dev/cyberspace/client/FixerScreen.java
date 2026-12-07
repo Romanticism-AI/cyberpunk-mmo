@@ -29,6 +29,24 @@ public final class FixerScreen extends Screen {
     private final java.util.ArrayList<Button> entries=new java.util.ArrayList<>();
     private FixerScreen(FixerNet.View view,String token){super(Component.literal("MARA // FIXER"));this.view=view;this.token=token;}
     static FixerScreen fixture(FixerNet.View view){return new FixerScreen(view,"fixture");}
+    /** Exercise the same button handlers as a player, without sending fixture packets. */
+    void exerciseFixture(String category,String action){
+        if(!LocalUiSmoke.active()||!"fixture".equals(token))throw new IllegalStateException("Not a UI fixture");
+        var cats=categories();int filterIndex=-1;
+        for(int i=0;i<cats.size();i++)if(cats.get(i).id().equals(category)){filterIndex=i;break;}
+        if(filterIndex<0)throw new IllegalStateException("Missing filter "+category);
+        if(!filter.equals(category))filters.get(filterIndex).onPress();
+        var list=visibleRows();int index=-1;
+        for(int i=0;i<list.size();i++)if(list.get(i).id().equals(action)){index=i;break;}
+        if(index<0)throw new IllegalStateException("Missing classified action "+action);
+        int target=index/rows;
+        while(page<target){if(!next.active)throw new IllegalStateException("Blocked next page");next.onPress();}
+        while(page>target){if(!prev.active)throw new IllegalStateException("Blocked previous page");prev.onPress();}
+        entries.get(index%rows).onPress();
+        var chosen=chosen();
+        if(chosen==null||!chosen.id().equals(action)||confirm.active!=chosen.enabled())
+            throw new IllegalStateException("Fixture selection or quote state diverged "+action);
+    }
     public static void receive(FixerNet.Snapshot packet){
         var mc=Minecraft.getInstance();mc.execute(()->{
             if(mc.player==null)return;
