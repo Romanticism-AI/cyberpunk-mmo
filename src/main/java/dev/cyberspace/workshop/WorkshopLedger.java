@@ -1436,6 +1436,7 @@ final class WorkshopLedger extends SavedData {
     void advance(boolean districtActive,boolean ownerOnline){
         if(!districtActive||alphaProvisioning||alphaInstalled&&!alphaOpened)return;
         activeTicks++;
+        story.expire(this);
         combat.expire(activeTicks);
         expireDeliveries();
         expireCleanup();

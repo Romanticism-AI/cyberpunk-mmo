@@ -70,7 +70,7 @@ public final class AgricultureService {
         if(event.getHand()!=InteractionHand.MAIN_HAND||!present(level)||(index==CivicGarden.PLOT?(!civicPresent(level)||!DistrictHydration.eligible(p)):!SewerRat.hunter(p,level))||!RecoveryWork.visible(p,pos,4.5))return;
         var inv=p.getInventory();var owner=p.getUUID();var a=l.agriculture;String label;DistrictAgriculture.Result result;
         if(pos.equals(FILTER)&&p.isShiftKeyDown()&&p.getMainHandItem().isEmpty()&&l.story.inspectFilter(l,owner)){
-            l.setDirty();p.sendSystemMessage(Component.literal("Folio 17 · Inspección registrada: "+a.filterStatus()+". Informe compartido con el distrito; no se han alterado los suministros."));return;
+            l.setDirty();p.sendSystemMessage(Component.literal("Folio 17 · Inspección registrada: "+a.filterStatus()+". Acción de campaña compartida registrada."));return;
         }
         if(index>=0){
             var plot=a.plot(index);

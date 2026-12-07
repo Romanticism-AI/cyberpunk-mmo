@@ -15,11 +15,12 @@ import net.minecraft.world.Container;
 final class DistrictStory {
     static final String OBJECTIVE="story:case";
     static final int QUORUM=3;
-    enum Stage { SURVEY, NETWORK, PACT, OPEN }
+    enum Stage { SURVEY, NETWORK, RELAY, PACT, OPEN }
     enum Route { NONE, CIVIC, COMMERCIAL }
     enum Evidence { MARKET, WORKSHOP, FILTER }
     enum Action {
         MARKET(WorkerNpc.Role.NELA), WORKSHOP(WorkerNpc.Role.TARO),
+        DEPOSIT(WorkerNpc.Role.NELA), PICKUP(WorkerNpc.Role.NELA), DELIVER(WorkerNpc.Role.TARO),
         CIVIC(WorkerNpc.Role.MARA), COMMERCIAL(WorkerNpc.Role.MARA);
         final WorkerNpc.Role role;
         Action(WorkerNpc.Role role){this.role=role;}
@@ -35,6 +36,9 @@ final class DistrictStory {
     }
     private record Witness(UUID id,WorkshopLedger.Profession skill){}
     private record Ballot(Witness witness,Route route){}
+    // One material lot, never an item duplicated in the courier inventory.
+    private Witness supplier,courier,installer;
+    private boolean delivered;private long deadline;
     private Stage stage=Stage.SURVEY;
     private Route route=Route.NONE;
     private final EnumMap<Evidence,Witness> evidence=new EnumMap<>(Evidence.class);
@@ -62,13 +66,17 @@ final class DistrictStory {
         l.setDirty();return true;
     }
     boolean inspectFilter(WorkshopLedger l,UUID id){
-        return l.agriculture.enabled()&&report(l,id,Evidence.FILTER);
+        if(!l.agriculture.enabled())return false;
+        if(stage==Stage.SURVEY)return report(l,id,Evidence.FILTER);
+        var w=witness(l,id);
+        if(stage!=Stage.RELAY||!delivered||w==null||!unique(List.of(supplier,courier),w)||!l.agriculture.installDistrictCalibration())return false;
+        installer=w;stage=Stage.PACT;l.setDirty();return true;
     }
     boolean contribute(WorkshopLedger l,UUID id,Work kind){
         var w=witness(l,id);
         if(stage!=Stage.NETWORK||kind==null||w==null||w.skill()!=kind.skill||!unique(work.values(),w)||work.containsKey(kind))return false;
         work.put(kind,w);
-        if(work.size()==QUORUM)stage=Stage.PACT;
+        if(work.size()==QUORUM)stage=Stage.RELAY;
         l.setDirty();return true;
     }
     private boolean canVote(WorkshopLedger l,UUID id){
@@ -84,19 +92,45 @@ final class DistrictStory {
         }
         l.setDirty();return true;
     }
-    private boolean allowed(WorkshopLedger l,UUID id,Action a){
+    private static net.minecraft.world.item.ItemStack[] materialPlan(Container inv,int slots){
+        if(inv==null||slots<1||slots>inv.getContainerSize())return null;
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
+        for(var item:new net.minecraft.world.item.Item[]{WorkshopContent.SCRAP.get(),WorkshopContent.ELECTRONICS.get()}){
+            int left=item==WorkshopContent.SCRAP.get()?2:1;
+            for(int i=0;i<copy.getContainerSize()&&left>0;i++){
+                var stack=copy.getItem(i);
+                if(!stack.is(item)||!ResourceQuality.harvested(stack)||ResourceQuality.tier(stack)!=1||ResourceQuality.grade(stack)!=ResourceQuality.STANDARD)continue;
+                int n=Math.min(left,stack.getCount());left-=n;var rest=stack.copy();rest.shrink(n);copy.setItem(i,rest.isEmpty()?net.minecraft.world.item.ItemStack.EMPTY:rest);
+            }
+            if(left>0)return null;
+        }
+        return IndustrialInventory.snapshot(copy);
+    }
+    void expire(WorkshopLedger l){
+        if(stage==Stage.RELAY&&courier!=null&&!delivered&&l.activeTicks()>=deadline){courier=null;deadline=0;l.setDirty();}
+    }
+    private boolean allowed(WorkshopLedger l,UUID id,Action a,Container inv,int slots){
         if(a==null||!l.workHours())return false;
         return switch(a){
             case MARKET->canEvidence(l,id,Evidence.MARKET);
             case WORKSHOP->canEvidence(l,id,Evidence.WORKSHOP);
+            case DEPOSIT->stage==Stage.RELAY&&supplier==null&&eligible(l,id)&&materialPlan(inv,slots)!=null;
+            case PICKUP->stage==Stage.RELAY&&supplier!=null&&courier==null&&eligible(l,id)&&unique(List.of(supplier),witness(l,id));
+            case DELIVER->stage==Stage.RELAY&&courier!=null&&!delivered&&courier.id().equals(id)&&l.activeTicks()<deadline;
             case CIVIC,COMMERCIAL->canVote(l,id);
         };
     }
     boolean advance(WorkshopLedger l,UUID id,Action a){
-        if(!allowed(l,id,a))return false;
+        return advance(l,id,a,null,0);
+    }
+    boolean advance(WorkshopLedger l,UUID id,Action a,Container inv,int slots){
+        if(!allowed(l,id,a,inv,slots))return false;
         return switch(a){
             case MARKET->report(l,id,Evidence.MARKET);
             case WORKSHOP->report(l,id,Evidence.WORKSHOP);
+            case DEPOSIT->{var plan=materialPlan(inv,slots);if(plan==null)yield false;InventoryOps.apply(inv,plan);supplier=witness(l,id);l.setDirty();yield true;}
+            case PICKUP->{courier=witness(l,id);deadline=l.activeTicks()+2L*WorkshopLedger.DAY;l.setDirty();yield true;}
+            case DELIVER->{delivered=true;deadline=0;l.setDirty();yield true;}
             case CIVIC->vote(l,id,Route.CIVIC);
             case COMMERCIAL->vote(l,id,Route.COMMERCIAL);
         };
@@ -105,19 +139,24 @@ final class DistrictStory {
         return switch(a){
             case MARKET->"Nela · Manifiesto registrado para todos. La factura señalaba una dirección que ya no existía.";
             case WORKSHOP->"Taro · Anexo registrado para todos. Los repuestos nunca llegaron a la red vecinal.";
+            case DEPOSIT->"Nela · Material reservado para calibración: 2 CH y 1 EL. Otra especialización debe transportarlo.";
+            case PICKUP->"Nela · Custodia de la carga registrada. Llévala a Taro antes de dos días activos.";
+            case DELIVER->"Taro · Repuesto preparado. Una tercera especialización debe verificarlo en U02.";
             case CIVIC,COMMERCIAL->"Mara · Postura registrada para tu oficio. El pacto necesita tres especializaciones. "+l.story.progress();
         };
     }
-    String title(){return switch(stage){case SURVEY->"01 · Folio 17: la factura invisible";case NETWORK->"02 · La red de los invisibles";case PACT->"03 · Un pacto bajo el neón";case OPEN->"04 · La frontera abierta";};}
+    String title(){return switch(stage){case SURVEY->"01 · Folio 17: la factura invisible";case NETWORK->"02 · La red de los invisibles";case RELAY->"03 · Turno de calibración";case PACT->"04 · Un pacto bajo el neón";case OPEN->"05 · La frontera abierta";};}
     String progress(){return switch(stage){
         case SURVEY->evidence.size()+"/3 informes de oficios distintos";
         case NETWORK->work.size()+"/3 servicios de oficios distintos";
+        case RELAY->(supplier==null?"0":courier==null||!delivered?"1":"2")+"/3 relevos · "+(supplier==null?"material pendiente":courier==null?"carga en Nela":delivered?"calibración pendiente":"carga en tránsito");
         case PACT->votes.size()+"/3 posturas de oficios distintos";
         case OPEN->"Pacto vigente · "+(route==Route.CIVIC?"registro vecinal":"custodia comercial");
     };}
     String description(){return switch(stage){
         case SURVEY->"Un corte anterior a la apertura dejó residentes fuera del registro. Faltan: "+missingEvidence()+". Cada informe requiere una persona y un oficio diferentes. Nadie cobra por leer un documento.";
         case NETWORK->"Los informes coinciden. Antes de negociar el acceso territorial, la calle debe demostrar que su red de servicios funciona. Contribuciones: "+work.keySet().stream().map(k->ProfessionCatalog.Job.valueOf(k.skill.name()).label).collect(java.util.stream.Collectors.joining(", "))+". Tres oficios distintos; solo cuentan operaciones válidas.";
+        case RELAY->"Calibración de reserva U02: entrega 2 CH y 1 EL T1 estándar de origen recuperado a Nela; otro oficio recoge y entrega la carga a Taro; un tercero activa la reserva en la purificadora. No hay salario adicional. La custodia caducada vuelve a Nela.";
         case PACT->"Mara ofrece dos vías de representación ante las organizaciones: registro vecinal con Vera o custodia comercial de Nela. Tres oficios distintos emiten una postura definitiva; decide la mayoría. No se exige estar conectados juntos.";
         case OPEN->"El distrito ha reunido pruebas, servicios y un pacto "+(route==Route.CIVIC?"vecinal; Vera conserva el registro":"comercial; Nela conserva los testimonios")+". S03/Q03 quedan disponibles para quienes cumplan sus permisos personales. La campaña de alfa no se repite.";
     };}
@@ -125,20 +164,27 @@ final class DistrictStory {
         return java.util.Arrays.stream(Evidence.values()).filter(e->!evidence.containsKey(e)).map(e->switch(e){case MARKET->"manifiesto Nela";case WORKSHOP->"anexo Taro";case FILTER->"inspección U02";}).collect(java.util.stream.Collectors.joining(", "));
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role){
+        return rows(l,id,role,null,0);
+    }
+    static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,WorkerNpc.Role role,Container inv,int slots){
         if(!l.alphaInstalled())return List.of();
         var s=l.story;var rows=new ArrayList<FixerNet.Row>();
         if(role==WorkerNpc.Role.MARA||s.stage==Stage.OPEN&&(role==WorkerNpc.Role.VERA&&s.route==Route.CIVIC||role==WorkerNpc.Role.NELA&&s.route==Route.COMMERCIAL))
             rows.add(FixerDesk.row("story_info","world:"+s.stage,s.title(),s.progress()+". "+s.description(),"Consultar",false));
         for(var a:Action.values()){
-            if(a.role!=role||s.stage!=((a==Action.MARKET||a==Action.WORKSHOP)?Stage.SURVEY:Stage.PACT))continue;
-            String title=switch(a){case MARKET->"Folio 17 · Manifiesto";case WORKSHOP->"Folio 17 · Anexo";case CIVIC->"Pacto · Registro vecinal";case COMMERCIAL->"Pacto · Custodia comercial";};
+            if(a.role!=role||s.stage!=(switch(a){case MARKET,WORKSHOP->Stage.SURVEY;case DEPOSIT,PICKUP,DELIVER->Stage.RELAY;case CIVIC,COMMERCIAL->Stage.PACT;}))continue;
+            if(a==Action.DEPOSIT&&s.supplier!=null||a==Action.PICKUP&&(s.supplier==null||s.courier!=null)||a==Action.DELIVER&&(s.courier==null||s.delivered))continue;
+            String title=switch(a){case MARKET->"Folio 17 · Manifiesto";case WORKSHOP->"Folio 17 · Anexo";case DEPOSIT->"Calibración · aportar material";case PICKUP->"Calibración · recoger carga";case DELIVER->"Calibración · entregar carga";case CIVIC->"Pacto · Registro vecinal";case COMMERCIAL->"Pacto · Custodia comercial";};
             String detail=switch(a){
                 case MARKET->"Nela: una dirección antigua dejó una entrega sin destinatario. Registra esta prueba para toda la comunidad.";
                 case WORKSHOP->"Taro: este anexo acredita que faltaban repuestos del filtro. Registra esta prueba para toda la comunidad.";
+                case DEPOSIT->"Aporta 2 CH y 1 EL T1 estándar recuperados, sin reventas. Se retiran de tu inventario para este único proyecto.";
+                case PICKUP->"Recoge la carga del proyecto. Debes ser de otro oficio que quien aportó. Custodia lógica; dos días activos de plazo, sin objeto duplicado.";
+                case DELIVER->"Entrega a Taro el repuesto en custodia para el montaje supervisado. Solo el transportista actual puede hacerlo.";
                 case CIVIC->"Vera conserva el registro sin nombres. La mayoría de tres oficios decide; una postura por oficio, irreversible.";
                 case COMMERCIAL->"Nela conserva las declaraciones bajo resguardo. La mayoría de tres oficios decide; una postura por oficio, irreversible.";
             };
-            rows.add(FixerDesk.row(a.id(),"world:"+s.stage+":"+a.name(),title,detail+" "+s.progress(),a==Action.CIVIC||a==Action.COMMERCIAL?"Votar":"Registrar",s.allowed(l,id,a)));
+            rows.add(FixerDesk.row(a.id(),"world:"+s.stage+":"+a.name()+":"+s.deadline,title,detail+" "+s.progress(),a==Action.CIVIC||a==Action.COMMERCIAL?"Votar":"Registrar",s.allowed(l,id,a,inv,slots)));
         }
         return List.copyOf(rows);
     }
@@ -156,6 +202,12 @@ final class DistrictStory {
             if(chosen!=null)return goal(s.title(),chosen.action()+" El trabajo válido cuenta para toda la comunidad.",chosen.target());
             var practice=CareerFocus.practice(l,id,inv,slots,skill);
             if(practice!=null)return goal(s.title(),practice.action()+" Consulta los servicios válidos del pacto con Mara.",practice.target());
+        }else if(s.stage==Stage.RELAY){
+            var w=witness(l,id);
+            if(s.supplier==null)return goal(s.title(),"Aporta 2 CH y 1 EL T1 estándar originales en Nela.",g.merchant());
+            if(s.courier==null&&unique(List.of(s.supplier),w))return goal(s.title(),"Recoge la carga de calibración en Nela y llévala a Taro.",g.merchant());
+            if(s.courier!=null&&!s.delivered&&s.courier.id().equals(id))return goal(s.title(),"Entrega la carga de calibración a Taro antes del vencimiento.",g.mechanic());
+            if(s.delivered&&unique(List.of(s.supplier,s.courier),w))return goal(s.title(),"Activa la reserva de calibración en U02: agáchate, mano vacía, clic derecho.",AgricultureService.FILTER);
         }else if(s.stage==Stage.PACT&&s.canVote(l,id))return goal(s.title(),"Consulta las dos vías del pacto en Mara; la mayoría decide.",g.fixer());
         return null; // Waiting for others never hijacks personal guidance.
     }
@@ -171,26 +223,29 @@ final class DistrictStory {
     private static CompoundTag write(Witness w){var t=new CompoundTag();t.putUUID("Player",w.id());t.putString("Skill",w.skill().name());return t;}
     private static Witness read(CompoundTag t){return new Witness(t.getUUID("Player"),WorkshopLedger.Profession.valueOf(t.getString("Skill")));}
     CompoundTag save(){
-        var t=new CompoundTag();t.putInt("Schema",2);t.putString("Stage",stage.name());t.putString("Route",route.name());
+        var t=new CompoundTag();t.putInt("Schema",3);t.putString("Stage",stage.name());t.putString("Route",route.name());
         var e=new CompoundTag();evidence.forEach((k,w)->e.put(k.name(),write(w)));t.put("Evidence",e);
         var w=new CompoundTag();work.forEach((k,v)->w.put(k.name(),write(v)));t.put("Work",w);
-        var v=new CompoundTag();votes.forEach((k,b)->{var row=write(b.witness());row.putString("Route",b.route().name());v.put(k.name(),row);});t.put("Votes",v);return t;
+        var v=new CompoundTag();votes.forEach((k,b)->{var row=write(b.witness());row.putString("Route",b.route().name());v.put(k.name(),row);});t.put("Votes",v);if(supplier!=null)t.put("Supplier",write(supplier));if(courier!=null)t.put("Courier",write(courier));if(installer!=null)t.put("Installer",write(installer));t.putBoolean("Delivered",delivered);t.putLong("Deadline",deadline);return t;
     }
     void load(CompoundTag t){
         // V1 private prototypes were never player worlds. Never turn their per-player decisions into world votes.
         if(!t.contains("Schema"))return;
-        if(t.getInt("Schema")!=2)throw new IllegalStateException("Unknown district campaign schema");
+        if(t.getInt("Schema")!=3)throw new IllegalStateException("Unknown district campaign schema");
         evidence.clear();work.clear();votes.clear();
         stage=Stage.valueOf(t.getString("Stage"));route=Route.valueOf(t.getString("Route"));
         var e=t.getCompound("Evidence");for(String k:e.getAllKeys()){var w=read(e.getCompound(k));if(!unique(evidence.values(),w))throw new IllegalStateException("Duplicate witness");evidence.put(Evidence.valueOf(k),w);}
         var w=t.getCompound("Work");for(String k:w.getAllKeys()){var kind=Work.valueOf(k);var who=read(w.getCompound(k));if(who.skill()!=kind.skill||!unique(work.values(),who))throw new IllegalStateException("Invalid work proof");work.put(kind,who);}
         var v=t.getCompound("Votes");for(String k:v.getAllKeys()){var skill=WorkshopLedger.Profession.valueOf(k);var row=v.getCompound(k);var who=read(row);var choice=Route.valueOf(row.getString("Route"));if(who.skill()!=skill||choice==Route.NONE||!unique(votes.values().stream().map(Ballot::witness).toList(),who))throw new IllegalStateException("Invalid ballot");votes.put(skill,new Ballot(who,choice));}
+        supplier=t.contains("Supplier")?read(t.getCompound("Supplier")):null;courier=t.contains("Courier")?read(t.getCompound("Courier")):null;installer=t.contains("Installer")?read(t.getCompound("Installer")):null;delivered=t.getBoolean("Delivered");deadline=t.getLong("Deadline");
+        if(courier!=null&&(supplier==null||!unique(List.of(supplier),courier))||delivered&&courier==null||installer!=null&&(!delivered||!unique(List.of(supplier,courier),installer))||deadline<0||((courier!=null&&!delivered)!=(deadline>0)))throw new IllegalStateException("Invalid calibration custody");
         long civic=votes.values().stream().filter(x->x.route()==Route.CIVIC).count();
         boolean valid=switch(stage){
-            case SURVEY->evidence.size()<QUORUM&&work.isEmpty()&&votes.isEmpty()&&route==Route.NONE;
-            case NETWORK->evidence.size()==QUORUM&&work.size()<QUORUM&&votes.isEmpty()&&route==Route.NONE;
-            case PACT->evidence.size()==QUORUM&&work.size()==QUORUM&&votes.size()<QUORUM&&route==Route.NONE;
-            case OPEN->evidence.size()==QUORUM&&work.size()==QUORUM&&votes.size()==QUORUM&&route==(civic>=2?Route.CIVIC:Route.COMMERCIAL);
+            case SURVEY->evidence.size()<QUORUM&&work.isEmpty()&&votes.isEmpty()&&route==Route.NONE&&supplier==null;
+            case NETWORK->evidence.size()==QUORUM&&work.size()<QUORUM&&votes.isEmpty()&&route==Route.NONE&&supplier==null;
+            case RELAY->evidence.size()==QUORUM&&work.size()==QUORUM&&votes.isEmpty()&&route==Route.NONE&&installer==null;
+            case PACT->evidence.size()==QUORUM&&work.size()==QUORUM&&installer!=null&&votes.size()<QUORUM&&route==Route.NONE;
+            case OPEN->evidence.size()==QUORUM&&work.size()==QUORUM&&installer!=null&&votes.size()==QUORUM&&route==(civic>=2?Route.CIVIC:Route.COMMERCIAL);
         };
         if(!valid)throw new IllegalStateException("Invalid district campaign phase");
     }

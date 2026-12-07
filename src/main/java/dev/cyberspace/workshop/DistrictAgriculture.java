@@ -39,6 +39,8 @@ final class DistrictAgriculture {
     static final int FILTER_PRICE=FilterMedia.NORMAL_FEE;
     private int filterCharges,filterDemand;
     int filterCharges(){return filterCharges;}
+    /** One finite calibration from an assembled replacement, not a renewable source of media. */
+    boolean installDistrictCalibration(){if(!enabled||filterCharges!=0)return false;filterCharges=4;filterDemand=0;return true;}
     int filterDemand(){return filterDemand;}
     int filterFee(){return FilterMedia.fee(filterCharges);}
     String filterStatus(){return "U02 · Tratamiento "+filterFee()+" cr · medio filtrante "+filterCharges+" usos · demanda "+filterDemand+"/"+FilterMedia.DEMAND+" · caja "+utilityFunds+" cr · compra T3 limpio 40/48/56 cr.";}

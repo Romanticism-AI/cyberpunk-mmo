@@ -91,7 +91,7 @@ public final class FixerScreen extends Screen {
         confirm=addRenderableWidget(Button.builder(Component.literal("Confirmar"),b->{var r=chosen();if(r!=null&&r.enabled()&&pendingToken.isEmpty()){if(irreversible(r)&&!armedDecision.equals(decision(r))){armedDecision=decision(r);buttons();return;}armedDecision="";pendingToken=token;pendingTicks=0;send(r.id(),r.key());buttons();}}).bounds(dx,footer,x+w-8-dx,18).build());
         buttons();
     }
-    private static boolean irreversible(FixerNet.Row r){return r.id().startsWith("focus_")||r.id().equals("story_public")||r.id().equals("story_private");}
+    private static boolean irreversible(FixerNet.Row r){return r.id().startsWith("focus_")||r.id().equals("story_civic")||r.id().equals("story_commercial")||r.id().equals("story_deposit");}
     private static String decision(FixerNet.Row r){return r.id()+":"+r.key();}
     private void buttons(){
         if(confirm==null)return;

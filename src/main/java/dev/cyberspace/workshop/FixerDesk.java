@@ -44,7 +44,7 @@ final class FixerDesk {
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         rows.add(quotaRow(l,id));rows.add(profile(WorkerNpc.Role.MARA));
-        rows.addAll(DistrictStory.rows(l,id,WorkerNpc.Role.MARA));
+        rows.addAll(DistrictStory.rows(l,id,WorkerNpc.Role.MARA,inv,slots));
         if(l.welcomeEnabled(id)){
             rows.add(welcomeRow(l,id,inv,slots));
             if(l.welcome.stage(id)==WelcomeContract.Stage.ACTIVE){
@@ -132,7 +132,7 @@ final class FixerDesk {
         var procurement=MarketProcurement.Kind.parse(id);
         if(procurement!=null){boolean ok=l.completeProcurement(player,p.getInventory(),36,procurement);p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Nela · Pedido comercial liquidado. Consulta el recibo de District Link.":"La demanda, materiales o caja cambiaron; consulta la oferta."));return;}
         if(DistrictStory.action(id)!=null){
-            var step=DistrictStory.action(id);boolean ok=l.story.advance(l,player,step);
+            var step=DistrictStory.action(id);boolean ok=l.story.advance(l,player,step,p.getInventory(),36);
             if(ok){l.setDirty();p.sendSystemMessage(net.minecraft.network.chat.Component.literal(DistrictStory.result(l,player,step)));}
             else p.sendSystemMessage(net.minecraft.network.chat.Component.literal("El expediente no está en ese punto. Consulta District Link."));
             return;
