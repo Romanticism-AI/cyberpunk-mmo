@@ -114,7 +114,7 @@ public final class DangerZones {
         for(var m:markers())if(!l.hasChunkAt(m.pos())||!l.getBlockState(m.pos()).is(bound?m.replacement():m.vanilla()))return "Marcador ausente: "+m.pos().toShortString();
         var stations=new ArrayList<>(List.of(YARD_EXIT,DEEP_EXIT,YARD_GUARD,DEEP_GUARD,SCRAP.south(),COMPONENTS.north(),new BlockPos(112,65,99),new BlockPos(122,65,99)));stations.addAll(Arrays.asList(CREW_HOME));stations.addAll(Arrays.asList(RAT_HOMES));
         for(var p:stations)
-            if(!DistrictMap.walkable(l,p))return "Acceso bloqueado: "+p.toShortString();
+            if(!DistrictMap.walkable(l,p))return "Acceso bloqueado: "+p.toShortString()+" · suelo="+l.getBlockState(p.below()).getBlock()+" · pies="+l.getBlockState(p).getBlock()+" · cabeza="+l.getBlockState(p.above()).getBlock();
         for(int y=50;y<=57;y++){
             var pos=new BlockPos(90,y,121);
             if(!l.hasChunkAt(pos)||!l.getBlockState(pos).is(Blocks.LADDER))return "Falta escalera profunda en Y"+y;

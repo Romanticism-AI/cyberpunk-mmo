@@ -2,7 +2,8 @@
 # S03: yard off the eastern road, corrugated salvage settlement.
 fill 96 64 87 127 64 111 minecraft:coarse_dirt keep
 fill 96 64 92 107 64 102 minecraft:cracked_stone_bricks replace minecraft:coarse_dirt
-fill 106 64 96 126 64 98 minecraft:gravel replace minecraft:coarse_dirt
+# Stable rough aggregate on the floating foundation; gravel falls after scheduled block ticks.
+fill 106 64 96 126 64 98 minecraft:andesite replace minecraft:coarse_dirt
 fill 108 64 104 126 64 107 minecraft:coarse_dirt replace minecraft:coarse_dirt
 fill 105 65 87 127 65 87 minecraft:deepslate_bricks keep
 fill 105 66 87 127 67 87 minecraft:iron_bars keep

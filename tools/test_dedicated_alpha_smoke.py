@@ -124,6 +124,23 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
             console.snapshot()
         self.assertEqual(console.send.call_count, 1)
 
+    def test_real_console_lines_recognize_pending_and_failure(self):
+        import queue
+        from unittest.mock import Mock
+        console = Console.__new__(Console)
+        console.send = Mock()
+        console.lines = queue.Queue()
+        prefix = "[15:36:38] [Server thread/INFO] [minecraft/MinecraftServer]: "
+        console.lines.put(prefix + "ND_CLOSED_ALPHA_PENDING: Habitantes")
+        good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=" + ",".join(["1"] * 24) + " census=12345678-1234-1234-1234-123456789abc"
+        console.lines.put(prefix + good)
+        with patch("dedicated_alpha_smoke.time.sleep"), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(console.snapshot(timeout=1), CLOSED.fullmatch(good).groups())
+        self.assertEqual(console.send.call_count, 2)
+        console.lines.put(prefix + "ND_CLOSED_ALPHA_FAIL: S03/Q03 floor missing")
+        with self.assertRaisesRegex(RuntimeError, "floor missing"):
+            console.snapshot(timeout=1)
+
     def test_marker_requires_all_checks(self):
         good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=8,4,10,100,200,0,3,1,100,8,2,1,8,4,0,6,3,2,0,0,2,1,0,2 census=12345678-1234-1234-1234-123456789abc"
         self.assertIsNotNone(CLOSED.search(good))

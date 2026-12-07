@@ -48,11 +48,15 @@ final class AlphaReadiness {
             ||ledger.activeTicks()!=0||!source.getServer().getPlayerList().getPlayers().isEmpty()){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: state installed="+ledger.alphaInstalled()+" opened="+ledger.alphaOpened()+" provisioning="+ledger.alphaProvisioning()+" ticks="+ledger.activeTicks()+" players="+source.getServer().getPlayerList().getPlayers().size()));return 0;
         }
+        for(int x=0;x<128;x+=16)for(int z=32;z<128;z+=16)if(!level.hasChunkAt(new BlockPos(x,65,z))){
+            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: installation chunks not loaded"));return 0;
+        }
         var checks=inspect(level,ledger,factions.enabled);
         var pending=checks.stream().filter(c->!c.ready()).toList();
         if(!pending.isEmpty()){
             // Fully loaded blocks do not imply that asynchronous entity storage has finished loading.
-            source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: "+pending.stream().map(c->c.module()+" ("+c.detail()+")").collect(java.util.stream.Collectors.joining("; "))));return 0;
+            boolean onlyPopulation=pending.stream().allMatch(c->c.module().equals("Habitantes"));
+            source.sendFailure(Component.literal((onlyPopulation?"ND_CLOSED_ALPHA_PENDING: ":"ND_CLOSED_ALPHA_FAIL: ")+pending.stream().map(c->c.module()+" ("+c.detail()+")").collect(java.util.stream.Collectors.joining("; "))));return 0;
         }
         if(!AlphaWorldRules.configured(level,ledger)){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
