@@ -17,12 +17,13 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: nd-validation-main
-  cancel-in-progress: false
 jobs:
   validate:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || ((github.event.repository.visibility == 'public' || vars.ND_AUTO_QA == 'enabled') && (contains(github.event.head_commit.message, '[nd-qa]') || contains(github.event.head_commit.message, '[nd-qa-full]'))))
+    concurrency:
+      group: nd-validation-main
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.scope == 'core') && 5 || ((github.event_name == 'workflow_dispatch' && inputs.scope == 'headless') || contains(github.event.head_commit.message, '[nd-qa-full]')) && 30 || 15 }}
     env:
