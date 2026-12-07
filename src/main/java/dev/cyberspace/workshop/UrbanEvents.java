@@ -37,14 +37,19 @@ public final class UrbanEvents {
     }
     record Offer(Kind kind,long day,boolean emergency){}
     private final long[] last={-1,-1,-1};
+    private final int[] count=new int[Kind.values().length];
+    private final java.util.EnumMap<Kind,java.util.Set<UUID>> participants=new java.util.EnumMap<>(Kind.class);
+    static final int METRO_DAILY_LIMIT=3;
     boolean settled(Kind k,long day){return last[k.ordinal()]>=day;}
+    boolean settled(Kind k,long day,boolean metro){return !metro?settled(k,day):last[k.ordinal()]>day||last[k.ordinal()]==day&&count[k.ordinal()]>=METRO_DAILY_LIMIT;}
+    int remaining(Kind k,long day,boolean metro){return settled(k,day,metro)?0:!metro?1:last[k.ordinal()]==day?METRO_DAILY_LIMIT-count[k.ordinal()]:METRO_DAILY_LIMIT;}
     static boolean physical(ServerLevel level,Kind k){return physical(level,k,false);}
     static boolean physical(ServerLevel level,Kind k,boolean metro){var terminal=metro?MetroDistrict.eventTerminal(k):k.terminal;var approach=metro?MetroDistrict.eventApproach(k):k.approach;return level.hasChunkAt(terminal)&&level.getBlockState(terminal).is(Blocks.LODESTONE)&&DistrictMap.walkable(level,approach);}
     static String area(WorkshopLedger l,Kind k){return l.metroEnabled()?MetroDistrict.eventArea(k):k.area;}
     Offer offer(WorkshopLedger l,Kind k){
         if(!l.urbanEnabled()||!l.alphaOpened()||k==null)return null;
         long now=l.activeTicks(),day=now/WorkshopLedger.DAY;
-        if(settled(k,day))return null;
+        if(settled(k,day,l.metroEnabled()))return null;
         boolean emergency=k==Kind.WATER&&l.agriculture.drinkingStock()<=2;
         if(!k.regular(now)&&!emergency)return null;
         if(!l.urbanDemand(k))return null;
@@ -52,7 +57,18 @@ public final class UrbanEvents {
     }
     boolean mark(Offer o){
         if(o==null||settled(o.kind(),o.day()))return false;
-        last[o.kind().ordinal()]=o.day();return true;
+        last[o.kind().ordinal()]=o.day();count[o.kind().ordinal()]=1;return true;
+    }
+    /** Same stock and treasury checks occur in WorkshopLedger before settlement.
+     * V7 accepts at most three distinct accounts per type/day, no synthetic demand. */
+    boolean mark(Offer o,UUID id,boolean metro){
+        if(!metro)return mark(o);
+        if(o==null||id==null||settled(o.kind(),o.day(),true))return false;
+        var k=o.kind();int i=k.ordinal();
+        if(last[i]<o.day()){last[i]=o.day();count[i]=0;participants.remove(k);}
+        var people=participants.computeIfAbsent(k,ignored->new java.util.HashSet<>());
+        if(!people.add(id))return false;
+        count[i]++;return true;
     }
     static ItemStack[] inputs(Container inv,int slots,Kind k){
         if(inv==null||slots<1||slots>inv.getContainerSize())return null;
@@ -72,7 +88,7 @@ public final class UrbanEvents {
         long now=l.activeTicks(),day=now/WorkshopLedger.DAY;
         var offer=l.urbanEvents.offer(l,k);
         if(offer!=null)return offer.emergency()?"Alerta de escasez · activo":"Turno activo";
-        if(l.urbanEvents.settled(k,day))return "Liquidado hoy";
+        if(l.urbanEvents.settled(k,day,l.metroEnabled()))return "Cupo del distrito liquidado hoy";
         if(k.regular(now))return "Sin demanda o caja disponible";
         return "Fuera del turno";
     }
@@ -81,7 +97,7 @@ public final class UrbanEvents {
     }
     static String detail(WorkshopLedger l,Kind k){
         String stock=switch(k){case WATER->"Agua comunitaria: "+l.agriculture.drinkingStock()+"/12.";case INDUSTRY->"Taller: "+l.scrap()+" CH, "+l.electronics()+" EL.";case FOOD->"Comedor: "+l.rations()+" raciones; espacio de carne: "+l.freeRawFoodRoom()+".";};
-        return hours(k)+" · "+area(l,k)+". "+k.requirement()+" por "+k.pay+" cr si hay demanda y cupo ordinario. "+stock+" Clic derecho en terminal para consultar; agachado para entregar. Una liquidación por día del distrito.";
+        return hours(k)+" · "+area(l,k)+". "+k.requirement()+" por "+k.pay+" cr si hay demanda y cupo ordinario. "+stock+" Clic derecho en terminal para consultar; agachado para entregar. "+(l.metroEnabled()?"Hasta tres entregas por tipo y día del distrito, una por cuenta y tipo. Cupo restante: "+l.urbanEvents.remaining(k,l.activeTicks()/WorkshopLedger.DAY,true)+".":"Una liquidación por día del distrito.");
     }
     static List<LinkPhoneView.Row> directory(WorkshopLedger l,double x,double y,double z,String tracking){
         if(!l.urbanEnabled())return List.of();var rows=new ArrayList<LinkPhoneView.Row>();
@@ -113,6 +129,25 @@ public final class UrbanEvents {
         boolean ok=l.completeUrbanEvent(p.getUUID(),p.getInventory(),36,k);
         p.sendSystemMessage(Component.literal(ok?"RED DEL DISTRITO · Entrega liquidada, "+k.pay+" cr. El stock comunitario se ha actualizado.":"Entrega no disponible: "+state(l,k)+". Comprueba origen, espacio, materiales y cupo."));
     }
-    CompoundTag save(){var t=new CompoundTag();for(var k:Kind.values())t.putLong(k.name(),last[k.ordinal()]);return t;}
-    void load(CompoundTag t,long now){for(var k:Kind.values()){long d=t.contains(k.name())?t.getLong(k.name()):-1;if(d< -1||d>now/WorkshopLedger.DAY)throw new IllegalStateException("Invalid urban event day");last[k.ordinal()]=d;}}
+    CompoundTag save(){
+        var t=new CompoundTag();
+        for(var k:Kind.values()){
+            int i=k.ordinal();t.putLong(k.name(),last[i]);t.putInt(k.name()+"Count",count[i]);
+            var people=new CompoundTag();participants.getOrDefault(k,java.util.Set.of()).forEach(id->people.putBoolean(id.toString(),true));t.put(k.name()+"People",people);
+        }
+        return t;
+    }
+    void load(CompoundTag t,long now){
+        participants.clear();
+        for(var k:Kind.values()){
+            int i=k.ordinal();long d=t.contains(k.name())?t.getLong(k.name()):-1;
+            if(d< -1||d>now/WorkshopLedger.DAY)throw new IllegalStateException("Invalid urban event day");
+            last[i]=d;count[i]=t.contains(k.name()+"Count")?t.getInt(k.name()+"Count"):d<0?0:1;
+            if(count[i]<0||count[i]>METRO_DAILY_LIMIT||d<0&&count[i]!=0||d>=0&&count[i]==0)throw new IllegalStateException("Invalid urban event count");
+            var people=t.getCompound(k.name()+"People");var ids=new java.util.HashSet<UUID>();
+            for(String key:people.getAllKeys())if(people.getBoolean(key))ids.add(UUID.fromString(key));
+            if(!ids.isEmpty()&&ids.size()!=count[i])throw new IllegalStateException("Invalid urban event participants");
+            if(!ids.isEmpty())participants.put(k,ids);
+        }
+    }
 }

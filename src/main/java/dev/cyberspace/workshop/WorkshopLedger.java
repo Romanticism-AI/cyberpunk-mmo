@@ -1657,7 +1657,7 @@ final class WorkshopLedger extends SavedData {
         var offer=urbanEvents.offer(this,kind);
         if(offer==null||!welcomeEnabled(id)||!canAcceptJob(id,false)||credits(id)>Integer.MAX_VALUE-kind.pay)return false;
         var plan=UrbanEvents.inputs(inv,slots,kind);if(plan==null)return false;
-        if(!urbanEvents.mark(offer))return false;
+        if(!urbanEvents.mark(offer,id,metroEnabled))return false;
         InventoryOps.apply(inv,plan);
         switch(kind){
             case WATER->{agriculture.importDrinks(2);foodBudget-=kind.pay;awardProfession(id,Profession.LOGISTICS,8);}

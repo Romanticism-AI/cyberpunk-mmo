@@ -19,8 +19,9 @@ SITES = [
  ("clinic",-288,-160,"Bajo Puente","none"),
 ]
 # Ground-level destination in the road intersection; markers off the carriageway.
-NODES=[(x+6,z+6,k) for _,x,z,_,k in SITES if k in ("scrap","electronics")]
-NODES += [(-346,102,"scrap"),(358,294,"electronics"),(38,-154,"scrap"),(-218,358,"electronics")]
+NODES=[(-282,358,"scrap"),(38,422,"scrap"),(-346,102,"scrap"),(38,-154,"scrap"),(-350,90,"scrap"),(-346,90,"scrap"),(-282,346,"scrap"),(-218,346,"scrap"),(38,410,"scrap"),(102,422,"scrap"),(358,282,"scrap"),(294,282,"scrap"),
+       (486,38,"electronics"),(294,-154,"electronics"),(358,294,"electronics"),(-218,358,"electronics"),(486,26,"electronics"),(422,38,"electronics"),(422,26,"electronics"),(294,-166,"electronics"),(358,-154,"electronics"),(358,-166,"electronics"),(350,282,"electronics"),(38,-166,"electronics")]
+TIER2=[(38,422,"scrap"),(102,422,"scrap"),(-218,346,"scrap"),(294,-154,"electronics"),(358,-154,"electronics"),(486,38,"electronics")]
 EVENTS=[(x+2,z,k) for _,x,z,_,k in SITES if k in ("water","food","industry")]
 GATES=[(48,-256,48,-248),(48,511,48,503),(-448,96,-440,96),(575,144,567,144)]
 INNER=[(48,0,"x"),(48,223,"x"),(-64,96,"z"),(191,144,"z")]
@@ -225,7 +226,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V7 staged metropolitan extension"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "sites":SITES,"nodes":NODES,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "sites":SITES,"nodes":NODES,"tier2":TIER2,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -281,10 +282,17 @@ def verify(files):
     def inside(x,z):return sum(a<=x<=b and c<=z<=d for a,b,c,d in TILES.values())==1
     for _,x,z,_,_ in SITES:assert inside(x,z)
     for x,z,_ in NODES+EVENTS:assert inside(x,z)
+    assert len(NODES)==24 and len(TIER2)==6 and set(TIER2)<=set(NODES)
     assert len({(x,z) for x,z,_ in NODES+EVENTS})==len(NODES+EVENTS)
     assert all(len(v.splitlines())<65536 for v in files.values())
     assert not any("/load." in p or "/tick." in p for p in files)
     assert len([p for p in files if "/check/" in p])==len(TILES)
+    # Keep the vanilla geometry contract in sync with the Java marker/tiers adapter.
+    import re
+    java=Path(__file__).resolve().parents[2]/"src/main/java/dev/cyberspace/workshop/MetroDistrict.java"
+    src=java.read_text(encoding="utf-8")
+    marker_src=src.split("static List<DistrictMap.Marker> markers()",1)[1].split("static boolean horizontal",1)[0]
+    assert set((int(x),int(z)) for x,z in re.findall(r"p\((-?\d+),(-?\d+)\)",marker_src))=={(x,z) for x,z,_ in NODES}
     return area,verify_routes(files)
 if __name__=="__main__":
     p=argparse.ArgumentParser()

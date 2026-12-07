@@ -33,9 +33,9 @@ final class MetroDistrict {
     private MetroDistrict(){}
     static List<DistrictMap.Marker> markers(){
         var m=new ArrayList<DistrictMap.Marker>();
-        for(var pos:List.of(p(-282,358),p(38,422),p(-346,102),p(38,-154)))
+        for(var pos:List.of(p(-282,358),p(38,422),p(-346,102),p(38,-154),p(-350,90),p(-346,90),p(-282,346),p(-218,346),p(38,410),p(102,422),p(358,282),p(294,282)))
             m.add(new DistrictMap.Marker(pos,Blocks.RAW_IRON_BLOCK,WorkshopContent.SCRAP_NODE.get()));
-        for(var pos:List.of(p(486,38),p(294,-154),p(358,294),p(-218,358)))
+        for(var pos:List.of(p(486,38),p(294,-154),p(358,294),p(-218,358),p(486,26),p(422,38),p(422,26),p(294,-166),p(358,-154),p(358,-166),p(350,282),p(38,-166)))
             m.add(new DistrictMap.Marker(pos,Blocks.REDSTONE_BLOCK,WorkshopContent.ELECTRONICS_NODE.get()));
         return List.copyOf(m);
     }
@@ -72,7 +72,7 @@ final class MetroDistrict {
         }
         return null;
     }
-    static boolean tier2(BlockPos pos,boolean electronic){return pos.equals(electronic?p(294,-154):p(38,422));}
+    static boolean tier2(BlockPos pos,boolean electronic){return (electronic?List.of(p(294,-154),p(358,-154),p(486,38)):List.of(p(38,422),p(102,422),p(-218,346))).contains(pos);}
     static int prepare(CommandSourceStack source){
         var world=source.getLevel();var l=WorkshopLedger.get(world);
         if(world!=source.getServer().overworld()||source.getServer().getPlayerList().getPlayers().stream().anyMatch(pl->!AlphaAdmission.maintenanceOperator(pl))||!l.beginMetro())
@@ -94,7 +94,7 @@ final class MetroDistrict {
             changed.put(m.pos(),previous);
         }
         l.enableMetro();
-        source.sendSuccess(()->Component.literal("V7 · 9 sectores, 8 nodos y 3 turnos vinculados. Retira tickets de instalación antes de abrir la alfa."),true);
+        source.sendSuccess(()->Component.literal("V7 · 9 sectores, 24 nodos y 3 turnos vinculados. Retira tickets de instalación antes de abrir la alfa."),true);
         return 1;
     }
     static int verifyClosed(CommandSourceStack source){
@@ -103,7 +103,7 @@ final class MetroDistrict {
             return fail(source,"ND_METRO_FAIL: invalid closed state");
         var error=validate(world,true);
         if(error!=null)return fail(source,"ND_METRO_FAIL: "+error);
-        source.sendSuccess(()->Component.literal("ND_METRO_PASS sites=9 nodes=8 events=3 gates=4"),false);return 1;
+        source.sendSuccess(()->Component.literal("ND_METRO_PASS sites=9 nodes=24 events=3 gates=4"),false);return 1;
     }
     private static int fail(CommandSourceStack s,String message){s.sendFailure(Component.literal(message));return 0;}
 }

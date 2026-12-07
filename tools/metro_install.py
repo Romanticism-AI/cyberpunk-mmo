@@ -46,7 +46,7 @@ def load_activation(console,layout):
 def verify(console):
     console.send("district metro_verify_closed")
     result=console.expect(re.compile(r"ND_METRO_(?:PASS |FAIL: ).*$"),45).group()
-    if result!="ND_METRO_PASS sites=9 nodes=8 events=3 gates=4":
+    if result!="ND_METRO_PASS sites=9 nodes=24 events=3 gates=4":
         raise RuntimeError(result)
     print(result,flush=True)
 
@@ -76,7 +76,7 @@ def install(console,layout):
     console.send("execute if block 49 64 145 minecraft:emerald_block run say ND_METRO_FINISH_OK")
     console.expect(re.compile(r"ND_METRO_FINISH_OK$"),120)
     console.send("execute positioned 48 65 96 run district metro_activate")
-    console.expect(re.compile(r"V7 · 9 sectores, 8 nodos y 3 turnos vinculados\."),60)
+    console.expect(re.compile(r"V7 · 9 sectores, 24 nodos y 3 turnos vinculados\."),60)
     verify(console)
     # Reacquire the original ring for the canonical closed snapshot, then caller removes all.
     console.send("forceload add -64 0 191 223")
