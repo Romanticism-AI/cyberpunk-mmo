@@ -16,9 +16,8 @@ import static dev.cyberspace.workshop.LinkInboxData.Notice;
 public final class DistrictInboxService {
     private DistrictInboxService() {}
     private static boolean available(ServerLevel level) {
-        return level.hasChunkAt(DistrictMap.TERMINAL)
-                && level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get())
-                && WorkshopLedger.get(level).mapBound() && !WorkshopLedger.get(level).alphaProvisioning();
+        var ledger=WorkshopLedger.get(level);
+        return UrbanDistrict.signal(level,ledger)&&!ledger.alphaProvisioning();
     }
     private static boolean eligible(ServerPlayer p, ServerLevel level) {
         return p.serverLevel() == level && p.isAlive() && !p.isCreative() && !p.isSpectator()
@@ -179,6 +178,10 @@ public final class DistrictInboxService {
             if(bulletin.alert()&&inbox.observe(player.getUUID(),bulletin.notice())){
                 LinkPhoneNet.hud(player,"bulletin",bulletin.title(),bulletin.body());
                 player.sendSystemMessage(Component.literal("[Red del distrito] "+bulletin.body()));
+            }
+            for(var notice:UrbanEvents.notices(ledger))if(inbox.observe(player.getUUID(),notice)){
+                player.sendSystemMessage(Component.literal("[Red del distrito] "+notice.body()));
+                LinkPhoneNet.hud(player,"bulletin","Turno urbano",notice.body());
             }
             if (added > 0) {
                 LinkPhoneNet.hud(player,"alert",added==1?sender:"District Link",added==1?"Nuevo mensaje · J para abrir":added+" mensajes nuevos · J para abrir");

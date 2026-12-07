@@ -59,7 +59,8 @@ final class AlphaReadiness {
             source.sendFailure(Component.literal((onlyPopulation?"ND_CLOSED_ALPHA_PENDING: ":"ND_CLOSED_ALPHA_FAIL: ")+pending.stream().map(c->c.module()+" ("+c.detail()+")").collect(java.util.stream.Collectors.joining("; "))));return 0;
         }
         if(!ledger.urbanEnabled()){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban module missing"));return 0;}
-        String urbanError=UrbanDistrict.validate(level);if(urbanError!=null){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban "+urbanError));return 0;}
+        for(int x=UrbanDistrict.MIN_X;x<=UrbanDistrict.MAX_X;x+=16)for(int z=UrbanDistrict.MIN_Z;z<=UrbanDistrict.MAX_Z;z+=16)if(!level.hasChunkAt(new BlockPos(x,65,z))){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_PENDING: urban chunks not loaded"));return 0;}
+        String urbanError=UrbanDistrict.validate(level,true);if(urbanError!=null){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: urban "+urbanError));return 0;}
         if(!AlphaWorldRules.configured(level,ledger)){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
         }

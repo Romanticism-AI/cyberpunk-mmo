@@ -268,8 +268,13 @@ final class WorkshopLedger extends SavedData {
     void awardProfession(UUID id,Profession skill,int amount){awardProfession(id,skill,amount,1);}
     void awardProfession(UUID id,Profession skill,int amount,int tier){
         if(!mapBound||!specialist(id,skill)||skill==Profession.CHEMIST&&!alchemistTrained(id))return;
-        var old=profession(id,skill);var next=old.earn(DistrictBalance.adjusted(amount,DistrictBalance.professionTier(old.level()),tier),DistrictBalance.day());
+        var old=profession(id,skill);int base=urbanEnabled?urbanProfessionalXp(skill,amount):amount;
+        var next=old.earn(DistrictBalance.adjusted(base,DistrictBalance.professionTier(old.level()),tier),DistrictBalance.day());
         if(!next.equals(old)){progressMap(skill).put(id,next);setDirty();}
+    }
+    static int urbanProfessionalXp(Profession skill,int base){
+        int factor=switch(skill){case RECOVERY->2;case LOGISTICS->5;case MECHANIC,RIPPERDOC,CHEMIST->4;case COOK,TRADER->3;};
+        return (int)Math.min(120L,Math.max(0L,(long)base*factor));
     }
     private static CompoundTag saveProgress(Map<UUID,ProfessionalProgress> source){
         var tag=new CompoundTag();source.forEach((id,p)->{var row=new CompoundTag();row.putInt("XP",p.xp());row.putInt("Today",p.earnedToday());row.putLong("Day",p.day());tag.put(id.toString(),row);});return tag;

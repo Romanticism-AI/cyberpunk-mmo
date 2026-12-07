@@ -37,7 +37,8 @@ final class UrbanDistrict {
     static boolean extension(Vec3 p){return contains(p)&&(!WorkerCycle.DISTRICT_AREA.contains(p));}
     static boolean protectedBlock(BlockPos p){return horizontal(p.getX(),p.getZ())&&p.getY()>=49&&p.getY()<=102;}
     static boolean gatePatrol(BlockPos p){return GATES.stream().anyMatch(g->g.distManhattan(p)<=9);}
-    static String validate(ServerLevel level){
+    static boolean signal(ServerLevel level,WorkshopLedger l){return l.mapBound()&&(level.hasChunkAt(DistrictMap.TERMINAL)?level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()):l.urbanEnabled());}
+    static String validate(ServerLevel level,boolean bound){
         for(int x=MIN_X;x<=MAX_X;x+=16)for(int z=MIN_Z;z<=MAX_Z;z+=16)
             if(!level.hasChunkAt(new BlockPos(x,65,z)))return "Chunk urbano no cargado: "+x+","+z;
         if(!level.getBlockState(new BlockPos(48,64,144)).is(Blocks.LODESTONE))return "Falta el módulo urban_build.";
@@ -56,7 +57,7 @@ final class UrbanDistrict {
         }
         for(var k:UrbanEvents.Kind.values())if(!UrbanEvents.physical(level,k))return "Terminal de turno ausente: "+k.area;
         for(var m:recoveryMarkers()){
-            var state=level.getBlockState(m.pos());if(!state.is(m.vanilla())&&!state.is(m.replacement()))return "Nodo urbano ausente: "+m.pos().toShortString();
+            var state=level.getBlockState(m.pos());if(!state.is(bound?m.replacement():m.vanilla()))return "Nodo urbano ausente: "+m.pos().toShortString();
             if(java.util.stream.Stream.of(m.pos().north(),m.pos().south(),m.pos().east(),m.pos().west()).noneMatch(distance::containsKey))return "Nodo urbano sin acceso: "+m.pos().toShortString();
         }
         for(var site:SITES)if(distance.getOrDefault(site.pos(),0)<60)return "Recorrido urbano ausente o demasiado corto: "+site.label();

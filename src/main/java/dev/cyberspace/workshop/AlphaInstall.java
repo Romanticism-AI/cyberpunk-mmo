@@ -29,7 +29,7 @@ final class AlphaInstall {
             return fail(source,"Instala la alfa sin jugadores conectados, salvo operadores en creativo o espectador.");
         var ledger=WorkshopLedger.get(level);var factions=DistrictFactions.State.get(level);
         String baseError=preflight(source,ledger,factions);if(baseError!=null)return fail(source,baseError);
-        String urbanError=UrbanDistrict.validate(level);if(urbanError!=null)return fail(source,"Distrito urbano: "+urbanError);
+        String urbanError=UrbanDistrict.validate(level,false);if(urbanError!=null)return fail(source,"Distrito urbano: "+urbanError);
         int result=bind(source,ledger,factions);
         if(result==1){UrbanDistrict.bind(level);ledger.enableUrban();AlphaWorldRules.configure(level);}
         return result;

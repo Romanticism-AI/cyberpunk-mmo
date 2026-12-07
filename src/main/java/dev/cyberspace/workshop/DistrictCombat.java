@@ -199,6 +199,7 @@ public final class DistrictCombat {
         if(!MechanicService.accessible(p,l)||MechanicService.busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()))return say(p,"Requiere banco libre de Taro y atención presencial.",false);
         var w=Weapon.parse(key);boolean success;
         if(w!=null){
+            if(!l.specialist(p.getUUID(),WorkshopLedger.Profession.MECHANIC))return say(p,"Fabricación reservada a mecánicos. Puedes contratar el servicio de Taro.",false);
             if(!WeaponProgression.mayFabricate(w,DistrictTalents.level(l,p.getUUID()),l.profession(p.getUUID(),WorkshopLedger.Profession.MECHANIC).level(),l.combat.blueprint(p.getUUID(),w)))return say(p,"Requiere nivel RPG "+WeaponProgression.base(w).level+", mecánica "+Math.max(w.mechanicRank,WeaponProgression.base(w).rank)+" y plano.",false);
             if(!l.combat.blueprint(p.getUUID(),w))return say(p,"Plano reservado: reputación y familiaridad de la organización requeridas.",false);
             var item=CombatArsenal.preferred(w);if(item.isEmpty()||!TaczCompatibility.playable(item,w))return say(p,"Sin recurso externo aprobado para este equipo.",false);

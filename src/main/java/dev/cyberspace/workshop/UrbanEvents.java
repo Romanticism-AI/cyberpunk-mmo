@@ -27,7 +27,7 @@ public final class UrbanEvents {
         FOOD("Abastecimiento nocturno","La Fosa",new BlockPos(-28,65,96),new BlockPos(-30,65,96),18000,23000,12);
         final String title,area;final BlockPos terminal,approach;final int start,end,pay;
         Kind(String title,String area,BlockPos terminal,BlockPos approach,int start,int end,int pay){this.title=title;this.area=area;this.terminal=terminal;this.approach=approach;this.start=start;this.end=end;this.pay=pay;}
-        String id(){return "urban_event:"+name();}
+        String id(){return LinkPublicDirectory.PREFIX+"URBAN_EVENT_"+name();}
         String requirement(){return switch(this){
             case WATER->"2 botellas de agua potable (purificadas o entregadas voluntariamente)";
             case INDUSTRY->"2 CH y 1 EL T1 estándar de recuperación original";
@@ -90,6 +90,11 @@ public final class UrbanEvents {
         if(!l.urbanEnabled()||id==null)return null;
         for(var k:Kind.values())if(k.id().equals(id))return new LinkMissionGuide.Objective(id,k.title,state(l,k)+" · "+k.requirement()+" · "+k.pay+" cr",k.approach,-1,"");
         return null;
+    }
+    static List<LinkInboxData.Notice> notices(WorkshopLedger l){
+        var result=new ArrayList<LinkInboxData.Notice>();
+        for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)result.add(new LinkInboxData.Notice(switch(k){case WATER->LinkInboxData.Channel.URBAN_WATER;case INDUSTRY->LinkInboxData.Channel.URBAN_INDUSTRY;case FOOD->LinkInboxData.Channel.URBAN_FOOD;},k.name()+":"+o.day(),"Red del distrito",k.title+" · "+k.area+" · "+k.requirement()+" · "+k.pay+" cr. Consulta Distrito."));}
+        return List.copyOf(result);
     }
     static String bulletin(WorkshopLedger l){
         var active=new ArrayList<String>();for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)active.add(k.title+(o.emergency()?" (escasez)":""));}

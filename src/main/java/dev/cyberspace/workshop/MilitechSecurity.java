@@ -30,7 +30,7 @@ public final class MilitechSecurity {
         int count=Math.min(3,strikes(id,now)+1);long until=count>=3?now+ALERT:x==null?0:x.until();
         incidents.put(id,new Incident(count,now,until));return true;
     }
-    static boolean active(ServerLevel l,WorkshopLedger w){return l==l.getServer().overworld()&&w.mapBound()&&l.hasChunkAt(DistrictMap.TERMINAL)&&l.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());}
+    static boolean active(ServerLevel l,WorkshopLedger w){return l==l.getServer().overworld()&&w.mapBound()&&UrbanDistrict.signal(l,w);}
     static boolean protectedTarget(Entity target,boolean authorizedFaction){
         return target instanceof WorkerNpc||target instanceof MilitechGuard||target instanceof StreetNpc&&!authorizedFaction;
     }

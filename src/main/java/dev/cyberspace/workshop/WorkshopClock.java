@@ -15,9 +15,8 @@ public final class WorkshopClock {
         // No chunk loading or simulation for a world without an activated terminal.
         boolean mapped=level.hasChunkAt(DistrictMap.TERMINAL)&&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());
         boolean legacy=level.hasChunkAt(TERMINAL)&&level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get());
-        if(!mapped&&!legacy)return;
         WorkshopLedger ledger=WorkshopLedger.get(level);
-        if(ledger.mapBound()&&!mapped||!ledger.mapBound()&&!legacy)return;
+        if(ledger.mapBound()&&!UrbanDistrict.signal(level,ledger)||!ledger.mapBound()&&!legacy)return;
         if(ledger.alphaProvisioning())return;
         if(ledger.alphaInstalled()){
             for(var p:level.players()){
