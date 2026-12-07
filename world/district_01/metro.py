@@ -142,6 +142,42 @@ SERVICES=[(-158,-32,"housing"),(-160,-36,"food"),(-160,-28,"armory"),
 STAFF=[(-157,-32,-151,-32),(-159,-36,-153,-36),(-159,-28,-153,-28),(-351,100,-351,108),(-285,-160,-279,-160),(483,32,489,32)]
 PATROLS=[(48,-248,48,-240),(48,503,48,495),(-440,96,-432,96),(567,144,559,144),(-288,352,-288,344),(480,32,480,24),(-352,96,-352,88)]
 BARRIERS=[(-192,(-160,96,352)),(256,(-96,144,416))]
+# V9 dispatch, weighbridges and regional freight infrastructure. All markers sit on road shoulders.
+FREIGHT=[(-352,104,"dispatch_west"),(480,40,"dispatch_east"),(-160,160,"weigh_west"),(416,224,"weigh_east"),(352,292,"receiving")]
+INFRA=[(-192,128,"aqueduct_interchange"),(384,192,"switchyard"),(0,-128,"pumpworks")]
+def infrastructure(x,z,kind):
+    r=[]
+    if kind=="aqueduct_interchange":
+        # Broad freight arch with sidewalk and covered scales; pedestrian alleys remain open.
+        for u in (x+18,x+46):
+            r += [fill(u,65,z+8,u+3,76,z+25,"deepslate_bricks"),
+                  fill(u,65,z+39,u+3,76,z+55,"deepslate_bricks")]
+        r += [fill(x+18,77,z+18,x+49,79,z+45,"waxed_oxidized_cut_copper"),
+              fill(x+21,64,z+18,x+42,64,z+45,"smooth_stone"),
+              fill(x+10,65,z+10,x+15,70,z+25,"iron_bars")]
+    elif kind=="switchyard":
+        # Rail beds outside the main concourse, two stationary freight wagons.
+        for u in (x+12,x+48):
+            r += [fill(u-2,64,z+5,u+2,64,z+58,"gravel")]
+            for v in range(z+6,z+59,3):r.append(fill(u-2,64,v,u+2,64,v,"dark_oak_planks"))
+            r += [fill(u,65,z+6,u,65,z+58,"rail[shape=north_south]"),
+                  fill(u-3,66,z+9,u+3,70,z+23,"waxed_cut_copper"),
+                  fill(u-3,66,z+39,u+3,70,z+53,"gray_concrete"),
+                  fill(u-2,68,z+9,u+2,69,z+9,"yellow_stained_glass")]
+        r += [fill(x+23,72,z+18,x+41,72,z+46,"polished_blackstone"),
+              fill(x+23,65,z+18,x+23,71,z+18,"iron_block"),
+              fill(x+41,65,z+46,x+41,71,z+46,"iron_block")]
+    else:
+        # Dry pumpworks: tanks, piping and catwalks with public center spine.
+        for u in (x+7,x+43):
+            r += [fill(u,65,z+7,u+12,77,z+23,"waxed_oxidized_cut_copper"),
+                  fill(u+2,70,z+7,u+10,73,z+7,"cyan_stained_glass"),
+                  fill(u,65,z+43,u+12,73,z+56,"prismarine_bricks")]
+        r += [fill(x+10,79,z+16,x+53,81,z+18,"waxed_cut_copper"),
+              fill(x+10,76,z+48,x+53,76,z+49,"iron_bars")]
+    for u,v in ((x+25,z+25),(x+39,z+39)):
+        r += [fill(u,65,v,u,69,v,"polished_deepslate"),setb(u,70,v,"sea_lantern")]
+    return r
 def homes():
     for x,z,first,floors in HOUSING:
         for f in range(floors):
@@ -216,7 +252,9 @@ def geometry(id,b):
     for p in range(z+6,Z-5,12):r.append(setb(cx,64,p,"yellow_concrete"))
     housing=next((h for h in HOUSING if h[0]==x and h[1]==z),None)
     if housing:r+=superblock(x,z,housing[3])
-    if Z-z==63 and not housing:
+    infra=next((h[2] for h in INFRA if h[0]==x and h[1]==z),None)
+    if infra:r+=infrastructure(x,z,infra)
+    if Z-z==63 and not housing and not infra:
         # Varied parcels: two opposite buildings, an open yard and a covered public stall.
         # Dedicated road shoulders at offsets 6 and 38 are reserved for landmarks/nodes.
         lots=[(x+4,x+24,z+5,z+24),(x+40,x+59,z+40,z+59),
@@ -265,8 +303,11 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"raw_iron_block" if k=="scrap" else "redstone_block"))
     for sx,sz,k in EVENTS:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
-    for sx,sz,k in SERVICES:
+    for sx,sz,k in SERVICES+FREIGHT:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
+    for sx,sz,k in FREIGHT:
+        if x<=sx<=X and z<=sz<=Z:
+            r += [sign(sx+2,65,sz,["LOGISTICA",k.replace("_"," "),"/district metro","freight"]),setb(sx+2,67,sz,"sea_lantern")]
     r += [setb(x+1,55,z+1,"lodestone"),f"scoreboard players set {id} nd_metro 1"]
     return r
 def make():
@@ -296,9 +337,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V8 metropolitan superblocks"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V9 metropolitan freight and infrastructure"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"infrastructure":INFRA,"staff":STAFF,"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -332,7 +373,7 @@ def verify_routes(files):
         for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
             if 0<=n<size and walk[n] and not seen[n]:seen[n]=1;q.append(n)
     for _,x,z,_,_ in SITES:assert seen[idx(x,z)],("site",x,z)
-    for x,z,_ in NODES+EVENTS+SERVICES:
+    for x,z,_ in NODES+EVENTS+SERVICES+FREIGHT:
         assert any(seen[idx(u,v)] for u,v in [(x-1,z),(x+1,z),(x,z-1),(x,z+1)]),("node/event",x,z)
     for x,z in [(48,-1),(48,224),(-65,96),(192,144)]:assert seen[idx(x,z)],("inner",x,z)
     for x in range(MIN_X,MAX_X+1):
@@ -364,6 +405,11 @@ def verify_routes(files):
     east=distance(255,32,259,32)
     assert west>=200 and east>=180,(west,east)
     print(f"METRO_DETOUR_STATIC west={west} east={east}")
+    for x,z,k in FREIGHT:assert seen[idx(x,z+1)],("freight approach",k)
+    west_cargo=distance(-352,105,-160,161)+distance(-160,161,352,293)
+    east_cargo=distance(480,41,416,225)+distance(416,225,352,293)
+    assert west_cargo>=850 and east_cargo>=300,(west_cargo,east_cargo)
+    print(f"METRO_FREIGHT_STATIC west={west_cargo} east={east_cargo}")
     assert count>=350000, count
     return count
 

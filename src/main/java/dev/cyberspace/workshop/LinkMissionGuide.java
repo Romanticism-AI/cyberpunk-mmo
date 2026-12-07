@@ -42,7 +42,8 @@ final class LinkMissionGuide {
                     target, Math.max(0,ledger.supplyRemaining()/20), "s de plazo restante"));
         }
         var lot = ledger.activeDelivery(player);
-        if (lot != null) {
+        if (MetroFreight.route(lot)!=null)result.add(MetroFreight.objective(ledger,lot));
+        else if (lot != null) {
             boolean pickup = lot.state() == DeliveryLot.State.RESERVED;
             result.add(new Objective("transport", "Transporte", pickup ? "Recoger " + lot.quantity() + " CH con Nela" : "Entregar " + lot.quantity() + " CH a Taro",
                     pickup ? g.merchant() : g.mechanic(), ledger.deliveryRemaining(lot.id()) / 20, "s activos"));

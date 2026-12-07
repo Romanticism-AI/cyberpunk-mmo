@@ -109,7 +109,7 @@ final class FixerDesk {
     }
     static List<FixerNet.Row> transportRows(WorkshopLedger l,UUID id){
         var rows=new ArrayList<FixerNet.Row>();var lot=l.activeDelivery(id);
-        if(lot!=null){if(lot.state()==DeliveryLot.State.RESERVED)rows.add(row("transport_cancel",lot.id()+":"+lot.state(),"Cancelar transporte","Libera la reserva sin cobro.","Cancelar",true));}
+        if(lot!=null){if(MetroFreight.route(lot)!=null)rows.add(row("transport_info","metro_freight","Carga metropolitana","Consulta District Link o /district metro freight.","Consultar",false));else if(lot.state()==DeliveryLot.State.RESERVED)rows.add(row("transport_cancel",lot.id()+":"+lot.state(),"Cancelar transporte","Libera la reserva sin cobro.","Cancelar",true));}
         else for(int n=1;n<=Math.min(8,l.deliveryOffer(id));n++)rows.add(row("transport_"+n,"transport_offer:"+n,"Transporte · "+n+" CH","Recoge con Nela, entrega a Taro. Salario "+l.deliveryWage(n)+" cr.","Reservar",l.canAcceptJob(id,false)));
         return rows;
     }

@@ -670,7 +670,7 @@ final class WorkshopLedger extends SavedData {
     record DeliveryOutcome(UUID lot,int quantity,DeliveryResolution reason,long tick){}
     DeliveryOutcome deliveryOutcome(UUID owner){return deliveryOutcomes.get(owner);}
     private void archiveDelivery(DeliveryLot lot){
-        deliveryReservations.remove(lot.id());deliveryWages.remove(lot.id());
+        deliveryReservations.remove(lot.id());deliveryWages.remove(lot.id());freightInspected.remove(lot.id());
         recentDeliveries.put(lot.id(),lot);
         while(recentDeliveries.size()>DELIVERY_ARCHIVE_LIMIT){
             var oldest=recentDeliveries.pollFirstEntry();
@@ -683,6 +683,7 @@ final class WorkshopLedger extends SavedData {
     private final Map<UUID,Long> deliveryDeadlines=new HashMap<>();
     int reservedDeliveryUnits(){return reservedMerchantScrap()+transitMerchantScrap();}
     private final Map<UUID,Integer> deliveryWages=new HashMap<>();
+    private final java.util.Set<UUID> freightInspected=new HashSet<>();
     int deliveryWage(int quantity){return 20+5*quantity;}
     int deliveryWage(DeliveryLot lot){return deliveryWages.getOrDefault(lot.id(),2*lot.quantity());}
     private int deliveryCost(DeliveryLot lot){return 6*lot.quantity()+deliveryWage(lot);}
@@ -704,7 +705,7 @@ final class WorkshopLedger extends SavedData {
                 // The pilot cargo is ledger custody, not a physical stack. Return the already-reserved quantity.
                 if(merchantScrap+lot.quantity()>30)throw new IllegalStateException("Custody return capacity invariant");
                 merchantScrap+=lot.quantity();
-                archiveDelivery(lot.returnAndCancel(lot.acceptant(),"merchant",lot.quantity()));deliveryOutcome(lot,DeliveryResolution.CUSTODY_EXPIRED);
+                archiveDelivery(lot.returnAndCancel(lot.acceptant(),lot.origin(),lot.quantity()));deliveryOutcome(lot,DeliveryResolution.CUSTODY_EXPIRED);
             }
             iter.remove();setDirty();
         }
@@ -714,14 +715,23 @@ final class WorkshopLedger extends SavedData {
     DeliveryLot activeDelivery(UUID player){
         return deliveryReservations.values().stream().filter(x->player.equals(x.acceptant())&&(x.state()==DeliveryLot.State.RESERVED||x.state()==DeliveryLot.State.PICKED_UP)).findFirst().orElse(null);
     }
-    boolean reserveDelivery(UUID id,UUID player,int quantity){
-        if(!mapBound||!workHours()||!canAcceptJob(player,false)||id==null||player==null||quantity<=0||quantity>12||alphaInstalled&&quantity>deliveryLimit(player)||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||recentDeliveries.containsKey(id)||retiredDeliveryIds.contains(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||6*quantity+deliveryWage(quantity)>budget-reservedDeliveryBudget()-supplyPay()*reservedContract())return false;
-        deliveryReservations.put(id,DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player));deliveryWages.put(id,deliveryWage(quantity));deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));deliveryOutcomes.remove(player);setDirty();return true;
+    boolean reserveDelivery(UUID id,UUID player,int quantity){return reserveDelivery(id,player,quantity,null);}
+    boolean reserveDelivery(UUID id,UUID player,int quantity,MetroFreight.Route route){
+        if(route!=null&&(!metroEnabled||!alphaOpened||!welcomeEnabled(player)||quantity>route.max||DistrictTalents.level(this,player)<route.level))return false;
+        int wage=route==null?deliveryWage(quantity):route.wage(quantity);
+        if(!mapBound||!workHours()||!canAcceptJob(player,false)||id==null||player==null||quantity<=0||quantity>12||alphaInstalled&&quantity>deliveryLimit(player)||quantity>merchantScrap-reservedMerchantScrap()||deliveryReservations.containsKey(id)||recentDeliveries.containsKey(id)||retiredDeliveryIds.contains(id)||activeDelivery(player)!=null||quantity>12-scrap-carrierScrap-reservedScrap()||6*quantity+wage>budget-reservedDeliveryBudget()-supplyPay()*reservedContract())return false;
+        deliveryReservations.put(id,DeliveryLot.offer(id,route==null?"merchant":route.origin,route==null?"workshop":route.destination,quantity).reserve(player));deliveryWages.put(id,wage);deliveryDeadlines.put(id,Math.addExact(activeTicks,DELIVERY_DEADLINE));deliveryOutcomes.remove(player);setDirty();return true;
     }
     boolean cancelDeliveryReservation(UUID id,UUID player){
         DeliveryLot lot=deliveryReservations.get(id);
         if(lot==null||lot.state()!=DeliveryLot.State.RESERVED||!lot.acceptant().equals(player))return false;
         archiveDelivery(lot.cancel(player));deliveryDeadlines.remove(id);deliveryOutcome(lot,DeliveryResolution.CANCELLED);setDirty();return true;
+    }
+    boolean freightInspected(DeliveryLot lot){return lot!=null&&freightInspected.contains(lot.id());}
+    boolean inspectFreight(UUID id,UUID player,MetroFreight.Route route){
+        var lot=deliveryReservations.get(id);
+        if(route==null||lot==null||!lot.acceptant().equals(player)||lot.state()!=DeliveryLot.State.PICKED_UP||MetroFreight.route(lot)!=route||deliveryRemaining(id)==0||!freightInspected.add(id))return false;
+        setDirty();return true;
     }
     // Picked-up goods are logical cargo, never a second physical inventory stack.
     int transitMerchantScrap(){return deliveryReservations.values().stream().filter(x->x.state()==DeliveryLot.State.PICKED_UP).mapToInt(DeliveryLot::quantity).sum();}
@@ -752,7 +762,7 @@ final class WorkshopLedger extends SavedData {
     // Settlement uses the existing workshop procurement budget; no new currency or stock.
     boolean completeDelivery(UUID id,UUID player,String station){
         DeliveryLot lot=deliveryReservations.get(id);
-        if(lot==null||lot.state()!=DeliveryLot.State.PICKED_UP||!lot.acceptant().equals(player)||!lot.destination().equals(station)||!workHours())return false;
+        if(lot==null||lot.state()!=DeliveryLot.State.PICKED_UP||!lot.acceptant().equals(player)||!lot.destination().equals(station)||!workHours()||deliveryRemaining(id)==0||MetroFreight.route(lot)!=null&&!freightInspected(lot))return false;
         int quantity=lot.quantity();
         if(quantity>12-scrap-carrierScrap-(reservedScrap()-quantity)||budget<reservedDeliveryBudget()+supplyPay()*reservedContract())return false;
         int merchantNext=Math.addExact(merchantBudget,6*quantity);
@@ -1753,7 +1763,7 @@ final class WorkshopLedger extends SavedData {
         var backTag=new CompoundTag();backEquipment.forEach((id,item)->{if(!item.isEmpty())backTag.put(id.toString(),item.save(registries));});tag.put("BackEquipment",backTag);
         CompoundTag lots=new CompoundTag();
         var savedLots=new java.util.LinkedHashMap<UUID,DeliveryLot>(recentDeliveries);savedLots.putAll(deliveryReservations);
-        savedLots.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
+        savedLots.forEach((id,lot)->{var row=new CompoundTag();row.putUUID("Player",lot.acceptant());row.putInt("Quantity",lot.quantity());row.putString("Origin",lot.origin());row.putString("Destination",lot.destination());row.putBoolean("Inspected",freightInspected.contains(id));row.putBoolean("Cancelled",lot.state()==DeliveryLot.State.CANCELLED);row.putBoolean("PickedUp",lot.state()==DeliveryLot.State.PICKED_UP);row.putBoolean("Delivered",lot.state()==DeliveryLot.State.DELIVERED);if(deliveryDeadlines.containsKey(id))row.putLong("Deadline",deliveryDeadlines.get(id));lots.put(id.toString(),row);});
         var retired=new net.minecraft.nbt.ListTag();retiredDeliveryIds.stream().sorted().forEach(id->retired.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));tag.put("RetiredDeliveryIds",retired);
         var archiveOrder=new net.minecraft.nbt.ListTag();recentDeliveries.keySet().forEach(id->archiveOrder.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));tag.put("DeliveryArchiveOrder",archiveOrder);
         var outcomes=new CompoundTag();deliveryOutcomes.forEach((id,outcome)->{var row=new CompoundTag();row.putUUID("Lot",outcome.lot());row.putInt("Quantity",outcome.quantity());row.putString("Reason",outcome.reason().name());row.putLong("Tick",outcome.tick());outcomes.put(id.toString(),row);});tag.put("DeliveryOutcomes",outcomes);
@@ -1846,12 +1856,17 @@ final class WorkshopLedger extends SavedData {
             var row=lots.getCompound(key);UUID id=UUID.fromString(key),player=row.getUUID("Player");
             int quantity=row.getInt("Quantity");
             if(quantity<1||quantity>12||ledger.retiredDeliveryIds.contains(id))throw new IllegalStateException("Invalid cargo record");
-            var lot=DeliveryLot.offer(id,"merchant","workshop",quantity).reserve(player);
-            var stored=row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,"merchant").deliver(player,"workshop"):row.getBoolean("PickedUp")?lot.pickUp(player,"merchant"):lot;
+            String origin=row.contains("Origin")?row.getString("Origin"):"merchant",destination=row.contains("Destination")?row.getString("Destination"):"workshop";
+            var route=MetroFreight.route(origin,destination);
+            if(route==null&&(!origin.equals("merchant")||!destination.equals("workshop"))||route!=null&&(!ledger.metroEnabled||quantity>route.max))throw new IllegalStateException("Invalid freight itinerary");
+            var lot=DeliveryLot.offer(id,origin,destination,quantity).reserve(player);
+            var stored=row.getBoolean("Cancelled")?lot.cancel(player):row.getBoolean("Delivered")?lot.pickUp(player,origin).deliver(player,destination):row.getBoolean("PickedUp")?lot.pickUp(player,origin):lot;
             if(!tag.contains("CompletedDistrictJobs")&&stored.state()==DeliveryLot.State.DELIVERED)ledger.recordDistrictJob(player);
             if(stored.state()==DeliveryLot.State.RESERVED||stored.state()==DeliveryLot.State.PICKED_UP){
                 if(ledger.activeDelivery(player)!=null)throw new IllegalStateException("Multiple active lots per player");
                 ledger.deliveryReservations.put(id,stored);
+                if(row.getBoolean("Inspected")){if(route==null||stored.state()!=DeliveryLot.State.PICKED_UP)throw new IllegalStateException("Invalid freight inspection");ledger.freightInspected.add(id);}
+                if(route!=null&&ledger.deliveryWage(stored)!=route.wage(quantity))throw new IllegalStateException("Invalid freight wage");
                 long grace=stored.state()==DeliveryLot.State.RESERVED?DELIVERY_DEADLINE:CUSTODY_DEADLINE;
                 long deadline=row.contains("Deadline")?row.getLong("Deadline"):Math.addExact(ledger.activeTicks,grace);
                 if(deadline<0||deadline>ledger.activeTicks+grace)throw new IllegalStateException("Invalid cargo deadline");

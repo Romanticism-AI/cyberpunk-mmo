@@ -1,7 +1,7 @@
 name: Metro V7 validation
 on:
   push:
-    branches: [work/metropolitan-district-v7, work/metropolitan-district-v8]
+    branches: [work/metropolitan-district-v7, work/metropolitan-district-v8, work/metropolitan-district-v9]
   pull_request:
     paths: ['world/district_01/metro.py', 'src/main/java/dev/cyberspace/workshop/**', '.github/workflows/metro-v7.yml']
 jobs:
@@ -29,6 +29,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: bash gradle-local.sh --no-daemon --console=plain compileJava
       - run: python -m unittest discover -s tools -p 'test_*.py'
-        if: github.ref == 'refs/heads/work/metropolitan-district-v8'
+        if: github.ref != 'refs/heads/work/metropolitan-district-v7'
       - run: bash gradle-local.sh --no-daemon --console=plain runGameTestServer
-        if: github.ref == 'refs/heads/work/metropolitan-district-v8'
+        if: github.ref != 'refs/heads/work/metropolitan-district-v7'

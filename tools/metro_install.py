@@ -33,7 +33,8 @@ def wait_chunks(console,points,timeout=120):
 def activation_points(layout):
     points=[(48,144),(49,145)]
     points.extend((x,z) for _,x,z,_,_ in layout["sites"])
-    points.extend((x,z) for x,z,_ in layout["nodes"]+layout["events"]+layout["services"])
+    points.extend((x,z) for x,z,_ in layout["nodes"]+layout["events"]+layout["services"]+layout.get("freight",[]))
+    points.extend((x,z+1) for x,z,_ in layout.get("freight",[]))
     for x,z,X,Z in layout["staff"]+layout["patrols"]:points.extend([(x,z),(X,Z)])
     for _,bx,by,bz,sx,sy,sz,ex,ey,ez in layout["housing"]:
         points.extend([(bx,bz),(sx,sz),(ex,ez)])

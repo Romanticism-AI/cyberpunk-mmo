@@ -19,14 +19,14 @@ final class MetroDistrict {
     static BlockPos p(int x,int z){return new BlockPos(x,65,z);}
     static final List<Site> SITES=List.of(
         new Site("RESERVOIR","Reservorio",p(32,-160),"Distribución de agua · turno de abastecimiento."),
-        new Site("RESIDENTIAL","Los Bloques",p(-160,-32),"Pasajes residenciales e interiores públicos; sin alquiler adicional."),
+        new Site("RESIDENTIAL","Los Bloques",p(-160,-32),"Megacomplejo residencial · administración, comedor y armería."),
         new Site("EXCHANGE","Mercado de las Calderas",p(-352,96),"Abastecimiento nocturno de alimentos."),
         new Site("SUMP","Sumidero",p(-288,352),"Recuperación de chatarra y cámaras bajas."),
         new Site("WASTE","Vertedero de Escorias",p(32,416),"Recuperación de chatarra."),
         new Site("WORKS","Fundición Este",p(352,288),"Turno de repuestos y componentes."),
         new Site("DOCKS","Puerto Seco",p(480,32),"Recuperación de componentes."),
         new Site("CORPORATE","Cordón Corporativo",p(288,-160),"Recuperación de componentes; recinto industrial."),
-        new Site("CLINIC","Bajo Puente",p(-288,-160),"Refugio público; sin servicios clínicos nuevos."));
+        new Site("CLINIC","Bajo Puente",p(-288,-160),"Refugio y viviendas secundarias; sin clínica operativa nueva."));
     static final List<BlockPos> GATES=List.of(p(48,-248),p(48,503),p(-440,96),p(567,144));
     static final List<BlockPos> OUTER=List.of(p(48,-256),p(48,511),p(-448,96),p(575,144));
     static final List<BlockPos> INNER=List.of(p(48,0),p(48,223),p(-64,96),p(191,144));

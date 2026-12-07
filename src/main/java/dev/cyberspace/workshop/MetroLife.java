@@ -47,12 +47,13 @@ public final class MetroLife {
             var u=unit(id);
             if(!HousingService.ready(level,u)||!DistrictMap.walkable(level,u.entrance())||!bound&&!HousingService.allocatable(level,u))return "Vivienda V8 incompleta: "+label(id);
         }
-        return null;
+        return MetroFreight.validate(level);
     }
     static int execute(ServerPlayer p,String action,String item){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return say(p,"Servicios metropolitanos no disponibles.",false);
         switch(action){
+            case "freight" -> {return MetroFreight.execute(p,item);}
             case "food" -> {if(!at(p,FOOD)||l.workHours()&&!staffed(p,FOOD))return say(p,"Acércate al dispensario de Los Bloques.",false);
                 var r=l.buyRation(id,p.getInventory(),36);return say(p,"Comedor satélite · "+r,r==WorkshopLedger.Trade.BOUGHT);}
             case "aid","water" -> {if(!staffed(p,FOOD))return say(p,"Visita el comedor de Los Bloques durante atención.",false);
@@ -77,7 +78,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro freight|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
@@ -141,7 +142,12 @@ public final class MetroLife {
         new Address("MEGA_ARMORY","Los Bloques · armería",ARMORY,"Encargos de equipo · /district metro armory"),
         new Address("CALDERAS_TRADE","Calderas · comercio",MARKET,"Compra y venta · /district metro market|sell"),
         new Address("BP_RENT","Bajo Puente · viviendas",DESKS.get(1),"4 unidades · /district rent 45–48"),
-        new Address("PS_RENT","Puerto Seco · viviendas",DESKS.get(2),"4 unidades · /district rent 49–52"));
+        new Address("PS_RENT","Puerto Seco · viviendas",DESKS.get(2),"4 unidades · /district rent 49–52"),
+        new Address("FREIGHT_WEST","Calderas · patio de expedición",MetroFreight.Route.WEST.pickup,"Transporte de chatarra · /district metro freight"),
+        new Address("FREIGHT_EAST","Puerto Seco · almacén de carga",MetroFreight.Route.EAST.pickup,"Transporte de chatarra · /district metro freight"),
+        new Address("FREIGHT_WEIGH","Intercambiador del Acueducto",MetroFreight.Route.WEST.inspect,"Báscula de tránsito oeste"),
+        new Address("FREIGHT_SWITCH","Patio de Agujas",MetroFreight.Route.EAST.inspect,"Báscula de tránsito este"),
+        new Address("FREIGHT_WORKS","Fundición · recepción de carga",MetroFreight.DEST,"Recepción de mercancía del taller"));
     static LinkMissionGuide.Objective objective(String id){
         for(var a:ADDRESSES)if((LinkPublicDirectory.PREFIX+a.key).equals(id))return new LinkMissionGuide.Objective(id,a.label,a.detail,a.marker,-1,"");
         return null;
