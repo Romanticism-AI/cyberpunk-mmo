@@ -32,7 +32,7 @@ final class LocalServiceRows {
             var job=l.cleanup(CleanupJob.Kind.MARKET);
             if(job!=null&&id.equals(job.owner())){
                 String key=job.source()+":"+job.deadline()+":"+job.remaining();
-                rows.add(FixerDesk.row("market_finish",key,"Limpieza comercial","Quedan "+job.remaining()+" residuos. Regresa al terminar.","Finalizar",marketSite&&job.remaining()==0));
+                rows.add(FixerDesk.row("market_finish",key,"Limpieza comercial","Quedan "+job.remaining()+" residuos. Regresa al terminar; pago automático al vencer si terminaste.","Finalizar",marketSite&&job.remaining()==0));
                 rows.add(FixerDesk.row("market_cancel",key,"Limpieza · cancelar","Liquida el trabajo ya realizado.","Cancelar",marketSite));
             }else rows.add(FixerDesk.row("market_accept",job==null?"none":Long.toString(job.source()),"Limpieza comercial",
                 FixerDesk.cleanupDetail(l,id,CleanupJob.Kind.MARKET,"Retira los residuos del mercado."),"Aceptar",marketSite&&l.cleanupOffer(CleanupJob.Kind.MARKET,id)==WorkshopLedger.CleanupResult.OK));
