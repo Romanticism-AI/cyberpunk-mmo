@@ -209,6 +209,28 @@ public final class WorkshopGameTests {
         h.assertTrue(thirst.hydration.water(a)==19&&thirst.hydration.water(b)==19,"Sprinting increases depletion; private state");
         for(int i=0;i<13*45;i++)thirst.hydration.tick(a,false);
         for(int i=0;i<WorkshopLedger.PHASE;i++)thirst.advance(true,false);
+        // Quotes for multi-item bundles must use the same complete exchange as settlement.
+        var limited=new SimpleContainer(9);
+        for(int i=0;i<8;i++)limited.setItem(i,new ItemStack(Items.STONE,64));
+        int aidStock=thirst.agriculture.drinkingStock(),aidMeals=thirst.rations();
+        h.assertTrue(thirst.drinkingCheck(a,limited,9,true)==WorkshopLedger.Trade.FULL
+            &&thirst.drinkingTrade(a,limited,9,true)==WorkshopLedger.Trade.FULL
+            &&thirst.hydration.canRelief(a,thirst.activeTicks()/WorkshopLedger.DAY)
+            &&thirst.agriculture.drinkingStock()==aidStock&&thirst.rations()==aidMeals,"One empty slot is not enough for a two-item aid pack");
+        var farmQuote=thirst.save(new CompoundTag(),reg);farmQuote.getCompound("Balances").putInt(b.toString(),10);
+        var fundedFarm=WorkshopLedger.load(farmQuote,reg);
+        int farmStock=fundedFarm.agriculture.supplies(),farmCash=fundedFarm.foodBudget();
+        h.assertTrue(fundedFarm.agricultureCheck(b,limited,9,true)==WorkshopLedger.Trade.FULL
+            &&fundedFarm.agricultureTrade(b,limited,9,true)==WorkshopLedger.Trade.FULL
+            &&fundedFarm.agricultureCheck(b,limited,9,true,true)==WorkshopLedger.Trade.FULL
+            &&fundedFarm.credits(b)==10&&fundedFarm.agriculture.supplies()==farmStock&&fundedFarm.foodBudget()==farmCash,
+            "Insufficient space rejects both farm packs without taking money or stock");
+        limited.setItem(7,ItemStack.EMPTY);
+        h.assertTrue(fundedFarm.agricultureCheck(b,limited,9,true,true)==WorkshopLedger.Trade.BOUGHT
+            &&fundedFarm.agricultureTrade(b,limited,9,true,true)==WorkshopLedger.Trade.BOUGHT
+            &&fundedFarm.credits(b)==9&&fundedFarm.agriculture.supplies()==farmStock-1
+            &&InventoryOps.count(limited,9,Items.WHEAT_SEEDS)==1&&InventoryOps.count(limited,9,Items.BEETROOT_SEEDS)==1,
+            "Exactly two free slots permit the smaller refill pack");
         int stockBefore=thirst.agriculture.drinkingStock();
         int mealsBefore=thirst.rations();
         h.assertTrue(thirst.drinkingTrade(a,goods,6,true)==WorkshopLedger.Trade.BOUGHT&&thirst.hydration.water(a)==6&&thirst.agriculture.drinkingStock()==stockBefore-1&&thirst.rations()==mealsBefore-1&&InventoryOps.count(goods,6,WorkshopContent.FILTERED_WATER.get())==1&&InventoryOps.count(goods,6,WorkshopContent.AID_RATION.get())==1,"Relief is physical daily food and water");
