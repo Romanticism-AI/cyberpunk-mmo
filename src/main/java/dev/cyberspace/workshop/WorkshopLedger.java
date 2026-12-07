@@ -280,13 +280,15 @@ final class WorkshopLedger extends SavedData {
     boolean housingExpansion(){return housingExpansion;}
     void enableHousingExpansion(){if(mapBound){housingExpansion=true;setDirty();}}
     private boolean inventoryLimited;
-    private boolean alphaInstalled,alphaOpened;
+    private boolean alphaInstalled,alphaOpened,alphaProvisioning;
     private final Set<UUID> alphaArrivals=new HashSet<>();
     boolean alphaInstalled(){return alphaInstalled;}
     boolean alphaOpened(){return alphaOpened;}
+    boolean alphaProvisioning(){return alphaProvisioning;}
+    void beginAlphaProvisioning(){if(!alphaInstalled&&!alphaProvisioning){alphaProvisioning=true;setDirty();}}
     boolean activateAlpha(){
         if(!mapBound||!sewerEnabled||!bioFood||!agriculture.enabled()||!housingExpansion||!danger.installed()||!inventoryLimited||alphaInstalled)return false;
-        alphaInstalled=true;setDirty();return true;
+        alphaInstalled=true;alphaProvisioning=false;setDirty();return true;
     }
     /** Only actual survival arrivals call this, never loading or opening an administrative menu. */
     boolean alphaArrival(UUID id){
@@ -1384,7 +1386,7 @@ final class WorkshopLedger extends SavedData {
      * Daily external trade remains an explicitly abstract GDD import/export.
      */
     void advance(boolean districtActive,boolean ownerOnline){
-        if(!districtActive||alphaInstalled&&!alphaOpened)return;
+        if(!districtActive||alphaProvisioning||alphaInstalled&&!alphaOpened)return;
         activeTicks++;
         combat.expire(activeTicks);
         expireDeliveries();
@@ -1590,7 +1592,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);
+        tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -1649,7 +1651,7 @@ final class WorkshopLedger extends SavedData {
         }
         ledger.activeTicks=tag.getLong("ActiveTicks");ledger.contractTicks=tag.getInt("ContractTicks");
         ledger.workshopKits=tag.getInt("WorkshopKits");ledger.workshopFunds=tag.getInt("WorkshopFunds");
-        ledger.alphaInstalled=tag.getBoolean("AlphaInstalled");ledger.alphaOpened=ledger.alphaInstalled&&tag.getBoolean("AlphaOpened");
+        ledger.alphaInstalled=tag.getBoolean("AlphaInstalled");ledger.alphaOpened=ledger.alphaInstalled&&tag.getBoolean("AlphaOpened");ledger.alphaProvisioning=!ledger.alphaInstalled&&tag.getBoolean("AlphaProvisioning");
         var arrivals=tag.getCompound("AlphaArrivals");if(ledger.alphaInstalled)for(String key:arrivals.getAllKeys())try{if(arrivals.getBoolean(key))ledger.alphaArrivals.add(UUID.fromString(key));}catch(IllegalArgumentException ignored){}
         if(!ledger.alphaArrivals.isEmpty())ledger.alphaOpened=true;
         ledger.mapBound=tag.getBoolean("MapBound");ledger.sewerEnabled=ledger.mapBound&&tag.getBoolean("SewerEnabled");
