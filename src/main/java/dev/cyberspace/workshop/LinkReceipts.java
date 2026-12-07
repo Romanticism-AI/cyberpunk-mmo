@@ -20,6 +20,7 @@ final class LinkReceipts {
         MARKET_PROCUREMENT("Nela","Lote de abastecimiento comercial recibido."),
         URBAN_EVENT("Mara","Turno público liquidado."),
         UTILITY_REPAIR("Acueducto","Mantenimiento de bomba liquidado."),
+        PUBLIC_WORKS("Obras públicas","Certificación de obra liquidada."),
         INCIDENT("Mara","La retirada de residuos está confirmada. Buen trabajo."),
         EQUIPMENT_SERVICE("Taro","Servicio de equipamiento entregado.",true,true),
         RETAIL_BUY("Nela","Compra en el mercado.",true,false),

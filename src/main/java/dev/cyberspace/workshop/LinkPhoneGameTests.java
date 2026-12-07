@@ -167,8 +167,11 @@ public final class LinkPhoneGameTests {
             LinkPhoneNet.Snapshot.CODEC.encode(buffer,payload);
             h.assertTrue(LinkPhoneNet.Snapshot.CODEC.decode(buffer).equals(payload)&&!buffer.isReadable(),"Actual wire codec round trip beyond old string limit");
         }finally{buffer.release();}
+        var address=new LinkPhoneView.Row("directory:works","place","Patio de obras","Dirección","Materiales, turnos y acceso por portones.",false,false,"");
+        var metro=new LinkPhoneView(true,10,1,java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.List.of(),java.util.Collections.nCopies(64,address),java.util.List.of(),java.util.List.of());
+        h.assertTrue(LinkPhoneView.decode(metro.encode()).district().size()==64,"Metropolitan directory round-trip");
         var hostile=new LinkPhoneView.Row("active","contract:one","Título","Destino","\u0001".repeat(640),true,true,"TRACKED");
-        var extreme=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,hostile),java.util.Collections.nCopies(9,hostile),java.util.Collections.nCopies(10,hostile),java.util.List.of(),java.util.List.of(),java.util.Collections.nCopies(13,hostile),java.util.List.of(),java.util.Collections.nCopies(40,hostile));
+        var extreme=new LinkPhoneView(true,10,1,java.util.Collections.nCopies(20,hostile),java.util.Collections.nCopies(9,hostile),java.util.Collections.nCopies(10,hostile),java.util.List.of(),java.util.List.of(),java.util.Collections.nCopies(64,hostile),java.util.List.of(),java.util.Collections.nCopies(40,hostile));
         var compacted=LinkPhoneView.decode(extreme.encode());
         h.assertTrue(compacted.jobs().size()==10&&compacted.careers().size()==40&&compacted.messages().stream().allMatch(row->row.unread()&&row.reply()&&row.key().equals("contract:one")&&row.choice().equals("TRACKED")),"Compaction never loses action keys or unread flags");
 
