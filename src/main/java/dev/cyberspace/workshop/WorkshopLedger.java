@@ -275,7 +275,7 @@ final class WorkshopLedger extends SavedData {
     }
     private boolean legacyProgress;
     private void loadProgress(CompoundTag tag,Profession skill){
-        for(String key:tag.getAllKeys()){var row=tag.getCompound(key);int raw=Math.clamp(row.getInt("XP"),0,ProfessionalProgress.MAX_XP);var p=legacyProgress?new ProfessionalProgress(ProfessionalProgress.migrate(raw),0,DistrictBalance.day()):new ProfessionalProgress(raw,Math.clamp(row.getInt("Today"),0,ProfessionalProgress.DAILY_LIMIT),Math.max(0,row.getLong("Day")));progressMap(skill).put(UUID.fromString(key),p);}
+        for(String key:tag.getAllKeys()){var id=UUID.fromString(key);if(!specialist(id,skill))continue;var row=tag.getCompound(key);int raw=Math.clamp(row.getInt("XP"),0,ProfessionalProgress.MAX_XP);var p=legacyProgress?new ProfessionalProgress(ProfessionalProgress.migrate(raw),0,DistrictBalance.day()):new ProfessionalProgress(raw,Math.clamp(row.getInt("Today"),0,ProfessionalProgress.DAILY_LIMIT),Math.max(0,row.getLong("Day")));progressMap(skill).put(id,p);}
     }
     // Starter subsidy and finite physical housing. Rent renewal and eviction share the ledger.
     static final int RENT=DistrictBalance.ENTRY, RENEWAL=DistrictBalance.RENT;

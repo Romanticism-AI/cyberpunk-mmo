@@ -348,13 +348,16 @@ public final class DistrictMapGameTests {
         // Simulate more newcomers than the housing capacity, without granting accounts in the live map.
         var newcomers=WorkshopLedger.load(source.copy(),reg);
         int materials=newcomers.merchantScrap(),cashBefore=newcomers.merchantBudget(),workshop=newcomers.budget();
+        var beneficiaries=new java.util.ArrayList<java.util.UUID>();
         for(int i=0;i<40;i++){
-            var resident=java.util.UUID.randomUUID();var reward=new net.minecraft.world.SimpleContainer(1);
+            var resident=java.util.UUID.randomUUID();beneficiaries.add(resident);var reward=new net.minecraft.world.SimpleContainer(1);
             h.assertTrue(newcomers.alphaArrival(resident)&&newcomers.acceptWelcome(resident)
                 &&newcomers.welcome.complete(resident,WelcomeContract.Path.LOGISTICS)
                 &&newcomers.claimWelcome(resident,reward,1)&&!newcomers.claimWelcome(resident,reward,1),"Every independent newcomer receives exactly one bag");
         }
         h.assertTrue(newcomers.merchantScrap()==materials&&newcomers.merchantBudget()==cashBefore&&newcomers.budget()==workshop,"Introductory bags do not exhaust the shared economy");
+        var reloadedNewcomers=WorkshopLedger.load(newcomers.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
+        for(var resident:beneficiaries)h.assertTrue(reloadedNewcomers.welcome.stage(resident)==WelcomeContract.Stage.CLAIMED&&!reloadedNewcomers.claimWelcome(resident,new net.minecraft.world.SimpleContainer(1),1),"Every prior claim survives a restart without restock");
         verifyDistrictStory(h,source,player,other);
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
     }
