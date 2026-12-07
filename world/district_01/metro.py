@@ -603,6 +603,9 @@ def verify_routes(files):
             for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
+    pump_kit=distance(352,301,32,-91)
+    assert pump_kit>=700, 'Pump kit freight must traverse the district'
+    print(f'METRO_PUMP_KIT_ROUTE {pump_kit}')
     west=distance(-193,-32,-189,-32)
     east=distance(255,32,259,32)
     assert west>=200 and east>=180,(west,east)
