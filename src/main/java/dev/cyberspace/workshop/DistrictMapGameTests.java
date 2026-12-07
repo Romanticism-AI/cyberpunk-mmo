@@ -480,6 +480,11 @@ public final class DistrictMapGameTests {
                 &&FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_claim","welcome:ready")==null
                 &&!restored.claimWelcome(player,bag,9)&&!restored.acceptWelcome(player),"Claim persists and old quotes cannot replay");
             h.assertTrue(StarterGuide.resolve(restored,player,bag,9)!=null&&restored.welcome.variety(second)==0,"Post-reward guide remains useful without sharing progression");
+            var milestoneView=DistrictInboxService.phoneView(restored,new LinkPersonalData(),new LinkInboxData(),new LinkReplies(),player,48,96,"",bag,9);
+            var milestoneWire=LinkPhoneView.decode(milestoneView.encode());
+            h.assertTrue(milestoneWire.careers().size()==40&&milestoneWire.careers().stream().filter(row->row.key().equals("milestone")).count()==5
+                &&milestoneWire.careers().stream().anyMatch(row->row.id().equals("MILESTONE_WELCOME")&&row.subtitle().contains("Completado"))
+                &&milestoneWire.careers().stream().anyMatch(row->row.id().equals("MILESTONE_FRONTIER")&&row.body().contains("12 encargos")),"Five actual milestone gates survive the existing bounded phone codec");
             h.assertTrue(StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9).target().equals(WorkerCycle.Layout.district().food())
                 &&restored.credits(second)==0&&restored.linkReceipts(second).isEmpty(),"Independent new player has private guidance and no shared rewards");
             while(restored.workHours())restored.advance(true,false);

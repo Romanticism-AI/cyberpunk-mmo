@@ -14,6 +14,7 @@ final class CareerGuide {
             String needs=n.needs.isEmpty()?"Raíz independiente":n.needs.stream().map(v->v.label).collect(java.util.stream.Collectors.joining(" + "));
             result.add(new LinkPhoneView.Row(n.name(),"talent:"+n.profession.name(),n.label,"R"+n.rank+" · "+(status.equals("OWNED")?"Aprendido":status.equals("UNLOCK")?"Disponible":"Bloqueado")+" · Puntos: "+l.professionalTalents.points(l,id,n.profession),n.description+"\nRequisitos: "+needs+". Cada nodo cuesta un punto de esta profesión.",false,false,status));
         }
+        if(l.welcomeEnabled(id))result.addAll(ProgressionMilestones.rows(l,id));
         return List.copyOf(result);
     }
     static List<LinkPhoneView.Row> rows(WorkshopLedger l,UUID id){

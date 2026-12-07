@@ -21,9 +21,9 @@ final class LinkPhoneScreen extends Screen {
     private Button prev,next,yes,no,mark,mute,track,askWork,askServices,thread,referral,visit;
     private String contactFilter="";
     private Button careerTree;
-    LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;if(view.signal()&&view.contacts().isEmpty()&&view.messages().isEmpty()&&!view.district().isEmpty()){tab=Tab.DISTRICT;index=view.district().size()>1?1:0;}}
+    LinkPhoneScreen(LinkPhoneView view){super(Component.literal("DISTRICT LINK"));this.view=view;if(view.signal()&&view.contacts().isEmpty()&&view.messages().isEmpty()&&!view.district().isEmpty()){tab=Tab.DISTRICT;index=view.district().size()>1?1:0;for(int i=0;i<view.district().size();i++)if(view.district().get(i).id().equals("starter:guide")){index=i;break;}}}
     private List<LinkPhoneView.Row> rows(){return switch(tab){
-        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case CAREERS->view.careers().stream().filter(r->r.key().equals("career")).toList();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
+        case MESSAGES->view.messages();case CONTACTS->view.contacts();case JOBS->view.jobs();case HISTORY->view.history();case RECEIPTS->view.receipts();case DISTRICT->view.district();case CAREERS->view.careers().stream().filter(r->r.key().equals("career")||r.key().equals("milestone")).toList();case THREADS->view.conversations().stream().filter(r->contactFilter.isEmpty()||r.id().equals(contactFilter)).toList();
     };}
     private LinkPhoneView.Row selected(){var list=rows();return list.isEmpty()?null:list.get(Math.min(index,list.size()-1));}
     void update(LinkPhoneView nextView){
@@ -79,7 +79,7 @@ final class LinkPhoneScreen extends Screen {
         if(visit.visible)visit.setMessage(Component.literal(row.key().equals("tracked")?"Dejar de seguir":"Visitar puesto"));
         if(mute.visible)mute.setMessage(Component.literal(row.choice().equals("MUTED")?"Reactivar":"Silenciar"));
         track.visible=active&&((tab==Tab.JOBS&&!row.key().equals("status"))||(tab==Tab.DISTRICT&&(row.id().startsWith("directory:")||row.id().equals("home:own")||row.id().equals("starter:guide"))));track.active=track.visible;
-        careerTree.visible=active&&tab==Tab.CAREERS;careerTree.active=careerTree.visible;
+        careerTree.visible=active&&tab==Tab.CAREERS&&row.key().equals("career");careerTree.active=careerTree.visible;
         if(track.visible)track.setMessage(Component.literal(row.choice().equals("TRACKED")?"Dejar de seguir":"Seguir objetivo"));
     }
     @Override public void tick(){if(!LocalUiSmoke.active()&&++poll%40==0)PacketDistributor.sendToServer(LinkPhoneNet.Request.refresh());}
