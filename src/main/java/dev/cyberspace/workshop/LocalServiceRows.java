@@ -59,7 +59,7 @@ final class LocalServiceRows {
             rows.addAll(TradeBatch.rows(l,id,inv,slots,true));
             if(l.bioFood())for(int n:new int[]{1,4}){if(InventoryOps.count(inv,slots,WorkshopContent.BIOPROTEIN.get())<n)continue;
                 var result=l.proteinCheck(id,inv,slots,n);
-                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n,"Entregar bioproteína ×"+n,"Existencia anterior a la reforma B01. Pago "+l.proteinPay(id,n)+" cr. Venta no concede XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("protein_sell_"+n,"protein:"+n+":"+l.proteinPay(id,n),"Entregar bioproteína ×"+n,"Existencia anterior a la reforma B01. Pago "+l.proteinPay(id,n)+" cr. Venta no concede XP de cocina. Reserva de cocina: "+l.protein()+"/24. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.sewerEnabled()&&l.bioFood()){
                 var hunt=l.huntOrder();
@@ -72,13 +72,13 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere rango inicial.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 32 cr y 60 XP de personaje.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
                 }
                 var body=l.sewerSupplyCheck(id,inv,slots,true);
-                rows.add(FixerDesk.row("rat_carcass_sell","u01:body","Vender cuerpo de rata","Precio comercial por pieza; sin XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("rat_carcass_sell","u01:body:"+l.sewerSupplyPay(id,inv,slots,true,1),"Vender cuerpo de rata",l.sewerSupplyPay(id,inv,slots,true,1)+" cr · sin XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
                 if(l.professionalTalents.traderBulk(id))for(boolean carcass:new boolean[]{true,false}){
                     var lotCheck=l.sewerSupplyCheck(id,inv,slots,carcass,3);
                     rows.add(FixerDesk.row(carcass?"rat_carcass_sell_3":"sewer_meat_sell_3","u01:lot:"+l.sewerSupplyPay(id,inv,slots,carcass,3),carcass?"Lote · 3 cuerpos":"Lote · 3 carnes",l.sewerSupplyPay(id,inv,slots,carcass,3)+" cr · suministro comercial. "+lotCheck,"Vender lote",lotCheck==WorkshopLedger.Trade.SOLD));
                 }
                 var result=l.sewerMeatCheck(id,inv,slots);
-                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat","Entregar carne de U01",l.sewerSupplyPay(id,inv,slots,false,1)+" cr · sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con coste de higiene y energía antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
+                rows.add(FixerDesk.row("sewer_meat_sell","u01:meat:"+l.sewerSupplyPay(id,inv,slots,false,1),"Entregar carne de U01",l.sewerSupplyPay(id,inv,slots,false,1)+" cr · sin XP de cocina. Carne sin procesar: "+l.sewerEcology.raw()+"/"+SewerEcology.RAW_CAP+". Ivo la procesa con coste de higiene y energía antes de usarla en recetas. "+result,"Entregar",result==WorkshopLedger.Trade.SOLD));
             }
             if(l.bioFood())for(var food:new MenuFood[]{MenuFood.PIZZA,MenuFood.FRESH}){
                 String key=food==MenuFood.PIZZA?"pizza":"fresh";var check=l.menuCheck(id,inv,slots,food);
@@ -148,8 +148,9 @@ final class LocalServiceRows {
                 if(!HousingService.available(l,n))continue;
                 var unit=HousingService.unit(n);boolean occupied=l.occupant(n)!=null,ready=readyUnit.test(n);
                 var quote=l.rentCheck(id,n,true);
-                String terms=l.starterEligible(id)?"Subsidio inicial gratuito.":"Entrada "+l.entryPrice(id)+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.";
-                rows.add(FixerDesk.row("rent_"+n,"unit:"+n,"Vivienda · "+HousingService.label(n),
+                boolean subsidized=l.starterEligible(id);int fee=subsidized?0:l.entryPrice(id);
+                String terms=subsidized?"Subsidio inicial gratuito.":"Entrada "+fee+" cr; renta "+WorkshopLedger.RENEWAL+" cr/15 días reales.";
+                rows.add(FixerDesk.row("rent_"+n,"unit:"+n+":"+fee,"Vivienda · "+HousingService.label(n),
                     occupied?"Ocupada.":!ready?"Unidad no habilitada o almacenamiento pendiente de reconciliación.":terms+" Planta "+unit.entrance().getY()+"."+(quote==WorkshopLedger.Housing.NO_FUNDS?" Saldo o caja insuficiente.":""),
                     "Asignar",ready&&quote==WorkshopLedger.Housing.RENTED));
             }

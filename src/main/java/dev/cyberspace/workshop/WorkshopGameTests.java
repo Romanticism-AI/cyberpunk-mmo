@@ -178,6 +178,22 @@ public final class WorkshopGameTests {
         int proteinBefore=artisan.protein();
         h.assertTrue(artisan.processSewerMeat()&&artisan.sewerEcology.raw()==1&&artisan.protein()==proteinBefore,"Separate NPC butchery");
         h.assertTrue(artisan.processSewerMeat()&&artisan.sewerEcology.raw()==0&&artisan.protein()==proteinBefore+1,"Then NPC protein processing");
+        var quoteLedger=new WorkshopLedger();quoteLedger.bindMap();quoteLedger.enableSewer();quoteLedger.enableBioFood();
+        for(int i=0;i<WorkshopLedger.PHASE;i++)quoteLedger.advance(true,false);
+        var quoteBag=new SimpleContainer(4);
+        for(boolean carcass:new boolean[]{true,false}){
+            var item=carcass?WorkshopContent.RAT_CARCASS.get():WorkshopContent.SEWER_MEAT.get();
+            String action=carcass?"rat_carcass_sell":"sewer_meat_sell";
+            quoteBag.setItem(0,ResourceQuality.harvested(item,1,ResourceQuality.STANDARD,1));
+            var original=LocalServiceRows.rows(quoteLedger,a,WorkerNpc.Role.IVO,quoteBag,4,true,false).stream().filter(row->row.id().equals(action)).findFirst().orElseThrow();
+            quoteBag.setItem(0,ResourceQuality.harvested(item,1,ResourceQuality.PREMIUM,1));
+            var revisedRows=LocalServiceRows.rows(quoteLedger,a,WorkerNpc.Role.IVO,quoteBag,4,true,false);
+            var revised=revisedRows.stream().filter(row->row.id().equals(action)).findFirst().orElseThrow();
+            int pay=quoteLedger.sewerSupplyPay(a,quoteBag,4,carcass,1),balance=quoteLedger.credits(a);
+            h.assertTrue(original.enabled()&&revised.enabled()&&!original.key().equals(revised.key())&&revised.detail().startsWith(pay+" cr")
+                &&FixerDesk.resolve(revisedRows,action,original.key())==null,"Changed resource grade rejects stale commercial quote");
+            h.assertTrue(quoteLedger.sellSewerSupply(a,quoteBag,4,carcass)==WorkshopLedger.Trade.SOLD&&quoteLedger.credits(a)==balance+pay,"Displayed price matches actual settlement");
+        }
         var supply=new WorkshopLedger();supply.bindMap();supply.enableSewer();supply.enableBioFood();
         for(int i=0;i<WorkshopLedger.PHASE;i++)supply.advance(true,false);
         var stock=new SimpleContainer(2);stock.setItem(0,new ItemStack(WorkshopContent.SEWER_MEAT.get(),2));
@@ -1489,6 +1505,12 @@ public final class WorkshopGameTests {
         leaseQuote.putInt("HousingFunds",0);
         var paidHousing=WorkshopLedger.load(leaseQuote,reg);
         int fee=paidHousing.entryPrice(a);
+        var housingBag=new SimpleContainer(4);
+        var freeRow=LocalServiceRows.rows(paidHousing,fresh,WorkerNpc.Role.VERA,housingBag,4,true,false,n->n==6).stream().filter(r->r.id().equals("rent_6")).findFirst().orElseThrow();
+        var paidRows=LocalServiceRows.rows(paidHousing,a,WorkerNpc.Role.VERA,housingBag,4,true,false,n->n==6);
+        var paidRow=paidRows.stream().filter(r->r.id().equals("rent_6")).findFirst().orElseThrow();
+        h.assertTrue(freeRow.enabled()&&paidRow.enabled()&&freeRow.key().equals("unit:6:0")&&paidRow.key().equals("unit:6:"+fee)
+            &&FixerDesk.resolve(paidRows,"rent_6",freeRow.key())==null,"A free quote cannot authorize a paid reentry");
         h.assertTrue(paidHousing.rentCheck(a,6,true)==WorkshopLedger.Housing.RENTED&&paidHousing.rent(a,6)==WorkshopLedger.Housing.RENTED
             &&paidHousing.housingFunds()==fee&&paidHousing.credits(a)==0&&paidHousing.debt(a)==0&&paidHousing.stash(a).getItem(0).getCount()==9,
             "Paid reentry clears debt and restores only the original tenant's storage");
