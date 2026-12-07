@@ -8,7 +8,23 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Mara's one-time introductory commission. No extra contract slot, currency or XP. */
 final class WelcomeContract {
-    static final int OPENING_BAGS=HousingService.LAST-HousingService.FIRST+1;
+    static final int OPENING_BAGS=HousingService.LAST-HousingService.FIRST+1, CONTRIBUTION=2;
+    record Contribution(net.minecraft.world.item.ItemStack[] inventory,int[] lots){}
+    static Contribution contribution(net.minecraft.world.Container inv,int slots){
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
+        var item=WorkshopContent.SCRAP.get();int left=CONTRIBUTION;int[] lots=new int[MaterialLots.SIZE];
+        // Do not consume retail, contaminated material or more valuable T2/T3 by accident.
+        // Prefer standard before selected or superior; preserve each grade in the receiving market.
+        for(int grade=ResourceQuality.STANDARD;grade<=ResourceQuality.PREMIUM;grade++){
+            for(int i=0;i<copy.getContainerSize()&&left>0;i++){
+                var stack=copy.getItem(i);
+                if(!stack.is(item)||!ResourceQuality.harvested(stack)||ResourceQuality.tier(stack)!=1||ResourceQuality.grade(stack)!=grade)continue;
+                int n=Math.min(left,stack.getCount());lots[grade]+=n;left-=n;
+                var remaining=stack.copy();remaining.shrink(n);copy.setItem(i,remaining.isEmpty()?net.minecraft.world.item.ItemStack.EMPTY:remaining);
+            }
+        }
+        return left==0?new Contribution(IndustrialInventory.snapshot(copy),lots):null;
+    }
     enum Path { LOGISTICS("Logística"), RECOVERY("Recuperación"), FOOD("Alimentación"), TECHNICAL("Taller y química");
         final String label;Path(String label){this.label=label;}}
     enum Stage { NEW, ACTIVE, READY, CLAIMED }

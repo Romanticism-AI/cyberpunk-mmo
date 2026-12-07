@@ -56,6 +56,8 @@ final class StarterGuide {
             return goal("Una mano en el distrito · Mara","Acepta el encargo de confianza antes de realizar tu primer trabajo. Elige entre varias rutas.",g.fixer());
         if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.canRenew(id))
             return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
+        if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
+            return goal("Una mano en el distrito · favor de recuperación","Tienes 2 CH T1 limpias recuperadas. Entrégalas a Mara si prefieres la mochila sin salario; también puedes elegir un pedido remunerado.",g.fixer());
         var offers=ordinary(l,id,inv,slots);
         if(!offers.isEmpty()){
             var chosen=offers.stream().filter(o->!l.welcome.practiced(id,o.path())).findFirst().orElse(offers.getFirst());
@@ -69,6 +71,11 @@ final class StarterGuide {
                 return goal("Siguiente objetivo · emergencia alimentaria","Mara solicita cuatro unidades proteicas para Ivo. Usa el cupo extraordinario.",g.fixer());
             if(l.cleanupOffer(CleanupJob.Kind.INCIDENT,id)==WorkshopLedger.CleanupResult.OK)
                 return goal("Siguiente objetivo · limpieza de incidente","Mara requiere un recolector acreditado. Consulta residuos y pago.",g.fixer());
+        }
+        if(stage==WelcomeContract.Stage.ACTIVE&&l.canAcceptJob(id,false)){
+            var check=l.welcomeContributionCheck(id,inv,slots);
+            if(!l.workHours()||check==WorkshopLedger.Trade.NO_STOCK)
+                return goal("Una mano en el distrito · favor de recuperación","Recupera 2 CH T1 limpias con mano vacía; entrega a Mara durante su horario. Alternativa si no hay pedidos pagados. No sirven materiales comprados.",LinkMissionGuide.starterScrap(g));
         }
         int scrap=InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get());
         if(l.workHours()&&scrap>=2&&RecoveryTiers.canMake(l,id,inv,slots,RecoveryTiers.Tool.WRENCH)

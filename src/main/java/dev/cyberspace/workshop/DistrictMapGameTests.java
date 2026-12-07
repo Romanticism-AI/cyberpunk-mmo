@@ -326,6 +326,18 @@ public final class DistrictMapGameTests {
         h.assertTrue(technical.settleCleanup(CleanupJob.Kind.MARKET,player,false)==WorkshopLedger.CleanupResult.OK
             &&technical.welcome.variety(player)==2&&technical.welcome.stage(player)==WelcomeContract.Stage.CLAIMED
             &&!technical.claimWelcome(player,secondBag,9)&&technical.welcome.stock()==before,"Breadth is optional and no additional reward is minted");
+        var favor=WorkshopLedger.load(source.copy(),reg);var contributionBag=new net.minecraft.world.SimpleContainer(4);
+        contributionBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
+        h.assertTrue(favor.welcomeContributionCheck(player,contributionBag,4)==WorkshopLedger.Trade.NO_STOCK
+            &&!favor.deliverWelcomeContribution(player,contributionBag,4),"Bought stock is not an original recovery favor");
+        contributionBag.setItem(1,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,ResourceQuality.STANDARD,1));
+        contributionBag.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),1,ResourceQuality.PREMIUM,3));
+        int market=favor.merchantScrap(),cash=favor.merchantBudget(),credits=favor.credits(player),ordinary=favor.daily(player).ordinary();
+        h.assertTrue(FixerDesk.resolve(FixerDesk.rows(favor,player,false,true,contributionBag,4),"welcome_salvage","welcome:salvage")!=null
+            &&favor.deliverWelcomeContribution(player,contributionBag,4)&&!favor.deliverWelcomeContribution(player,contributionBag,4)
+            &&favor.welcome.stage(player)==WelcomeContract.Stage.READY&&favor.daily(player).ordinary()==ordinary+1
+            &&favor.merchantScrap()==market+2&&favor.merchantBudget()==cash&&favor.credits(player)==credits
+            &&contributionBag.getItem(0).getCount()==2&&contributionBag.getItem(1).isEmpty()&&ResourceQuality.tier(contributionBag.getItem(2))==3,"One-time recovery contribution moves only eligible materials, no extra currency");
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
     }
     private static void verifyFullAlphaBinding(GameTestHelper h){

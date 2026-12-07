@@ -311,6 +311,20 @@ final class WorkshopLedger extends SavedData {
         if(!welcomeEnabled(id)||!workHours()||!welcome.start(id))return false;
         setDirty();return true;
     }
+    Trade welcomeContributionCheck(UUID id,Container inv,int slots){
+        if(!welcomeEnabled(id)||!workHours()||welcome.stage(id)!=WelcomeContract.Stage.ACTIVE||!canAcceptJob(id,false))return Trade.INVALID;
+        var contribution=WelcomeContract.contribution(inv,slots);if(contribution==null)return Trade.NO_STOCK;
+        var item=WorkshopContent.SCRAP.get();
+        return materialLots.canReceive(contribution.lots(),MaterialLots.base(item),tradeRoom(item))?Trade.SOLD:Trade.FULL;
+    }
+    boolean deliverWelcomeContribution(UUID id,Container inv,int slots){
+        if(welcomeContributionCheck(id,inv,slots)!=Trade.SOLD)return false;
+        var plan=WelcomeContract.contribution(inv,slots);if(plan==null)return false;
+        InventoryOps.apply(inv,plan.inventory());
+        merchantScrap+=plan.lots()[MaterialLots.base(WorkshopContent.SCRAP.get())];materialLots.receive(plan.lots());
+        // One real non-cash assignment; the backpack is its compensation. Never extra ordinary slots.
+        settleJob(id,false,55,1,WelcomeContract.Path.RECOVERY);setDirty();return true;
+    }
     Trade welcomeRewardCheck(UUID id,Container inv,int slots){
         if(!welcomeEnabled(id)||!workHours()||welcome.stage(id)!=WelcomeContract.Stage.READY||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(!back(id).isEmpty()||InventoryOps.count(inv,slots,WorkshopContent.BACKPACK.get())>0)return Trade.INVALID;
