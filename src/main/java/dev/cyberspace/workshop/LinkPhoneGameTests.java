@@ -46,6 +46,14 @@ public final class LinkPhoneGameTests {
         h.assertTrue(housing.stream().filter(row->row.id().startsWith("rent_")).count()==4&&housing.stream().anyMatch(row->row.id().equals("rent_5")&&row.enabled())&&housing.stream().filter(row->row.id().startsWith("rent_")&&!row.id().equals("rent_5")).noneMatch(FixerNet.Row::enabled),"Unavailable units never offered");
         h.assertTrue(LocalServiceRows.rows(l,b,WorkerNpc.Role.VERA,bag,4,true,false,n->true).stream().anyMatch(row->row.id().startsWith("rent_")&&row.enabled()),"New residents may use the initial housing subsidy");
         var novice=UUID.randomUUID();
+        var starterGuide=CareerGuide.treeRows(l,novice);
+        h.assertTrue(starterGuide.stream().anyMatch(row->row.id().equals("COOK")&&row.body().contains("R1:")&&row.body().contains("no cultivo público"))
+            &&starterGuide.stream().anyMatch(row->row.id().equals("RIPPERDOC")&&row.body().contains("desde R1"))
+            &&starterGuide.stream().anyMatch(row->row.id().equals("RECOVERY")&&row.body().contains("N15/R3"))
+            &&starterGuide.stream().anyMatch(row->row.id().equals("COOK_SUPPLY")&&row.body().contains("Habilita encargos de pizza")&&!row.body().contains("XP por bioproteína")),
+            "First-visit guidance matches actual resource, clinical and cooking gates");
+        var onboarding=LinkPhoneView.offline().withCareers(starterGuide);
+        h.assertTrue(LinkPhoneView.decode(onboarding.encode()).careers().equals(starterGuide),"All profession guidance and talents survive the snapshot codec");
         h.assertTrue(CareerGuide.rows(l,novice).size()==7&&CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("TRADER"))&&CareerGuide.rows(l,novice).stream().noneMatch(row->row.choice().equals("CLAIMABLE")),"Only implemented careers, no novice reward");
         var rankReg=h.getLevel().registryAccess();var rankTag=l.save(new net.minecraft.nbt.CompoundTag(),rankReg);var rank=new net.minecraft.nbt.CompoundTag();rank.putInt("XP",600);rank.putLong("Day",DistrictBalance.day());rankTag.getCompound("RecoveryProgress").put(novice.toString(),rank);l=WorkshopLedger.load(rankTag,rankReg);
         h.assertTrue(CareerGuide.rows(l,novice).stream().anyMatch(row->row.id().equals("RECOVERY")&&row.choice().equals("CLAIMABLE")),"Rank reward available");
