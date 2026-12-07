@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "bounds": {
+    "min": [
+      -64,
+      56,
+      0
+    ],
+    "max": [
+      191,
+      100,
+      223
+    ]
+  },
+  "surfaceArea": 57344,
+  "corePreserved": true,
+  "landmarks": [
+    {
+      "id": "FOSA",
+      "pos": [
+        -30,
+        65,
+        96
+      ],
+      "purpose": "Mercado y callejones"
+    },
+    {
+      "id": "AGUJAS",
+      "pos": [
+        48,
+        65,
+        16
+      ],
+      "purpose": "Avenida residencial"
+    },
+    {
+      "id": "DRENAJE",
+      "pos": [
+        48,
+        65,
+        184
+      ],
+      "purpose": "Patio industrial"
+    },
+    {
+      "id": "ADUANA",
+      "pos": [
+        156,
+        65,
+        144
+      ],
+      "purpose": "Logística y comercio"
+    },
+    {
+      "id": "ENLACE",
+      "pos": [
+        156,
+        65,
+        116
+      ],
+      "purpose": "Conexión al núcleo"
+    }
+  ],
+  "gates": [
+    {
+      "id": "NORTE",
+      "x": 48,
+      "z": 0,
+      "inX": 48,
+      "inZ": 8,
+      "axis": "x",
+      "label": "CUARENTENA"
+    },
+    {
+      "id": "SUR",
+      "x": 48,
+      "z": 223,
+      "inX": 48,
+      "inZ": 215,
+      "axis": "x",
+      "label": "VIADUCTO CAIDO"
+    },
+    {
+      "id": "ESTE",
+      "x": 191,
+      "z": 144,
+      "inX": 182,
+      "inZ": 144,
+      "axis": "z",
+      "label": "ADUANA CERRADA"
+    },
+    {
+      "id": "OESTE",
+      "x": -64,
+      "z": 96,
+      "inX": -49,
+      "inZ": 96,
+      "axis": "z",
+      "label": "CANAL INDUSTRIAL"
+    }
+  ],
+  "notes": "Upper tower floors are scenery, not certified housing. One core + urban ring, no external map blocks or models."
+}
