@@ -25,20 +25,31 @@ final class FixerDesk {
     static FixerNet.Row row(String id,String key,String title,String detail,String button,boolean enabled){
         return new FixerNet.Row(id,key,title,detail,button,enabled);
     }
+    static String cleanupDetail(WorkshopLedger l,UUID id,CleanupJob.Kind kind,String location){
+        var quote=l.cleanupOffer(kind,id);
+        return switch(quote){
+            case OK->location+" Residuos: "+l.cleanup(kind).remaining()+". Pago: "+l.cleanup(kind).remaining()*kind.price+" cr.";
+            case CLOSED->"Servicio cerrado.";
+            case NO_JOB->"Sin encargo de limpieza pendiente.";
+            case LOCKED->!l.canAcceptJob(id,kind==CleanupJob.Kind.INCIDENT)?l.jobBlockReason(id,kind==CleanupJob.Kind.INCIDENT):"Requiere Recolector R"+kind.rank+".";
+            case BUSY->"Encargo reservado o limpieza activa.";
+            case NO_FUNDS->"El emisor no dispone del presupuesto necesario.";
+            default->"Encargo no disponible.";
+        };
+    }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean combatEnabled,boolean cleanupSite){
         if(!l.mapBound()||!l.workHours())return List.of();
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();
         rows.add(quotaRow(l,id));rows.add(profile(WorkerNpc.Role.MARA));
         rows.addAll(supplyRows(l,id,true));
-        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente.","Aceptar",l.canAcceptJob(id,true)));
+        if(l.agriculture.enabled()&&l.community.offer(l)&&l.community.emergency(l))rows.add(row("community_emergency","food:urgent:"+l.community.shortage(),"Emergencia alimentaria","Provisión crítica: 4 unidades proteicas para Ivo. Pago "+l.community.quote(l)+" cr. Cupo extraordinario independiente. "+l.jobBlockReason(id,true),"Aceptar",l.canAcceptJob(id,true)));
         var incident=l.cleanup(CleanupJob.Kind.INCIDENT);
-        boolean qualified=l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=CleanupJob.Kind.INCIDENT.rank;
         if(incident!=null&&id.equals(incident.owner())){
             String key=incident.source()+":"+incident.deadline()+":"+incident.remaining();
             rows.add(row("incident_finish",key,"Limpieza de incidente","Residuos pendientes: "+incident.remaining()+". Regresa tras completar la recogida.","Finalizar",cleanupSite&&incident.remaining()==0));
             rows.add(row("incident_cancel",key,"Limpieza · cancelar","Liquida sólo el trabajo realmente realizado según el contrato existente.","Cancelar",cleanupSite));
         }else rows.add(row("incident_accept",incident==null?"none":Long.toString(incident.source()),"Limpieza de incidente",
-            !qualified?"Requiere Recolector de rango "+CleanupJob.Kind.INCIDENT.rank+".":incident==null||incident.owner()!=null?"Sin encargo libre.":"Residuos: "+incident.remaining()+". Consulta el contenedor señalado en District Link.","Aceptar",qualified&&cleanupSite&&incident!=null&&incident.owner()==null&&incident.remaining()>0&&l.canAcceptJob(id,true)));
+            cleanupDetail(l,id,CleanupJob.Kind.INCIDENT,"Consulta el contenedor señalado en District Link."),"Aceptar",cleanupSite&&l.cleanupOffer(CleanupJob.Kind.INCIDENT,id)==WorkshopLedger.CleanupResult.OK));
         var contract=l.combat.contract(id,now);
         if(contract!=null)rows.add(row("intervention_cancel",Long.toString(contract.expires()),"Intervención · "+DistrictCombat.label(contract.sponsor()),"Contrato voluntario activo. Consulta su estado en District Link.","Cancelar",combatEnabled));
         else {
