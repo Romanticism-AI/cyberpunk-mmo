@@ -102,7 +102,7 @@ class DedicatedAlphaSmokeTests(unittest.TestCase):
             self.run_fixture()
 
     def test_marker_requires_all_checks(self):
-        good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=8,4,10,100,200,0,3,1,100 census=12345678-1234-1234-1234-123456789abc"
+        good = "ND_CLOSED_ALPHA_PASS modules=11 workers=9 factions=8 ticks=0 stocks=8,4,10,100,200,0,3,1,100,8,2,1,8,4,0,6,3,2,0,0,2,1,0,2 census=12345678-1234-1234-1234-123456789abc"
         self.assertIsNotNone(CLOSED.search(good))
         self.assertIsNone(CLOSED.search(good.replace("ticks=0", "ticks=1")))
         self.assertIsNone(CLOSED.search(good.replace("workers=9", "workers=8")))
