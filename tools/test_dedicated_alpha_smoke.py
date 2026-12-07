@@ -42,6 +42,10 @@ class FakeConsole:
         self.stopped = True
         (self.directory / "world").mkdir(exist_ok=True)
         (self.directory / "world/level.dat").write_bytes(b"fixture")
+        for rel in ("data/cyberspace_workshop_experiment.dat", "data/cyberspace_factions_experiment.dat", "entities/r.0.0.mca"):
+            p = self.directory / "world" / rel
+            p.parent.mkdir(exist_ok=True)
+            p.write_bytes(b"fixture")
 
     def close(self):
         self.closed = True
