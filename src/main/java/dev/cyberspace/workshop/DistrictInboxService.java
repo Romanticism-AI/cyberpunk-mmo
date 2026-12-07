@@ -32,7 +32,7 @@ public final class DistrictInboxService {
         if (player.equals(ledger.owner())) {
             result.add(new Notice(Channel.FIXER_ACTIVE, ledger.supplyContractId().toString(), ledger.supplyPriority()?"Mara":"Taro",
                     "Tienes un encargo de suministro activo. Entrega 3 CH y 1 EL en " + (ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
-        } else if (ledger.published() && ledger.workHours()) {
+        } else if (ledger.published() && ledger.workHours() && ledger.canAcceptJob(player,ledger.supplyPriority())) {
             result.add(new Notice(Channel.FIXER_OFFER, day, ledger.supplyPriority()?"Mara":"Taro",
                     (ledger.supplyPriority()?"Emergencia industrial. ":"Pedido ordinario del taller. ")+"Consulta "+(ledger.supplyPriority()?g.fixer():g.mechanic()).toShortString() + "."));
         }
@@ -77,8 +77,7 @@ public final class DistrictInboxService {
                         job.source() + ":" + job.deadline() + ":" + finished, sender,
                         finished ? "Limpieza terminada. Regresa a mi puesto. /district missions finish " + action
                         : "Quedan " + job.remaining() + " residuos. Contenedor " + CleanupService.bin(kind).toShortString() + "."));
-            } else if (job.owner() == null && job.remaining() > 0 && ledger.workHours()
-                    && ledger.profession(player, WorkshopLedger.Profession.RECOVERY).level() >= kind.rank) {
+            } else if (ledger.cleanupOffer(kind,player)==WorkshopLedger.CleanupResult.OK) {
                 result.add(new Notice(market ? Channel.MARKET_OFFER : Channel.INCIDENT_OFFER,
                         Long.toString(job.source()), sender, kind.label + ": " + job.remaining()
                         + " residuos pendientes. Consulta conmigo disponibilidad y presupuesto."));
@@ -86,9 +85,9 @@ public final class DistrictInboxService {
         }
         var foodOrder=ledger.community.order();
         if(foodOrder!=null&&player.equals(foodOrder.owner()))result.add(new Notice(Channel.FOOD_ACTIVE,foodOrder.id().toString(),"Ivo","Entrega 4 unidades proteicas (biomasa, carne o cuerpos de rata) al comedor comunitario. Pago reservado: "+foodOrder.pay()+" cr."));
-        else if(ledger.community.offer(ledger)&&(ledger.community.emergency(ledger)||ledger.community.interested(player))){
+        else if(ledger.community.offer(ledger)&&(ledger.community.emergency(ledger)||ledger.community.interested(player)&&ledger.canAcceptJob(player,false))){
             boolean urgent=ledger.community.emergency(ledger);
-            result.add(new Notice(urgent?Channel.FOOD_EMERGENCY:Channel.FOOD_REQUEST,Long.toString(ledger.community.shortage()),urgent?"Mara":"Ivo",urgent?"Emergencia: el comedor casi no tiene raciones. Cualquier residente puede aceptar el abastecimiento de 4 unidades proteicas (biomasa, carne o cuerpos de rata) en mi oficina; entrega a Ivo.":"Necesito provisiones para el comedor comunitario: 4 unidades proteicas (biomasa, carne o cuerpos de rata). Pásate por mi puesto si te interesa."));
+            result.add(new Notice(urgent?Channel.FOOD_EMERGENCY:Channel.FOOD_REQUEST,Long.toString(ledger.community.shortage()),urgent?"Mara":"Ivo",urgent?"Emergencia: el comedor casi no tiene raciones. Necesitamos 4 unidades proteicas (biomasa, carne o cuerpos de rata). Consulta mi oficina; entrega a Ivo. "+ledger.jobBlockReason(player,true):"Necesito provisiones para el comedor comunitario: 4 unidades proteicas (biomasa, carne o cuerpos de rata). Pásate por mi puesto si te interesa."));
         }
         var kitchen=ledger.kitchenJob();
         if(kitchen!=null&&player.equals(kitchen.owner()))result.add(new Notice(Channel.COOK_ACTIVE,kitchen.id().toString(),"Ivo","Prepara "+kitchen.label()+" en mi comedor. Plazo: "+(kitchen.deadline()-ledger.activeTicks())/20+" s activos."));
