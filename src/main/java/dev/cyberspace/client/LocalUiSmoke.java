@@ -73,7 +73,7 @@ public final class LocalUiSmoke {
                     if(!Files.isRegularFile(path)||Files.size(path)<=1024)throw new java.io.IOException("Missing "+file);
                     if(++index==FILES.length){
                         active=false;mc.setScreen(null);
-                        TaczClientSmoke.finish(mc,true,"CV_CLIENT_PASS tacz_stock_models count=5; CV_UI_PASS local_screens count=14; CV_UI_SELECTION_PASS desks=7; fixture screenshots saved");
+                        LiveLinkSmoke.start(mc);
                     }else open(mc);
                 }catch(java.io.IOException|RuntimeException ex){active=false;TaczClientSmoke.finish(mc,false,"UI screenshot failed at "+file+": "+ex);}
             }));
