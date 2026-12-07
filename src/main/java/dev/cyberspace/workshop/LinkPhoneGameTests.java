@@ -29,6 +29,15 @@ public final class LinkPhoneGameTests {
             var fixture=UiFixtureViews.deskFixture(desk);
             h.assertTrue(FixerNet.View.decode(gson.toJson(fixture)).equals(fixture),"Complete fixture menu round trip "+desk);
         }
+        for(String action:new String[]{"water_buy","water_relief","farm_kit","farm_refill","bat_meal_buy","buy_pizza","lotbuy_35"})
+            h.assertTrue(DeskMenu.accepts("buy",action)&&!DeskMenu.accepts("sell",action),"Commercial purchase classification "+action);
+        for(String action:new String[]{"fertilizer_sell_2","protein_sell_4","rat_carcass_sell_3","sewer_meat_sell_3","flour_sell_3","substrate_sell","fresh_produce_sell","bat_meat_sell"})
+            h.assertTrue(DeskMenu.accepts("sell",action)&&!DeskMenu.accepts("buy",action),"Commercial sale classification "+action);
+        for(String action:new String[]{"knife_make","rat_butcher","bat_cook","rat_skewer","cook_pizza"})
+            h.assertTrue(DeskMenu.accepts("cook",action),"Cooking category "+action);
+        h.assertTrue(DeskMenu.accepts("jobs","community_emergency")&&DeskMenu.accepts("jobs","hunt_accept")
+            &&DeskMenu.accepts("mechanic","tool_cutter")&&DeskMenu.accepts("mechanic","repair_tool_drill")
+            &&DeskMenu.accepts("factions","faction_leave")&&!DeskMenu.accepts("invalid","cook_pizza"),"Professional and faction categories");
         var equipmentFixture=UiFixtureViews.equipmentFixture();
         h.assertTrue(EquipmentNet.View.decode(gson.toJson(equipmentFixture)).equals(equipmentFixture),"Complete equipment fixture round trip");
         for(var phoneFixture:java.util.List.of(UiFixtureViews.phoneFixture(),UiFixtureViews.careersFixture(),UiFixtureViews.cookTreeFixture()))
