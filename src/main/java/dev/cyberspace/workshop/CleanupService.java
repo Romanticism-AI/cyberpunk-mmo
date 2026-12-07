@@ -56,7 +56,7 @@ public final class CleanupService {
         for(var kind:CleanupJob.Kind.values())if(e.getPos().equals(bin(kind))&&physical(p.serverLevel(),kind)){
             if(p.isCreative()&&p.hasPermissions(2))return;
             e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
-            if(!p.isAlive()||p.isCreative()||p.isSpectator()||!p.getMainHandItem().isEmpty()||p.position().distanceToSqr(Vec3.atCenterOf(bin(kind)))>16)return;
+            if(!p.isAlive()||p.isCreative()||p.isSpectator()||!p.getMainHandItem().isEmpty()||p.position().distanceToSqr(Vec3.atCenterOf(bin(kind)))>16||!RecoveryWork.visible(p,bin(kind),4.5))return;
             var result=l.collectWaste(kind,p.getUUID(),p.getInventory(),36);
             msg(p,"Recogida de residuos: "+result,result==WorkshopLedger.CleanupResult.OK);return;
         }
