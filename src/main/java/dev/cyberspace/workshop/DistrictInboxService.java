@@ -294,7 +294,7 @@ public final class DistrictInboxService {
     private static int route(ServerPlayer p, String filter) {
         var level = signal(p); if (level == null) return 0;
         var ledger = WorkshopLedger.get(level);
-        var objectives = LinkMissionGuide.objectives(ledger, p.getUUID()).stream()
+        var objectives = LinkMissionGuide.objectives(ledger, p.getUUID(),p.getInventory(),36).stream()
                 .filter(o -> filter.isEmpty() || o.id().equalsIgnoreCase(filter)).toList();
         p.sendSystemMessage(Component.literal("[District Link] Objetivos activos · " + objectives.size()));
         for (var o : objectives) {
@@ -354,7 +354,7 @@ public final class DistrictInboxService {
         var level=p.serverLevel().getServer().overworld();
         if(!eligible(p,level)||!available(level))return LinkPhoneView.offline();
         var ledger=WorkshopLedger.get(level);
-        return phoneView(ledger,LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p))
+        return phoneView(ledger,LinkPersonalData.get(level),LinkInboxData.get(level),LinkReplies.get(level),p.getUUID(),p.getX(),p.getZ(),LinkTracking.current(p),p.getInventory(),36)
             .withDistrict(LinkDistrictBulletin.current(DistrictFactions.State.get(level),ledger.activeTicks()).row())
             .withDirectory(LinkPublicDirectory.rows(ledger,p.getX(),p.getZ(),LinkTracking.current(p),LinkPublicDirectory.status(level,ledger)))
             .withDirectory(LinkPublicDirectory.extraRows(level,ledger,p.getUUID(),p.getX(),p.getY(),p.getZ(),LinkTracking.current(p)))
@@ -364,6 +364,9 @@ public final class DistrictInboxService {
         return phoneView(ledger,personal,inbox,replies,id,x,z,"");
     }
     static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z,String tracking){
+        return phoneView(ledger,personal,inbox,replies,id,x,z,tracking,null,0);
+    }
+    static LinkPhoneView phoneView(WorkshopLedger ledger,LinkPersonalData personal,LinkInboxData inbox,LinkReplies replies,UUID id,double x,double z,String tracking,net.minecraft.world.Container inventory,int slots){
         if(!ledger.mapBound())return LinkPhoneView.offline();
         var live=reachableNotices(ledger,personal,id);
         var messages=new ArrayList<LinkPhoneView.Row>();
@@ -390,7 +393,7 @@ public final class DistrictInboxService {
             contacts.add(new LinkPhoneView.Row(c.name(),key,c.label,c.occupation,detail,false,false,state.muted()?"MUTED":""));
         }
         var jobs=new ArrayList<LinkPhoneView.Row>();
-        for(var o:LinkMissionGuide.objectives(ledger,id)){
+        for(var o:LinkMissionGuide.objectives(ledger,id,inventory,slots)){
             double dx=o.target().getX()+.5-x,dz=o.target().getZ()+.5-z;
             jobs.add(new LinkPhoneView.Row(o.id(),"",o.title(),Math.round(Math.hypot(dx,dz))+" bloques · "+LinkMissionGuide.direction(dx,dz),
                     o.action()+" · "+o.target().toShortString()+(o.seconds()<0?"":" · "+o.seconds()+" "+o.timing()),false,false,o.id().equals(tracking)?"TRACKED":""));
