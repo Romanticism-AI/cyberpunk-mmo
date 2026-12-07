@@ -12,7 +12,8 @@ import net.minecraft.nbt.ListTag;
 final class LinkReceipts {
     static final int LIMIT=48;
     enum Kind {
-        SUPPLY("Mara","Suministros recibidos. Buen trabajo."),
+        SUPPLY("Mara","Suministros de emergencia recibidos. Buen trabajo."),
+        SUPPLY_WORKSHOP("Taro","Suministros recibidos en el taller. Buen trabajo."),
         DELIVERY("Taro","La carga llegó al taller. Gracias por la entrega."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
