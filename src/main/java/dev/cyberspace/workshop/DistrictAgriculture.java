@@ -79,12 +79,12 @@ final class DistrictAgriculture {
         int fee=filterFee();if(l.credits(owner)<fee||utilityFunds>Integer.MAX_VALUE-fee)return Result.NO_FUNDS;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.RAW_WATER.get())},new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get())}))return Result.FULL;
         l.payWaterTreatment(owner,fee);utilityFunds+=fee;filterDemand=FilterMedia.nextDemand(filterCharges,filterDemand);if(filterCharges>0)filterCharges--;
-        practices.merge(owner,1,(a,b)->a|b);
+        if(l.specialist(owner,WorkshopLedger.Profession.CHEMIST))practices.merge(owner,1,(a,b)->a|b);
         l.setDirty();return Result.OK;
     }
     Result serum(WorkshopLedger l,UUID owner,Container inv,int slots){
         if(!enabled||!valid(inv,slots))return Result.INVALID;
-        if(owner==null||!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return Result.LOCKED;
+        if(owner==null||!l.specialist(owner,WorkshopLedger.Profession.CHEMIST)||!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return Result.LOCKED;
         if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Result.NO_INPUT;
         if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.RAT_DUNG.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
         if(!l.alchemistTrained(owner))practices.put(owner,3);

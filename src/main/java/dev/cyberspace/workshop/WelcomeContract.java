@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Mara's one-time introductory commission. No extra quota, currency or claim XP. */
 final class WelcomeContract {
-    static final int OPENING_BAGS=HousingService.LAST-HousingService.FIRST+1, CONTRIBUTION=2;
+    static final int CONTRIBUTION=2;
     record Contribution(net.minecraft.world.item.ItemStack[] inventory,int[] lots){}
     static Contribution contribution(net.minecraft.world.Container inv,int slots){
         var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
@@ -31,14 +31,12 @@ final class WelcomeContract {
     private record Entry(Stage stage,EnumSet<Path> paths){}
     private final Map<UUID,Entry> entries=new HashMap<>();
     private final Map<UUID,WorkshopLedger.Profession> focus=new HashMap<>();
-    private int bags;
-    void initialize(){if(!entries.isEmpty()||bags!=0)throw new IllegalStateException("Introductory stock already initialized");bags=OPENING_BAGS;}
-    int stock(){return bags;}
+    // No shared stock: every newcomer has an independent one-time entitlement.
     Stage stage(UUID id){var e=entries.get(id);return e==null?Stage.NEW:e.stage();}
     WorkshopLedger.Profession focus(UUID id){return focus.get(id);}
     boolean chooseFocus(UUID id,WorkshopLedger.Profession skill){
-        if(stage(id)!=Stage.CLAIMED||focus.get(id)==skill)return false;
-        if(skill==null)focus.remove(id);else focus.put(id,skill);return true;
+        if(id==null||skill==null||stage(id)!=Stage.CLAIMED||focus.containsKey(id))return false;
+        focus.put(id,skill);return true;
     }
     int variety(UUID id){var e=entries.get(id);return e==null?0:e.paths().size();}
     boolean practiced(UUID id,Path path){var e=entries.get(id);return e!=null&&e.paths().contains(path);}
@@ -55,16 +53,15 @@ final class WelcomeContract {
     boolean claim(UUID id){
         if(stage(id)!=Stage.READY)return false;
         var e=entries.get(id);entries.put(id,new Entry(Stage.CLAIMED,e.paths()));
-        if(bags>0)bags--;return true;
+        return true;
     }
     CompoundTag save(){
-        var tag=new CompoundTag();tag.putInt("Bags",bags);var players=new CompoundTag();
+        var tag=new CompoundTag();var players=new CompoundTag();
         entries.forEach((id,e)->{var row=new CompoundTag();row.putString("Stage",e.stage().name());int bits=0;for(var p:e.paths())bits|=1<<p.ordinal();row.putInt("Paths",bits);if(focus.containsKey(id))row.putString("Focus",focus.get(id).name());players.put(id.toString(),row);});
         tag.put("Players",players);return tag;
     }
     void load(CompoundTag tag){
-        entries.clear();focus.clear();bags=tag.getInt("Bags");
-        if(bags<0||bags>OPENING_BAGS)throw new IllegalStateException("Invalid introductory equipment stock");
+        entries.clear();focus.clear(); // Ignore the retired shared stock field in development saves.
         var players=tag.getCompound("Players");for(String key:players.getAllKeys()){
             var row=players.getCompound(key);
             try{
@@ -75,7 +72,6 @@ final class WelcomeContract {
                 if(row.contains("Focus")){if(stage!=Stage.CLAIMED)throw new IllegalStateException("Focus before welcome completion");focus.put(id,WorkshopLedger.Profession.valueOf(row.getString("Focus")));}
             }catch(IllegalArgumentException malformed){throw new IllegalStateException("Invalid introductory commission account",malformed);}
         }
-        long claimed=entries.values().stream().filter(e->e.stage()==Stage.CLAIMED).count();
-        if(bags!=Math.max(0,OPENING_BAGS-claimed))throw new IllegalStateException("Introductory stock has no corresponding settlement");
+
     }
 }

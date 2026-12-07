@@ -22,6 +22,9 @@ final class CareerGuide {
         var rows=new ArrayList<LinkPhoneView.Row>();
         for(var skill:WorkshopLedger.Profession.values()){
             var job=ProfessionCatalog.Job.valueOf(skill.name());
+            if(l.alphaInstalled()&&!l.specialist(id,skill)){
+                rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,l.welcome.focus(id)==null?"Por elegir · visita a Mara":"No especializado",CareerFocus.summary(l,id,skill)+". Los rangos, talentos y recompensas requieren elegir este oficio. La elección es definitiva.",false,false,"LOCKED"));continue;
+            }
             var p=l.profession(id,skill);int level=p.level();
             if(skill==WorkshopLedger.Profession.TRADER){
                 rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,ProfessionCatalog.rank(level)+" · R"+level+"/5 · "+p.xp()+" XP","Vende recursos originales: cuerpos, carne, harina y materiales recuperados. La bioproteína legada también tiene comprador. No XP por revender artículos del comercio. R2: chaleco con Mara; R4: lotes de tres con talentos. XP restante a ritmo completo hoy: "+p.remainingToday(DistrictBalance.day()),false,false,level>=2&&!l.uniformClaimed(id,skill)?"CLAIMABLE":""));continue;
@@ -48,7 +51,7 @@ final class CareerGuide {
             String subtitle=ProfessionCatalog.rank(level)+" · R"+level+"/5 · "+p.xp()+" XP"+(level<5?" / "+p.nextThreshold():" · máximo");
             rows.add(new LinkPhoneView.Row(skill.name(),"career",job.label,subtitle,
                 unlocks+"\nXP restante a ritmo completo hoy: "+p.remainingToday(DistrictBalance.day())+"/"+DistrictBalance.professionDaily(level)+
-                ".\nUniforme: "+uniform+".\nImplante "+implant+": "+(level>=4?"rango autorizado; requiere stock, capacidad y pago.":"requiere R4.")+"\nLa profesión no implica afiliación ni limita otras carreras.",
+                ".\nUniforme: "+uniform+".\nImplante "+implant+": "+(level>=4?"rango autorizado; requiere stock, capacidad y pago.":"requiere R4.")+"\nLa profesión no implica afiliación. En alfa solo progresas en el oficio elegido.",
                 false,false,level>=2&&!l.uniformClaimed(id,skill)?"CLAIMABLE":""));
         }
         return List.copyOf(rows);

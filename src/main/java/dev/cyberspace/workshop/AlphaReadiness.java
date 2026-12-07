@@ -58,7 +58,6 @@ final class AlphaReadiness {
             boolean onlyPopulation=pending.stream().allMatch(c->c.module().equals("Habitantes"));
             source.sendFailure(Component.literal((onlyPopulation?"ND_CLOSED_ALPHA_PENDING: ":"ND_CLOSED_ALPHA_FAIL: ")+pending.stream().map(c->c.module()+" ("+c.detail()+")").collect(java.util.stream.Collectors.joining("; "))));return 0;
         }
-        if(ledger.welcome.stock()!=WelcomeContract.OPENING_BAGS){source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: introductory equipment stock differs"));return 0;}
         if(!AlphaWorldRules.configured(level,ledger)){
             source.sendFailure(Component.literal("ND_CLOSED_ALPHA_FAIL: inconsistent spawn or environmental rules"));return 0;
         }

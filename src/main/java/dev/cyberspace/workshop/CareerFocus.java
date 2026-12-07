@@ -5,21 +5,20 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.Container;
 
-/** Optional career preference: changes recommendations, never job eligibility or rewards. */
+/** One permanent profession; ordinary survival and civilian tasks stay accessible. */
 final class CareerFocus {
     private CareerFocus(){}
     static WorkshopLedger.Profession parse(String id){
         if(id==null||!id.startsWith("focus_")||id.equals("focus_free"))return null;
         try{return WorkshopLedger.Profession.valueOf(id.substring(6));}catch(IllegalArgumentException ex){return null;}
     }
-    static boolean action(String id){return "focus_free".equals(id)||parse(id)!=null;}
+    static boolean action(String id){return parse(id)!=null;}
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id){
         var out=new ArrayList<FixerNet.Row>();var selected=l.welcome.focus(id);
         for(var skill:WorkshopLedger.Profession.values()){
             boolean active=skill==selected;
-            out.add(FixerDesk.row("focus_"+skill.name(),"focus:"+skill.name(),ProfessionCatalog.Job.valueOf(skill.name()).label+(active?" · elegida":""),summary(l,id,skill)+" Cambiar orientación no cuesta créditos ni impide otros oficios.",active?"Elegida":"Priorizar",!active));
+            out.add(FixerDesk.row("focus_"+skill.name(),"focus:"+skill.name(),ProfessionCatalog.Job.valueOf(skill.name()).label+(active?" · elegida":""),summary(l,id,skill)+" Elección definitiva: solo este oficio gana XP profesional, rangos y talentos.",active?"Elegida":selected==null?"Especializar":"Bloqueada",selected==null));
         }
-        out.add(FixerDesk.row("focus_free","focus:free","Trayectoria libre","Sugiere familias de trabajo variadas según demanda. No modifica habilidades ni afiliación.","Elegir",selected!=null));
         return List.copyOf(out);
     }
     static String summary(WorkshopLedger l,UUID id,WorkshopLedger.Profession skill){
@@ -42,7 +41,7 @@ final class CareerFocus {
         for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.is(tool.item())&&s.getDamageValue()<s.getMaxDamage())return true;}return false;
     }
     static LinkMissionGuide.Objective practice(WorkshopLedger l,UUID id,Container inv,int slots,WorkshopLedger.Profession skill){
-        if(inv==null||slots<1||slots>inv.getContainerSize())return null;
+        if(!l.specialist(id,skill)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();int rank=l.profession(id,skill).level(),level=DistrictTalents.level(l,id);
         if(l.workHours()&&rank>=2&&!l.uniformClaimed(id,skill)&&(switch(skill){case RECOVERY,LOGISTICS,MECHANIC,TRADER->true;default->false;}))
             return goal("Reconocimiento profesional","Reclama tu uniforme R2 con Mara si tienes espacio. Una sola entrega.",g.fixer());

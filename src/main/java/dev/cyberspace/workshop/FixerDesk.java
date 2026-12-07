@@ -92,8 +92,8 @@ final class FixerDesk {
         return switch(l.welcome.stage(id)){
             case NEW->row("welcome_accept","welcome:new",title,"Mara: demuestra que puedes cumplir. Completa un encargo ordinario real de logística, limpieza, alimentación o taller. Conserva su salario; te entregaré una mochila de 9 espacios al volver.","Aceptar",true);
             case ACTIVE->row("welcome_claim","welcome:active",title,"Trabajo pendiente · 0/1. Consulta a Taro, Nela o Ivo. Solo cuenta la liquidación completa del encargo, no compras, cancelaciones ni repetir diálogos.","En curso",false);
-            case READY->{var quote=l.welcomeRewardCheck(id,inv,slots);String detail=switch(quote){case FULL->"Libera una ranura accesible.";case NO_STOCK->"Faltan 2 CH libres para preparar una nueva mochila.";case NO_FUNDS->"Presupuesto de reposición insuficiente.";case INVALID->"Ya llevas una mochila o el servicio está cerrado.";default->"Recompensa preparada.";};yield row("welcome_claim","welcome:ready",title,"Trabajo acreditado · 1/1. Mochila de nueve espacios sin coste ni XP adicional. "+detail,"Reclamar",quote==WorkshopLedger.Trade.BOUGHT);}
-            case CLAIMED->row("welcome_claim","welcome:claimed",title,"Completado. Mochila entregada una sola vez. Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias de trabajos ordinarios. Prueba otras rutas cuando haya demanda.","Completado",false);
+            case READY->{var quote=l.welcomeRewardCheck(id,inv,slots);String detail=switch(quote){case FULL->"Libera una ranura accesible.";case INVALID->"Ya llevas una mochila o el servicio está cerrado.";default->"Recompensa preparada.";};yield row("welcome_claim","welcome:ready",title,"Trabajo acreditado · 1/1. Mochila de nueve espacios sin coste ni XP adicional. "+detail,"Reclamar",quote==WorkshopLedger.Trade.BOUGHT);}
+            case CLAIMED->row("welcome_claim","welcome:claimed",title,"Completado. Mochila entregada una sola vez. Experiencia de barrio: "+l.welcome.variety(id)+"/4 familias de trabajos ordinarios. Elige un único oficio con Mara. Los trabajos civiles no requieren cambiar de especialización.","Completado",false);
         };
     }
     static List<FixerNet.Row> supplyRows(WorkshopLedger l,UUID id,boolean urgent,net.minecraft.world.Container inv,int slots){
@@ -130,7 +130,7 @@ final class FixerDesk {
         var l=WorkshopLedger.get(p.serverLevel());var player=p.getUUID();
         if(CareerFocus.action(id)){
             boolean ok=l.chooseCareerFocus(player,CareerFocus.parse(id));
-            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mara · Preferencia de profesión actualizada. District Link adaptará la orientación; puedes cambiarla sin coste.":"La preferencia no ha cambiado."));
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(ok?"Mara · Especialización registrada. Es definitiva; District Link orientará tu carrera.":"No puedes cambiar una especialización registrada."));
             return;
         }
         if(id.startsWith("faction_")){

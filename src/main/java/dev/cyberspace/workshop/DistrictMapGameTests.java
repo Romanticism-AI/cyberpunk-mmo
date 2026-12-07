@@ -322,16 +322,17 @@ public final class DistrictMapGameTests {
         var secondBag=new net.minecraft.world.SimpleContainer(9);
         while(technical.cleanup(CleanupJob.Kind.MARKET).remaining()>0)
             h.assertTrue(technical.collectWaste(CleanupJob.Kind.MARKET,player,secondBag,9)==WorkshopLedger.CleanupResult.OK,"Second career real work");
-        int before=technical.welcome.stock();
         h.assertTrue(technical.settleCleanup(CleanupJob.Kind.MARKET,player,false)==WorkshopLedger.CleanupResult.OK
             &&technical.welcome.variety(player)==2&&technical.welcome.stage(player)==WelcomeContract.Stage.CLAIMED
-            &&!technical.claimWelcome(player,secondBag,9)&&technical.welcome.stock()==before,"Breadth is optional and no additional reward is minted");
+            &&!technical.claimWelcome(player,secondBag,9),"Breadth is optional and no additional reward is minted");
         h.assertTrue(technical.chooseCareerFocus(player,WorkshopLedger.Profession.RIPPERDOC)&&!technical.chooseCareerFocus(other,WorkshopLedger.Profession.COOK)
             &&CareerFocus.rows(technical,player).stream().anyMatch(r->r.id().equals("focus_RIPPERDOC")&&!r.enabled()),"Voluntary focus only for introduced owner");
         var focused=WorkshopLedger.load(technical.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
         h.assertTrue(focused.welcome.focus(player)==WorkshopLedger.Profession.RIPPERDOC&&focused.welcome.focus(other)==null
             &&CareerFocus.practice(focused,player,new net.minecraft.world.SimpleContainer(9),9,WorkshopLedger.Profession.RIPPERDOC).target().equals(DistrictMap.CLINIC_OPERATOR)
-            &&focused.chooseCareerFocus(player,null)&&focused.welcome.focus(player)==null,"Career focus persists, routes to clinic and can be cleared");
+            &&!focused.chooseCareerFocus(player,null)&&!focused.chooseCareerFocus(player,WorkshopLedger.Profession.COOK)&&focused.welcome.focus(player)==WorkshopLedger.Profession.RIPPERDOC,"Specialization persists and cannot be changed");
+        focused.awardProfession(player,WorkshopLedger.Profession.COOK,100);focused.awardProfession(player,WorkshopLedger.Profession.RECOVERY,100);focused.awardProfession(player,WorkshopLedger.Profession.RIPPERDOC,100);
+        h.assertTrue(focused.profession(player,WorkshopLedger.Profession.COOK).xp()==0&&focused.profession(player,WorkshopLedger.Profession.RECOVERY).xp()==0&&focused.profession(player,WorkshopLedger.Profession.RIPPERDOC).xp()==100&&focused.mechanicOffer(player)==0&&focused.kitchenOffer(player)==0,"Only selected profession earns XP and specialist jobs");
         var favor=WorkshopLedger.load(source.copy(),reg);var contributionBag=new net.minecraft.world.SimpleContainer(4);
         contributionBag.setItem(0,new net.minecraft.world.item.ItemStack(WorkshopContent.SCRAP.get(),2));
         h.assertTrue(favor.welcomeContributionCheck(player,contributionBag,4)==WorkshopLedger.Trade.NO_STOCK
@@ -344,30 +345,16 @@ public final class DistrictMapGameTests {
             &&favor.welcome.stage(player)==WelcomeContract.Stage.READY&&favor.daily(player).ordinary()==ordinary+1
             &&favor.merchantScrap()==market+2&&favor.merchantBudget()==cash&&favor.credits(player)==credits
             &&contributionBag.getItem(0).getCount()==2&&contributionBag.getItem(1).isEmpty()&&ResourceQuality.tier(contributionBag.getItem(2))==3,"One-time recovery contribution moves only eligible materials, no extra currency");
-        // Exhaust only the imported initial stock in an isolated fixture. The next bag
-        // must be paid from free workshop funds/materials, never from a reserved shipment.
-        var restock=WorkshopLedger.load(source.copy(),reg);
-        for(int i=0;i<WelcomeContract.OPENING_BAGS;i++){
-            var resident=java.util.UUID.randomUUID();
-            h.assertTrue(restock.alphaArrival(resident)&&restock.acceptWelcome(resident)
-                &&restock.welcome.complete(resident,WelcomeContract.Path.LOGISTICS)
-                &&restock.claimWelcome(resident,new net.minecraft.world.SimpleContainer(1),1),"Finite opening equipment stock");
+        // Simulate more newcomers than the housing capacity, without granting accounts in the live map.
+        var newcomers=WorkshopLedger.load(source.copy(),reg);
+        int materials=newcomers.merchantScrap(),cashBefore=newcomers.merchantBudget(),workshop=newcomers.budget();
+        for(int i=0;i<40;i++){
+            var resident=java.util.UUID.randomUUID();var reward=new net.minecraft.world.SimpleContainer(1);
+            h.assertTrue(newcomers.alphaArrival(resident)&&newcomers.acceptWelcome(resident)
+                &&newcomers.welcome.complete(resident,WelcomeContract.Path.LOGISTICS)
+                &&newcomers.claimWelcome(resident,reward,1)&&!newcomers.claimWelcome(resident,reward,1),"Every independent newcomer receives exactly one bag");
         }
-        h.assertTrue(restock.welcome.stock()==0,"Opening stock exhausted");
-        h.assertTrue(restock.acceptMechanic(player,1)==WorkshopLedger.MechanicResult.OK
-            &&restock.completeMechanic(restock.mechanicJob().id(),player)==WorkshopLedger.MechanicResult.OK,"Next actual reward earned");
-        var reservation=java.util.UUID.randomUUID();int reserved=Math.max(1,restock.merchantScrap()-1);
-        var replacementBag=new net.minecraft.world.SimpleContainer(1);
-        h.assertTrue(restock.reserveDelivery(reservation,other,reserved)&&restock.welcomeRewardCheck(player,replacementBag,1)==WorkshopLedger.Trade.NO_STOCK
-            &&!restock.claimWelcome(player,replacementBag,1),"Replacement cannot steal reserved materials");
-        h.assertTrue(restock.cancelDeliveryReservation(reservation,other),"Release fixture reservation");
-        int materials=restock.merchantScrap(),treasury=restock.merchantBudget(),workshop=restock.budget(),salary=restock.credits(player);
-        int price=2*WorkshopLedger.buyPrice(WorkshopContent.SCRAP.get());
-        h.assertTrue(restock.claimWelcome(player,replacementBag,1)&&restock.welcome.stock()==0
-            &&restock.merchantScrap()==materials-2&&restock.merchantBudget()==treasury+price&&restock.budget()==workshop-price
-            &&restock.credits(player)==salary&&!restock.claimWelcome(player,replacementBag,1),"Post-stock reward conserves resources and funds");
-        restock=WorkshopLedger.load(restock.save(new net.minecraft.nbt.CompoundTag(),reg),reg);
-        h.assertTrue(restock.welcome.stock()==0&&restock.welcome.stage(player)==WelcomeContract.Stage.CLAIMED,"Restocked reward persists without resetting initial stock");
+        h.assertTrue(newcomers.merchantScrap()==materials&&newcomers.merchantBudget()==cashBefore&&newcomers.budget()==workshop,"Introductory bags do not exhaust the shared economy");
         LogUtils.getLogger().info("CV_GT_PASS district_welcome_campaign");
     }
     private static void verifyFullAlphaBinding(GameTestHelper h){
@@ -440,7 +427,7 @@ public final class DistrictMapGameTests {
                 &&restored.drinkingTrade(player,bag,9,true)==WorkshopLedger.Trade.INVALID,"Initial aid consumes actual stocks once without awarding credits");
             guide=StarterGuide.resolve(restored,player,bag,9);
             h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().fixer()),"After aid, Mara introduces the first real assignment");
-            h.assertTrue(restored.welcome.stock()==WelcomeContract.OPENING_BAGS&&restored.welcome.stage(player)==WelcomeContract.Stage.NEW
+            h.assertTrue(restored.welcome.stage(player)==WelcomeContract.Stage.NEW
                 &&restored.backpackCheck(player,bag,9)==WorkshopLedger.Trade.INVALID&&!restored.claimWelcome(player,bag,9)
                 &&!restored.equipBack(player,new net.minecraft.world.item.ItemStack(WorkshopContent.BACKPACK.get())),"No purchase, equipment bypass or premature reward");
             h.assertTrue(FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_accept","welcome:new")!=null
@@ -465,18 +452,18 @@ public final class DistrictMapGameTests {
             var personal=new LinkPersonalData();
             h.assertTrue(DistrictInboxService.reachableNotices(restored,personal,player).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.WELCOME_READY)
                 &&DistrictInboxService.reachableNotices(restored,personal,second).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.WELCOME_READY),"Private reward message");
-            int rewardCash=restored.credits(player),rewardStock=restored.welcome.stock(),rewardBudget=restored.budget();
+            int rewardCash=restored.credits(player),rewardBudget=restored.budget();
             var full=new net.minecraft.world.SimpleContainer(1);full.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE,64));
             h.assertTrue(restored.welcomeRewardCheck(player,full,1)==WorkshopLedger.Trade.FULL&&!restored.claimWelcome(player,full,1)
-                &&!restored.claimWelcome(second,bag,9)&&restored.welcome.stock()==rewardStock,"Full or foreign inventory cannot lose reward");
+                &&!restored.claimWelcome(second,bag,9),"Full or foreign inventory cannot lose reward");
             restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
             var claimRows=FixerDesk.rows(restored,player,false,true,bag,9);
             h.assertTrue(FixerDesk.resolve(claimRows,"welcome_claim","welcome:ready")!=null&&restored.claimWelcome(player,bag,9)
-                &&!restored.claimWelcome(player,bag,9)&&restored.welcome.stock()==rewardStock-1
+                &&!restored.claimWelcome(player,bag,9)
                 &&restored.credits(player)==rewardCash&&restored.budget()==rewardBudget&&restored.welcome.variety(player)==1
-                &&InventoryOps.count(bag,9,WorkshopContent.BACKPACK.get())==1,"Finite imported backpack, no second pay or XP");
+                &&InventoryOps.count(bag,9,WorkshopContent.BACKPACK.get())==1,"One personal backpack, no second pay or XP");
             restored=WorkshopLedger.load(restored.save(new net.minecraft.nbt.CompoundTag(),level.registryAccess()),level.registryAccess());
-            h.assertTrue(restored.welcome.stage(player)==WelcomeContract.Stage.CLAIMED&&restored.welcome.stock()==rewardStock-1
+            h.assertTrue(restored.welcome.stage(player)==WelcomeContract.Stage.CLAIMED
                 &&FixerDesk.resolve(FixerDesk.rows(restored,player,false,true,bag,9),"welcome_claim","welcome:ready")==null
                 &&!restored.claimWelcome(player,bag,9)&&!restored.acceptWelcome(player),"Claim persists and old quotes cannot replay");
             h.assertTrue(StarterGuide.resolve(restored,player,bag,9)!=null&&restored.welcome.variety(second)==0,"Post-reward guide remains useful without sharing progression");

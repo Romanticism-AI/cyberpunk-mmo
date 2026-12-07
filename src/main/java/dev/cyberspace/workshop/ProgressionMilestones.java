@@ -21,8 +21,8 @@ final class ProgressionMilestones {
             ". Hasta N5 existe subsidio inicial. Desde N6, renta de 420 cr/15 días reales, con gracia de 72 horas. Prioriza agua, alimento y reserva; el equipo es una inversión, no un requisito de combate."));
         var focus=l.welcome.focus(id);
         var skill=focus!=null?focus:java.util.Arrays.stream(WorkshopLedger.Profession.values()).max(java.util.Comparator.comparingInt(p->l.profession(id,p).xp())).orElseThrow();
-        result.add(row("CAREER","03 · Especialización",focus==null?"Trayectoria libre · "+l.welcome.variety(id)+"/4 familias":"Preferencia: "+ProfessionCatalog.Job.valueOf(skill.name()).label,
-            CareerFocus.summary(l,id,skill)+" R2: talentos de oficio; uniformes disponibles en recuperación, logística, mecánica y comercio. N6/R2 habilita recursos T2. Cambia preferencia con Mara sin bloquear otros oficios."));
+        result.add(row("CAREER","03 · Especialización",focus==null?"Elige un oficio con Mara":"Especialización: "+ProfessionCatalog.Job.valueOf(skill.name()).label,
+            CareerFocus.summary(l,id,skill)+" R2: talentos de oficio; uniformes disponibles en recuperación, logística, mecánica y comercio. N6/R2 habilita recursos T2. Elección definitiva con Mara. Recados civiles y supervivencia universales; solo el oficio elegido gana XP profesional."));
         var member=l.affinity.member(id);
         result.add(row("FACTION","04 · Contactos y organizaciones",member==null?"N"+level+"/8 · sin afiliación":member.label,
             "Afiliación voluntaria desde N8 y 60 de afinidad. Militech "+l.affinity.score(id,FactionAffinity.Faction.MILITECH)+"/60; Chatarreros "+l.affinity.score(id,FactionAffinity.Faction.CHATARREROS)+"/60; Quimiobarones "+l.affinity.score(id,FactionAffinity.Faction.QUIMIOBARONES)+"/60. Las intervenciones requieren incidentes y condiciones reales. No es obligatorio unirse."));

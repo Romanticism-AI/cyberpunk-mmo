@@ -69,7 +69,7 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("hunt_cancel",hunt.id().toString(),"Abastecimiento U01 · cancelar","Libera presupuesto y espacio reservado. Sin pago.","Cancelar",true));
                 }else{
                     boolean ready=l.huntOffer(id,inv,slots);
-                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere rango inicial.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 32 cr y 60 XP de personaje.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
+                    rows.add(FixerDesk.row("hunt_accept","hunt:"+l.activeTicks()/WorkshopLedger.DAY,"Encargo · abastecimiento U01",!l.trialJob(id,WorkshopLedger.Profession.COOK)?"Requiere especialización de cocinero.":l.profession(id,WorkshopLedger.Profession.COOK).level()<HuntOrder.RANK?"Requiere rango inicial.":ready?"Faltan proteínas. Reúne 2 cuerpos de rata o carnes de U01 y entrégalas a Ivo por 32 cr y 60 XP de personaje.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, presupuesto, animales o espacio; o pedido reservado.","Aceptar",ready));
                 }
                 var body=l.sewerSupplyCheck(id,inv,slots,true);
                 rows.add(FixerDesk.row("rat_carcass_sell","u01:body:"+l.sewerSupplyPay(id,inv,slots,true,1),"Vender cuerpo de rata",l.sewerSupplyPay(id,inv,slots,true,1)+" cr · sin XP de cocina. Ivo debe despiezarlo. "+body,"Entregar",body==WorkshopLedger.Trade.SOLD));
@@ -130,7 +130,7 @@ final class LocalServiceRows {
                     rows.add(FixerDesk.row("cook_"+key,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+key,"Pedido · "+food.label,food==MenuFood.PIZZA?(l.agriculture.enabled()?"2 proteína + 1 harina (stock "+l.agriculture.flour()+") · ":"2 proteína · ")+"requiere Selección de proteína · "+food.wage+" cr.":"1 porción de verduras frescas (local o importada) · stock crudo "+l.freshIngredients()+" · requiere Cocina de turno · "+food.wage+" cr.","Aceptar",ready));
                 }
                 int offer=l.kitchenOffer(id);
-                for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
+                for(int n:new int[]{2,4})rows.add(FixerDesk.row("cook_"+n,"cook:"+l.activeTicks()/WorkshopLedger.PHASE+":"+n,"Cocina · "+n+" raciones",!l.trialJob(id,WorkshopLedger.Profession.COOK)?"Requiere especialización de cocinero.":offer>=n?"Pedido disponible. Pago "+n*KitchenJob.PAY+" cr; "+n*KitchenJob.XP+" XP potencial.":j!=null?"Pedido reservado.":n==4&&l.profession(id,WorkshopLedger.Profession.COOK).level()<3?"Requiere rango Especialista.":!l.canAcceptJob(id,false)?l.jobBlockReason(id,false):"Sin demanda, ingredientes o capacidad disponibles.","Aceptar",offer>=n));
             }
         }else if(role==WorkerNpc.Role.VERA){
             if(l.inventoryLimited()){

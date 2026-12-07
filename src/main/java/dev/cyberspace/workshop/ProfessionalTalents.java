@@ -45,6 +45,7 @@ final class ProfessionalTalents {
         return Math.max(0,l.profession(id,p).level()-1-(int)used);
     }
     String status(WorkshopLedger l,UUID id,Node n){
+        if(!l.specialist(id,n.profession))return "LOCKED";
         if(has(id,n))return "OWNED";
         if(n.profession==WorkshopLedger.Profession.CHEMIST&&!l.alchemistTrained(id)||l.profession(id,n.profession).level()<n.rank||n.needs.stream().anyMatch(p->!has(id,p))||points(l,id,n.profession)==0)return "LOCKED";
         return "UNLOCK";

@@ -47,13 +47,15 @@ final class StarterGuide {
         }
         if(stage==WelcomeContract.Stage.READY){
             var check=l.welcomeRewardCheck(id,inv,slots);
-            String detail=!l.workHours()?"Mara volverá a atender en el próximo turno.":check==WorkshopLedger.Trade.FULL?"Libera una ranura de tu inventario antes de reclamarla.":check==WorkshopLedger.Trade.NO_STOCK||check==WorkshopLedger.Trade.NO_FUNDS?"La reposición necesita recursos; consulta su estado más tarde.":"Reclama tu mochila en persona; conserva tu salario.";
+            String detail=!l.workHours()?"Mara volverá a atender en el próximo turno.":check==WorkshopLedger.Trade.FULL?"Libera una ranura de tu inventario antes de reclamarla.":"Reclama tu mochila en persona; conserva tu salario.";
             return goal("Una mano en el distrito · recompensa",detail,g.fixer());
         }
         if(l.drinkingCheck(id,inv,slots,true)==WorkshopLedger.Trade.BOUGHT)
             return goal("Primeros pasos · asistencia de Ivo","Solicita una botella y una ración en el comedor. Depende de existencias y cupo diario.",g.food());
         if(stage==WelcomeContract.Stage.NEW&&l.workHours())
             return goal("Una mano en el distrito · Mara","Acepta el encargo de confianza antes de realizar tu primer trabajo. Elige entre varias rutas.",g.fixer());
+        if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.welcome.focus(id)==null)
+            return goal("Tu oficio · elección definitiva","Escoge una sola especialización con Mara. Las actividades básicas, ventas y recados civiles no quedan bloqueados.",g.fixer());
         if(stage==WelcomeContract.Stage.CLAIMED&&l.workHours()&&l.canRenew(id))
             return goal("Siguiente objetivo · renta","Renueva con Vera por "+WorkshopLedger.RENEWAL+" cr y conserva tu vivienda.",g.reception());
         if(stage==WelcomeContract.Stage.ACTIVE&&l.welcomeContributionCheck(id,inv,slots)==WorkshopLedger.Trade.SOLD)
@@ -72,7 +74,7 @@ final class StarterGuide {
         }
         if(!offers.isEmpty()){
             var chosen=offers.stream().filter(o->!l.welcome.practiced(id,o.path())).findFirst().orElse(offers.getFirst());
-            String note=stage==WelcomeContract.Stage.ACTIVE?" Cuenta para tu mochila.":l.welcome.variety(id)<4&&!l.welcome.practiced(id,chosen.path())?" Explora otra familia de trabajo, si te interesa.":"";
+            String note=stage==WelcomeContract.Stage.ACTIVE?" Cuenta para tu mochila.":" Recado civil disponible.";
             return goal((stage==WelcomeContract.Stage.ACTIVE?"Una mano en el distrito · ":"Siguiente objetivo · ")+chosen.title(),chosen.action()+note,chosen.target());
         }
         if(stage==WelcomeContract.Stage.CLAIMED&&l.canAcceptJob(id,true)&&l.workHours()){
