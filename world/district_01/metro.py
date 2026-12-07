@@ -159,13 +159,13 @@ INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-1
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
-UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,112,"meals_dock")]
+UTILITIES += IMPORTS+[(352,300,"foundry_bench"),(352,312,"meals_foundry"),(480,112,"meals_dock"),(-369,110,"meals_calderas")]
 STAFF += CAPITAL_STAFF+ [(-287,-152,-282,-152),(35,-160,39,-160),(33,-92,38,-92),(355,288,359,288),(417,228,422,228),(33,420,36,420),(-287,348,-282,348)]
 STAFF += [(481,104,486,104),(481,48,485,48),(353,300,357,300),(353,312,357,312),(481,112,486,112),(-93,-96,-87,-96)]
 STAFF += [(80,-166,84,-166),(95,-158,95,-152),(99,-158,99,-152),(-354,96,-358,96),(476,104,476,108)]
 CIVIL_ROUTES=[(-160,-16,-160,-8,-163,-19),(-164,-16,-164,-8,-157,-18),(-96,-78,-96,-74,-93,-80),(-288,-140,-288,-144,-291,-143),(-352,80,-352,76,-354,79),(-288,368,-288,372,-291,368),(32,432,32,436,29,431),(288,-176,288,-180,285,-176),(352,276,352,272,349,274),(480,16,480,12,477,16)]
 STAFF += [(x,z,X,Z) for x,z,X,Z,_,_ in CIVIL_ROUTES]
-STAFF += [(-366,351,-363,351),(-373,356,-369,356)]
+STAFF += [(-366,351,-363,351),(-373,356,-369,356),(-368,110,-369,116)]
 SORTING_GATE=[(x,348) for x in range(-368,-365)]
 SORTING_INTERIOR=[(-366,334),(-363,334)]
 GALLERY_GATE=[(x,-169) for x in range(78,81)]
@@ -244,6 +244,11 @@ def infrastructure(x,z,kind):
                   fill(x+a,65,z+c+10,x+a,68,z+c+12,"air"),fill(x+48,65,z+d,x+52,68,z+d,"air")]
             for v in (c+3,d-5):r += [fill(x+49,65,z+v,x+56,68,z+v+3,"waxed_oxidized_cut_copper")]
             r += [fill(x+43,64,z+c+1,x+46,64,z+d-1,"gray_concrete"),fill(x+a+1,64,z+c+10,x+b-1,64,z+c+12,"gray_concrete")]
+        # A public street-food counter occupies the southern hall, with a separate worker aisle.
+        r += [fill(-374,65,106,-373,65,109,"polished_andesite"),fill(-374,66,106,-373,66,109,"smoker"),
+              fill(-375,67,106,-372,67,109,"iron_trapdoor"),fill(-372,65,115,-371,65,117,"spruce_slab[type=bottom]"),
+              fill(-367,65,117,-365,65,118,"polished_andesite"),setb(-366,66,117,"lantern"),
+              setb(-369,69,110,"sea_lantern"),sign(-371,65,110,["LUMA","RACIONES","5 CR","SEGUN STOCK"])]
     elif kind=="customs_yard":
         # Container lanes aligned toward the eastern perimeter; separate sidewalk and cargo gates.
         for a,b,c,d in [(4,23,5,24),(4,23,39,58),(41,59,5,24),(41,59,39,58)]:
@@ -574,7 +579,7 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V17 industrial sorting chamber"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V18 sorting and Calderas food hall"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
         "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
@@ -626,6 +631,7 @@ def verify_routes(files):
     for x,z,X,Z in STAFF+PATROLS:
         assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
     assert all(seen[idx(u,v)] for *_,u,v in CIVIL_ROUTES),"Civilian social destinations"
+    assert seen[idx(-369,111)] and seen[idx(-368,110)] and seen[idx(-369,116)],"Calderas food counter, seat and service aisle"
     assert len({(a,b) for x,z,X,Z,u,v in CIVIL_ROUTES for a,b in ((x,z),(X,Z),(u,v))})==3*len(CIVIL_ROUTES),"Distinct civilian schedule endpoints"
     assert seen[idx(-367,352)] and not seen[idx(-367,335)],"Sorting chamber initially closed"
     assert all(walk[idx(x,z)] and not seen[idx(x,z)] for x,z in SORTING_INTERIOR),"Sorting interior NPC stops"
