@@ -334,6 +334,29 @@ public final class DistrictMapGameTests {
             h.assertTrue(restored.alphaOpened()&&!restored.alphaArrival(player)&&restored.alphaArrival(second)&&restored.credits(second)==0,"Independent arrivals persist across save/reload");
             h.assertTrue(restored.starterHome(player,5)&&restored.starterHome(second,6)&&restored.home(player)==5&&restored.home(second)==6
                 &&!restored.starterHome(second,5)&&restored.occupant(5).equals(player),"Distinct initial households without duplicate subsidy");
+            var bag=new net.minecraft.world.SimpleContainer(9);
+            var guide=StarterGuide.resolve(restored,player,bag,9);
+            h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().food()),"First survival arrival can locate finite community assistance");
+            int water=restored.agriculture.drinkingStock(),food=restored.rations();
+            h.assertTrue(restored.drinkingTrade(player,bag,9,true)==WorkshopLedger.Trade.BOUGHT
+                &&restored.agriculture.drinkingStock()==water-1&&restored.rations()==food-1&&restored.credits(player)==0
+                &&restored.drinkingTrade(player,bag,9,true)==WorkshopLedger.Trade.INVALID,"Initial aid consumes actual stocks once without awarding credits");
+            guide=StarterGuide.resolve(restored,player,bag,9);
+            h.assertTrue(guide!=null&&guide.target().equals(WorkerCycle.Layout.district().mechanic()),"Zero-credit player can locate paid transport without buying tools");
+            var lot=java.util.UUID.randomUUID();
+            int workshopCash=restored.budget(),merchantCash=restored.merchantBudget(),merchantStock=restored.tradeStock(WorkshopContent.SCRAP.get()),workshopStock=restored.scrap(),wage=restored.deliveryWage(1);
+            h.assertTrue(restored.reserveDelivery(lot,player,1),"First transport requires no currency");
+            h.assertTrue(StarterGuide.resolve(restored,player,bag,9).target().equals(WorkerCycle.Layout.district().merchant())
+                &&!restored.pickUpDelivery(lot,second,"merchant"),"Guide follows own reservation; other player cannot collect");
+            h.assertTrue(restored.pickUpDelivery(lot,player,"merchant")
+                &&StarterGuide.resolve(restored,player,bag,9).target().equals(WorkerCycle.Layout.district().mechanic()),"Guide changes to actual destination after pickup");
+            h.assertTrue(restored.completeDelivery(lot,player,"workshop")&&!restored.completeDelivery(lot,player,"workshop")
+                &&restored.credits(player)==wage&&restored.budget()==workshopCash-6-wage&&restored.merchantBudget()==merchantCash+6
+                &&restored.tradeStock(WorkshopContent.SCRAP.get())==merchantStock-1&&restored.scrap()==workshopStock+1
+                &&StarterGuide.resolve(restored,player,bag,9)==null,"First paid work conserves cash and material; guide retires after completion");
+            h.assertTrue(StarterGuide.resolve(restored,second,new net.minecraft.world.SimpleContainer(9),9).target().equals(WorkerCycle.Layout.district().food())
+                &&restored.credits(second)==0&&restored.linkReceipts(second).isEmpty(),"Independent new player has private guidance and no shared rewards");
+            LogUtils.getLogger().info("CV_GT_PASS district_first_arrival_economy");
             h.assertTrue(AlphaInstall.bind(source,ledger,factions)==0&&factions.identities.size()==8&&WorkerCycle.inhabitants(level,ledger).size()==9,"Reactivation cannot duplicate population");
             LogUtils.getLogger().info("CV_GT_PASS district_full_alpha_binding");
         }finally{
