@@ -185,6 +185,8 @@ public final class WorkshopGameTests {
         h.assertTrue(supply.acceptHunt(a,stock,2)==WorkshopLedger.HuntResult.OK&&supply.foodBudget()==initialFunds-HuntOrder.PAY,"Demand backed by budget");
         var order=supply.huntOrder();
         h.assertTrue(supply.deliverHunt(order.id(),b,stock,2)==WorkshopLedger.HuntResult.NOT_OWNER&&LinkMissionGuide.objectives(supply,b).stream().noneMatch(o->o.id().equals("hunt")),"Private ownership and guidance");
+        h.assertTrue(DistrictInboxService.reachableNotices(supply,new LinkPersonalData(),a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.HUNT_ACTIVE&&n.sender().equals("Ivo"))
+            &&DistrictInboxService.notices(supply,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.HUNT_ACTIVE),"Owner receives active hunt notice without exposing other player contract");
         supply=WorkshopLedger.load(supply.save(new CompoundTag(),reg),reg);
         h.assertTrue(supply.huntOrder().equals(order)&&supply.foodBudget()==initialFunds-HuntOrder.PAY&&LinkMissionGuide.objectives(supply,a).stream().anyMatch(o->o.id().equals("hunt")),"Reservation and objective survive save");
         var routeLedger=supply;
@@ -928,6 +930,7 @@ public final class WorkshopGameTests {
         for(int i=0;i<WorkshopLedger.PHASE;i++)l.advance(true,false);
         var inv=new SimpleContainer(36);inv.setItem(0,new ItemStack(WorkshopContent.SCRAP.get(),3));inv.setItem(1,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
         h.assertTrue(l.deliver(player,inv,36)==WorkshopLedger.Result.DELIVERED&&l.credits(player)==103&&l.trust(player)==0,"Existing contract can settle at night");
+        h.assertTrue(l.linkReceipts(player).getLast().kind()==LinkReceipts.Kind.SUPPLY_WORKSHOP&&l.linkReceipts(player).getLast().notice().sender().equals("Taro"),"Ordinary workshop supply receipt names Taro");
         h.assertTrue(!l.publishOffer()&&!l.published(),"No nighttime publication");
         LogUtils.getLogger().info("CV_GT_PASS workshop_fixer_offers");h.succeed();
     }
