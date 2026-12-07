@@ -354,9 +354,9 @@ public final class WorkshopGameTests {
             &&mixed.sewerEcology.stored()==6&&rawParcel.isEmpty(),"Hunt still receives its two reserved units");
         h.assertTrue(mixed.linkReceipts(b).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.COMMUNITY_FOOD&&x.detail().contains("0 bioproteína, 0 carne, 4 cuerpos")),"Receipt reflects raw delivery");
         var expiry=WorkshopLedger.load(crisis.save(new CompoundTag(),reg),reg);
-        long deadline=expiry.community.order().deadline();int reservedCash=expiry.foodBudget();
+        long deadline=expiry.community.order().deadline();int expiryReservedCash=expiry.foodBudget();
         expiry.expireCommunityOrder();
-        h.assertTrue(expiry.community.order()!=null&&expiry.foodBudget()==reservedCash,"Premature expiry rejected");
+        h.assertTrue(expiry.community.order()!=null&&expiry.foodBudget()==expiryReservedCash,"Premature expiry rejected");
         while(expiry.activeTicks()<deadline-1)expiry.advance(true,false);
         int priorCash=expiry.foodBudget();
         expiry.advance(true,false);
