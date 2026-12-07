@@ -20,6 +20,7 @@
     "workshop_worker_absence",
     "workshop_scrap_supply",
     "district_map_geometry",
+    "district_native_binding",
     "workshop_fixer_offers",
     "workshop_retail",
     "workshop_combined_cargo",
