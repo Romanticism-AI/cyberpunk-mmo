@@ -40,6 +40,7 @@ final class StarterGuide {
                     result.add(new Opportunity(WelcomeContract.Path.RECOVERY,focus,mode.label(),"Nadir: tratamiento de lote original T2 por 4 cr, martillo T2. /district metro sorting "+mode.name().toLowerCase(java.util.Locale.ROOT),MetroSorting.BENCH));
             }
             if(focus==WorkshopLedger.Profession.MECHANIC){
+                if(l.walkwayRepairable(id,inv,slots,l.metroWalkway.completed()))result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Pasaje de Servicio","Tania: un kit y reparación de cierre por 65 cr de alquileres.",MetroWalkway.station(l.metroWalkway.completed())));
                 if(l.substationMaintenanceOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Calibración de Subestación","Iria: un kit y 20 s de trabajo, 65 cr.",MetroSubstation.BENCH));
                 int n=l.foundryOffer(id);
                 if(n>0)result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,focus,"Fundición","Bram: fabrica hasta "+n+" kits a 18 cr/unidad con insumos del almacén local. Confirma atención.",MetroFoundryService.BENCH));
@@ -71,7 +72,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())&&!MetroWalkway.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
