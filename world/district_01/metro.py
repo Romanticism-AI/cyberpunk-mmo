@@ -169,6 +169,8 @@ STAFF += [(-366,351,-363,351),(-368,110,-369,116)]
 STAFF += [(402,-161,407,-161)]
 STAFF += [(-300,-98,-295,-98)]
 STAFF += [(528,28,533,28),(550,29,554,29)]
+STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42)]
+WALKWAY_GATES=[[(x,z) for x in range(-115,-112)] for z in (-49,-44)]
 CUSTOMS_GATE=[(x,25) for x in range(526,529)]
 CUSTOMS_INTERIOR=[(528,15),(533,15)]
 TRIAGE_GATE=[(x,-101) for x in range(-302,-299)]
@@ -356,6 +358,17 @@ def infrastructure(x,z,kind):
             for a,b in ((5,24),(40,59)):
                 r+=building(x+a,x+b,z+5,z+15,wall,glass,roof,85)
                 r += [fill(x+a,64,z+48,x+b,64,z+57,"polished_andesite"),fill(x+a+3,65,z+51,x+a+7,65,z+53,"spruce_slab[type=bottom]")]
+            # Reopen a service corridor through the existing public northern building.
+            r += [fill(-115,64,-61,-113,64,-19,"polished_andesite"),
+                  fill(-115,65,-49,-113,68,-49,"iron_block"),fill(-115,65,-44,-113,68,-44,"iron_block"),
+                  fill(-116,70,-48,-112,70,-45,"waxed_weathered_cut_copper"),
+                  fill(-116,69,-48,-116,69,-45,"iron_bars"),fill(-112,69,-48,-112,69,-45,"iron_bars"),
+                  setb(-114,68,-54,"sea_lantern"),setb(-114,69,-46,"sea_lantern"),
+                  setb(-114,69,-33,"sea_lantern"),
+                  setb(-112,65,-47,"lodestone"),setb(-112,65,-42,"lodestone"),
+                  sign(-119,65,-60,["PASAJE SERVICIO","CIERRES AVERIADOS","OBRA VECINAL","TANIA"]),
+                  sign(-118,65,-46,["TRAMO 1","LIOR","UN KIT","65 CR"]),
+                  sign(-118,65,-42,["TRAMO 2","DALIA","UN KIT","65 CR"])]
         else:
             for a,b in ((5,24),(40,59)):
                 r += [fill(x+a,65,z+5,x+b,75,z+14,"bricks"),fill(x+a+2,68,z+14,x+b-2,72,z+14,"orange_stained_glass"),fill(x+a,76,z+5,x+b,76,z+14,"polished_deepslate"),fill(x+a+2,77,z+7,x+a+4,86,z+9,"deepslate_bricks")]
@@ -658,9 +671,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V21 bonded customs and local freight"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V22 neighborhood passage and bonded customs"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -791,6 +804,16 @@ def verify_routes(files):
             for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
+    walkway_closed=distance(-114,-61,-114,-19)
+    assert all(not walk[idx(x,z)] for gate in WALKWAY_GATES for x,z in gate),"Walkway shutters initially solid"
+    for gate in WALKWAY_GATES:
+        for x,z in gate:walk[idx(x,z)]=1
+    walkway_open=distance(-114,-61,-114,-19)
+    assert walkway_open==42 and walkway_closed-walkway_open>=12,(walkway_closed,walkway_open)
+    assert distance(-193,-32,-189,-32)>=200 and distance(255,32,259,32)>=180,"Local shortcut does not bypass district separators"
+    for gate in WALKWAY_GATES:
+        for x,z in gate:walk[idx(x,z)]=0
+    print(f"METRO_WALKWAY_DISTANCE closed={walkway_closed} open={walkway_open}")
     market_food=distance(-65,96,-369,111)
     assert market_food>=319,"Calderas food freight must cover the actual western streets"
     print(f"METRO_CALDERAS_FOOD_ROUTE {market_food}")
