@@ -282,4 +282,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroCustomsNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
+        for(int x=32;x<=35;x++)for(int z=0;z<=3;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t15_04.mcfunction");
+                h.assertTrue(entry!=null,"Bonded warehouse tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(527,65,28)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid customs command "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                h.assertTrue(MetroCustoms.validate(level,false)==null&&!MetroCustoms.reconcile(level,false),"Closed depot, staffed terminals");
+                h.assertTrue(MetroLocalRoutes.route(level,MetroCustoms.DESK.south(),MetroCustoms.STORE.south()).isEmpty(),"No path before opening");
+                h.assertTrue(MetroCustoms.reconcile(level,true)&&MetroCustoms.validate(level,true)==null,"Actual shutter opens");
+                var route=MetroLocalRoutes.route(level,MetroCustoms.DESK.south(),MetroCustoms.STORE.south());h.assertTrue(!route.isEmpty()&&route.stream().anyMatch(p->p.getZ()==25&&p.getX()>=526&&p.getX()<=528),"Actual path through opened gate");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("CUSTOMS_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Customs worker endpoints");
+                for(int x=527;x<=535;x++)h.assertTrue(DistrictMap.walkable(level,new BlockPos(x,65,29)),"Patrol street");
+                h.assertTrue(level.getBlockState(new BlockPos(575,65,29)).is(Blocks.GRAY_CONCRETE),"Exterior district wall remains closed");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CUSTOMS_NATIVE_PASS closed=1 opened=1 perimeter=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=32;x<=35;x++)for(int z=0;z<=3;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
