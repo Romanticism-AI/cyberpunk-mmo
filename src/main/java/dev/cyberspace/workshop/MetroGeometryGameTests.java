@@ -343,4 +343,30 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroNightStallNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
+        for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t03_03.mcfunction");
+                h.assertTrue(entry!=null,"Pasaje del Humo tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-242,65,-13)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid smoke passage command "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                var desk=MetroNightExchange.DESK;
+                h.assertTrue(MetroLife.fixture(level,desk)&&DistrictMap.walkable(level,desk.south())&&level.getBlockState(new BlockPos(-242,70,-13)).is(Blocks.WAXED_WEATHERED_CUT_COPPER),"Real sheltered stall and visitor cell");
+                h.assertTrue(!MetroLocalRoutes.route(level,new BlockPos(-224,65,-32),desk.south()).isEmpty(),"Public route reaches stall without teleport or hidden barrier");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("NIGHT_"))h.assertTrue(!MetroLocalRoutes.route(level,e.station(),e.rest()).isEmpty(),"Night workers have real walking route");
+                h.assertTrue(!MetroLocalRoutes.route(level,new BlockPos(-235,65,-12),new BlockPos(-238,65,-7)).isEmpty(),"Social courtyard route");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NIGHT_NATIVE_PASS shelter=1 public=1 routines=1");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
