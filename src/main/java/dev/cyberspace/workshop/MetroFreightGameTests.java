@@ -316,4 +316,29 @@ public final class MetroFreightGameTests {
         h.assertTrue(reload(h,l).metroWalkway.open()&&l.credits(mechanic)==130,"Persistent public shortcut and paid labor");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroNightExchangeChain(GameTestHelper h){
+        var t=UUID.randomUUID();var c=UUID.randomUUID();var other=UUID.randomUUID();var outsider=UUID.randomUUID();
+        var l=fixture(h,t,c,other,outsider);
+        for(var id:new UUID[]{t,c,other,outsider}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(t)||id.equals(outsider)?WorkshopLedger.Profession.TRADER:WorkshopLedger.Profession.LOGISTICS);}
+        for(var id:new UUID[]{t,c,other})l.factionAward(id,FactionAffinity.Faction.CHATARREROS,12);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",18001);
+        var s=tag.getCompound("SalvageExchange");s.putInt("Funds",60);s.putInt("Raw",10);s.putInt("Electronics",3);
+        l=WorkshopLedger.load(tag,reg);int cash=l.salvageFunds(),industry=l.budget();
+        var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));goods.setItem(1,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(!l.sellNightExchange(t,goods,9)&&l.salvageFunds()==cash,"No legal provenance relabeling");
+        goods.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));
+        h.assertTrue(!l.sellNightExchange(outsider,goods,9)&&!l.sellNightExchange(c,goods,9)&&l.sellNightExchange(t,goods,9)&&goods.isEmpty(),"Known trader only, exactly three stolen units consumed");
+        h.assertTrue(l.credits(t)==14&&l.salvageFunds()==cash-26&&l.salvageRaw()==10&&l.salvageElectronics()==3&&l.budget()==industry,"Purchase and courier wage financed from same faction account; no remote material");
+        h.assertTrue(l.pickupNightFreight(c)&&!l.pickupNightFreight(other)&&!l.canAcceptJob(c,false)&&!l.deliverNightFreight(c),"Exclusive cargo and afternoon-only delivery");
+        l=reload(h,l);h.assertTrue(l.returnNightFreight(c)&&l.pickupNightFreight(other)&&l.salvageFunds()==cash-26,"Reassigned lot is not paid twice");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",36001);l=WorkshopLedger.load(tag,reg);
+        var extra=new SimpleContainer(9);extra.setItem(0,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(!l.metroFence(t,extra,9,0)&&!l.processSalvage()&&extra.getItem(0).getCount()==1,"Other S02 receipts and processing cannot consume reserved electronic capacity");
+        h.assertTrue(!l.deliverNightFreight(c)&&l.deliverNightFreight(other)&&!l.deliverNightFreight(other)&&l.credits(other)==12&&l.salvageFunds()==cash-26&&l.salvageRaw()==12&&l.salvageElectronics()==4,"Real delivery and single wage from prepaid escrow");
+        l=reload(h,l);h.assertTrue(!l.metroNightExchange.prepared()&&l.salvageRaw()==12&&l.salvageElectronics()==4,"Persistent conserved delivery");
+        h.assertTrue(!MetroNightExchange.hours(17999)&&MetroNightExchange.hours(18000)&&MetroNightExchange.hours(23999)&&!MetroNightExchange.hours(24000),"Night shift exact boundaries");
+        h.succeed();
+    }
 }
