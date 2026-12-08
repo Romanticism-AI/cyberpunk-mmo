@@ -43,7 +43,7 @@ public final class MetroLifeGameTests {
     public static void metroCivilianSchedules(GameTestHelper h){
         var ids=new java.util.HashSet<String>();var positions=new java.util.HashSet<net.minecraft.core.BlockPos>();
         h.assertTrue(MetroLife.EMPLOYEES.stream().map(e->e.name().split(" · ")[0]).distinct().count()==MetroLife.EMPLOYEES.size(),"No ambiguous duplicate personal names in metropolitan register");
-        h.assertTrue(MetroPopulation.ALL.size()==13&&MetroLife.EMPLOYEES.size()==53,"Thirteen scheduled civilians, 53 metropolitan identities");
+        h.assertTrue(MetroPopulation.ALL.size()==14&&MetroLife.EMPLOYEES.size()==55,"Fourteen scheduled civilians, 55 metropolitan identities");
         for(var routine:MetroPopulation.ALL){
             var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals(routine.key())).findFirst().orElseThrow();
             h.assertTrue(ids.add(routine.key())&&positions.add(e.station())&&positions.add(e.rest())&&positions.add(routine.social()),"Unique civilian stops");
