@@ -23,7 +23,7 @@ final class MetroCustoms {
     static BlockPos origin(WorkshopLedger l,MetroRecovery.Route route){return route==MetroRecovery.Route.DOCK&&l.metroCustoms.open()?STORE:MetroRecovery.ORIGIN;}
     String status(WorkshopLedger l){
         var lot=l.metroRecovery.shipment(MetroRecovery.Route.DOCK);
-        return "Depósito bajo custodia · "+(!surveyed()?"registra una entrega T2 de Puerto Seco":!open()?"entrega registrada · mecánico R2: dos kits (145 cr)":lot==null?"abierto · sin consignación financiada":lot.owner()!=null?"consignación en tránsito":cleared()?"lote liberado: "+lot.quantity()+" EL T2":"lote retenido: "+lot.quantity()+" EL T2 · comerciante conocido por Militech: revisión 14 cr");
+        return "Depósito bajo custodia · "+(!surveyed()?"registra una entrega T2 de Puerto Seco":!open()?"entrega registrada · mecánico R2: dos kits (145 cr)":lot==null?"abierto · sin consignación financiada":lot.owner()!=null?"consignación en tránsito":cleared()?"lote liberado: "+lot.quantity()+" EL T2":"lote retenido: "+lot.quantity()+" EL T2 · comerciante sin alerta ni reputación negativa con Militech: revisión 14 cr");
     }
     static List<BlockPos> gate(){var a=new ArrayList<BlockPos>();for(int x=526;x<=528;x++)for(int y=65;y<=69;y++)a.add(new BlockPos(x,y,25));return List.copyOf(a);}
     static String validate(ServerLevel l,boolean open){
