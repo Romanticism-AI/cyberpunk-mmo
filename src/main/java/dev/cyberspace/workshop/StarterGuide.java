@@ -22,6 +22,7 @@ final class StarterGuide {
                     int n=l.regionalSupplyOffer(id,r);
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma puesto de origen.",MetroCustoms.origin(l,r)));
                 }
+                if(l.nightFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Consignación nocturna","Risco: recoge tres unidades para S02, 12 cr. Entrega en turno de tarde.",MetroNightExchange.DESK));
                 if(l.triageFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Suministros de Triaje","Ciro: recoge cuatro suministros para Bajo Puente, 40 cr y báscula oeste. /district metro triage pickup",MetroTriage.ORIGIN));
                 if(l.substationFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Componentes certificados","Iria: recoge 3 EL para Fundición, 40 cr y báscula este.",MetroSubstation.BENCH));
                 if(l.galleryWaterOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Reserva hidráulica","Niko: recoge dos aguas para Elena por "+MetroMicrozones.WAGE+" cr. /district metro gallery pickup",MetroUtility.PUMP));
@@ -33,6 +34,7 @@ final class StarterGuide {
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Flete · "+r.label,"Reserva hasta "+n+" CH en "+r.label+" y entrega en Fundición. Confirma en el patio de carga.",r.pickup));
                 }
             }
+            if(focus==WorkshopLedger.Profession.TRADER&&l.nightExchangeOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Lote nocturno","Risco: tres unidades sustraídas; pago desde S02.",MetroNightExchange.DESK));
             if(focus==WorkshopLedger.Profession.TRADER&&l.customsAuditOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Revisión de aduana","Belen: registra la consignación T2 retenida por 14 cr.",MetroCustoms.STORE));
             if(focus==WorkshopLedger.Profession.TRADER&&l.substationLotOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Certificación de componentes","Iria: entrega 3 EL T1 originales estándar, 60 cr.",MetroSubstation.BENCH));
             if(focus==WorkshopLedger.Profession.RECOVERY&&l.metroSorting.open()){
