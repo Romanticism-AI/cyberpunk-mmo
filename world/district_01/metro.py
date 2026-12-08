@@ -155,7 +155,7 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
 STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
-INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber"),(384,-192,"substation_09"),(-320,-128,"triage_ward"),(512,0,"bonded_store")]
+INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber"),(384,-192,"substation_09"),(-320,-128,"triage_ward"),(512,0,"bonded_store"),(-384,128,"player_market")]
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
@@ -169,7 +169,7 @@ STAFF += [(-366,351,-363,351),(-368,110,-369,116)]
 STAFF += [(402,-161,407,-161)]
 STAFF += [(-300,-98,-295,-98)]
 STAFF += [(528,28,533,28),(550,29,554,29)]
-STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9)]
+STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152)]
 WALKWAY_GATES=[[(x,z) for x in range(-115,-112)] for z in (-49,-44)]
 CUSTOMS_GATE=[(x,25) for x in range(526,529)]
 CUSTOMS_INTERIOR=[(528,15),(533,15)]
@@ -185,7 +185,27 @@ SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_gu
 
 def infrastructure(x,z,kind):
     r=[]
-    if kind=="bonded_store":
+    if kind=="player_market":
+        # Two covered halls; the central cargo street stays open and the stock is server escrow, not a loot chest.
+        for a,b in ((-379,-359),(-345,-325)):
+            r += [fill(a,64,137,b,64,155,"polished_andesite"),
+                  fill(a,71,137,b,71,155,"waxed_weathered_cut_copper"),
+                  fill(a,65,137,a,70,137,"gray_concrete"),fill(b,65,137,b,70,137,"gray_concrete"),
+                  fill(a,65,155,a,70,155,"gray_concrete"),fill(b,65,155,b,70,155,"gray_concrete"),
+                  fill(a+2,68,137,b-2,69,137,"magenta_stained_glass"),
+                  fill(a+2,68,155,b-2,69,155,"magenta_stained_glass"),
+                  fill(a+3,65,139,a+6,67,143,"polished_deepslate"),
+                  fill(b-6,65,139,b-3,67,143,"gray_concrete"),
+                  fill(a+3,68,139,a+6,68,143,"iron_bars"),
+                  fill(b-6,68,139,b-3,68,143,"iron_bars"),
+                  setb((a+b)//2,70,146,"sea_lantern")]
+        r += [setb(-366,65,150,"lodestone"),setb(-342,65,150,"lodestone"),
+              sign(-368,65,148,["LONJA","ALMA","DEPOSITO","LOTES DE JUGADORES"]),
+              sign(-344,65,148,["LONJA","EREN","ENTREGAS","COMISION 5%"]),
+              fill(-358,74,146,-346,74,149,"gray_concrete"),
+              fill(-358,65,146,-358,73,146,"iron_block"),fill(-346,65,149,-346,73,149,"iron_block"),
+              setb(-352,73,148,"sea_lantern")]
+    elif kind=="bonded_store":
         # Heavy bonded depot with inspection windows, separate external truck staging, no exterior exit.
         r += [fill(517,64,5,537,64,25,"polished_andesite"),
               fill(517,65,5,537,69,5,"gray_concrete"),fill(517,65,25,537,69,25,"gray_concrete"),
@@ -680,9 +700,9 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V23 night market and neighborhood passage"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V24 player exchange and night market"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -814,6 +834,10 @@ def verify_routes(files):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
     assert seen[idx(-242,-12)] and seen[idx(-241,-13)] and seen[idx(-246,-9)],"Night stall public access and broker route"
+    assert seen[idx(-366,151)] and seen[idx(-342,151)],"Public player market approaches"
+    market_cross=distance(-366,151,-342,151)
+    assert 24<=market_cross<=40,"Player market street crossing remains open"
+    print(f"METRO_PLAYER_MARKET_CROSS {market_cross}")
     night_route=distance(-242,-12,-65,96)
     assert night_route>=285,"Night freight traverses real western streets"
     print(f"METRO_NIGHT_ROUTE_TO_CORE {night_route}")
