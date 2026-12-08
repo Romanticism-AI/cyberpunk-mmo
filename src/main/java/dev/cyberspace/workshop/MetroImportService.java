@@ -26,7 +26,7 @@ final class MetroImportService {
     }
     static String status(WorkshopLedger l){
         var b=new StringBuilder("Depósito · ");
-        for(var r:MetroRecovery.Route.values()){var s=l.metroRecovery.shipment(r);if(s!=null)b.append(r.label).append(": ").append(s.quantity()).append(" u. ").append(s.owner()==null?"en almacén":"en tránsito").append(" / ").append(r.wage(s.quantity())).append(" cr · ");}
+        for(var r:MetroRecovery.Route.values()){var s=l.metroRecovery.shipment(r);if(s!=null)b.append(r.label).append(r==MetroRecovery.Route.DOCK&&l.metroCustoms.open()?" (Aduana)":"").append(": ").append(s.quantity()).append(" u. ").append(s.owner()==null?"en almacén":"en tránsito").append(" / ").append(r.wage(s.quantity())).append(" cr · ");}
         return b.append("Cupo y presupuesto reales. Sin entrega no se reponen nodos.").toString();
     }
     static int execute(ServerPlayer p,String action){
@@ -37,14 +37,14 @@ final class MetroImportService {
         }
         if(r==null){
             for(var route:MetroRecovery.Route.values())if(route.key.equals(action)){
-                boolean ok=MetroLife.staffed(p,MetroRecovery.ORIGIN)&&l.pickupRegionalSupply(id,route);
-                return msg(p,ok?"Manifiesto asignado. Consulta District Link.":"Acércate a Ciro en horario laboral; requiere lote financiado, especialidad logística, capacidad de carga y cupo.",ok);
+                boolean ok=MetroLife.staffed(p,MetroCustoms.origin(l,route))&&l.pickupRegionalSupply(id,route);
+                return msg(p,ok?"Manifiesto asignado. Consulta District Link.":"Acércate al origen indicado en horario laboral; requiere lote financiado y liberado, especialidad logística, capacidad de carga y cupo.",ok);
             }
         }
         boolean ok=r!=null&&switch(action){
             case "inspect"->r.scale!=null&&MetroLife.at(p,r.scale)&&l.inspectRegionalSupply(id,r);
             case "deliver"->MetroLife.at(p,r.dest)&&(r!=MetroRecovery.Route.DOCK||MetroLife.staffed(p,r.dest))&&l.deliverRegionalSupply(id,r);
-            case "return"->MetroLife.staffed(p,MetroRecovery.ORIGIN)&&l.returnRegionalSupply(id);
+            case "return"->MetroLife.staffed(p,MetroCustoms.origin(l,r))&&l.returnRegionalSupply(id);
             default->false;
         };
         return msg(p,ok?"Manifiesto confirmado.": "Operación rechazada: comprueba puesto, turno, plazo y estado de la carga.",ok);
@@ -52,7 +52,7 @@ final class MetroImportService {
     static void interact(ServerPlayer p,BlockPos pos,boolean confirm){
         var l=WorkshopLedger.get(p.serverLevel());var r=l.metroRecovery.custody(p.getUUID());
         if(!confirm){execute(p,"status");return;}
-        if(r==null&&pos.equals(MetroRecovery.ORIGIN)){for(var route:MetroRecovery.Route.values()){if(l.regionalSupplyOffer(p.getUUID(),route)>0){execute(p,route.key);return;}}msg(p,"No hay manifiestos disponibles.",false);return;}
+        if(r==null&&pos.equals(MetroRecovery.ORIGIN)){for(var route:MetroRecovery.Route.values()){if(MetroCustoms.origin(l,route).equals(pos)&&l.regionalSupplyOffer(p.getUUID(),route)>0){execute(p,route.key);return;}}msg(p,"No hay manifiestos disponibles.",false);return;}
         if(r!=null&&pos.equals(r.scale))execute(p,"inspect");
         else if(r!=null&&pos.equals(r.dest))execute(p,"deliver");
         else execute(p,"status");
