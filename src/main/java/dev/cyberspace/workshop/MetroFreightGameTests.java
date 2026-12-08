@@ -341,4 +341,26 @@ public final class MetroFreightGameTests {
         h.assertTrue(!MetroNightExchange.hours(17999)&&MetroNightExchange.hours(18000)&&MetroNightExchange.hours(23999)&&!MetroNightExchange.hours(24000),"Night shift exact boundaries");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPlayerMarketSettlement(GameTestHelper h){
+        var seller=UUID.randomUUID();var buyer=UUID.randomUUID();var other=UUID.randomUUID();var l=fixture(h,seller,buyer,other);
+        for(var id:new UUID[]{seller,buyer,other}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(buyer)?WorkshopLedger.Profession.LOGISTICS:WorkshopLedger.Profession.TRADER);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("Balances").putInt(buyer.toString(),100);l=WorkshopLedger.load(tag,reg);
+        var inv=new SimpleContainer(9);var original=ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),3,2,2);inv.setItem(0,original.copy());
+        h.assertTrue(!l.listPlayerMarket(buyer,inv,9,0,2,80)&&!l.listPlayerMarket(seller,inv,9,0,2,10000)&&inv.getItem(0).getCount()==3,"No unqualified seller or invalid price");
+        h.assertTrue(l.listPlayerMarket(seller,inv,9,0,2,80)&&inv.getItem(0).getCount()==1&&!l.listPlayerMarket(seller,inv,9,0,1,40),"Exact selected parcel and one deposit per seller");
+        var lot=l.metroPlayerMarket.own(seller);int id=lot.id(),cash=l.merchantBudget();l=reload(h,l);
+        var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(!l.buyPlayerMarket(buyer,full,1,id)&&!l.buyPlayerMarket(seller,inv,9,id)&&l.credits(buyer)==100&&l.metroPlayerMarket.find(id,l.activeTicks())!=null,"No self purchase, no payment with full inventory");
+        var dest=new SimpleContainer(9);
+        h.assertTrue(l.buyPlayerMarket(buyer,dest,9,id)&&!l.buyPlayerMarket(buyer,dest,9,id)&&l.credits(buyer)==20&&l.credits(seller)==76&&l.merchantBudget()==cash+4&&ItemStack.matches(dest.getItem(0),original.copyWithCount(2)),"Exact components preserved, seller paid once, fee conserved");
+        var bad=new SimpleContainer(9);bad.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),1));h.assertTrue(!l.listPlayerMarket(other,bad,9,0,1,5),"Stolen provenance rejected");
+        h.assertTrue(l.listPlayerMarket(seller,inv,9,0,1,40),"New parcel after completed transaction");int next=l.metroPlayerMarket.own(seller).id();
+        h.assertTrue(next>id&&!l.buyPlayerMarket(buyer,dest,9,id),"Never reuse stale listing identifier");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",6001+2L*WorkshopLedger.DAY);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.metroPlayerMarket.active(l.activeTicks()).isEmpty()&&!l.buyPlayerMarket(buyer,dest,9,next)&&!l.reclaimPlayerMarket(seller,full,1),"Expired lot not purchasable, full bag cannot reclaim");
+        h.assertTrue(l.reclaimPlayerMarket(seller,inv,9)&&ItemStack.matches(inv.getItem(0),original.copyWithCount(1))&&!l.reclaimPlayerMarket(seller,inv,9),"Expired parcel remains claimable exactly once");
+        h.succeed();
+    }
 }
