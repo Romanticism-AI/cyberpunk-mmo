@@ -35,6 +35,8 @@ final class LinkReceipts {
         CUSTOMS_INSTALL("Belen","Depósito bajo custodia rehabilitado."),
         CUSTOMS_AUDIT("Dario","Consignación liberada."),
         WALKWAY_REPAIR("Tania","Tramo de paso vecinal reparado."),
+        NIGHT_PURCHASE("Risco","Consignación recibida en el pasaje."),
+        NIGHT_FREIGHT("S02","Consignación nocturna entregada."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
         MARKET_PROCUREMENT("Nela","Lote de abastecimiento comercial recibido."),
