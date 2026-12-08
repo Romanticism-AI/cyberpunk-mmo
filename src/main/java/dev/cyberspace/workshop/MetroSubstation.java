@@ -68,9 +68,9 @@ final class MetroSubstation {
         var m=l.metroSubstation;if(!l.metroEnabled()||!DistrictStory.eligible(l,id))return null;var f=l.welcome.focus(id);
         if(m.carrying(id))return new LinkMissionGuide.Objective("substation_freight","Componentes certificados",m.checked?"Entrega en Fundición":"Registra el manifiesto en báscula este",m.checked?MetroFreight.DEST:SCALE,Math.max(0,(m.deadline-l.activeTicks())/20),"s activos");
         if(m.open()){if(!m.operational()&&f==WorkshopLedger.Profession.MECHANIC)return new LinkMissionGuide.Objective("substation_maintenance","Subestación · calibración agotada","Instala un kit con Iria para restablecer certificación",BENCH,-1,"");return null;}
-        if(!m.surveyed()&&f==WorkshopLedger.Profession.RECOVERY)return new LinkMissionGuide.Objective(ID,"Subestación · diagnóstico","Inspecciona con Mael (R2)",DESK,-1,"");
+        if(!m.surveyed()&&f==WorkshopLedger.Profession.RECOVERY)return new LinkMissionGuide.Objective(ID,"Subestación · diagnóstico","Inspecciona con Arel (R2)",DESK,-1,"");
         if(m.surveyed()&&!m.supplied()&&f==WorkshopLedger.Profession.TRADER)return new LinkMissionGuide.Objective(ID,"Subestación · calibradores","Entrega 2 EL T2 seleccionados y 2 CH T2 estándar originales",DESK,-1,"");
-        if(m.supplied()&&f==WorkshopLedger.Profession.MECHANIC)return new LinkMissionGuide.Objective(ID,"Subestación · puesta en servicio","Instala dos kits con Mael (R2)",DESK,-1,"");
+        if(m.supplied()&&f==WorkshopLedger.Profession.MECHANIC)return new LinkMissionGuide.Objective(ID,"Subestación · puesta en servicio","Instala dos kits con Arel (R2)",DESK,-1,"");
         return null;
     }
     CompoundTag save(){var t=new CompoundTag();if(inspector!=null)t.putUUID("Inspector",inspector);if(supplier!=null)t.putUUID("Supplier",supplier);if(installer!=null)t.putUUID("Installer",installer);if(carrier!=null)t.putUUID("Carrier",carrier);t.putInt("Wear",wear);t.putBoolean("Prepared",prepared);t.putBoolean("Checked",checked);t.putLong("Deadline",deadline);return t;}
