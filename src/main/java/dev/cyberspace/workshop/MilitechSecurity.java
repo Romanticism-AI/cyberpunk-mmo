@@ -21,11 +21,11 @@ public final class MilitechSecurity {
     static final List<BlockPos> POSTS=List.of(new BlockPos(32,65,92),new BlockPos(63,65,92),
         new BlockPos(48,65,93),new BlockPos(15,65,93),new BlockPos(80,65,93),new BlockPos(63,65,105),new BlockPos(48,65,8),new BlockPos(48,65,215),new BlockPos(182,65,144),new BlockPos(-49,65,96),
         MetroDistrict.p(48,-248),MetroDistrict.p(48,503),MetroDistrict.p(-440,96),MetroDistrict.p(567,144),
-        MetroDistrict.p(-300,352),MetroDistrict.p(480,32),MetroDistrict.p(-352,96));
+        MetroDistrict.p(-300,352),MetroDistrict.p(480,32),MetroDistrict.p(-352,96),MetroDistrict.p(527,29));
     static final List<BlockPos> ENDS=List.of(new BlockPos(32,65,100),new BlockPos(63,65,100),
         new BlockPos(48,65,99),new BlockPos(15,65,99),new BlockPos(80,65,99),new BlockPos(63,65,113),new BlockPos(48,65,12),new BlockPos(48,65,211),new BlockPos(178,65,144),new BlockPos(-45,65,96),
         MetroDistrict.p(48,-240),MetroDistrict.p(48,495),MetroDistrict.p(-432,96),MetroDistrict.p(559,144),
-        MetroDistrict.p(-292,352),MetroDistrict.p(480,24),MetroDistrict.p(-352,88));
+        MetroDistrict.p(-292,352),MetroDistrict.p(480,24),MetroDistrict.p(-352,88),MetroDistrict.p(535,29));
     private final UUID[] guards=new UUID[POSTS.size()];
     int strikes(UUID id,long now){var x=incidents.get(id);return x==null||now-x.last()>WINDOW?0:x.count();}
     boolean flagged(UUID id,long now){var x=incidents.get(id);return x!=null&&now<x.until();}
