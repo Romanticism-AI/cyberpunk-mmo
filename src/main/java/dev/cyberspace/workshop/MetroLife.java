@@ -217,6 +217,7 @@ public final class MetroLife {
                 case "FOUNDRY_SHIFT"->UrbanEvents.state(l,UrbanEvents.Kind.INDUSTRY)+" · "+UrbanEvents.Kind.INDUSTRY.requirement()+" · recepción de carga en Fundición.";
                 case "FOUNDRY_MEALS"->l.metroMeals.status(MetroMeals.Route.FOUNDRY);
                 case "DOCK_MEALS"->l.metroMeals.status(MetroMeals.Route.DOCK);
+                case "COURT_ADMIN"->"8 viviendas · /district rent 53–60 · "+l.metroWalkway.status(l)+" · /district metro walkway sign";
                 case "WALKWAY_NORTH","WALKWAY_SOUTH"->l.metroWalkway.status(l)+" · /district metro walkway";
                 case "CUSTOMS_DESK","CUSTOMS_STORE"->l.metroCustoms.status(l)+" · /district metro customs";
                 case "CUSTOMS_CIVIL"->"Ciro recibe las compras. Aquí se verifica el lote de Puerto Seco; los demás barrios conservan sus rutas.";
@@ -314,10 +315,9 @@ public final class MetroLife {
     public static void interactTerminal(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
         if(!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof ServerPlayer p)||level!=level.getServer().overworld())return;
         var l=WorkshopLedger.get(level);var pos=event.getPos();
-        if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP)&&!MetroCollective.terminals().contains(pos)&&!MetroImportService.terminals().contains(pos)&&!pos.equals(MetroFoundryService.BENCH)&&!MetroMealService.terminals().contains(pos)&&!pos.equals(MetroMicrozones.SURVEY)&&!pos.equals(MetroMicrozones.WATER)&&!pos.equals(MetroSorting.DESK)&&!pos.equals(MetroSorting.BENCH)&&!pos.equals(MetroSubstation.DESK)&&!pos.equals(MetroSubstation.BENCH)&&!pos.equals(MetroTriage.DESK)&&!pos.equals(MetroTriage.BENCH)&&!pos.equals(MetroCustoms.DESK)&&!pos.equals(MetroCustoms.STORE)&&!pos.equals(MetroWalkway.PETITION)&&!pos.equals(MetroWalkway.NORTH)&&!pos.equals(MetroWalkway.SOUTH))return;
+        if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP)&&!MetroCollective.terminals().contains(pos)&&!MetroImportService.terminals().contains(pos)&&!pos.equals(MetroFoundryService.BENCH)&&!MetroMealService.terminals().contains(pos)&&!pos.equals(MetroMicrozones.SURVEY)&&!pos.equals(MetroMicrozones.WATER)&&!pos.equals(MetroSorting.DESK)&&!pos.equals(MetroSorting.BENCH)&&!pos.equals(MetroSubstation.DESK)&&!pos.equals(MetroSubstation.BENCH)&&!pos.equals(MetroTriage.DESK)&&!pos.equals(MetroTriage.BENCH)&&!pos.equals(MetroCustoms.DESK)&&!pos.equals(MetroCustoms.STORE)&&!pos.equals(MetroWalkway.NORTH)&&!pos.equals(MetroWalkway.SOUTH))return;
         event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
         if(event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!at(p,pos))return;
-        if(pos.equals(MetroWalkway.PETITION)){MetroWalkwayService.execute(p,p.isShiftKeyDown()?"sign":"status");return;}
         if(pos.equals(MetroWalkway.NORTH)||pos.equals(MetroWalkway.SOUTH)){MetroWalkwayService.execute(p,p.isShiftKeyDown()?"repair":"status");return;}
         if(pos.equals(MetroCustoms.DESK)||pos.equals(MetroCustoms.STORE)){MetroCustomsService.interact(p,pos.equals(MetroCustoms.DESK),p.isShiftKeyDown());return;}
         if(pos.equals(MetroTriage.DESK)||pos.equals(MetroTriage.BENCH)){MetroTriageService.interact(p,pos.equals(MetroTriage.DESK),p.isShiftKeyDown());return;}
