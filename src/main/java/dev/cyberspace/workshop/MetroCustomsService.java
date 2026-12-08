@@ -31,7 +31,7 @@ final class MetroCustomsService {
         var l=WorkshopLedger.get(p.serverLevel());var m=l.metroCustoms;var id=p.getUUID();
         if(!confirm){execute(p,"status");return;}
         if(desk){execute(p,!m.open()&&m.surveyed()?"install":"status");return;}
-        if(l.phase()==3){execute(p,"raid");return;}
+        if(l.phase()==3){msg(p,m.status(l)+" · El depósito está fuera de turno. Una sustracción deliberada requiere /district metro customs raid y tiene consecuencias.",true);return;}
         execute(p,l.specialist(id,WorkshopLedger.Profession.TRADER)?"audit":l.specialist(id,WorkshopLedger.Profession.LOGISTICS)?"pickup":"status");
     }
     static void tick(ServerLevel level,WorkshopLedger l){
