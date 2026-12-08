@@ -310,4 +310,34 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroWalkwayNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
+        for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                var entry=zip.getEntry("data/cyberspace_metro/function/build/t05_03.mcfunction");
+                h.assertTrue(entry!=null,"Patios de Turno tile present");
+                var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(-114,65,-47)).withPermission(4).withSuppressedOutput();
+                for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                    if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                    var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid walkway command "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
+                }
+                h.assertTrue(MetroWalkway.validate(level,0)==null,"Both physical shutters intact");
+                var before=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);h.assertTrue(!before.isEmpty(),"Original pedestrian route remains accessible");
+                MetroWalkway.reconcile(level,1);h.assertTrue(MetroWalkway.validate(level,1)==null,"Only northern closure repaired");
+                var partial=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);
+                MetroWalkway.reconcile(level,2);h.assertTrue(MetroWalkway.validate(level,2)==null,"Both closures repaired");
+                var after=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);
+                h.assertTrue(!partial.isEmpty()&&!after.isEmpty()&&after.size()==43&&before.size()-after.size()>=12&&partial.size()>after.size(),"Measured shorter real route through both shutters");
+                h.assertTrue(level.getBlockState(new BlockPos(-114,85,-49)).is(Blocks.DEEPSLATE_TILES),"Public building roof remains intact");
+                for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("WALKWAY_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Maintenance staff endpoints");
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_WALKWAY_NATIVE_PASS before={} partial={} after={}",before.size()-1,partial.size()-1,after.size()-1);
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
