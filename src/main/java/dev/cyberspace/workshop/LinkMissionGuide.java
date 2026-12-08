@@ -96,6 +96,7 @@ final class LinkMissionGuide {
         var substation=MetroSubstation.objective(ledger,player);if(substation!=null)result.add(substation);
         var triage=MetroTriage.objective(ledger,player);if(triage!=null)result.add(triage);
         var customs=MetroCustoms.objective(ledger,player);if(customs!=null)result.add(customs);
+        var walkway=MetroWalkway.objective(ledger,player);if(walkway!=null)result.add(walkway);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
