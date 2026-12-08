@@ -120,6 +120,7 @@ public final class UrbanEvents {
         }
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&(l.triageDemand()||l.metroTriage.prepared()&&l.metroTriage.carrier()==null))result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRIAGE_SUPPLY,"triage:"+l.activeTicks()/WorkshopLedger.DAY,"Amal · Bajo Puente","Triaje necesita suministros estériles. Ciro: cuatro unidades selladas, báscula oeste y entrega con Soren. 40 cr por flete."));
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.customsDemand())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.CUSTOMS_HELD,"customs:"+l.activeTicks()/WorkshopLedger.DAY,"Darío · Aduana","Consignación EL T2 de Puerto Seco retenida. Comerciante sin alerta ni reputación negativa: revisión 14 cr."));
+        if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.metroWalkway.requested()&&!l.metroWalkway.open()&&l.housingFunds()>=MetroWalkway.PAY+MetroWalkway.RESERVE)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.WALKWAY_WORK,"walkway:"+l.metroWalkway.completed(),"Tania · Ventilación","Obra vecinal financiada: tramo "+(l.metroWalkway.completed()+1)+"/2. Mecánico R2, un kit, 65 cr."));
         return List.copyOf(result);
     }
     private static String marketAlert(WorkshopLedger l){
@@ -129,6 +130,7 @@ public final class UrbanEvents {
     static String bulletin(WorkshopLedger l){
         var active=new ArrayList<String>();for(var k:Kind.values()){var o=l.urbanEvents.offer(l,k);if(o!=null)active.add(k.title+(o.emergency()?" (escasez)":""));}
         if(l.metroEnabled()&&l.metroMeals.marketShortage(l.activeTicks()))active.add("Escasez de comidas en Calderas");
+        if(l.metroEnabled()&&l.workHours()&&l.metroWalkway.requested()&&!l.metroWalkway.open()&&l.housingFunds()>=MetroWalkway.PAY+MetroWalkway.RESERVE)active.add("Obra vecinal del Pasaje de Servicio");
         if(l.workHours()&&l.customsDemand())active.add("Consignación retenida en Aduana");
         if(l.workHours()&&l.triageDemand())active.add("Abastecimiento sanitario de Bajo Puente");
         if(l.metroEnabled()&&l.workHours()&&l.metroSubstation.open()&&!l.metroSubstation.operational())active.add("Calibración eléctrica agotada");
