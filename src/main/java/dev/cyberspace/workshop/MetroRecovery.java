@@ -81,6 +81,11 @@ final class MetroRecovery {
         if(deliveryPay(r,id,now)==0)return false;var s=shipment(r);
         stock[r.a]+=s.a;if(r.b>=0)stock[r.b]+=s.b;shipments[r.ordinal()]=null;return true;
     }
+    /** A stolen unit is removed from the same paid, unclaimed bonded consignment. */
+    boolean raidBonded(){
+        var r=Route.DOCK;var s=shipment(r);if(s==null||s.owner!=null||s.a<=2)return false;
+        shipments[r.ordinal()]=new Shipment(s.a-1,0,null,false,0);return true;
+    }
     boolean release(UUID id){
         var r=custody(id);if(r==null)return false;var s=shipment(r);
         shipments[r.ordinal()]=new Shipment(s.a,s.b,null,false,0);return true;
