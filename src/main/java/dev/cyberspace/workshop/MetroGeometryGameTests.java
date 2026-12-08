@@ -326,10 +326,13 @@ public final class MetroGeometryGameTests {
                     var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid walkway command "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
                 }
                 h.assertTrue(MetroWalkway.validate(level,0)==null,"Both physical shutters intact");
+                var marker=new BlockPos(-119,65,-60);
+                h.assertTrue(MetroWayfinding.set(level,marker,"PASAJE SERVICIO","OBRA VECINAL","FIRMAS 2/2","TRAMOS 0/2")&&!MetroWayfinding.set(level,marker,"PASAJE SERVICIO","OBRA VECINAL","FIRMAS 2/2","TRAMOS 0/2"),"Physical sign changes once, unchanged text is not rewritten");
                 var before=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);h.assertTrue(!before.isEmpty(),"Original pedestrian route remains accessible");
                 MetroWalkway.reconcile(level,1);h.assertTrue(MetroWalkway.validate(level,1)==null,"Only northern closure repaired");
                 var partial=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);
                 MetroWalkway.reconcile(level,2);h.assertTrue(MetroWalkway.validate(level,2)==null,"Both closures repaired");
+                h.assertTrue(MetroWayfinding.set(level,marker,"PASAJE SERVICIO","PASO ABIERTO","FIRMAS 2/2","TRAMOS 2/2")&&level.getBlockEntity(marker) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign&&sign.getFrontText().getMessage(1,false).getString().equals("PASO ABIERTO"),"Street signage updates to the real opened state");
                 var after=MetroLocalRoutes.route(level,MetroWalkway.ENTRY,MetroWalkway.EXIT);
                 h.assertTrue(!partial.isEmpty()&&!after.isEmpty()&&after.size()==43&&before.size()-after.size()>=12&&partial.size()>after.size(),"Measured shorter real route through both shutters");
                 h.assertTrue(level.getBlockState(new BlockPos(-114,85,-49)).is(Blocks.DEEPSLATE_TILES),"Public building roof remains intact");
