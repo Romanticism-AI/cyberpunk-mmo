@@ -34,6 +34,7 @@ final class LinkReceipts {
         TRIAGE_MEDIC("Soren","Atención de triaje acreditada."),
         CUSTOMS_INSTALL("Belen","Depósito bajo custodia rehabilitado."),
         CUSTOMS_AUDIT("Dario","Consignación liberada."),
+        WALKWAY_REPAIR("Tania","Tramo de paso vecinal reparado."),
         MECHANIC("Taro","Los componentes están listos. Buen trabajo en el banco."),
         MARKET("Nela","El mercado quedó limpio. Gracias por tu ayuda."),
         MARKET_PROCUREMENT("Nela","Lote de abastecimiento comercial recibido."),
