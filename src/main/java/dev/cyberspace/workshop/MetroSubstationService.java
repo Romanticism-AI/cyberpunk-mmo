@@ -18,7 +18,7 @@ final class MetroSubstationService {
         if(action.equals("install")||action.equals("maintain")){
             boolean maintenance=action.equals("maintain");
             if(work.containsKey(level)||!MetroLife.staffed(p,maintenance?MetroSubstation.BENCH:MetroSubstation.DESK)||!(maintenance?l.substationMaintenanceOffer(id,p.getInventory(),36):l.substationInstallable(id,p.getInventory(),36)))return msg(p,"Faltan turno, rango, kits, caja o cupo.",false);
-            work.put(level,new Work(id,maintenance,level.getGameTime(),0));return msg(p,maintenance?"Calibración iniciada; permanece con Iria 20 segundos.":"Montaje iniciado; permanece con Mael 25 segundos.",true);
+            work.put(level,new Work(id,maintenance,level.getGameTime(),0));return msg(p,maintenance?"Calibración iniciada; permanece con Iria 20 segundos.":"Montaje iniciado; permanece con Arel 25 segundos.",true);
         }
         boolean ok=switch(action){
             case "inspect"->MetroLife.staffed(p,MetroSubstation.DESK)&&l.inspectSubstation(id);
