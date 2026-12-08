@@ -30,6 +30,7 @@ final class SalvageService {
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots){
         var rows=new ArrayList<FixerNet.Row>();
         rows.add(FixerDesk.row("salvage_info","s02","Clasificación S02","Chatarra "+l.salvageRaw()+"/12 · componentes "+l.salvageElectronics()+"/4 · caja "+l.salvageFunds()+" cr. Historial comercial propio: "+l.salvageStanding(id)+"/100. Seis unidades suministradas habilitan compra por lotes; no concede afiliación ni experiencia.","Consultar",false));
+        if(l.nightExchangeEligible(id))rows.add(FixerDesk.row("night_contact","s02","Contacto · Risco","Pasaje del Humo, (-242, 65, -13). Compra por lotes de tres unidades sustraídas durante el turno nocturno. Entrega en S02 durante la tarde. "+l.metroNightExchange.status(l),"Consultar",false));
         for(boolean buy:new boolean[]{false,true})for(int n:buy?new int[]{1,2}:new int[]{1,3}){
             int price=buy?n*WorkshopLedger.SALVAGE_SELL_EL:ResourceQuality.quote(inv,slots,WorkshopContent.SCRAP.get(),n,WorkshopLedger.SALVAGE_BUY_RAW);
             var result=l.salvageCheck(id,inv,slots,buy,n);boolean ok=result==(buy?WorkshopLedger.Trade.BOUGHT:WorkshopLedger.Trade.SOLD);
