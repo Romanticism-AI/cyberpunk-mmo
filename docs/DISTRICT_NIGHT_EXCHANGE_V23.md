@@ -1,0 +1,13 @@
+# V23 — Taller nocturno del Pasaje del Humo
+V22 passed 124 required native Minecraft tests and 76 Python tests after correcting a second stale security-count assertion. Native route 70 → 50 → 42 blocks. V23 builds on corrected V22, no main merge.
+
+## Place and NPCs
+Existing western smoke passage (tile t03_03), southern repair court X-251..-234 Z-19..-5, copper awning, salvaged benches, neutral signs and actual walkable approaches. The patio remains public in every shift. Risco operates a discreet repair stall (-242,65,-13); he works only phase 3 and walks to a separate resting location outside his shift. Zaira visits three staggered local destinations, including the social courtyard during evening. Total 55 metro identities, 14 civilians with three-stop routines. The public atlas describes repair work only; S02 reveals the contact and actual conditions to eligible players. No artificial zone boundary.
+
+## Night consignment
+A known player (Chatarreros score ≥12, not Militech member, no rival contract) with permanent Trader profession may sell exactly three marked stolen CH/EL units in one lot. No retail or normal harvested materials accepted. Cost 3 cr per CH, 8 cr per EL, plus 12 cr prepaid logistics wage. One consignment per active day, only one outstanding, actual S02 cash reserve 12 cr. Inventory is removed atomically; the exact CH/EL counts reserve destination stock capacity immediately. Other S02 deposits, sales and processing cannot consume that reserved space. No material appears at S02 until delivery.
+
+A known Logistics specialist collects the lot at the physically staffed stall in phase 3. Delivery at the canonical S02 operator during phase 2 (afternoon); two active days custody. Return/expiration releases only custody, not purchased goods or wage. Settlement deposits the exact material counts into existing S02, pays once from prepaid escrow and spends the ordinary job quota. Existing daytime small-scale fence remains accessible under its own rules. The new route does not grant extra daily raid allowance or a new source of stolen goods. The stock is deliberately small; trade and logistics are real inter-player opportunities, not new currency faucets.
+
+## Validation
+Two native tests: actual geometry/shelter/social route and full ledger chain including reputation, provenance, destination capacity, exclusive custody, return/reload, shift and cash conservation. Actual multiplayer economy, staff movement, perceived artistic quality and prices need playtest; 12 cr freight is provisional given the faction's small existing cash. No real-player saves exist; no external map gates are opened.
