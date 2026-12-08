@@ -523,7 +523,7 @@ public final class WorkshopGameTests {
         var security=garden.security;long now=garden.activeTicks();var trouble=UUID.randomUUID();
         h.assertTrue(MilitechSecurity.CORE_POSTS==6&&MilitechSecurity.LEGACY_POSTS==10&&MilitechSecurity.POSTS.size()==18&&MilitechSecurity.ENDS.size()==18,"Six core, four V6 and eight metro security slots");
         h.assertTrue(MilitechSecurity.POSTS.subList(10,14).equals(MetroDistrict.GATES),"Metro exterior patrols cover all four physical gates");
-        h.assertTrue(new java.util.HashSet<>(MilitechSecurity.POSTS).size()==17,"Security anchors remain distinct");
+        h.assertTrue(new java.util.HashSet<>(MilitechSecurity.POSTS).size()==MilitechSecurity.POSTS.size(),"Security anchors remain distinct");
         var oldSecurity=new CompoundTag();var oldGuard=UUID.randomUUID();oldSecurity.putUUID("Guard0",oldGuard);
         security.load(oldSecurity,now);
         h.assertTrue(security.owns(oldGuard)&&security.save().getUUID("Guard0").equals(oldGuard),"Two-slot saves migrate without losing identity");
