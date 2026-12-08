@@ -27,7 +27,8 @@ final class MetroPopulation {
         new Routine("CIV_DOCK",p(477,16),1000,10900,16600,"Entre turnos descansamos cerca de los almacenes. Los manifiestos de Ciro deben llegar a su barrio."),
         new Routine("SORTING_YARD",p(-371,354),2000,11400,17100,"Entre turnos me reúno en el refugio del patio. La clasificación no genera materia prima."),
         new Routine("SUBSTATION_YARD",p(432,-169),3100,12700,18200,"Vigilo los equipos externos. El patio es público, el banco necesita calibración."),
-        new Routine("TRIAGE_CIVIL",p(-273,-80),2300,10800,16200,"El refugio conserva asientos para los desplazados. La sala de atención sólo funciona con suministros y personal.")
+        new Routine("TRIAGE_CIVIL",p(-273,-80),2300,10800,16200,"El refugio conserva asientos para los desplazados. La sala de atención sólo funciona con suministros y personal."),
+        new Routine("NIGHT_CIVIL",p(-238,-7),4100,15200,21900,"Los talleres de esta calle no tienen todos el mismo turno. Al anochecer se reúne gente que trabaja en el otro horario.")
     );
     static Routine byKey(String key){return ALL.stream().filter(r->r.key.equals(key)).findFirst().orElse(null);}
 }
