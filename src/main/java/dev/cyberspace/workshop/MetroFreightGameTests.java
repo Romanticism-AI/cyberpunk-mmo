@@ -265,4 +265,33 @@ public final class MetroFreightGameTests {
         h.assertTrue(!MetroTriage.injured(20,20)&&!MetroTriage.injured(17,20)&&MetroTriage.injured(16,20)&&!MetroTriage.injured(0,20),"No full-health or dead target treatment");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroBondedCustoms(GameTestHelper h){
+        var c=UUID.randomUUID();var m=UUID.randomUUID();var t=UUID.randomUUID();var thief=UUID.randomUUID();
+        var l=fixture(h,c,m,t,thief);var people=new UUID[]{c,m,t,thief};
+        var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.MECHANIC,WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.RECOVERY};
+        for(int i=0;i<people.length;i++){var id=people[i];l.welcome.start(id);l.welcome.complete(id,i==1?WelcomeContract.Path.TECHNICAL:i==3?WelcomeContract.Path.RECOVERY:WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[i]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        var rank=new CompoundTag();rank.putInt("XP",DistrictBalance.professionThreshold(2));rank.putLong("Day",DistrictBalance.day());tag.getCompound("MechanicProgress").put(m.toString(),rank);
+        var regional=tag.getCompound("MetroRecovery");var stocks=regional.getIntArray("Stock");stocks[5]=8;regional.putIntArray("Stock",stocks);var paid=new CompoundTag();paid.putInt("A",4);regional.getCompound("Shipments").put("DOCK",paid);l=WorkshopLedger.load(tag,reg);
+        var route=MetroRecovery.Route.DOCK;int cash=l.budget();
+        h.assertTrue(!l.metroCustoms.open()&&MetroCustoms.origin(l,route).equals(MetroRecovery.ORIGIN)&&l.pickupRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&l.metroCustoms.surveyed(),"Existing legal delivery proves demand for warehouse");
+        var kits=new SimpleContainer(9);kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),2));
+        h.assertTrue(l.installCustoms(m,kits,9)&&kits.isEmpty()&&l.budget()==cash-145&&MetroCustoms.origin(l,route).equals(MetroCustoms.STORE),"New origin activated by physical work");
+        tag=l.save(new CompoundTag(),reg);regional=tag.getCompound("MetroRecovery");stocks=regional.getIntArray("Stock");stocks[5]=8;regional.putIntArray("Stock",stocks);regional.getCompound("Shipments").put("DOCK",paid.copy());l=WorkshopLedger.load(tag,reg);
+        int merchant=l.merchantBudget();
+        h.assertTrue(l.regionalSupplyOffer(c,route)==0&&!l.pickupRegionalSupply(c,route)&&!l.auditCustoms(m),"Retained shipment cannot bypass audit");
+        l.factionPenalty(t,FactionAffinity.Faction.MILITECH,4);h.assertTrue(!l.auditCustoms(t),"Negative standing blocks authorized clearance");
+        l.factionAward(t,FactionAffinity.Faction.MILITECH,4);h.assertTrue(l.auditCustoms(t)&&!l.auditCustoms(t)&&l.merchantBudget()==merchant-14,"One real funded audit");
+        l=reload(h,l);h.assertTrue(l.metroCustoms.cleared()&&l.regionalSupplyOffer(c,route)==4,"Cleared manifest persists");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",18000);l=WorkshopLedger.load(tag,reg);var loot=new SimpleContainer(9);
+        h.assertTrue(l.raidCustoms(thief,loot,9,true)&&MetroCrime.stolen(loot.getItem(0))&&l.security.flagged(thief,l.activeTicks())&&l.metroRecovery.shipment(route).quantity()==3&&l.merchantBudget()==merchant-12,"Night raid removes actual unit and refunds unused freight wage");
+        h.assertTrue(!l.raidCustoms(c,loot,9,false)&&!l.metroTheft(thief,loot,9,MetroCrime.Site.PUERTO,false),"One port quota shared by old and new caches");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",24001);l=WorkshopLedger.load(tag,reg);
+        int before=l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos());
+        h.assertTrue(l.pickupRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&!l.metroCustoms.cleared()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+3,"Actual reduced delivery, clearance reset for next consignment");
+        h.assertTrue(reload(h,l).metroCustoms.open(),"Permanent public warehouse");
+        h.succeed();
+    }
 }
