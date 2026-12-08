@@ -20,7 +20,7 @@ final class StarterGuide {
             if(focus==WorkshopLedger.Profession.LOGISTICS){
                 for(var r:MetroRecovery.Route.values()){
                     int n=l.regionalSupplyOffer(id,r);
-                    if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Ciro: retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma atención en la aduana.",MetroRecovery.ORIGIN));
+                    if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma puesto de origen.",MetroCustoms.origin(l,r)));
                 }
                 if(l.triageFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Suministros de Triaje","Ciro: recoge cuatro suministros para Bajo Puente, 40 cr y báscula oeste. /district metro triage pickup",MetroTriage.ORIGIN));
                 if(l.substationFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Componentes certificados","Iria: recoge 3 EL para Fundición, 40 cr y báscula este.",MetroSubstation.BENCH));
@@ -33,6 +33,7 @@ final class StarterGuide {
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Flete · "+r.label,"Reserva hasta "+n+" CH en "+r.label+" y entrega en Fundición. Confirma en el patio de carga.",r.pickup));
                 }
             }
+            if(focus==WorkshopLedger.Profession.TRADER&&l.customsAuditOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Revisión de aduana","Belen: registra la consignación T2 retenida por 14 cr.",MetroCustoms.STORE));
             if(focus==WorkshopLedger.Profession.TRADER&&l.substationLotOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Certificación de componentes","Iria: entrega 3 EL T1 originales estándar, 60 cr.",MetroSubstation.BENCH));
             if(focus==WorkshopLedger.Profession.RECOVERY&&l.metroSorting.open()){
                 for(var mode:MetroSorting.Mode.values())if(l.sortingProcessable(id,inv,slots,mode))
@@ -70,7 +71,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
