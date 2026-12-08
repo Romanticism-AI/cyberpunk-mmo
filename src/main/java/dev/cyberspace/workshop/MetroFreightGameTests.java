@@ -288,7 +288,7 @@ public final class MetroFreightGameTests {
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",18000);l=WorkshopLedger.load(tag,reg);var loot=new SimpleContainer(9);
         h.assertTrue(l.raidCustoms(thief,loot,9,true)&&MetroCrime.stolen(loot.getItem(0))&&l.security.flagged(thief,l.activeTicks())&&l.metroRecovery.shipment(route).quantity()==3&&l.merchantBudget()==merchant-12,"Night raid removes actual unit and refunds unused freight wage");
         h.assertTrue(!l.raidCustoms(c,loot,9,false)&&!l.metroTheft(thief,loot,9,MetroCrime.Site.PUERTO,false),"One port quota shared by old and new caches");
-        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",24001);l=WorkshopLedger.load(tag,reg);
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30001);l=WorkshopLedger.load(tag,reg);
         int before=l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos());
         h.assertTrue(l.pickupRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&!l.metroCustoms.cleared()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+3,"Actual reduced delivery, clearance reset for next consignment");
         h.assertTrue(reload(h,l).metroCustoms.open(),"Permanent public warehouse");
