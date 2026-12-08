@@ -151,7 +151,7 @@ public final class MetroLife {
         new Employee("SORTING_BENCH","Nadir · Operario de clasificación",MetroSorting.BENCH,p(-366,334),p(-363,334)),
         new Employee("SORTING_YARD","Uma · Recuperadora",MetroSorting.DESK,p(-373,356),p(-369,356)),
         new Employee("CAL_MEALS","Luma · Puesto de comida",MetroMeals.Route.CALDERAS.terminal,p(-368,110),p(-369,116)),
-        new Employee("SUBSTATION_DESK","Mael · Supervisor eléctrico",MetroSubstation.DESK,p(402,-161),p(407,-161)),
+        new Employee("SUBSTATION_DESK","Arel · Supervisor eléctrico",MetroSubstation.DESK,p(402,-161),p(407,-161)),
         new Employee("SUBSTATION_BENCH","Iria · Certificadora industrial",MetroSubstation.BENCH,p(402,-175),p(407,-175)),
         new Employee("SUBSTATION_YARD","Celia · Vigilante de instalaciones",MetroSubstation.DESK,p(417,-158),p(421,-158)),
         new Employee("TRIAGE_DESK","Amal · Coordinadora sanitaria",MetroTriage.DESK,p(-300,-98),p(-295,-98)),
@@ -218,7 +218,7 @@ public final class MetroLife {
                 case "TRIAGE_DESK","TRIAGE_BENCH"->l.metroTriage.status()+" · /district metro triage";
                 case "TRIAGE_CIVIL"->"La clínica de Iris coloca implantes, pero este antiguo refugio servía para atender heridas. Amal intenta recuperar la sala.";
                 case "SUBSTATION_DESK","SUBSTATION_BENCH"->l.metroSubstation.status()+" · /district metro substation";
-                case "SUBSTATION_YARD"->"La antigua corporación abandonó sus equipos; Mael conserva los registros. Iria certificará los componentes para Fundición cuando vuelva el servicio.";
+                case "SUBSTATION_YARD"->"La antigua corporación abandonó sus equipos; Arel conserva los registros. Iria certificará los componentes para Fundición cuando vuelva el servicio.";
                 case "CAL_MEALS"->l.metroMeals.status(MetroMeals.Route.CALDERAS)+" · El puesto depende de Ivo y de los repartos; la comida que falta se registra.";
                 case "FOUNDRY_BENCH"->l.metroFoundry.status()+" · "+l.metroKitFreight.status(l.metroUtility)+" · /district metro foundry o kits";
                 case "IMPORT_DISPATCH","IMPORT_DOCK"->MetroImportService.status(l)+" · /district metro supply";
@@ -294,7 +294,7 @@ public final class MetroLife {
         new Address("REGULATION_GALLERY","Galería de Regulación",MetroMicrozones.SURVEY,"Lázaro · rehabilitación colectiva, reserva de agua tras apertura."),
         new Address("SORTING_CHAMBER","Sumidero · Cámara de Clasificación",MetroSorting.DESK,"Vesta · rehabilitación colectiva y tratamiento de CH/EL T2."),
         new Address("CAL_MEALS","Calderas · Comedor de mercado",MetroMeals.Route.CALDERAS.terminal,"Luma · raciones locales, turnos de comida y reparto desde Ivo."),
-        new Address("SUBSTATION","Cordón · Subestación 09",MetroSubstation.DESK,"Mael · rehabilitación de banco eléctrico; certificación de componentes para Fundición."),
+        new Address("SUBSTATION","Cordón · Subestación 09",MetroSubstation.DESK,"Arel · rehabilitación de banco eléctrico; certificación de componentes para Fundición."),
         new Address("TRIAGE","Bajo Puente · Sala de Triaje",MetroTriage.DESK,"Amal · rehabilitación sanitaria, suministros y atención entre jugadores."),
         new Address("CUSTOMS_STORE","Puerto Seco · Depósito bajo custodia",MetroCustoms.DESK,"Belén · consignaciones retenidas, revisión y expedición local."));
     static LinkMissionGuide.Objective objective(String id){
