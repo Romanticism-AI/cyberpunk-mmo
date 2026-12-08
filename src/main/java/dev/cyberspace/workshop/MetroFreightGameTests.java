@@ -294,4 +294,26 @@ public final class MetroFreightGameTests {
         h.assertTrue(reload(h,l).metroCustoms.open(),"Permanent public warehouse");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroNeighborhoodWalkway(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var mechanic=UUID.randomUUID();var outsider=UUID.randomUUID();
+        var l=fixture(h,a,b,mechanic,outsider);var people=new UUID[]{a,b,mechanic,outsider};
+        for(var id:people){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.TECHNICAL);l.welcome.claim(id);l.welcome.chooseFocus(id,WorkshopLedger.Profession.MECHANIC);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);var rank=new CompoundTag();rank.putInt("XP",DistrictBalance.professionThreshold(2));rank.putLong("Day",DistrictBalance.day());tag.getCompound("MechanicProgress").put(mechanic.toString(),rank);
+        for(var id:new UUID[]{a,b})tag.getCompound("Balances").putInt(id.toString(),1000);
+        l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.signWalkway(outsider)&&!l.signWalkway(a),"Only actual local residents can petition");
+        h.assertTrue(l.rent(a,21)==WorkshopLedger.Housing.RENTED&&l.rent(b,53)==WorkshopLedger.Housing.RENTED,"Actual rental settlement");
+        h.assertTrue(l.signWalkway(a)&&!l.signWalkway(a)&&l.signWalkway(b)&&l.metroWalkway.requested(),"Two distinct residents, no duplicate signature");
+        l=reload(h,l);var kits=new SimpleContainer(9);kits.setItem(0,new ItemStack(WorkshopContent.REPAIR_KIT.get(),2));int industry=l.budget();
+        // Verify a housing-fund shortage cannot be replaced by the operating treasury.
+        tag=l.save(new CompoundTag(),reg);tag.putInt("HousingFunds",84);var shortFunds=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!shortFunds.repairWalkway(mechanic,kits,9,0)&&kits.getItem(0).getCount()==2,"Preserve twenty credit housing reserve");
+        tag.putInt("HousingFunds",150);l=WorkshopLedger.load(tag,reg);int fund=l.housingFunds();
+        h.assertTrue(!l.repairWalkway(mechanic,kits,9,1)&&l.repairWalkway(mechanic,kits,9,0)&&l.metroWalkway.completed()==1&&!l.metroWalkway.open()&&kits.getItem(0).getCount()==1&&l.housingFunds()==fund-65&&l.budget()==industry,"First repair is local and rent funded");
+        l=reload(h,l);h.assertTrue(!l.repairWalkway(mechanic,kits,9,0)&&l.repairWalkway(mechanic,kits,9,1)&&l.metroWalkway.open()&&kits.isEmpty()&&l.housingFunds()==20&&l.budget()==industry,"Second independent segment, no duplicate or industry subsidy");
+        h.assertTrue(reload(h,l).metroWalkway.open()&&l.credits(mechanic)==130,"Persistent public shortcut and paid labor");
+        h.succeed();
+    }
 }
