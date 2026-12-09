@@ -84,6 +84,9 @@ public final class MilitechSecurity {
             var suspect=l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&flagged(p.getUUID(),now)&&(DistrictFactions.publicSpace(p.position())||UrbanDistrict.gatePatrol(g.blockPosition())&&UrbanDistrict.gatePatrol(p.blockPosition())||metroPatrol(g.blockPosition(),slot)&&metroPatrol(p.blockPosition(),slot))&&p.distanceToSqr(g)<18*18).min(Comparator.comparingDouble(p->p.distanceToSqr(g))).orElse(null);
             BlockPos goal=(now+i*67)/400%2==0?post:end;String activity="Patrulla";
             if(suspect!=null){var pos=suspect.blockPosition();if(pos.getY()==65&&DistrictMap.walkable(l,pos)){goal=pos;activity="Vigilancia";}}
+            if(suspect==null&&w.metroEnabled())for(var site:MetroCrime.Site.values())if(POSTS.get(slot).equals(MetroIncidents.post(site))&&w.metroIncidents.active(site,now)){
+                var target=MetroIncidents.patrolTarget(site);if(l.isPositionEntityTicking(target)&&DistrictMap.walkable(l,target)){goal=(now/200)%2==0?post:target;activity="Inspección local";}break;
+            }
             g.activity(activity);
             if(g.position().distanceToSqr(Vec3.atBottomCenterOf(goal))<4){g.getNavigation().stop();continue;}
             if(goal.equals(g.destination)&&!g.getNavigation().isDone())continue;g.destination=goal;
