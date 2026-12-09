@@ -34,7 +34,7 @@ final class MetroWayfinding {
         set(level,p(-344,148),"LONJA","EREN","ENTREGAS",l.workHours()?"PEDIDOS "+l.metroPlayerOrders.active(l.activeTicks()).size()+"/8":"FUERA DE TURNO");
         for(var site:MetroCrime.Site.values()){
             var loss=l.metroIncidents.get(site);boolean active=l.metroIncidents.active(site,l.activeTicks());
-            set(level,MetroIncidents.sign(site),"MILITECH",active?"INSPECCION":"DEPOSITO",active?"FALTAN "+loss.remaining()+"/"+loss.original():loss!=null&&loss.remaining()==0?"RECUPERADO":"CONTROL LOCAL",active?"DEVOLUCION":"ACCESO PUBLICO");
+            set(level,MetroIncidents.sign(site),"MILITECH",active?"INSPECCION":"DEPOSITO",active?"FALTAN "+loss.remaining()+"/"+loss.original():loss!=null&&loss.remaining()==0?(loss.replaced()>0?"REPUESTO":"RECUPERADO"):"CONTROL LOCAL",active?"DEVOLUCION":"ACCESO PUBLICO");
         }
         var w=l.metroWalkway;
         set(level,p(-119,-60),"PASAJE SERVICIO",w.open()?"PASO ABIERTO":"OBRA VECINAL","FIRMAS "+w.signatures()+"/2","TRAMOS "+w.completed()+"/2");
