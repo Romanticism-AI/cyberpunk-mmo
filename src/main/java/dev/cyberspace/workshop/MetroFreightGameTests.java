@@ -439,4 +439,23 @@ public final class MetroFreightGameTests {
         h.assertTrue(reload(h,l).metroIncidents.get(site).remaining()==0,"Closed case persists");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroRestitutionReservedCapacity(GameTestHelper h){
+        var thief=UUID.randomUUID();var helper=UUID.randomUUID();var l=fixture(h,thief,helper);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.putLong("ActiveTicks",18000);
+        var meals=tag.getCompound("MetroMeals");meals.putIntArray("Stock",new int[]{0,0,4});
+        l=WorkshopLedger.load(tag,reg);var bag=new SimpleContainer(9);
+        var site=MetroCrime.Site.CALDERAS;var route=MetroMeals.Route.CALDERAS;
+        h.assertTrue(l.metroTheft(thief,bag,9,site,false)&&l.metroMeals.stock(route)==2&&l.metroMeals.procure(route),"Actual theft frees room for already funded meal shipment");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30000);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.restitutionOffer(helper,bag,9,0,site)==0&&!l.restitute(helper,bag,9,0,site)&&bag.getItem(0).getCount()==2,"No overflow into reserved shipment capacity");
+        h.assertTrue(l.metroMeals.consume(route,1)&&l.restitute(helper,bag,9,0,site)&&l.metroMeals.stock(route)==2&&bag.getItem(0).getCount()==1,"Return only the available room");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",54000);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.metroIncidents.active(site,l.activeTicks())&&!l.restitute(helper,bag,9,0,site)&&bag.getItem(0).getCount()==1,"Expired case retains real stolen item, no new material");
+        var stolen=new SimpleContainer(9);stolen.setItem(0,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.chemicalSupplyCheck(helper,stolen,9,true)!=WorkshopLedger.Trade.SOLD&&stolen.getItem(0).getCount()==1,"Q01 maintenance does not launder stolen components");
+        h.succeed();
+    }
 }
