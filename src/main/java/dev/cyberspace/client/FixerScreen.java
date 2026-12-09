@@ -19,6 +19,8 @@ public final class FixerScreen extends Screen {
         case "MARA"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Encargos"),new Filter("combat","Intervención"),new Filter("factions","Facciones"),new Filter("uniform","Carrera"));
         case "NELA"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("jobs","Encargos"));
         case "TARO"->java.util.List.of(new Filter("all","Todo"),new Filter("jobs","Entrega"),new Filter("mechanic","Profesión"),new Filter("equipment","Equipo"));
+        case "LONJA_DEPOSIT"->java.util.List.of(new Filter("all","Todo"),new Filter("pm_sales","Ventas"),new Filter("pm_requests","Solicitar"),new Filter("pm_fill","Abastecer"));
+        case "LONJA_PICKUP"->java.util.List.of(new Filter("all","Todo"),new Filter("pm_purchases","Compras"));
         case "S02","Q01"->java.util.List.of(new Filter("all","Intercambio"));
         case "IVO"->java.util.List.of(new Filter("all","Todo"),new Filter("buy","Comprar"),new Filter("sell","Vender"),new Filter("cook","Cocina"),new Filter("jobs","Encargos"));
         default->java.util.List.of(new Filter("all","Viviendas"));
@@ -91,7 +93,7 @@ public final class FixerScreen extends Screen {
         confirm=addRenderableWidget(Button.builder(Component.literal("Confirmar"),b->{var r=chosen();if(r!=null&&r.enabled()&&pendingToken.isEmpty()){if(irreversible(r)&&!armedDecision.equals(decision(r))){armedDecision=decision(r);buttons();return;}armedDecision="";pendingToken=token;pendingTicks=0;send(r.id(),r.key());buttons();}}).bounds(dx,footer,x+w-8-dx,18).build());
         buttons();
     }
-    private static boolean irreversible(FixerNet.Row r){return r.id().startsWith("focus_")||r.id().equals("story_civic")||r.id().equals("story_commercial")||r.id().equals("story_deposit");}
+    private static boolean irreversible(FixerNet.Row r){return r.id().startsWith("pm_list_")||r.id().startsWith("pm_buy_")||r.id().startsWith("pm_order_")||r.id().startsWith("pm_fill_")||r.id().startsWith("focus_")||r.id().equals("story_civic")||r.id().equals("story_commercial")||r.id().equals("story_deposit");}
     private static String decision(FixerNet.Row r){return r.id()+":"+r.key();}
     private void buttons(){
         if(confirm==null)return;
@@ -109,7 +111,7 @@ public final class FixerScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         g.fill(0,0,width,height,0xaa071014);g.fill(x,y,x+w,y+h,0xff10191e);g.renderOutline(x,y,x+w,y+h,0xff38535a);
-        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";case "IVO"->"IVO // COMEDOR";case "VERA"->"VERA // RECEPCIÓN";case "S02"->"CHATARREROS // CLASIFICACIÓN S02";case "Q01"->"QUIMIOBARONES // PREPARACIÓN Q01";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
+        g.drawString(font,switch(view.desk()){case "NELA"->"NELA // MERCADO Y LOGÍSTICA";case "TARO"->"TARO // TALLER Y ENTREGAS";case "IVO"->"IVO // COMEDOR";case "VERA"->"VERA // RECEPCIÓN";case "S02"->"CHATARREROS // CLASIFICACIÓN S02";case "Q01"->"QUIMIOBARONES // PREPARACIÓN Q01";case "LONJA_DEPOSIT"->"ALMA // LONJA Y PEDIDOS";case "LONJA_PICKUP"->"EREN // COMPRAS Y RECOGIDA";default->"MARA // MESA DE ENCARGOS";},x+8,y+8,0xff68d8c7,false);
         g.drawString(font,"Saldo "+view.credits()+" cr · Selección voluntaria",x+8,y+22,0xffd3e7e6,false);
         int dx=x+listW+16,dw=x+w-8-dx;
         g.fill(dx-4,body-4,x+w-6,footer-4,0xff1c2c32);
@@ -119,7 +121,7 @@ public final class FixerScreen extends Screen {
             int yy=body-detailScroll;
             for(var line:font.split(Component.literal(r.title()),dw)){g.drawString(font,line,dx,yy,0xff68d8c7,false);yy+=11;}
             yy+=6;for(var line:font.split(Component.literal(r.detail()),dw)){g.drawString(font,line,dx,yy,0xffd3e7e6,false);yy+=11;}
-            if(!armedDecision.isEmpty()){yy+=6;for(var line:font.split(Component.literal("Decisión definitiva. Pulsa confirmar otra vez o cambia de selección."),dw)){g.drawString(font,line,dx,yy,0xffe4b66a,false);yy+=11;}}
+            if(!armedDecision.isEmpty()){yy+=6;for(var line:font.split(Component.literal(r.id().startsWith("pm_")?"Confirma los materiales y el precio. Pulsa otra vez para realizar la operación.":"Decisión definitiva. Pulsa confirmar otra vez o cambia de selección."),dw)){g.drawString(font,line,dx,yy,0xffe4b66a,false);yy+=11;}}
             yy+=6;g.drawString(font,r.enabled()?"Disponible":"No disponible",dx,yy,r.enabled()?0xff68d8c7:0xffe4b66a,false);yy+=12;
             g.disableScissor();maxScroll=Math.max(0,yy+detailScroll-(footer-5));detailScroll=Math.min(detailScroll,maxScroll);
         }else{g.drawString(font,"Sin opciones en esta categoría.",dx,body,0xff98b1b8,false);maxScroll=detailScroll=0;}
