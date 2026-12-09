@@ -46,6 +46,17 @@ public final class UiFixtureViews {
         }
         return new FixerNet.View(true,l.credits(id),LocalServiceRows.rows(l,id,worker,inv,12,true,false),role);
     }
+    public static FixerNet.View playerMarket(boolean deposit,net.minecraft.core.HolderLookup.Provider reg){
+        gate();var l=new WorkshopLedger();l.bindMap();l.enableInventory();l.enableSewer();l.enableBioFood();l.enableAgriculture();
+        var tag=l.save(new net.minecraft.nbt.CompoundTag(),reg);tag.putBoolean("AlphaInstalled",true);tag.putBoolean("UrbanEnabled",true);tag.putBoolean("MetroEnabled",true);
+        l=WorkshopLedger.load(tag,reg);var seller=UUID.randomUUID();var buyer=UUID.randomUUID();
+        for(var id:new UUID[]{seller,buyer}){l.alphaArrival(id);l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(seller)?WorkshopLedger.Profession.TRADER:WorkshopLedger.Profession.LOGISTICS);}
+        l.advance(true,false);tag=l.save(new net.minecraft.nbt.CompoundTag(),reg);tag.getCompound("Balances").putInt(buyer.toString(),300);l=WorkshopLedger.load(tag,reg);
+        var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),3,2,2));
+        if(!l.postPlayerOrder(buyer,1,2,2,1,43))throw new IllegalStateException("Order fixture failed");
+        if(!deposit&&!l.listPlayerMarket(seller,goods,9,0,2,80))throw new IllegalStateException("Listing fixture failed");
+        var who=deposit?seller:buyer;return new FixerNet.View(true,l.credits(who),MetroMarketRows.rows(l,who,goods,9,0,deposit),deposit?"LONJA_DEPOSIT":"LONJA_PICKUP");
+    }
     public static EquipmentNet.View equipment(){gate();return equipmentFixture();}
     static EquipmentNet.View equipmentFixture(){
         var l=ledger();var inv=bag();var id=UUID.randomUUID();
