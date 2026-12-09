@@ -892,6 +892,7 @@ final class WorkshopLedger extends SavedData {
         if(!chemicalHours()||!chemicalEligible(id)||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if((board?chemicalBoards:chemicalCasings)>=4)return Trade.FULL;
         int pay=board?18:14,qty=board?1:2;
+        if(MetroCrime.selectedStolen(inv,slots,board?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get(),qty))return Trade.INVALID;
         if(chemicalFunds<pay||credits(id)>Integer.MAX_VALUE-pay)return Trade.NO_FUNDS;
         return InventoryOps.count(inv,slots,board?WorkshopContent.ELECTRONICS.get():WorkshopContent.SCRAP.get())<qty?Trade.NO_STOCK:Trade.SOLD;
     }
