@@ -460,4 +460,23 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.chemicalSupplyCheck(helper,clean,9,true)==WorkshopLedger.Trade.SOLD&&l.chemicalSupplyCheck(helper,stolen,9,true)==WorkshopLedger.Trade.INVALID&&stolen.getItem(0).getCount()==1,"Q01 maintenance rejects stolen components even with valid shift, capacity and cash");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroIncidentLegalReplacement(GameTestHelper h){
+        var thief=UUID.randomUUID();var trader=UUID.randomUUID();var outsider=UUID.randomUUID();var l=fixture(h,thief,trader,outsider);
+        for(var id:new UUID[]{thief,trader,outsider}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(outsider)?WorkshopLedger.Profession.LOGISTICS:WorkshopLedger.Profession.TRADER);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",18000);l=WorkshopLedger.load(tag,reg);
+        var site=MetroCrime.Site.SUMIDERO;int before=l.metroResidues.raidStock(site),cash=l.merchantBudget(),industry=l.budget();
+        var loot=new SimpleContainer(9);h.assertTrue(l.metroTheft(thief,loot,9,site,false),"Real local deficit");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30000);l=WorkshopLedger.load(tag,reg);
+        var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));
+        h.assertTrue(l.replacementOffer(thief,goods,9,0,site)==0&&l.replacementOffer(outsider,goods,9,0,site)==0&&l.replacementOffer(trader,loot,9,0,site)==0,"No perpetrator, wrong profession or stolen material");
+        var rows=MetroIncidentRows.rows(l,trader,goods,9,0,site);var row=rows.stream().filter(x->x.id().equals("mi_replace")).findFirst().orElseThrow();
+        h.assertTrue(row.enabled()&&FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroIncidentRows.desk(site)).encode()).rows().equals(rows),"Valid native control quote");
+        h.assertTrue(FixerDesk.resolve(MetroIncidentRows.rows(l,trader,goods,9,1,site),row.id(),row.key())==null,"Selected inventory changed invalidates quote");
+        h.assertTrue(l.replaceIncident(trader,goods,9,0,site)&&goods.isEmpty()&&l.credits(trader)==12&&l.merchantBudget()==cash-12&&l.budget()==industry&&l.metroResidues.raidStock(site)==before,"Actual goods and bounded payment from existing budget");
+        h.assertTrue(!l.restitute(thief,loot,9,0,site)&&!l.replaceIncident(trader,goods,9,0,site)&&l.metroIncidents.get(site).replaced()==2&&!l.metroIncidents.active(site,l.activeTicks()),"Closed replacement prevents double restitution and duplicate settlement");
+        h.assertTrue(reload(h,l).metroIncidents.get(site).replaced()==2,"Replacement remains distinct from recovery across reload");
+        h.succeed();
+    }
 }
