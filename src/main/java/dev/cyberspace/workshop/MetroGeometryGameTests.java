@@ -15,12 +15,32 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Cyberspace.ID)
 @PrefixGameTestTemplate(false)
 public final class MetroGeometryGameTests {
+    // Native tests share authored absolute locations. Keep overlapping fixture tickets
+    // until the final test using that chunk finishes; never clear a pre-existing ticket.
+    private record Lease(int refs,boolean owned){}
+    private static final java.util.Map<net.minecraft.server.level.ServerLevel,java.util.Map<Long,Lease>> leases=new java.util.WeakHashMap<>();
+    private static void hold(net.minecraft.server.level.ServerLevel level,int x,int z){
+        var map=leases.computeIfAbsent(level,k->new java.util.HashMap<>());
+        long key=net.minecraft.world.level.ChunkPos.asLong(x,z);
+        var lease=map.get(key);
+        if(lease==null)map.put(key,new Lease(1,level.setChunkForced(x,z,true)));
+        else map.put(key,new Lease(lease.refs()+1,lease.owned()));
+        level.getChunk(x,z);
+    }
+    private static void release(net.minecraft.server.level.ServerLevel level,int x,int z){
+        var map=leases.get(level);if(map==null)return;
+        long key=net.minecraft.world.level.ChunkPos.asLong(x,z);var lease=map.get(key);
+        if(lease==null)throw new IllegalStateException("Unbalanced native chunk fixture");
+        if(lease.refs()>1){map.put(key,new Lease(lease.refs()-1,lease.owned()));return;}
+        map.remove(key);if(lease.owned())level.setChunkForced(x,z,false);if(map.isEmpty())leases.remove(level);
+    }
+
     @GameTest(template="lab_flat",timeoutTicks=10000)
     public static void metroSuperblockNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
         var level=h.getLevel();
-        for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t04_03.mcfunction");
@@ -42,7 +62,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(MetroPassage.validate(level)==null,"Native passage under the divider");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_PASS apartments=24 shafts=2 underpass=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-16;x<=-9;x++)for(int z=-4;z<=-1;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -52,7 +72,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
         var level=h.getLevel();
-        for(int x=12;x<=19;x++)for(int z=0;z<=3;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=12;x<=19;x++)for(int z=0;z<=3;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(new Vec3(242,65,34)).withPermission(4).withSuppressedOutput();
@@ -72,7 +92,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(MetroPassage.reconcile(level,MetroCollective.PACKAGES)&&MetroPassage.validateEast(level,true)==null&&MetroPassage.reconcile(level,MetroCollective.PACKAGES),"All four physical sections clear idempotently");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_EAST_NATIVE_PASS closed=1 opened=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=12;x<=19;x++)for(int z=0;z<=3;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=12;x<=19;x++)for(int z=0;z<=3;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -83,7 +103,7 @@ public final class MetroGeometryGameTests {
         if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
         var level=h.getLevel();var chunks=new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
         for(int[] origin:new int[][]{{-20,24},{20,-8},{28,4},{-20,-12}})for(int dx=0;dx<4;dx++)for(int dz=0;dz<4;dz++){
-            var c=new net.minecraft.world.level.ChunkPos(origin[0]+dx,origin[1]+dz);chunks.add(c);level.setChunkForced(c.x,c.z,true);level.getChunk(c.x,c.z);
+            var c=new net.minecraft.world.level.ChunkPos(origin[0]+dx,origin[1]+dz);chunks.add(c);hold(level,c.x,c.z);
         }
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
@@ -105,7 +125,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(MetroCapital.metal(0).stream().allMatch(p->level.getBlockState(p).isAir())&&MetroCapital.intact(level,1)&&MetroLife.fixture(level,MetroCapital.marker(0)),"Only certified finite structure is dismantled");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CAPITAL_NATIVE_PASS frames=24 clinic=1 irreversible=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(var c:chunks)level.setChunkForced(c.x,c.z,false);}
+            finally{for(var c:chunks)release(level,c.x,c.z);}
             h.succeed();
         });
     }
@@ -115,7 +135,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         if(!Files.isRegularFile(path)){com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NATIVE_SKIP generated pack absent");h.succeed();return;}
         var level=h.getLevel();
-        for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t05_02.mcfunction");
@@ -131,7 +151,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(level.getBlockState(new BlockPos(-96,80,-96)).isAir()&&MetroLife.fixture(level,MetroLife.DESKS.get(3)),"Open courtyard and administration");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_COURTYARD_NATIVE_PASS apartments=8 stairs=2");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-8;x<=-5;x++)for(int z=-8;z<=-5;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -141,7 +161,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
         var level=h.getLevel();
-        for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t08_01.mcfunction");
@@ -159,7 +179,7 @@ public final class MetroGeometryGameTests {
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("GALLERY_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Gallery NPC navigation endpoints");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_GALLERY_NATIVE_PASS closed=1 opened=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=4;x<=7;x++)for(int z=-12;z<=-9;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -169,7 +189,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
         var level=h.getLevel();
-        for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t01_09.mcfunction");
@@ -189,7 +209,7 @@ public final class MetroGeometryGameTests {
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("SORTING_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Sorting chamber NPC navigation endpoints");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_SORTING_NATIVE_PASS closed=1 opened=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-24;x<=-21;x++)for(int z=20;z<=23;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -199,7 +219,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
         var level=h.getLevel();
-        for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t01_05.mcfunction");
@@ -219,7 +239,7 @@ public final class MetroGeometryGameTests {
                 var social=MetroPopulation.byKey("CIV_CAL").social();h.assertTrue(!MetroLocalRoutes.route(level,social,terminal.south()).isEmpty(),"Bastian can reach meal from social stop");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CALDERAS_NATIVE_PASS stall=1 public=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-24;x<=-21;x++)for(int z=4;z<=7;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -229,7 +249,7 @@ public final class MetroGeometryGameTests {
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");
         var level=h.getLevel();
-        for(int x=24;x<=27;x++)for(int z=-12;z<=-9;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=24;x<=27;x++)for(int z=-12;z<=-9;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t13_01.mcfunction");
@@ -250,7 +270,7 @@ public final class MetroGeometryGameTests {
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("SUBSTATION_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Substation worker destinations");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_SUBSTATION_NATIVE_PASS closed=1 opened=1 lights=3");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=24;x<=27;x++)for(int z=-12;z<=-9;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=24;x<=27;x++)for(int z=-12;z<=-9;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -259,7 +279,7 @@ public final class MetroGeometryGameTests {
     public static void metroTriageNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
-        for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t02_02.mcfunction");
@@ -278,7 +298,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(level.getBlockState(new BlockPos(-301,69,-101)).is(Blocks.GRAY_CONCRETE),"Ward roof untouched");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_TRIAGE_NATIVE_PASS closed=1 opened=1 shelter=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-20;x<=-17;x++)for(int z=-8;z<=-5;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -287,7 +307,7 @@ public final class MetroGeometryGameTests {
     public static void metroCustomsNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
-        for(int x=32;x<=35;x++)for(int z=0;z<=3;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=32;x<=35;x++)for(int z=0;z<=3;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t15_04.mcfunction");
@@ -306,7 +326,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(level.getBlockState(new BlockPos(575,65,29)).is(Blocks.GRAY_CONCRETE),"Exterior district wall remains closed");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_CUSTOMS_NATIVE_PASS closed=1 opened=1 perimeter=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=32;x<=35;x++)for(int z=0;z<=3;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=32;x<=35;x++)for(int z=0;z<=3;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -315,7 +335,7 @@ public final class MetroGeometryGameTests {
     public static void metroWalkwayNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
-        for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t05_03.mcfunction");
@@ -339,7 +359,7 @@ public final class MetroGeometryGameTests {
                 for(var e:MetroLife.EMPLOYEES)if(e.key().startsWith("WALKWAY_"))h.assertTrue(DistrictMap.walkable(level,e.station())&&DistrictMap.walkable(level,e.rest()),"Maintenance staff endpoints");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_WALKWAY_NATIVE_PASS before={} partial={} after={}",before.size()-1,partial.size()-1,after.size()-1);
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-9;x<=-4;x++)for(int z=-5;z<=0;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -348,7 +368,7 @@ public final class MetroGeometryGameTests {
     public static void metroNightStallNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
-        for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t03_03.mcfunction");
@@ -365,7 +385,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(!MetroLocalRoutes.route(level,new BlockPos(-235,65,-12),new BlockPos(-238,65,-7)).isEmpty(),"Social courtyard route");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_NIGHT_NATIVE_PASS shelter=1 public=1 routines=1");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-16;x<=-13;x++)for(int z=-4;z<=-1;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -374,7 +394,7 @@ public final class MetroGeometryGameTests {
     public static void metroPlayerMarketNative(GameTestHelper h){
         var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
-        for(int x=-24;x<=-21;x++)for(int z=8;z<=11;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(int x=-24;x<=-21;x++)for(int z=8;z<=11;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 var entry=zip.getEntry("data/cyberspace_metro/function/build/t01_06.mcfunction");
@@ -391,7 +411,7 @@ public final class MetroGeometryGameTests {
                 h.assertTrue(level.getBlockState(new BlockPos(-366,71,150)).is(Blocks.WAXED_WEATHERED_CUT_COPPER),"Market shelter");
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_PLAYER_MARKET_NATIVE_PASS crossing={}",route.size()-1);
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(int x=-24;x<=-21;x++)for(int z=8;z<=11;z++)level.setChunkForced(x,z,false);}
+            finally{for(int x=-24;x<=-21;x++)for(int z=8;z<=11;z++)release(level,x,z);}
             h.succeed();
         });
     }
@@ -402,7 +422,7 @@ public final class MetroGeometryGameTests {
         h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
         String[] tiles={"t02_09","t14_04","t01_05"};
         int[][] bases={{-20,20},{28,0},{-24,4}};
-        for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++){hold(level,x,z);}
         h.runAfterDelay(40,()->{
             try(var zip=new ZipFile(path.toFile())){
                 for(int i=0;i<tiles.length;i++){
@@ -419,7 +439,7 @@ public final class MetroGeometryGameTests {
                 }
                 com.mojang.logging.LogUtils.getLogger().info("ND_METRO_INCIDENT_NATIVE_PASS sites=3");
             }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
-            finally{for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++)level.setChunkForced(x,z,false);}
+            finally{for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++)release(level,x,z);}
             h.succeed();
         });
     }
