@@ -37,7 +37,8 @@ final class UrbanDistrict {
     static boolean extension(Vec3 p){return contains(p)&&(!WorkerCycle.DISTRICT_AREA.contains(p));}
     static boolean protectedBlock(BlockPos p){return horizontal(p.getX(),p.getZ())&&p.getY()>=49&&p.getY()<=102;}
     static boolean gatePatrol(BlockPos p){return GATES.stream().anyMatch(g->g.distManhattan(p)<=9);}
-    static boolean signal(ServerLevel level,WorkshopLedger l){return l.mapBound()&&(level.hasChunkAt(DistrictMap.TERMINAL)?level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()):l.urbanEnabled());}
+    static boolean signalState(boolean bound,boolean urban,boolean loaded,boolean terminal){return bound&&(loaded?terminal:urban);}
+    static boolean signal(ServerLevel level,WorkshopLedger l){boolean loaded=level.hasChunkAt(DistrictMap.TERMINAL);return signalState(l.mapBound(),l.urbanEnabled(),loaded,loaded&&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()));}
     static String validate(ServerLevel level,boolean bound){return validate(level,bound,false);}
     static String validate(ServerLevel level,boolean bound,boolean metro){
         for(int x=MIN_X;x<=MAX_X;x+=16)for(int z=MIN_Z;z<=MAX_Z;z+=16)
