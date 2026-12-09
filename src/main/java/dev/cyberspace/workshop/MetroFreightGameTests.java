@@ -377,6 +377,7 @@ public final class MetroFreightGameTests {
         h.assertTrue(FixerDesk.resolve(rows,"pm_order_1_2_2_3","price:129")!=null&&DeskMenu.accepts("pm_requests","pm_order_1_2_2_3"),"Actual order quote and filter");
         h.assertTrue(!l.postPlayerOrder(buyer,1,2,2,3,10000)&&l.postPlayerOrder(buyer,1,2,2,3,129)&&!l.postPlayerOrder(buyer,0,1,1,1,6)&&l.credits(buyer)==171,"Funds reserved once and exact request");
         int id=l.metroPlayerOrders.own(buyer).id();l=reload(h,l);
+        h.assertTrue(MetroPlayerOrders.bestSupply(l,seller,goods,9)!=null&&MetroPlayerOrders.bestSupply(l,buyer,goods,9)==null&&StarterGuide.ordinary(l,seller,goods,9).stream().anyMatch(o->o.target().equals(MetroPlayerMarket.DESK)),"Live funded player demand guides merchants");
         var offer=MetroMarketRows.rows(l,seller,goods,9,0,true);
         var fill=offer.stream().filter(x->x.id().equals("pm_fill_"+id)).findFirst().orElseThrow();
         h.assertTrue(fill.enabled()&&FixerDesk.resolve(offer,fill.id(),fill.key())!=null&&FixerDesk.resolve(offer,fill.id(),"forged")==null,"Enabled exact server-owned quote");
@@ -386,6 +387,7 @@ public final class MetroFreightGameTests {
         h.assertTrue(FixerDesk.resolve(changed,fill.id(),fill.key())==null,"Changed selected slot invalidates quote");
         h.assertTrue(l.fillPlayerOrder(seller,goods,9,0,id)&&goods.isEmpty()&&!l.fillPlayerOrder(other,goods,9,0,id)&&l.credits(seller)==122&&l.merchantBudget()==merchant+7&&l.budget()==industry,"Exactly funded settlement, no public money");
         h.assertTrue(!l.cancelPlayerOrder(buyer)&&l.metroPlayerOrders.own(buyer).filled(),"Filled request cannot refund");
+        h.assertTrue(MetroPlayerOrders.objective(l,buyer).target().equals(MetroPlayerMarket.PICKUP)&&l.linkReceipts(buyer).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.PLAYER_ORDER_READY&&x.credits()==0),"Ready parcel navigation and notification");
         l=reload(h,l);var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
         h.assertTrue(!l.claimPlayerOrder(buyer,full,1)&&!l.claimPlayerOrder(other,goods,9),"No loss with full bag or wrong owner");
         var pickup=MetroMarketRows.rows(l,buyer,goods,9,0,false);
