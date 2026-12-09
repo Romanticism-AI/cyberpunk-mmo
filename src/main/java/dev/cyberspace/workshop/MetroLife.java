@@ -101,6 +101,13 @@ public final class MetroLife {
                 if(item.isBlank())return say(p,"Encargos de equipo: "+java.util.Arrays.stream(Weapon.values()).map(w->w.id).toList()+" · /district metro armory <id>. Planos, materiales, nivel y precio del taller.",true);
                 var w=java.util.Arrays.stream(Weapon.values()).filter(v->v.id.equals(item)).findFirst().orElse(null);
                 return EquipmentCommission.start(p,w);}
+            case "restitution" -> {
+                for(var site:MetroCrime.Site.values())if(at(p,site.pos)){
+                    if(!"return".equals(item))return say(p,MetroIncidents.label(site)+" · "+l.metroIncidents.status(site,l.activeTicks())+" · /district metro restitution return con la mercancía recuperada en mano.",true);
+                    boolean ok=l.restitute(id,p.getInventory(),36,p.getInventory().selected,site);
+                    return say(p,ok?"Mercancía devuelta al stock local. "+l.metroIncidents.status(site,l.activeTicks()):"Sin devolución válida: turno comercial, expediente vigente, origen exacto y espacio real.",ok);
+                }
+                return say(p,"Acércate al depósito afectado.",false);}
             case "raid" -> {
                 for(var site:MetroCrime.Site.values())if(at(p,site.pos)){
                     boolean witnessed=p.serverLevel().getEntitiesOfClass(MilitechGuard.class,p.getBoundingBox().inflate(12),g->g.isAlive()&&g.distanceToSqr(p)<=144&&g.hasLineOfSight(p)).size()>0;
@@ -108,7 +115,7 @@ public final class MetroLife {
                     return say(p,ok?(witnessed?"Mercancía sustraída. Un guardia te ha visto: alerta Militech activa.":"Mercancía sustraída. La pérdida se registra; reputación con Militech reducida."):"Sin oportunidad: turno nocturno, stock, espacio y cupos requeridos.",ok);
                 }
                 return say(p,"No hay depósito accesible aquí.",false);}
-            default -> {return say(p,"/district metro district|freight|supply|foundry|meals|kits|gallery|sorting|substation|triage|customs|walkway|night|exchange|pump|relay|food|aid|water|market|sell|armory|raid|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
+            default -> {return say(p,"/district metro district|freight|supply|foundry|meals|kits|gallery|sorting|substation|triage|customs|walkway|night|exchange|pump|relay|food|aid|water|market|sell|armory|raid|restitution|fence · requiere presencia física. Viviendas: /district housing y /district rent <unidad>.",true);}
         }
     }
     record Employee(String key,String name,BlockPos terminal,BlockPos station,BlockPos rest){}
