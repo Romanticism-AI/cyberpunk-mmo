@@ -1801,6 +1801,25 @@ final class WorkshopLedger extends SavedData {
         // Voluntary restitution: no wage, XP, affinity or removal of the offender's security record.
         setDirty();return true;
     }
+    int replacementOffer(UUID id,Container inv,int slots,int selected,MetroCrime.Site site){
+        if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||site==null||inv==null||slots<1||slots>inv.getContainerSize()||selected<0||selected>=DistrictInventory.usable(inv,slots)||security.flagged(id,activeTicks)||affinity.score(id,FactionAffinity.Faction.MILITECH)<0||!canAcceptJob(id,false))return 0;
+        var x=metroIncidents.get(site);if(x==null||!x.active(activeTicks)||id.equals(x.offender()))return 0;
+        if(!specialist(id,site==MetroCrime.Site.CALDERAS?Profession.COOK:Profession.TRADER))return 0;
+        var s=inv.getItem(selected);int n=x.remaining();if(s.getCount()<n||!MetroIncidents.legal(site,x,s))return 0;
+        int room=x.bonded()?metroRecovery.restitutionRoom():site==MetroCrime.Site.CALDERAS?metroMeals.restitutionRoom(MetroMeals.Route.CALDERAS):metroResidues.restitutionRoom(site);
+        int pay=n*MetroIncidents.unitPrice(site,x);
+        return room>=n&&canPayWorks(id,pay)&&(site==MetroCrime.Site.CALDERAS?foodBudget>=20+pay:merchantBudget>=MetroRecovery.COMMERCIAL_RESERVE+pay)?pay:0;
+    }
+    boolean replaceIncident(UUID id,Container inv,int slots,int selected,MetroCrime.Site site){
+        int pay=replacementOffer(id,inv,slots,selected,site);if(pay==0)return false;
+        var x=metroIncidents.get(site);int n=x.remaining();var rem=inv.getItem(selected).copy();rem.shrink(n);
+        boolean deposited=x.bonded()?metroRecovery.restitute(n):site==MetroCrime.Site.CALDERAS?metroMeals.restitute(MetroMeals.Route.CALDERAS,n):metroResidues.restitute(site,n);
+        if(!deposited||!metroIncidents.replace(site,n,activeTicks))throw new IllegalStateException("Replacement changed during settlement");
+        inv.setItem(selected,rem.isEmpty()?ItemStack.EMPTY:rem);inv.setChanged();
+        if(site==MetroCrime.Site.CALDERAS)foodBudget-=pay;else merchantBudget-=pay;
+        balances.put(id,credits(id)+pay);awardProfession(id,site==MetroCrime.Site.CALDERAS?Profession.COOK:Profession.TRADER,8,1);settleJob(id,false,40,1);
+        receipt(id,LinkReceipts.Kind.INCIDENT_REPLACEMENT,pay,"Reposición "+MetroIncidents.label(site));setDirty();return true;
+    }
     boolean inspectTriage(UUID id){
         if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||!clinicalQualified(id,"arm_r1")||!metroTriage.inspect(id))return false;
         setDirty();return true;
