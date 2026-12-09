@@ -40,6 +40,20 @@ final class MetroPlayerOrders {
         return orders.replace(o.buyer,o,new Order(o.id,o.buyer,o.family,o.tier,o.grade,o.count,o.price,o.expires,parcel.copy()));
     }
     boolean remove(Order o){return o!=null&&orders.remove(o.buyer,o);}
+    static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id){
+        if(!l.metroEnabled()||!DistrictStory.eligible(l,id))return null;
+        var own=l.metroPlayerOrders.own(id);
+        if(own==null)return null;
+        if(own.filled())return new LinkMissionGuide.Objective("player_order","Lonja · pedido listo","Recoge "+own.label()+" con Eren. Ya está pagado.",MetroPlayerMarket.PICKUP,-1,"");
+        if(!own.active(l.activeTicks()))return new LinkMissionGuide.Objective("player_order","Lonja · pedido vencido","Recupera "+own.price()+" cr con Alma.",MetroPlayerMarket.DESK,-1,"");
+        return new LinkMissionGuide.Objective("player_order","Lonja · pedido financiado","En espera de comerciante: "+own.label()+". Puedes cancelar con Alma.",MetroPlayerMarket.DESK,Math.max(0,(own.expires()-l.activeTicks())/20),"s activos");
+    }
+    static Order bestSupply(WorkshopLedger l,UUID id,Container inv,int slots){
+        if(!l.playerMarketEligible(id)||!l.specialist(id,WorkshopLedger.Profession.TRADER)||inv==null||slots<1||slots>inv.getContainerSize())return null;
+        return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
+            for(int i=0;i<DistrictInventory.usable(inv,slots);i++)if(plan(o,inv,slots,i)!=null)return true;return false;
+        }).max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
+    }
     CompoundTag save(HolderLookup.Provider reg){
         var t=new CompoundTag();t.putInt("Sequence",sequence);var rows=new CompoundTag();
         orders.forEach((id,o)->{var q=new CompoundTag();q.putInt("Id",o.id);q.putInt("Family",o.family);q.putInt("Tier",o.tier);q.putInt("Grade",o.grade);q.putInt("Count",o.count);q.putInt("Price",o.price);q.putLong("Expires",o.expires);if(o.filled())q.put("Parcel",o.parcel.save(reg));rows.put(id.toString(),q);});t.put("Entries",rows);return t;
