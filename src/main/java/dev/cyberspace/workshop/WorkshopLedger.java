@@ -44,6 +44,7 @@ final class WorkshopLedger extends SavedData {
     final MetroWalkway metroWalkway=new MetroWalkway();
     final MetroNightExchange metroNightExchange=new MetroNightExchange();
     final MetroPlayerMarket metroPlayerMarket=new MetroPlayerMarket();
+    final MetroPlayerOrders metroPlayerOrders=new MetroPlayerOrders();
     final UUID[] metroEmployees=new UUID[MetroLife.EMPLOYEES.size()];
     final CivicGarden civicGarden=new CivicGarden();
     private final Map<UUID,Integer> trust=new HashMap<>();
@@ -2050,6 +2051,32 @@ final class WorkshopLedger extends SavedData {
         if(plan==null||!metroPlayerMarket.remove(lot))return false;
         InventoryOps.apply(inv,plan);setDirty();return true;
     }
+    boolean postPlayerOrder(UUID id,int family,int tier,int grade,int count,int price){
+        if(!playerMarketEligible(id)||!MetroPlayerOrders.valid(family,tier,grade,count,price)||credits(id)<price||!metroPlayerOrders.post(id,family,tier,grade,count,price,activeTicks))return false;
+        balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.PLAYER_ORDER_DEPOSIT,price,"Pedido financiado");setDirty();return true;
+    }
+    boolean fillPlayerOrder(UUID seller,Container inv,int slots,int selected,int orderId){
+        if(!playerMarketEligible(seller)||!specialist(seller,Profession.TRADER))return false;
+        var o=metroPlayerOrders.find(orderId,activeTicks);
+        if(o==null||seller.equals(o.buyer())||!canPayWorks(seller,o.proceeds())||merchantBudget>Integer.MAX_VALUE-o.fee())return false;
+        var p=MetroPlayerOrders.plan(o,inv,slots,selected);
+        if(p==null||!metroPlayerOrders.fill(o,p.parcel(),activeTicks))return false;
+        InventoryOps.apply(inv,p.plan());balances.put(seller,credits(seller)+o.proceeds());merchantBudget+=o.fee();
+        receipt(seller,LinkReceipts.Kind.PLAYER_MARKET_SELL,o.proceeds(),"Pedido "+o.id()+" · "+o.label());receipt(o.buyer(),LinkReceipts.Kind.PLAYER_ORDER_READY,0,"Pedido "+o.id()+" disponible en Eren");setDirty();return true;
+    }
+    boolean cancelPlayerOrder(UUID id){
+        if(!playerMarketEligible(id))return false;
+        var o=metroPlayerOrders.own(id);
+        if(o==null||o.filled()||!canPayWorks(id,o.price())||!metroPlayerOrders.remove(o))return false;
+        balances.put(id,credits(id)+o.price());receipt(id,LinkReceipts.Kind.PLAYER_ORDER_REFUND,o.price(),"Pedido retirado");setDirty();return true;
+    }
+    boolean claimPlayerOrder(UUID id,Container inv,int slots){
+        if(!playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return false;
+        var o=metroPlayerOrders.own(id);if(o==null||!o.filled())return false;
+        var plan=InventoryOps.planAdd(inv,slots,o.parcel(),o.count());
+        if(plan==null||!metroPlayerOrders.remove(o))return false;
+        InventoryOps.apply(inv,plan);setDirty();return true;
+    }
     boolean nightExchangeEligible(UUID id){
         return id!=null&&metroEnabled&&DistrictStory.eligible(this,id)&&salvageEligible(id)&&affinity.member(id)!=FactionAffinity.Faction.MILITECH&&affinity.score(id,FactionAffinity.Faction.CHATARREROS)>=FactionAffinity.KNOWN;
     }
@@ -2134,7 +2161,7 @@ final class WorkshopLedger extends SavedData {
         tag.putLong("ActiveTicks",activeTicks);tag.putInt("ContractTicks",contractTicks);
         if(supplyContractId!=null)tag.putUUID("SupplyContractId",supplyContractId);if(supplyDeadline>0)tag.putLong("SupplyDeadline",supplyDeadline);tag.put("CivilOutcomes",civilOutcomes.save());
         tag.putInt("WorkshopKits",workshopKits);tag.putInt("WorkshopFunds",workshopFunds);
-        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());tag.put("MetroRecovery",metroRecovery.save());tag.put("MetroResidues",metroResidues.save());tag.put("MetroFoundry",metroFoundry.save());tag.put("MetroMeals",metroMeals.save());tag.put("MetroKitFreight",metroKitFreight.save());tag.put("MetroMicrozones",metroMicrozones.save());tag.put("MetroSorting",metroSorting.save());tag.put("MetroSubstation",metroSubstation.save());tag.put("MetroTriage",metroTriage.save());tag.put("MetroCustoms",metroCustoms.save());tag.put("MetroWalkway",metroWalkway.save());tag.put("MetroNightExchange",metroNightExchange.save());tag.put("MetroPlayerMarket",metroPlayerMarket.save(registries));var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
+        if(metroEnabled){tag.put("MetroCrime",metroCrime.save());tag.put("MetroUtility",metroUtility.save());tag.put("MetroCollective",metroCollective.save());tag.put("MetroRecovery",metroRecovery.save());tag.put("MetroResidues",metroResidues.save());tag.put("MetroFoundry",metroFoundry.save());tag.put("MetroMeals",metroMeals.save());tag.put("MetroKitFreight",metroKitFreight.save());tag.put("MetroMicrozones",metroMicrozones.save());tag.put("MetroSorting",metroSorting.save());tag.put("MetroSubstation",metroSubstation.save());tag.put("MetroTriage",metroTriage.save());tag.put("MetroCustoms",metroCustoms.save());tag.put("MetroWalkway",metroWalkway.save());tag.put("MetroNightExchange",metroNightExchange.save());tag.put("MetroPlayerMarket",metroPlayerMarket.save(registries));tag.put("MetroPlayerOrders",metroPlayerOrders.save(registries));var staff=new CompoundTag();for(int i=0;i<metroEmployees.length;i++)if(metroEmployees[i]!=null)staff.putUUID(MetroLife.EMPLOYEES.get(i).key(),metroEmployees[i]);tag.put("MetroStaff",staff);}tag.putBoolean("MetroEnabled",metroEnabled);tag.putBoolean("MetroProvisioning",metroProvisioning);tag.putBoolean("UrbanEnabled",urbanEnabled);tag.putBoolean("AlphaInstalled",alphaInstalled);tag.putBoolean("AlphaOpened",alphaOpened);tag.putBoolean("AlphaProvisioning",alphaProvisioning);
         var arrivals=new CompoundTag();alphaArrivals.forEach(id->arrivals.putBoolean(id.toString(),true));tag.put("AlphaArrivals",arrivals);if(alphaInstalled){tag.put("WelcomeContract",welcome.save());tag.put("DistrictStory",story.save());tag.put("MarketProcurement",procurement.save());tag.put("UrbanEvents",urbanEvents.save());}
         tag.putBoolean("MapBound",mapBound);tag.putBoolean("SewerEnabled",sewerEnabled);tag.putInt("SewerScrap",sewerScrap);tag.putInt("SewerElectronics",sewerElectronics);tag.putInt("SewerElectronicResidue",sewerElectronicResidue);if(sewerEnabled){tag.put("SewerEcology",sewerEcology.save());tag.put("BatColony",batColony.save());tag.put("WildPatches",wild.save());}tag.putLong("OfferUntil",offerUntil);if(supplyOfferId!=null)tag.putUUID("SupplyOfferId",supplyOfferId);tag.putBoolean("SupplyPriority",supplyPriority);tag.putInt("SupplyQuotedPay",supplyQuotedPay);var dw=new CompoundTag();deliveryWages.forEach((id,v)->dw.putInt(id.toString(),v));tag.put("DeliveryWages",dw);tag.putLong("CriticalSupplySince",criticalSupplySince);
         tag.putInt("CollectorScrap",collectorScrap);tag.putInt("DepotScrap",depotScrap);tag.putInt("CarrierScrap",carrierScrap);
@@ -2210,6 +2237,7 @@ final class WorkshopLedger extends SavedData {
         if(ledger.metroEnabled&&tag.contains("MetroWalkway"))ledger.metroWalkway.load(tag.getCompound("MetroWalkway"));
         if(ledger.metroEnabled&&tag.contains("MetroNightExchange"))ledger.metroNightExchange.load(tag.getCompound("MetroNightExchange"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroPlayerMarket"))ledger.metroPlayerMarket.load(tag.getCompound("MetroPlayerMarket"),registries,ledger.activeTicks);
+        if(ledger.metroEnabled&&tag.contains("MetroPlayerOrders"))ledger.metroPlayerOrders.load(tag.getCompound("MetroPlayerOrders"),registries,ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroFoundry"))ledger.metroFoundry.load(tag.getCompound("MetroFoundry"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroRecovery"))ledger.metroRecovery.load(tag.getCompound("MetroRecovery"),ledger.activeTicks);
         if(ledger.metroEnabled&&tag.contains("MetroResidues"))ledger.metroResidues.load(tag.getCompound("MetroResidues"),ledger.activeTicks);
@@ -2332,7 +2360,7 @@ final class WorkshopLedger extends SavedData {
         ledger.legacyProgress=false;
         // Settlement may award affinity, progression and receipts: restore them first.
         ledger.expireCleanup();ledger.expireCommunityOrder();
-        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled){ledger.metroCollective.validateParticipants(ledger);ledger.metroMicrozones.validateParticipants(ledger);ledger.metroSorting.validateParticipants(ledger);ledger.metroSubstation.validateParticipants(ledger);ledger.metroTriage.validateParticipants(ledger);ledger.metroCustoms.validateParticipants(ledger);ledger.metroWalkway.validateParticipants(ledger);ledger.metroNightExchange.validateParticipants(ledger);ledger.metroPlayerMarket.validateParticipants(ledger);var kitOwner=ledger.metroKitFreight.owner();if(kitOwner!=null&&(!ledger.welcomeEnabled(kitOwner)||!ledger.specialist(kitOwner,Profession.LOGISTICS)||ledger.activeDelivery(kitOwner)!=null||ledger.metroRecovery.carrying(kitOwner)||ledger.metroCollective.carrying(kitOwner)||ledger.metroMeals.carrying(kitOwner)))throw new IllegalStateException("Invalid pump kit owner");for(var route:MetroMeals.Route.values()){var shipment=ledger.metroMeals.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroRecovery.carrying(shipment.owner())||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid meal cargo owner");}var foundryJob=ledger.metroFoundry.job();if(foundryJob!=null&&(!ledger.welcomeEnabled(foundryJob.owner())||!ledger.specialist(foundryJob.owner(),Profession.MECHANIC)||ledger.mechanicJob()!=null&&ledger.mechanicJob().owner().equals(foundryJob.owner())||ledger.activeDelivery(foundryJob.owner())!=null))throw new IllegalStateException("Invalid foundry work owner");for(var route:MetroRecovery.Route.values()){var shipment=ledger.metroRecovery.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid regional supply owner");}}}
+        if(ledger.alphaInstalled){ledger.story.validateParticipants(ledger);ledger.story.expire(ledger);if(ledger.metroEnabled){ledger.metroCollective.validateParticipants(ledger);ledger.metroMicrozones.validateParticipants(ledger);ledger.metroSorting.validateParticipants(ledger);ledger.metroSubstation.validateParticipants(ledger);ledger.metroTriage.validateParticipants(ledger);ledger.metroCustoms.validateParticipants(ledger);ledger.metroWalkway.validateParticipants(ledger);ledger.metroNightExchange.validateParticipants(ledger);ledger.metroPlayerMarket.validateParticipants(ledger);ledger.metroPlayerOrders.validateParticipants(ledger);var kitOwner=ledger.metroKitFreight.owner();if(kitOwner!=null&&(!ledger.welcomeEnabled(kitOwner)||!ledger.specialist(kitOwner,Profession.LOGISTICS)||ledger.activeDelivery(kitOwner)!=null||ledger.metroRecovery.carrying(kitOwner)||ledger.metroCollective.carrying(kitOwner)||ledger.metroMeals.carrying(kitOwner)))throw new IllegalStateException("Invalid pump kit owner");for(var route:MetroMeals.Route.values()){var shipment=ledger.metroMeals.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroRecovery.carrying(shipment.owner())||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid meal cargo owner");}var foundryJob=ledger.metroFoundry.job();if(foundryJob!=null&&(!ledger.welcomeEnabled(foundryJob.owner())||!ledger.specialist(foundryJob.owner(),Profession.MECHANIC)||ledger.mechanicJob()!=null&&ledger.mechanicJob().owner().equals(foundryJob.owner())||ledger.activeDelivery(foundryJob.owner())!=null))throw new IllegalStateException("Invalid foundry work owner");for(var route:MetroRecovery.Route.values()){var shipment=ledger.metroRecovery.shipment(route);if(shipment!=null&&shipment.owner()!=null&&(!ledger.welcomeEnabled(shipment.owner())||!ledger.specialist(shipment.owner(),Profession.LOGISTICS)||ledger.activeDelivery(shipment.owner())!=null||ledger.metroCollective.carrying(shipment.owner())))throw new IllegalStateException("Invalid regional supply owner");}}}
         return ledger;
     }
 }
