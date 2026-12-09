@@ -398,4 +398,17 @@ public final class MetroFreightGameTests {
         h.assertTrue(next>id&&l.metroPlayerOrders.active(l.activeTicks()).isEmpty()&&!l.fillPlayerOrder(seller,goods,9,0,next)&&l.cancelPlayerOrder(buyer)&&l.credits(buyer)==171&&!l.cancelPlayerOrder(buyer),"Expired prepaid order returns all funds exactly once");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroRemoteHydration(GameTestHelper h){
+        var l=fixture(h,UUID.randomUUID());
+        var puerto=new net.minecraft.world.phys.Vec3(527.5,65,28.5);
+        var calderas=new net.minecraft.world.phys.Vec3(-366.5,65,150.5);
+        var beyond=new net.minecraft.world.phys.Vec3(900,65,900);
+        boolean unloaded=UrbanDistrict.signalState(l.mapBound(),l.urbanEnabled(),false,false);
+        boolean invalid=UrbanDistrict.signalState(l.mapBound(),l.urbanEnabled(),true,false);
+        h.assertTrue(unloaded&&!invalid&&!UrbanDistrict.signalState(false,true,false,false)&&!UrbanDistrict.signalState(true,false,false,false),"Only validated installed urban district may use unloaded-core fallback");
+        h.assertTrue(DistrictHydration.available(l,unloaded,puerto)&&DistrictHydration.available(l,unloaded,calderas)&&!DistrictHydration.available(l,unloaded,beyond)&&!DistrictHydration.available(l,invalid,puerto),"Distant district hydration keeps working without extending beyond map or accepting broken core");
+        h.succeed();
+    }
 }
