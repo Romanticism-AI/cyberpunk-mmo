@@ -430,11 +430,16 @@ public final class MetroFreightGameTests {
         var stolen=goods.getItem(0).copy();tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30000);l=WorkshopLedger.load(tag,reg);
         var unrelated=new SimpleContainer(9);unrelated.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));
         h.assertTrue(!l.restitute(helper,unrelated,9,0,site)&&!l.restitute(helper,goods,9,0,MetroCrime.Site.PUERTO),"Cannot launder unrelated goods or cross-site loss");
+        String track="loss_return:"+l.metroIncidents.get(site).key();
+        var personal=LinkMissionGuide.objectives(l,helper,goods,9).stream().filter(o->o.id().equals(track)).findFirst().orElseThrow();
+        h.assertTrue(personal.target().equals(site.pos)&&personal.action().contains("2 u.")&&goods.getItem(0).getCount()==2,"Private case route is exact and read-only");
+        h.assertTrue(LinkMissionGuide.objectives(l,helper,unrelated,9).stream().noneMatch(o->o.id().startsWith("loss_return:"))&&LinkMissionGuide.objectives(l,thief).stream().noneMatch(o->o.id().startsWith("loss_return:")),"No private route without matching carried goods");
         goods.setItem(0,stolen.copyWithCount(1));
         h.assertTrue(l.restitute(helper,goods,9,0,site)&&goods.isEmpty()&&l.metroIncidents.get(site).remaining()==1&&l.metroResidues.raidStock(site)==stock-1,"Partial return restores exactly one unit");
         l=reload(h,l);goods.setItem(0,stolen.copyWithCount(1));
         h.assertTrue(l.restitute(thief,goods,9,0,site)&&!l.metroIncidents.active(site,l.activeTicks())&&l.metroResidues.raidStock(site)==stock,"Complete return closes inspection");
         goods.setItem(0,stolen);
+        h.assertTrue(LinkMissionGuide.objectives(l,helper,goods,9).stream().noneMatch(o->o.id().equals(track)),"Closed case invalidates tracked return even if stack remains");
         h.assertTrue(!l.restitute(helper,goods,9,0,site)&&l.credits(thief)==0&&l.credits(helper)==0&&l.budget()==cash&&l.merchantBudget()==merchant&&l.affinity.score(thief,FactionAffinity.Faction.MILITECH)==-12,"No duplicate payment, reputation farm or erased penalty");
         h.assertTrue(UrbanEvents.notices(l).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.METRO_LOSS),"Closed case no longer broadcasts");
         h.assertTrue(reload(h,l).metroIncidents.get(site).remaining()==0,"Closed case persists");
