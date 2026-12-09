@@ -205,6 +205,7 @@ public final class MetroLife {
         int i=employeeIndex(n.districtIdentity());if(i<0)return false;
         if(canonical(n)){
             var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
+            if(e.key.equals("PLAYER_MARKET_DESK")||e.key.equals("PLAYER_MARKET_PICKUP")){if(!FixerNet.openPlayerMarket(p,e.key.equals("PLAYER_MARKET_DESK")))say(p,e.name+" · Acércate al mostrador durante el turno comercial.",true);return true;}
             if(e.key.equals("NIGHT_BROKER")){say(p,e.name+" · "+(l.nightExchangeEligible(p.getUUID())?l.metroNightExchange.status(l)+" · /district metro night":"Reparo aparatos usados. No tengo nada más que ofrecer."),true);return true;}
             var routine=MetroPopulation.byKey(e.key);
             if(routine!=null){say(p,e.name+" · "+routine.activity(l.activeTicks())+" · "+routine.detail(),true);return true;}
