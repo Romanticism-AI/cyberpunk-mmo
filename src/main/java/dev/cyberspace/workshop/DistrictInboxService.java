@@ -112,6 +112,11 @@ public final class DistrictInboxService {
         if(ledger.welcomeEnabled(player)&&ledger.welcome.stage(player)==WelcomeContract.Stage.READY)
             result.add(new Notice(Channel.WELCOME_READY,"welcome:ready","Mara","Trabajo confirmado. Regresa a mi oficina para reclamar tu mochila de nueve espacios. No se entrega por teléfono."));
         var story=DistrictStory.notice(ledger,player);if(story!=null)result.add(story);
+        var request=ledger.metroPlayerOrders.own(player);
+        if(ledger.metroEnabled()&&request!=null){
+            if(request.filled())result.add(new Notice(Channel.PLAYER_ORDER_READY,"order:"+request.id(),"Lonja","Tu pedido "+request.label()+" está listo con Eren. No debes pagar otra vez."));
+            else if(!request.active(ledger.activeTicks()))result.add(new Notice(Channel.PLAYER_ORDER_EXPIRED,"order:"+request.id(),"Lonja","Tu pedido venció. Recupera "+request.price()+" cr con Alma."));
+        }
         // Routine expenses remain in the journal; they do not flood the phone or discover contacts.
         ledger.linkReceipts(player).stream().filter(receipt->receipt.kind().notifies()).reduce((first,last)->last)
             .ifPresent(receipt->result.add(receipt.notice()));
@@ -123,7 +128,7 @@ public final class DistrictInboxService {
             var contact = LinkPersonalData.Contact.parse(n.sender());
             if (contact == null) continue;
             boolean assigned = switch(n.channel()) {
-                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY -> true;
+                case FIXER_ACTIVE, DELIVERY_ACTIVE, MECHANIC_ACTIVE, MARKET_ACTIVE, INCIDENT_ACTIVE, RECEIPT, INTERVENTION_ACTIVE, INTERVENTION_RESULT, DELIVERY_RESULT, CIVIL_RESULT, COOK_ACTIVE, FOOD_ACTIVE, FOOD_EMERGENCY, HUNT_ACTIVE, CHEMICAL_ACTIVE, WELCOME_READY, PLAYER_ORDER_READY, PLAYER_ORDER_EXPIRED -> true;
                 default -> false;
             };
             // An existing assignment authorizes its participating NPCs to contact its owner.
@@ -450,6 +455,8 @@ public final class DistrictInboxService {
                     boolean available=false;
                     if(contact==LinkPersonalData.Contact.SABLE){
                         available=ledger.chemicalHours()&&ledger.chemicalEligible(id)&&ChemicalService.physical(level)&&DistrictFactions.chemicalOperator(level)!=null;
+                    }else if(contact==LinkPersonalData.Contact.LONJA){
+                        available=ledger.metroEnabled()&&MetroLife.employeePresent(level,ledger,MetroPlayerMarket.DESK);
                     }else if(contact!=null){
                         var role=WorkerNpc.Role.valueOf(contact.name());
                         if(role==WorkerNpc.Role.TARO){
