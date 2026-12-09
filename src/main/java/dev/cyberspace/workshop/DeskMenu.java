@@ -8,6 +8,10 @@ public final class DeskMenu {
         if(filter==null||id==null)return false;
         return switch(filter){
             case "all"->true;
+            case "pm_sales"->id.startsWith("pm_list_")||id.equals("pm_reclaim");
+            case "pm_requests"->id.startsWith("pm_order_")||id.equals("pm_cancel");
+            case "pm_fill"->id.startsWith("pm_fill_");
+            case "pm_purchases"->id.startsWith("pm_buy_")||id.equals("pm_claim");
             case "buy"->id.startsWith("buy_")||id.startsWith("lotbuy_")||id.equals("water_buy")
                 ||id.equals("water_relief")||id.equals("farm_kit")||id.equals("farm_refill")||id.equals("bat_meal_buy");
             case "sell"->id.startsWith("sell_")||id.startsWith("fertilizer_sell_")||id.startsWith("protein_sell_")
