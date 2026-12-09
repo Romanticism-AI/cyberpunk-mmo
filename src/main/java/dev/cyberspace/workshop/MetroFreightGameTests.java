@@ -291,6 +291,7 @@ public final class MetroFreightGameTests {
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30001);l=WorkshopLedger.load(tag,reg);
         int before=l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos());
         h.assertTrue(l.pickupRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&!l.metroCustoms.cleared()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+3,"Actual reduced delivery, clearance reset for next consignment");
+        h.assertTrue(l.metroIncidents.get(MetroCrime.Site.PUERTO).bonded()&&l.restitute(t,loot,9,0,MetroCrime.Site.PUERTO)&&loot.isEmpty()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+4&&!l.metroIncidents.active(MetroCrime.Site.PUERTO,l.activeTicks()),"Bonded restitution restores T2 to actual node, not T1 or a second shipment");
         h.assertTrue(reload(h,l).metroCustoms.open(),"Permanent public warehouse");
         h.succeed();
     }
@@ -455,7 +456,8 @@ public final class MetroFreightGameTests {
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",54000);l=WorkshopLedger.load(tag,reg);
         h.assertTrue(!l.metroIncidents.active(site,l.activeTicks())&&!l.restitute(helper,bag,9,0,site)&&bag.getItem(0).getCount()==1,"Expired case retains real stolen item, no new material");
         var stolen=new SimpleContainer(9);stolen.setItem(0,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
-        h.assertTrue(l.chemicalSupplyCheck(helper,stolen,9,true)!=WorkshopLedger.Trade.SOLD&&stolen.getItem(0).getCount()==1,"Q01 maintenance does not launder stolen components");
+        var clean=new SimpleContainer(9);clean.setItem(0,new ItemStack(WorkshopContent.ELECTRONICS.get(),1));
+        h.assertTrue(l.chemicalSupplyCheck(helper,clean,9,true)==WorkshopLedger.Trade.SOLD&&l.chemicalSupplyCheck(helper,stolen,9,true)==WorkshopLedger.Trade.INVALID&&stolen.getItem(0).getCount()==1,"Q01 maintenance rejects stolen components even with valid shift, capacity and cash");
         h.succeed();
     }
 }
