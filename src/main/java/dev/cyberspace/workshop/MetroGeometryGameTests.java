@@ -395,4 +395,32 @@ public final class MetroGeometryGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=10000)
+    public static void metroIncidentPatrolNative(GameTestHelper h){
+        var path=Path.of(System.getProperty("cyberspace.metro.geometry","build/world/district-01-metro-v7.zip"));
+        h.assertTrue(Files.isRegularFile(path),"Generated metro pack required");var level=h.getLevel();
+        String[] tiles={"t02_09","t14_04","t01_05"};
+        int[][] bases={{-20,20},{28,0},{-24,4}};
+        for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
+        h.runAfterDelay(40,()->{
+            try(var zip=new ZipFile(path.toFile())){
+                for(int i=0;i<tiles.length;i++){
+                    var site=MetroCrime.Site.values()[i];var entry=zip.getEntry("data/cyberspace_metro/function/build/"+tiles[i]+".mcfunction");
+                    h.assertTrue(entry!=null,"Incident district tile "+tiles[i]);
+                    var src=level.getServer().createCommandSourceStack().withLevel(level).withPosition(Vec3.atBottomCenterOf(site.pos)).withPermission(4).withSuppressedOutput();
+                    for(String line:new String(zip.getInputStream(entry).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).split("\\R")){
+                        if(line.isBlank()||line.startsWith("#")||line.startsWith("scoreboard"))continue;
+                        var parse=level.getServer().getCommands().getDispatcher().parse(line,src);h.assertTrue(!parse.getReader().canRead(),"Invalid cache tile "+line);level.getServer().getCommands().performPrefixedCommand(src,line);
+                    }
+                    h.assertTrue(MetroLife.fixture(level,site.pos)&&!MetroLocalRoutes.route(level,MetroIncidents.post(site),MetroIncidents.patrolTarget(site)).isEmpty(),"Actual patrol approach to "+site.name());
+                    var sign=MetroIncidents.sign(site);
+                    h.assertTrue(MetroWayfinding.set(level,sign,"MILITECH","INSPECCION","FALTAN 1","DEVOLUCION")&&MetroWayfinding.set(level,sign,"MILITECH","DEPOSITO","RECUPERADO","ACCESO PUBLICO"),"Physical incident signage "+site.name());
+                }
+                com.mojang.logging.LogUtils.getLogger().info("ND_METRO_INCIDENT_NATIVE_PASS sites=3");
+            }catch(java.io.IOException ex){throw new IllegalStateException(ex);}
+            finally{for(var base:bases)for(int x=base[0];x<base[0]+4;x++)for(int z=base[1];z<base[1]+4;z++)level.setChunkForced(x,z,false);}
+            h.succeed();
+        });
+    }
 }
