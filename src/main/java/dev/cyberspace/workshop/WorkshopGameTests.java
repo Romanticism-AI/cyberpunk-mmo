@@ -579,7 +579,7 @@ public final class WorkshopGameTests {
         h.assertTrue(DistrictInboxService.reachableNotices(l,phoneContacts,a).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.RECEIPT&&n.sender().equals("Dra. Selene Voss"))
             &&DistrictInboxService.reachableNotices(l,phoneContacts,b).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.RECEIPT),"Private paid Q01 receipt");
         for(var contact:LinkPersonalData.Contact.values())phoneContacts.discover(a,contact,true);
-        h.assertTrue(LinkPhoneView.decode(DistrictInboxService.phoneView(l,phoneContacts,phoneInbox,phoneReplies,a,24,117).encode()).contacts().size()==10,"Full contact book fits wire snapshot");
+        h.assertTrue(LinkPhoneView.decode(DistrictInboxService.phoneView(l,phoneContacts,phoneInbox,phoneReplies,a,24,117).encode()).contacts().size()==LinkPersonalData.Contact.values().length,"Full contact book fits wire snapshot");
         h.assertTrue(l.prepareChemical()&&l.chemicalCalibration()==0&&l.chemicalRaw()==0,"NPC uses actual machine life");
         h.assertTrue(l.buyChemical(a,inv,4,1)==WorkshopLedger.Trade.BOUGHT&&l.chemicalFunds()==217,"Sales fund input");
         for(int i=0;i<WorkshopLedger.DAY;i++)l.advance(true,false);
