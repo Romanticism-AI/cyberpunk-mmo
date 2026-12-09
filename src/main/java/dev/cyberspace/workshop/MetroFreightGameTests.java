@@ -363,4 +363,37 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.reclaimPlayerMarket(seller,inv,9)&&ItemStack.matches(inv.getItem(0),original.copyWithCount(1))&&!l.reclaimPlayerMarket(seller,inv,9),"Expired parcel remains claimable exactly once");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPlayerOrdersAndNativeRows(GameTestHelper h){
+        var buyer=UUID.randomUUID();var seller=UUID.randomUUID();var other=UUID.randomUUID();var l=fixture(h,buyer,seller,other);
+        for(var id:new UUID[]{buyer,seller,other}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(buyer)?WorkshopLedger.Profession.LOGISTICS:WorkshopLedger.Profession.TRADER);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("Balances").putInt(buyer.toString(),300);l=WorkshopLedger.load(tag,reg);
+        int merchant=l.merchantBudget(),industry=l.budget();var goods=new SimpleContainer(9);
+        var material=ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),3,2,2);goods.setItem(0,material.copy());
+        var rows=MetroMarketRows.rows(l,buyer,goods,9,0,true);
+        var view=new FixerNet.View(true,l.credits(buyer),rows,"LONJA_DEPOSIT");
+        h.assertTrue(FixerNet.View.decode(view.encode()).rows().equals(rows)&&rows.size()<=64,"Native protocol roundtrip and bounded menu");
+        h.assertTrue(FixerDesk.resolve(rows,"pm_order_1_2_2_3","price:129")!=null&&DeskMenu.accepts("pm_requests","pm_order_1_2_2_3"),"Actual order quote and filter");
+        h.assertTrue(!l.postPlayerOrder(buyer,1,2,2,3,10000)&&l.postPlayerOrder(buyer,1,2,2,3,129)&&!l.postPlayerOrder(buyer,0,1,1,1,6)&&l.credits(buyer)==171,"Funds reserved once and exact request");
+        int id=l.metroPlayerOrders.own(buyer).id();l=reload(h,l);
+        var offer=MetroMarketRows.rows(l,seller,goods,9,0,true);
+        var fill=offer.stream().filter(x->x.id().equals("pm_fill_"+id)).findFirst().orElseThrow();
+        h.assertTrue(fill.enabled()&&FixerDesk.resolve(offer,fill.id(),fill.key())!=null&&FixerDesk.resolve(offer,fill.id(),"forged")==null,"Enabled exact server-owned quote");
+        var wrong=new SimpleContainer(9);wrong.setItem(0,ResourceQuality.retail(WorkshopContent.ELECTRONICS.get(),3,2,2));
+        h.assertTrue(!l.fillPlayerOrder(seller,wrong,9,0,id)&&!l.fillPlayerOrder(buyer,goods,9,0,id),"No retail or self fulfillment");
+        var changed=MetroMarketRows.rows(l,seller,goods,9,1,true);
+        h.assertTrue(FixerDesk.resolve(changed,fill.id(),fill.key())==null,"Changed selected slot invalidates quote");
+        h.assertTrue(l.fillPlayerOrder(seller,goods,9,0,id)&&goods.isEmpty()&&!l.fillPlayerOrder(other,goods,9,0,id)&&l.credits(seller)==122&&l.merchantBudget()==merchant+7&&l.budget()==industry,"Exactly funded settlement, no public money");
+        h.assertTrue(!l.cancelPlayerOrder(buyer)&&l.metroPlayerOrders.own(buyer).filled(),"Filled request cannot refund");
+        l=reload(h,l);var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(!l.claimPlayerOrder(buyer,full,1)&&!l.claimPlayerOrder(other,goods,9),"No loss with full bag or wrong owner");
+        var pickup=MetroMarketRows.rows(l,buyer,goods,9,0,false);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,171,pickup,"LONJA_PICKUP").encode()).rows().stream().anyMatch(x->x.id().equals("pm_claim")&&x.enabled()),"Native pickup available");
+        h.assertTrue(l.claimPlayerOrder(buyer,goods,9)&&ItemStack.matches(goods.getItem(0),material)&&!l.claimPlayerOrder(buyer,goods,9),"Exact deposited item after reload");
+        h.assertTrue(l.postPlayerOrder(buyer,0,1,1,3,18),"Next request");
+        int next=l.metroPlayerOrders.own(buyer).id();tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",6001+2L*WorkshopLedger.DAY);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(next>id&&l.metroPlayerOrders.active(l.activeTicks()).isEmpty()&&!l.fillPlayerOrder(seller,goods,9,0,next)&&l.cancelPlayerOrder(buyer)&&l.credits(buyer)==171&&!l.cancelPlayerOrder(buyer),"Expired prepaid order returns all funds exactly once");
+        h.succeed();
+    }
 }
