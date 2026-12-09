@@ -99,6 +99,20 @@ final class LinkMissionGuide {
         var walkway=MetroWalkway.objective(ledger,player);if(walkway!=null)result.add(walkway);
         var night=MetroNightExchange.objective(ledger,player);if(night!=null)result.add(night);
         var order=MetroPlayerOrders.objective(ledger,player);if(order!=null)result.add(0,order);
+        // Optional, private navigation for holders of exact, still returnable goods.
+        // Case-specific IDs prevent an old tracked route from attaching to a later theft.
+        if(ledger.metroEnabled()&&inventory!=null&&slots>=1&&slots<=inventory.getContainerSize()){
+            for(var site:MetroCrime.Site.values()){
+                var loss=ledger.metroIncidents.get(site);
+                if(loss==null||!loss.active(ledger.activeTicks()))continue;
+                int units=0;
+                for(int slot=0;slot<DistrictInventory.usable(inventory,slots);slot++)
+                    units=Math.max(units,ledger.restitutionOffer(player,inventory,slots,slot,site));
+                if(units>0)result.add(new Objective("loss_return:"+loss.key(),"Devolución voluntaria · "+MetroIncidents.label(site),
+                    "Selecciona la mercancía identificada y acude al control local. Hasta "+units+" u. por operación. Sin pago ni anulación de sanciones.",
+                    site.pos,Math.max(0,(MetroIncidents.WINDOW-(ledger.activeTicks()-loss.tick()))/20),"s activos"));
+            }
+        }
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
