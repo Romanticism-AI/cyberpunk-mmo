@@ -18,7 +18,7 @@ final class LinkPersonalData extends SavedData {
         MARA("Mara", "Fixer"), NELA("Nela", "Comerciante"), TARO("Taro", "Mecánico"),
         IVO("Ivo", "Comedor"), VERA("Vera", "Recepción"), ADA("Ada", "Auxiliar de taller"),
         ROOK("Rook", "Repartidor"), SIMA("Sima", "Recolectora"), LIO("Lio", "Recolector"),
-        SABLE("Dra. Selene Voss", "Laboratorio Q01");
+        SABLE("Dra. Selene Voss", "Laboratorio Q01"), LONJA("Lonja", "Comercio de Calderas");
         final String label, occupation;
         Contact(String label, String occupation) { this.label = label; this.occupation = occupation; }
         static Contact parse(String value) {
