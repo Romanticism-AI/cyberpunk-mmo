@@ -18,7 +18,7 @@ import java.nio.file.Files;
 @EventBusSubscriber(modid=Cyberspace.ID,value=Dist.CLIENT)
 public final class LocalUiSmoke {
     private LocalUiSmoke(){}
-    private static final String[] FILES={"nd-ui-mara.png","nd-ui-nela.png","nd-ui-taro.png","nd-ui-ivo.png","nd-ui-vera.png","nd-ui-supplies.png","nd-ui-directory.png","nd-ui-careers.png","nd-ui-clinic.png","nd-ui-rpg.png","nd-ui-clinical-team.png","nd-ui-salvage.png","nd-ui-chemical.png","nd-ui-profession-tree.png"};
+    private static final String[] FILES={"nd-ui-mara.png","nd-ui-nela.png","nd-ui-taro.png","nd-ui-ivo.png","nd-ui-vera.png","nd-ui-supplies.png","nd-ui-directory.png","nd-ui-careers.png","nd-ui-clinic.png","nd-ui-rpg.png","nd-ui-clinical-team.png","nd-ui-salvage.png","nd-ui-chemical.png","nd-ui-profession-tree.png","nd-ui-lonja-deposit.png","nd-ui-lonja-pickup.png"};
     private static boolean active,capturing;
     private static int index,frames;
     private static Screen expected;
@@ -43,6 +43,7 @@ public final class LocalUiSmoke {
                 case 11->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.desk("S02").encode()));
                 case 12->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.desk("Q01").encode()));
                 case 13->new ProfessionalTreeScreen(LinkPhoneView.decode(UiFixtureViews.cookTree().encode()),"COOK",null);
+                case 14,15->FixerScreen.fixture(FixerNet.View.decode(UiFixtureViews.playerMarket(index==14,mc.getSingleplayerServer().registryAccess()).encode()));
                 default->throw new IllegalStateException("Unexpected UI stage");
             };
             mc.setScreen(expected);
@@ -55,6 +56,8 @@ public final class LocalUiSmoke {
                     case 4->desk.exerciseFixture("all","rent_5");
                     case 11->desk.exerciseFixture("all","salvage_sell_1");
                     case 12->desk.exerciseFixture("all","chemical_supply_board");
+                    case 14->desk.exerciseFixture("pm_fill","pm_fill_1");
+                    case 15->desk.exerciseFixture("pm_purchases","pm_buy_1");
                     default->throw new IllegalStateException("Unexpected desk fixture "+index);
                 }
                 com.mojang.logging.LogUtils.getLogger().info("ND_UI_SELECTION_PASS index={}",index);
