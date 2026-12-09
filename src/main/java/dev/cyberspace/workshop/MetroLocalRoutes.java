@@ -8,16 +8,16 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import dev.cyberspace.game.StreetNpc;
+import net.minecraft.world.entity.PathfinderMob;
 
 /** Loaded, bounded local route fallback for metro workers; actual path navigation owns movement. */
 final class MetroLocalRoutes {
     private static final int MARGIN=10,MAX_AXIS=64,RETRY=40;
     private record State(BlockPos target,long retry){}
-    private static final WeakHashMap<StreetNpc,State> state=new WeakHashMap<>();
+    private static final WeakHashMap<PathfinderMob,State> state=new WeakHashMap<>();
     private MetroLocalRoutes(){}
-    static void stop(StreetNpc n){n.getNavigation().stop();state.remove(n);}
-    static void go(ServerLevel level,StreetNpc n,BlockPos target){
+    static void stop(PathfinderMob n){n.getNavigation().stop();state.remove(n);}
+    static void go(ServerLevel level,PathfinderMob n,BlockPos target){
         if(!level.isPositionEntityTicking(target)||!DistrictMap.walkable(level,target)){stop(n);return;}
         var nav=n.getNavigation();long now=level.getGameTime();var old=state.get(n);
         if(old!=null&&!old.target.equals(target)){nav.stop();old=null;state.remove(n);}
