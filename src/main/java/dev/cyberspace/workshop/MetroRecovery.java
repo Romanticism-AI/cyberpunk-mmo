@@ -82,6 +82,8 @@ final class MetroRecovery {
         stock[r.a]+=s.a;if(r.b>=0)stock[r.b]+=s.b;shipments[r.ordinal()]=null;return true;
     }
     /** A stolen unit is removed from the same paid, unclaimed bonded consignment. */
+    int restitutionRoom(){var s=shipment(Route.DOCK);return Math.max(0,CAPACITY-stock[Route.DOCK.a]-(s==null?0:s.a));}
+    boolean restitute(int n){if(n<1||n>restitutionRoom())return false;stock[Route.DOCK.a]+=n;return true;}
     boolean raidBonded(){
         var r=Route.DOCK;var s=shipment(r);if(s==null||s.owner!=null||s.a<=2)return false;
         shipments[r.ordinal()]=new Shipment(s.a-1,0,null,false,0);return true;
