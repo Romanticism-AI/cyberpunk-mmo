@@ -98,6 +98,7 @@ final class LinkMissionGuide {
         var customs=MetroCustoms.objective(ledger,player);if(customs!=null)result.add(customs);
         var walkway=MetroWalkway.objective(ledger,player);if(walkway!=null)result.add(walkway);
         var night=MetroNightExchange.objective(ledger,player);if(night!=null)result.add(night);
+        var order=MetroPlayerOrders.objective(ledger,player);if(order!=null)result.add(0,order);
         return List.copyOf(result);
     }
     static BlockPos starterScrap(WorkerCycle.Layout g){return g.scrapNodes().getFirst().north();}
