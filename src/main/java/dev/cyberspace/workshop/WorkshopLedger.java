@@ -2062,7 +2062,7 @@ final class WorkshopLedger extends SavedData {
         var p=MetroPlayerOrders.plan(o,inv,slots,selected);
         if(p==null||!metroPlayerOrders.fill(o,p.parcel(),activeTicks))return false;
         InventoryOps.apply(inv,p.plan());balances.put(seller,credits(seller)+o.proceeds());merchantBudget+=o.fee();
-        receipt(seller,LinkReceipts.Kind.PLAYER_MARKET_SELL,o.proceeds(),"Pedido "+o.id()+" · "+o.label());receipt(o.buyer(),LinkReceipts.Kind.PLAYER_ORDER_READY,0,"Pedido "+o.id()+" disponible en Eren");setDirty();return true;
+        receipt(seller,LinkReceipts.Kind.PLAYER_MARKET_SELL,o.proceeds(),"Pedido "+o.id()+" · "+o.label());linkReceipts.add(o.buyer(),LinkReceipts.Kind.PLAYER_ORDER_READY,0,activeTicks,"Pedido "+o.id()+" disponible en Eren");setDirty();return true;
     }
     boolean cancelPlayerOrder(UUID id){
         if(!playerMarketEligible(id))return false;
