@@ -657,6 +657,8 @@ def geometry(id,b):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
     for sx,sz,k in SERVICES+FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,65,sz,"lodestone"))
+    for sx,sz,k in SERVICES:
+        if k=="cache" and x<=sx-2<=X and z<=sz+1<=Z:r += [sign(sx-2,65,sz+1,["MILITECH","DEPOSITO","CONTROL LOCAL","ACCESO PUBLICO"]),setb(sx-2,67,sz+1,"sea_lantern")]
     for sx,sz,k in FREIGHT+UTILITIES:
         if x<=sx<=X and z<=sz<=Z:
             label="OBRA PUBLICA" if k.startswith(("works_","capital_","east_relay")) else "AGUA" if k=="pump" else "IMPORTACION" if k.startswith("import_") else "FUNDICION" if k=="foundry_bench" else "COMEDOR" if k.startswith("meals_") else "LOGISTICA"
@@ -700,7 +702,7 @@ def make():
     # V6 already provides a crossing at Z95..97; keep that crossing intact.
     con += [setb(49,64,145,"emerald_block")]
     put("connect",con)
-    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V24 player exchange and night market"}},indent=2)
+    files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V26 local incidents and restitution"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
         "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
@@ -751,6 +753,7 @@ def verify_routes(files):
         assert layers[2][idx(x,z)] and not walk[idx(x,z)]
     for x,z,X,Z in STAFF+PATROLS:
         assert seen[idx(x,z)] and seen[idx(X,Z)],("staff/patrol",x,z,X,Z)
+    assert all(seen[idx(x,z)] for x,z in [(-288,355),(480,35),(-352,93)]),"Local inspection patrol endpoints"
     assert all(seen[idx(u,v)] for *_,u,v in CIVIL_ROUTES),"Civilian social destinations"
     assert seen[idx(-369,111)] and seen[idx(-368,110)] and seen[idx(-369,116)],"Calderas food counter, seat and service aisle"
     assert len({(a,b) for x,z,X,Z,u,v in CIVIL_ROUTES for a,b in ((x,z),(X,Z),(u,v))})==3*len(CIVIL_ROUTES),"Distinct civilian schedule endpoints"
