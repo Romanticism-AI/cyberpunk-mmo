@@ -471,11 +471,16 @@ public final class MetroFreightGameTests {
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30000);l=WorkshopLedger.load(tag,reg);
         var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));
         h.assertTrue(l.replacementOffer(thief,goods,9,0,site)==0&&l.replacementOffer(outsider,goods,9,0,site)==0&&l.replacementOffer(trader,loot,9,0,site)==0,"No perpetrator, wrong profession or stolen material");
+        var guideGoods=new SimpleContainer(9);guideGoods.setItem(4,goods.getItem(0).copy());
+        var guide=StarterGuide.ordinary(l,trader,guideGoods,9);
+        h.assertTrue(guide.stream().anyMatch(o->o.title().equals("Reposición · Sumidero")&&o.target().equals(site.pos)&&o.action().contains("12 cr"))&&guideGoods.getItem(4).getCount()==2,"Live paid procurement appears in professional navigation without reserving or consuming goods");
+        h.assertTrue(StarterGuide.ordinary(l,thief,guideGoods,9).stream().noneMatch(o->o.title().startsWith("Reposición ·"))&&StarterGuide.ordinary(l,outsider,guideGoods,9).stream().noneMatch(o->o.title().startsWith("Reposición ·"))&&StarterGuide.ordinary(l,trader,loot,9).stream().noneMatch(o->o.title().startsWith("Reposición ·")),"No navigation offer to perpetrator, wrong career or stolen material");
         var rows=MetroIncidentRows.rows(l,trader,goods,9,0,site);var row=rows.stream().filter(x->x.id().equals("mi_replace")).findFirst().orElseThrow();
         h.assertTrue(row.enabled()&&FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroIncidentRows.desk(site)).encode()).rows().equals(rows),"Valid native control quote");
         h.assertTrue(FixerDesk.resolve(MetroIncidentRows.rows(l,trader,goods,9,1,site),row.id(),row.key())==null,"Selected inventory changed invalidates quote");
         h.assertTrue(l.replaceIncident(trader,goods,9,0,site)&&goods.isEmpty()&&l.credits(trader)==12&&l.merchantBudget()==cash-12&&l.budget()==industry&&l.metroResidues.raidStock(site)==before,"Actual goods and bounded payment from existing budget");
         h.assertTrue(!l.restitute(thief,loot,9,0,site)&&!l.replaceIncident(trader,goods,9,0,site)&&l.metroIncidents.get(site).replaced()==2&&!l.metroIncidents.active(site,l.activeTicks()),"Closed replacement prevents double restitution and duplicate settlement");
+        h.assertTrue(StarterGuide.ordinary(l,trader,guideGoods,9).stream().noneMatch(o->o.title().startsWith("Reposición ·")),"Closed loss disappears immediately from guide");
         h.assertTrue(reload(h,l).metroIncidents.get(site).replaced()==2,"Replacement remains distinct from recovery across reload");
         h.succeed();
     }
