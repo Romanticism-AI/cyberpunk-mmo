@@ -38,7 +38,7 @@ public final class FixerNet {
             validate(v);return v;
         }
         private static void validate(View v){
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01","LONJA_DEPOSIT","LONJA_PICKUP").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
             var ids=new java.util.HashSet<String>();
             for(var row:v.rows){
                 if(row==null||!row.valid())throw new IllegalArgumentException("Invalid fixer row in "+v.desk+": "+(row==null?"null":row.id()));
@@ -59,7 +59,7 @@ public final class FixerNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     private static boolean accessible(ServerPlayer p,WorkerNpc.Role role,String desk){
-        if(role==null)return switch(desk){case "S02"->SalvageService.accessible(p);case "Q01"->ChemicalService.accessible(p);default->false;};
+        if(role==null)return switch(desk){case "S02"->SalvageService.accessible(p);case "Q01"->ChemicalService.accessible(p);case "LONJA_DEPOSIT"->MetroLife.staffed(p,MetroPlayerMarket.DESK)&&WorkshopLedger.get(p.serverLevel()).playerMarketEligible(p.getUUID());case "LONJA_PICKUP"->MetroLife.staffed(p,MetroPlayerMarket.PICKUP)&&WorkshopLedger.get(p.serverLevel()).playerMarketEligible(p.getUUID());default->false;};
         if(role==WorkerNpc.Role.TARO)return MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()));
         if(role!=WorkerNpc.Role.MARA&&role!=WorkerNpc.Role.NELA&&role!=WorkerNpc.Role.IVO&&role!=WorkerNpc.Role.VERA)return false;
         var level=p.serverLevel();var l=WorkshopLedger.get(level);
@@ -69,6 +69,7 @@ public final class FixerNet {
         return worker!=null&&p.distanceToSqr(worker)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(station))<=16&&p.hasLineOfSight(worker);
     }
     private static long now(ServerPlayer p){return p.serverLevel().getServer().overworld().getGameTime();}
+    static boolean openPlayerMarket(ServerPlayer p,boolean deposit){return open(p,null,deposit?"LONJA_DEPOSIT":"LONJA_PICKUP");}
     static boolean openSalvage(ServerPlayer p){return open(p,null,"S02");}
     static boolean openChemical(ServerPlayer p){return open(p,null,"Q01");}
     static boolean open(ServerPlayer p){return open(p,WorkerNpc.Role.MARA);}
@@ -94,7 +95,7 @@ public final class FixerNet {
     private static List<Row> deskRows(ServerPlayer p,Session s){
         if(s.role()!=null)return FixerDesk.rows(p,s.role());
         var l=WorkshopLedger.get(p.serverLevel());
-        return switch(s.desk()){case "S02"->SalvageService.rows(l,p.getUUID(),p.getInventory(),36);case "Q01"->ChemicalService.rows(l,p.getUUID(),p.getInventory(),36);default->List.of();};
+        return switch(s.desk()){case "S02"->SalvageService.rows(l,p.getUUID(),p.getInventory(),36);case "Q01"->ChemicalService.rows(l,p.getUUID(),p.getInventory(),36);case "LONJA_DEPOSIT","LONJA_PICKUP"->MetroMarketRows.rows(l,p.getUUID(),p.getInventory(),36,p.getInventory().selected,s.desk().equals("LONJA_DEPOSIT"));default->List.of();};
     }
     public static void register(RegisterPayloadHandlersEvent event){
         var reg=event.registrar("1");
@@ -116,7 +117,7 @@ public final class FixerNet {
                     // Close the local desk before the equipment screen is opened.
                     sessions.remove(p);send(p,false);EquipmentNet.open(p);return;
                 }
-                if(row!=null){if(s.role()!=null)FixerDesk.execute(p,row.id());else if(s.desk().equals("S02"))SalvageService.execute(p,row.id());else if(s.desk().equals("Q01"))ChemicalService.execute(p,row.id());}
+                if(row!=null){if(s.role()!=null)FixerDesk.execute(p,row.id());else if(s.desk().equals("S02"))SalvageService.execute(p,row.id());else if(s.desk().equals("Q01"))ChemicalService.execute(p,row.id());else if(s.desk().equals("LONJA_DEPOSIT")||s.desk().equals("LONJA_PICKUP"))MetroMarketRows.execute(p,row.id(),s.desk().equals("LONJA_DEPOSIT"));}
             }
             send(p,false);
         });
