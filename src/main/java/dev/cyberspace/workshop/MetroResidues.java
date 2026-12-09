@@ -69,6 +69,8 @@ final class MetroResidues {
     private static BlockPos raidNode(MetroCrime.Site site){
         return switch(site){case SUMIDERO->MetroDistrict.p(-282,358);case PUERTO->MetroDistrict.p(486,26);case CALDERAS->null;};
     }
+    int restitutionRoom(MetroCrime.Site site){var p=raidNode(site);return p==null?0:CAP-stock(p);}
+    boolean restitute(MetroCrime.Site site,int n){if(n<1||n>restitutionRoom(site))return false;stock[index(raidNode(site))]+=n;return true;}
     boolean raid(MetroCrime.Site site,int quantity){
         var pos=raidNode(site);int i=pos==null?-1:index(pos);
         if(i<0||quantity<1||stock[i]<quantity)return false;
