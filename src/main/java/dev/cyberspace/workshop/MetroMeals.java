@@ -45,6 +45,8 @@ final class MetroMeals {
     }
     boolean release(UUID id){var r=custody(id);if(r==null)return false;shipments[r.ordinal()]=new Shipment(null,0);return true;}
     boolean expire(long now){boolean changed=false;for(var r:Route.values()){var s=shipment(r);if(s!=null&&s.owner!=null&&now>=s.deadline)changed|=release(s.owner);}return changed;}
+    int restitutionRoom(Route r){return Math.max(0,CAP-stock(r)-(shipment(r)==null?0:PACK));}
+    boolean restitute(Route r,int n){if(n<1||n>restitutionRoom(r))return false;stock[r.ordinal()]+=n;return true;}
     boolean consume(Route r){return consume(r,1);}
     boolean consume(Route r,int quantity){if(r==null||quantity<1||stock(r)<quantity)return false;stock[r.ordinal()]-=quantity;return true;}
     private static int mask(){return (1<<Break.values().length)-1;}
