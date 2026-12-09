@@ -32,6 +32,10 @@ final class MetroWayfinding {
         set(level,p(524,15),"DARIO","CONSIGNACION T2",lot==null?"SIN LOTE":lot.quantity()+" EL T2",lot==null?"SIN DEMANDA":lot.owner()!=null?"EN TRANSITO":c.cleared()?"LIBERADA":"RETENIDA");
         set(level,p(-368,148),"LONJA","ALMA","DEPOSITO","LOTES "+l.metroPlayerMarket.active(l.activeTicks()).size()+"/8");
         set(level,p(-344,148),"LONJA","EREN","ENTREGAS",l.workHours()?"PEDIDOS "+l.metroPlayerOrders.active(l.activeTicks()).size()+"/8":"FUERA DE TURNO");
+        for(var site:MetroCrime.Site.values()){
+            var loss=l.metroIncidents.get(site);boolean active=l.metroIncidents.active(site,l.activeTicks());
+            set(level,MetroIncidents.sign(site),"MILITECH",active?"INSPECCION":"DEPOSITO",active?"FALTAN "+loss.remaining()+"/"+loss.original():loss!=null&&loss.remaining()==0?"RECUPERADO":"CONTROL LOCAL",active?"DEVOLUCION":"ACCESO PUBLICO");
+        }
         var w=l.metroWalkway;
         set(level,p(-119,-60),"PASAJE SERVICIO",w.open()?"PASO ABIERTO":"OBRA VECINAL","FIRMAS "+w.signatures()+"/2","TRAMOS "+w.completed()+"/2");
         set(level,p(-118,-46),"TRAMO 1","LIOR",w.completed()>=1?"REPARADO":"UN KIT",w.completed()>=1?"PASO PUBLICO":"65 CR");
