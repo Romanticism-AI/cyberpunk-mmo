@@ -36,6 +36,22 @@ final class StarterGuide {
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Flete · "+r.label,"Reserva hasta "+n+" CH en "+r.label+" y entrega en Fundición. Confirma en el patio de carga.",r.pickup));
                 }
             }
+            // Advertise only immediately settleable local losses, using the same quote as the terminal.
+            // The inventory scan is read-only; the player must select the matching stack on arrival.
+            if((focus==WorkshopLedger.Profession.TRADER||focus==WorkshopLedger.Profession.COOK)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()){
+                for(var site:MetroCrime.Site.values()){
+                    var loss=l.metroIncidents.get(site);
+                    if(loss==null||!loss.active(l.activeTicks()))continue;
+                    for(int slot=0;slot<DistrictInventory.usable(inv,slots);slot++){
+                        int pay=l.replacementOffer(id,inv,slots,slot,site);
+                        if(pay<=0)continue;
+                        String material=site==MetroCrime.Site.CALDERAS?"raciones legítimas":(site==MetroCrime.Site.SUMIDERO?"CH":"EL")+" T"+(loss.bonded()?2:1)+" estándar originales";
+                        result.add(new Opportunity(site==MetroCrime.Site.CALDERAS?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS,focus,
+                            "Reposición · "+MetroIncidents.label(site),"Control local: selecciona "+loss.remaining()+" "+material+" en la mano. Pago "+pay+" cr si el expediente sigue abierto; no reservado.",site.pos));
+                        break;
+                    }
+                }
+            }
             if(focus==WorkshopLedger.Profession.TRADER&&l.nightExchangeOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Lote nocturno","Risco: tres unidades sustraídas; pago desde S02.",MetroNightExchange.DESK));
             if(focus==WorkshopLedger.Profession.TRADER&&l.customsAuditOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Revisión de aduana","Belen: registra la consignación T2 retenida por 14 cr.",MetroCustoms.STORE));
             if(focus==WorkshopLedger.Profession.TRADER&&l.substationLotOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Certificación de componentes","Iria: entrega 3 EL T1 originales estándar, 60 cr.",MetroSubstation.BENCH));
