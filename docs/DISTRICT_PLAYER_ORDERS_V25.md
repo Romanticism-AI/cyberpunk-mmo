@@ -1,0 +1,17 @@
+# V25 — Lonja: pedidos de jugadores y terminales nativos
+Base V24: 128 native and 76 Python tests, measured 24-block crossing between market pavilions. This update deepens existing Calderas market; no new district footprint, no new NPCs, no new career. Main untouched.
+
+## Native local screens
+Click Alma/Eren or their actual terminal. Uses FixerNet private server-owned session and existing FixerScreen, physical staff, shift and distance checks, per-action token rotation, server quote validation and confirmation. Alma tabs: all, sales, requests, fulfillment. Eren: all, purchases and pickup. A trader deposits 1–3 selected original CH/EL at suggested 75/100/125% reference prices (rounded); legacy command permits custom prices within old band. No remote sale or purchase. Commodity labels use canonical names rather than unbounded player-custom names. Orders offered in standard or selected quality, T1–T3, CH/EL, quantity 1 or 3, reference price. Custom request price is not exposed in UI. Each parcel is exact stored ItemStack.
+
+## Player-funded procurement
+One outstanding order per buyer, eight active orders district-wide, separately from eight seller listings. Post at Alma; remove full credits immediately. Two active days to fulfill. A distinct qualified Trader deposits exact matching original material from selected slot; no retail, stolen or wrong tier/quality. Merchant receives price less ceil(5%) (minimum 1 cr), fee enters merchant treasury. Buyer can collect exact parcel later at Eren even if offline during settlement. No XP, job quota, public procurement subsidy or new currency. Cancel/expiry refund all reserved credits with Alma if unfilled, once; filled orders cannot refund, remain reclaimable by buyer even after expiry. Full bag never deletes parcel. Stable monotonic IDs; no stale quote reuse. No direct remote delivery. Actual inventory and SavedData are server-thread settled; crash consistency across separate player/world save files is not yet proven.
+
+## Discovery and feedback
+Funded requests appear in merchant guidance if they possess matching material, even after ordinary job quota. Private pickup/expiry objective in District Link. Contact Lonja, explicit ready/expired notices keyed by order, deduplicated archive, contact guide and conversations. Public directory and street signs show live counts. No public disclosure of buyer identities. Contact book cap increased to 16, current 11 contacts.
+
+## Metro survival
+Hydration formerly required loaded historical terminal even in distant metro districts. Now it uses UrbanDistrict.signal and existing area boundaries: installed urban district may continue when historical chunk is unloaded, but a loaded missing terminal still invalidates signal. Does not force-load chunks. No active hydration during provisioning, outside district, creative/spectator or other dimensions. Legacy non-urban worlds still require their physical terminal.
+
+## Tests
+Initial V25 native run passed 129 native +76 Python; later additions require final CI. Native tests cover order lifecycle, exact item components, funds, fees, stale selected slot quote, private notices, guide, contact discovery, refund and remote hydration gate. Client smoke fixtures now include Alma and Eren screens, using actual detached ledger and row generation; native server CI compiles them but does not render or run real client screenshots. Real multi-client and crash-save verification, economic balance, and visual inspection remain pending. No live player data yet.
