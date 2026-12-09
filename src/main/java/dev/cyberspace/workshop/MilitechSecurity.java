@@ -88,12 +88,13 @@ public final class MilitechSecurity {
                 var target=MetroIncidents.patrolTarget(site);if(l.isPositionEntityTicking(target)&&DistrictMap.walkable(l,target)){goal=(now/200)%2==0?post:target;activity="Inspección local";}break;
             }
             g.activity(activity);
-            if(g.position().distanceToSqr(Vec3.atBottomCenterOf(goal))<4){g.getNavigation().stop();continue;}
+            if(g.position().distanceToSqr(Vec3.atBottomCenterOf(goal))<1){MetroLocalRoutes.stop(g);continue;}
+            if(slot>=LEGACY_POSTS){g.destination=goal;MetroLocalRoutes.go(l,g,goal);continue;}
             if(goal.equals(g.destination)&&!g.getNavigation().isDone())continue;g.destination=goal;
             var path=DistrictRoutes.nextPath(g,goal);if(path!=null&&path.canReach())g.getNavigation().moveTo(path,1.0);else g.getNavigation().stop();
         }
     }
-    void pause(ServerLevel l){for(var id:guards)if(id!=null&&l.getEntity(id) instanceof MilitechGuard g)g.getNavigation().stop();}
+    void pause(ServerLevel l){for(var id:guards)if(id!=null&&l.getEntity(id) instanceof MilitechGuard g)MetroLocalRoutes.stop(g);}
     boolean owns(UUID id){return id!=null&&Arrays.asList(guards).contains(id);}
     CompoundTag save(){var t=new CompoundTag();for(int i=0;i<guards.length;i++)if(guards[i]!=null)t.putUUID("Guard"+i,guards[i]);var rows=new CompoundTag();incidents.forEach((id,x)->{var q=new CompoundTag();q.putInt("Count",x.count());q.putLong("Last",x.last());q.putLong("Until",x.until());rows.put(id.toString(),q);});t.put("Incidents",rows);return t;}
     void load(CompoundTag t,long now){for(int i=0;i<guards.length;i++)guards[i]=t.hasUUID("Guard"+i)?t.getUUID("Guard"+i):null;var identities=new HashSet<UUID>();for(var id:guards)if(id!=null&&!identities.add(id))throw new IllegalStateException("Duplicate security identity");incidents.clear();var rows=t.getCompound("Incidents");for(String key:rows.getAllKeys())try{var q=rows.getCompound(key);var x=new Incident(q.getInt("Count"),q.getLong("Last"),q.getLong("Until"));if(x.count()>=1&&x.count()<=3&&x.last()>=0&&x.last()<=now&&x.until()>=0&&x.until()<=now+ALERT)incidents.put(UUID.fromString(key),x);}catch(IllegalArgumentException ignored){}}
