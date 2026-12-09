@@ -35,6 +35,7 @@ final class LinkReceipts {
         CUSTOMS_INSTALL("Belen","Depósito bajo custodia rehabilitado."),
         CUSTOMS_AUDIT("Dario","Consignación liberada."),
         WALKWAY_REPAIR("Tania","Tramo de paso vecinal reparado."),
+        INCIDENT_REPLACEMENT("Militech","Reposición de existencias registrada.",false,false),
         NIGHT_PURCHASE("Risco","Consignación recibida en el pasaje."),
         NIGHT_FREIGHT("S02","Consignación nocturna entregada."),
         PLAYER_MARKET_BUY("Lonja","Compra de lote de otro jugador.",true,false),
