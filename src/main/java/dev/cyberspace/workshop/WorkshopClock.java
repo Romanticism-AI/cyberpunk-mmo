@@ -13,7 +13,6 @@ public final class WorkshopClock {
     public static void tick(ServerTickEvent.Post event){
         ServerLevel level=event.getServer().overworld();
         // No chunk loading or simulation for a world without an activated terminal.
-        boolean mapped=level.hasChunkAt(DistrictMap.TERMINAL)&&level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get());
         boolean legacy=level.hasChunkAt(TERMINAL)&&level.getBlockState(TERMINAL).is(WorkshopContent.TERMINAL.get());
         WorkshopLedger ledger=WorkshopLedger.get(level);
         if(ledger.mapBound()&&!UrbanDistrict.signal(level,ledger)||!ledger.mapBound()&&!legacy)return;
