@@ -82,7 +82,7 @@ final class LinkReceipts {
         }
         LinkInboxData.Notice notice(){
             return new LinkInboxData.Notice(LinkInboxData.Channel.RECEIPT,id.toString(),kind.sender,
-                    kind.text+(detail.isEmpty()?"":" "+detail+".")+(kind.debit()?" Cargo confirmado: ":" Pago confirmado: ")+credits+" cr.");
+                    kind.text+(detail.isEmpty()?"":" "+detail+".")+(kind==Kind.PLAYER_ORDER_READY?"":(kind.debit()?" Cargo confirmado: ":" Pago confirmado: ")+credits+" cr."));
         }
     }
     private final Map<UUID,ArrayList<Receipt>> rows=new HashMap<>();
