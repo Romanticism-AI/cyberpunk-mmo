@@ -1,7 +1,7 @@
 name: Metro V7 validation
 on:
   push:
-    branches: [work/metropolitan-district-v7, work/metropolitan-district-v8, work/metropolitan-district-v9, work/metropolitan-district-v10, work/metropolitan-district-v11, work/metropolitan-district-v12, work/metropolitan-district-v13, work/metropolitan-district-v14, work/metropolitan-district-v15, work/metropolitan-district-v16, work/metropolitan-district-v17, work/metropolitan-district-v18, work/metropolitan-district-v19, work/metropolitan-district-v20, work/metropolitan-district-v21, work/metropolitan-district-v22, work/metropolitan-district-v23, work/metropolitan-district-v24, work/metropolitan-district-v25]
+    branches: [work/metropolitan-district-v7, work/metropolitan-district-v8, work/metropolitan-district-v9, work/metropolitan-district-v10, work/metropolitan-district-v11, work/metropolitan-district-v12, work/metropolitan-district-v13, work/metropolitan-district-v14, work/metropolitan-district-v15, work/metropolitan-district-v16, work/metropolitan-district-v17, work/metropolitan-district-v18, work/metropolitan-district-v19, work/metropolitan-district-v20, work/metropolitan-district-v21, work/metropolitan-district-v22, work/metropolitan-district-v23, work/metropolitan-district-v24, work/metropolitan-district-v25, work/metropolitan-district-v26]
   pull_request:
     paths: ['world/district_01/metro.py', 'src/main/java/dev/cyberspace/workshop/**', '.github/workflows/metro-v7.yml']
 jobs:
