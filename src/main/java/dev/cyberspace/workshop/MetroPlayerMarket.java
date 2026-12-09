@@ -21,7 +21,7 @@ final class MetroPlayerMarket {
         boolean active(long now){return now<expires;}
         int fee(){return Math.max(1,(price+19)/20);}
         int proceeds(){return price-fee();}
-        String description(){return item.getHoverName().getString()+" ×"+item.getCount()+" · T"+ResourceQuality.tier(item)+" · calidad "+switch(ResourceQuality.grade(item)){case 0->"contaminada";case 2->"seleccionada";case 3->"superior";default->"estándar";};}
+        String description(){return (item.is(WorkshopContent.SCRAP.get())?"Chatarra":"Componentes")+" ×"+item.getCount()+" · T"+ResourceQuality.tier(item)+" · calidad "+switch(ResourceQuality.grade(item)){case 0->"contaminada";case 2->"seleccionada";case 3->"superior";default->"estándar";};}
     }
     record Deposit(ItemStack parcel,ItemStack[] plan){}
     private final HashMap<UUID,Listing> entries=new HashMap<>();
