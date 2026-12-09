@@ -416,4 +416,27 @@ public final class MetroFreightGameTests {
         h.assertTrue(DistrictHydration.available(l,unloaded,puerto)&&DistrictHydration.available(l,unloaded,calderas)&&!DistrictHydration.available(l,unloaded,beyond)&&!DistrictHydration.available(l,invalid,puerto),"Distant district hydration keeps working without extending beyond map or accepting broken core");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroIncidentRestitution(GameTestHelper h){
+        var thief=UUID.randomUUID();var helper=UUID.randomUUID();var l=fixture(h,thief,helper);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",18000);l=WorkshopLedger.load(tag,reg);
+        var site=MetroCrime.Site.SUMIDERO;int stock=l.metroResidues.raidStock(site),cash=l.budget(),merchant=l.merchantBudget();
+        var goods=new SimpleContainer(9);
+        h.assertTrue(l.metroTheft(thief,goods,9,site,true)&&l.metroResidues.raidStock(site)==stock-2&&l.metroIncidents.active(site,l.activeTicks()),"Actual loss triggers local inspection");
+        h.assertTrue(!l.restitute(thief,goods,9,0,site)&&l.security.flagged(thief,l.activeTicks()),"No night restitution or instant erasure of warning");
+        h.assertTrue(UrbanEvents.notices(l).stream().anyMatch(n->n.channel()==LinkInboxData.Channel.METRO_LOSS),"Public notice for active real loss");
+        var stolen=goods.getItem(0).copy();tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30000);l=WorkshopLedger.load(tag,reg);
+        var unrelated=new SimpleContainer(9);unrelated.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));
+        h.assertTrue(!l.restitute(helper,unrelated,9,0,site)&&!l.restitute(helper,goods,9,0,MetroCrime.Site.PUERTO),"Cannot launder unrelated goods or cross-site loss");
+        goods.setItem(0,stolen.copyWithCount(1));
+        h.assertTrue(l.restitute(helper,goods,9,0,site)&&goods.isEmpty()&&l.metroIncidents.get(site).remaining()==1&&l.metroResidues.raidStock(site)==stock-1,"Partial return restores exactly one unit");
+        l=reload(h,l);goods.setItem(0,stolen.copyWithCount(1));
+        h.assertTrue(l.restitute(thief,goods,9,0,site)&&!l.metroIncidents.active(site,l.activeTicks())&&l.metroResidues.raidStock(site)==stock,"Complete return closes inspection");
+        goods.setItem(0,stolen);
+        h.assertTrue(!l.restitute(helper,goods,9,0,site)&&l.credits(thief)==0&&l.credits(helper)==0&&l.budget()==cash&&l.merchantBudget()==merchant&&l.affinity.score(thief,FactionAffinity.Faction.MILITECH)==-12,"No duplicate payment, reputation farm or erased penalty");
+        h.assertTrue(UrbanEvents.notices(l).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.METRO_LOSS),"Closed case no longer broadcasts");
+        h.assertTrue(reload(h,l).metroIncidents.get(site).remaining()==0,"Closed case persists");
+        h.succeed();
+    }
 }
