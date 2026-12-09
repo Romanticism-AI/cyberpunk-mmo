@@ -14,7 +14,9 @@ final class StarterGuide {
     static List<Opportunity> ordinary(WorkshopLedger l,UUID id,Container inv,int slots){
         var g=WorkerCycle.Layout.district();
         var result=new ArrayList<Opportunity>();
-        if(!l.canAcceptJob(id,false)||!l.workHours())return List.of();
+        var order=MetroPlayerOrders.bestSupply(l,id,inv,slots);
+        if(order!=null)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.TRADER,"Pedido de jugador #"+order.id(),"Alma: entrega "+order.label()+" por "+order.proceeds()+" cr netos. Selecciona el material en la mano. No consume cupo de trabajo.",MetroPlayerMarket.DESK));
+        if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
             if(focus==WorkshopLedger.Profession.LOGISTICS){
