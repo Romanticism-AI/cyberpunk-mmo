@@ -12,7 +12,7 @@ final class LinkContactGuide {
         var g=WorkerCycle.Layout.district();
         return switch(c){
             case MARA->g.fixer();case NELA->g.merchant();case TARO->g.mechanic();
-            case IVO->g.food();case VERA->g.reception();case SABLE->ChemicalService.OPERATOR;
+            case IVO->g.food();case VERA->g.reception();case SABLE->ChemicalService.OPERATOR;case LONJA->ledger.metroEnabled()?MetroPlayerMarket.DESK:null;
             default->null;
         };
     }
