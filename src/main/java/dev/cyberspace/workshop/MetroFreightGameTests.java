@@ -388,6 +388,11 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.fillPlayerOrder(seller,goods,9,0,id)&&goods.isEmpty()&&!l.fillPlayerOrder(other,goods,9,0,id)&&l.credits(seller)==122&&l.merchantBudget()==merchant+7&&l.budget()==industry,"Exactly funded settlement, no public money");
         h.assertTrue(!l.cancelPlayerOrder(buyer)&&l.metroPlayerOrders.own(buyer).filled(),"Filled request cannot refund");
         h.assertTrue(MetroPlayerOrders.objective(l,buyer).target().equals(MetroPlayerMarket.PICKUP)&&l.linkReceipts(buyer).stream().anyMatch(x->x.kind()==LinkReceipts.Kind.PLAYER_ORDER_READY&&x.credits()==0),"Ready parcel navigation and notification");
+        var personal=new LinkPersonalData();
+        var notices=DistrictInboxService.reachableNotices(l,personal,buyer);
+        h.assertTrue(notices.stream().anyMatch(n->n.channel()==LinkInboxData.Channel.PLAYER_ORDER_READY&&n.sender().equals("Lonja"))&&DistrictInboxService.reachableNotices(l,personal,other).stream().noneMatch(n->n.channel()==LinkInboxData.Channel.PLAYER_ORDER_READY),"Private ready notification survives unknown contact and does not leak to other players");
+        var ready=notices.stream().filter(n->n.channel()==LinkInboxData.Channel.PLAYER_ORDER_READY).findFirst().orElseThrow();
+        h.assertTrue(personal.record(buyer,ready,l.activeTicks())&&!personal.record(buyer,ready,l.activeTicks())&&personal.known(buyer,LinkPersonalData.Contact.LONJA),"Contact introduction and deduplicated archival");
         l=reload(h,l);var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
         h.assertTrue(!l.claimPlayerOrder(buyer,full,1)&&!l.claimPlayerOrder(other,goods,9),"No loss with full bag or wrong owner");
         var pickup=MetroMarketRows.rows(l,buyer,goods,9,0,false);
