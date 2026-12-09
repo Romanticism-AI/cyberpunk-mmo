@@ -30,7 +30,7 @@ final class MetroMarketRows {
             for(var o:l.metroPlayerOrders.active(now)){
                 var d=MetroPlayerOrders.plan(o,inv,slots,selected);
                 boolean ready=eligible&&trader&&!id.equals(o.buyer())&&d!=null&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee();
-                rows.add(FixerDesk.row("pm_fill_"+o.id(),"order:"+o.id()+":"+o.price(),"Pedido #"+o.id()+" · "+o.label(),"Comprador ya financió "+o.price()+" cr. Recibes "+o.proceeds()+" cr al entregar el lote exacto de tu mano. "+(d==null?"Material de mano no coincide.":""),"Entregar",ready));
+                rows.add(FixerDesk.row("pm_fill_"+o.id(),"order:"+o.id()+":"+o.price()+":"+(d==null?"none":quote(selected,d.parcel(),o.price())),"Pedido #"+o.id()+" · "+o.label(),"Comprador ya financió "+o.price()+" cr. Recibes "+o.proceeds()+" cr al entregar el lote exacto de tu mano. "+(d==null?"Material de mano no coincide.":""),"Entregar",ready));
             }
             if(request!=null&&!request.filled())rows.add(FixerDesk.row("pm_cancel","order:"+request.id(),"Cancelar pedido propio",request.label()+" · devolución de "+request.price()+" cr"+(request.active(now)?".":". Pedido vencido."),"Reembolso",eligible&&l.canPayWorks(id,request.price())));
             if(request==null)for(int family=0;family<=1;family++)for(int tier=1;tier<=3;tier++)for(int grade=1;grade<=2;grade++)for(int n:new int[]{1,3}){
