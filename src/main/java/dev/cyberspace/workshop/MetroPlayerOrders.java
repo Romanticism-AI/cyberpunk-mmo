@@ -51,7 +51,7 @@ final class MetroPlayerOrders {
     static Order bestSupply(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.playerMarketEligible(id)||!l.specialist(id,WorkshopLedger.Profession.TRADER)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
-            for(int i=0;i<DistrictInventory.usable(inv,slots);i++)if(plan(o,inv,slots,i)!=null)return true;return false;
+            for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.getCount()>=o.count()&&o.matches(s.copyWithCount(o.count())))return true;}return false;
         }).max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
     }
     CompoundTag save(HolderLookup.Provider reg){
