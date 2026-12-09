@@ -17,9 +17,10 @@ public final class DistrictHydration {
     private DistrictHydration(){}
     static boolean eligible(ServerPlayer p){
         var level=p.serverLevel();
-        if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!level.hasChunkAt(DistrictMap.TERMINAL)||!level.getBlockState(DistrictMap.TERMINAL).is(WorkshopContent.TERMINAL.get()))return false;
-        var l=WorkshopLedger.get(level);return l.mapBound()&&!l.alphaProvisioning()&&l.agriculture.enabled()&&SewerZone.playerArea(l,p.position());
+        if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator())return false;
+        var l=WorkshopLedger.get(level);return available(l,UrbanDistrict.signal(level,l),p.position());
     }
+    static boolean available(WorkshopLedger l,boolean signal,net.minecraft.world.phys.Vec3 pos){return signal&&l.mapBound()&&!l.alphaProvisioning()&&!l.metroProvisioning()&&l.agriculture.enabled()&&SewerZone.playerArea(l,pos);}
     public record Snapshot(int water) implements CustomPacketPayload{
         public static final Type<Snapshot> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("cyberspace","hydration"));
         public static final StreamCodec<ByteBuf,Snapshot> CODEC=StreamCodec.composite(ByteBufCodecs.VAR_INT,Snapshot::water,Snapshot::new);
