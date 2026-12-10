@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 final class MetroMarketRows {
     static boolean action(String id){
         return id!=null&&(id.equals("pm_info")||id.equals("pm_reclaim")||id.equals("pm_cancel")||id.equals("pm_claim")||
-            id.matches("pm_(?:buy|fill)_[1-9][0-9]{0,9}")||id.matches("pm_list_[123]_[012]")||id.matches("pm_order_[0-5]_[123]_[12]_[13]"));
+            id.matches("pm_(?:buy|fill)_[1-9][0-9]{0,9}")||id.matches("pm_list_[123]_[012]")||id.matches("pm_order_[0-7]_[123]_[12]_[13]"));
     }
     static int listingPrice(int value,int option){return switch(option){case 0->Math.max(2,(value*3+3)/4);case 1->Math.max(2,value);default->Math.max(2,(value*5+3)/4);};}
     static String material(ItemStack s){return MetroPlayerMarket.material(s);}
@@ -33,7 +33,7 @@ final class MetroMarketRows {
                 rows.add(FixerDesk.row("pm_fill_"+o.id(),"order:"+o.id()+":"+o.price()+":"+(d==null?"none":quote(selected,d.parcel(),o.price())),"Pedido #"+o.id()+" · "+o.label(),"Comprador ya financió "+o.price()+" cr. Recibes "+o.proceeds()+" cr al entregar el lote exacto de tu mano. "+(d==null?"Material de mano no coincide.":""),"Entregar",ready));
             }
             if(request!=null&&!request.filled())rows.add(FixerDesk.row("pm_cancel","order:"+request.id(),"Cancelar pedido propio",request.label()+" · devolución de "+request.price()+" cr"+(request.active(now)?".":". Pedido vencido."),"Reembolso",eligible&&l.canPayWorks(id,request.price())));
-            if(request==null)for(int family=0;family<=5;family++)for(int tier=1;tier<=(family<=1?3:1);tier++)for(int grade=1;grade<=(family<=1?2:1);grade++)for(int n:new int[]{1,3}){
+            if(request==null)for(int family=0;family<=7;family++)for(int tier=1;tier<=(family<=1?3:1);tier++)for(int grade=1;grade<=(family<=1?2:1);grade++)for(int n:new int[]{1,3}){
                 int price=MetroPlayerMarket.reference(family,tier,grade)*n;
                 var label=MetroPlayerMarket.label(family)+(family<=1?" T"+tier+" "+(grade==2?"select.":"estándar"):"")+" ×"+n;
                 rows.add(FixerDesk.row("pm_order_"+family+"_"+tier+"_"+grade+"_"+n,"price:"+price,"Pedir "+label,"Reserva "+price+" cr durante dos días activos. Si nadie entrega, recupera todo el saldo con Alma. Si se cumple, recoge con Eren.","Financiar",eligible&&l.credits(id)>=price&&l.metroPlayerOrders.canPost(id,now)&&MetroPlayerOrders.valid(family,tier,grade,n,price)));
