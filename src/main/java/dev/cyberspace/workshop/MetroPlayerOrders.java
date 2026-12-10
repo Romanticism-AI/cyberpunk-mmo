@@ -20,7 +20,7 @@ final class MetroPlayerOrders {
     private final Map<UUID,Order> orders=new HashMap<>();
     private int sequence;
     static boolean valid(int family,int tier,int grade,int count,int price){
-        if(family<0||family>5||tier<1||tier>3||grade<1||grade>2||count<1||count>3||family>1&&(tier!=1||grade!=1))return false;
+        if(family<0||family>7||tier<1||tier>3||grade<1||grade>2||count<1||count>3||family>1&&(tier!=1||grade!=1))return false;
         int v=MetroPlayerMarket.reference(family,tier,grade)*count;
         return price>=Math.max(2,(v+1)/2)&&price<=2*v;
     }
