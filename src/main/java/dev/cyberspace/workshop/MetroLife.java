@@ -236,7 +236,7 @@ public final class MetroLife {
                 case "FOUNDRY_MEALS"->l.metroMeals.status(MetroMeals.Route.FOUNDRY);
                 case "DOCK_MEALS"->l.metroMeals.status(MetroMeals.Route.DOCK);
                 case "COURT_ADMIN"->"8 viviendas · /district rent 53–60 · "+l.metroWalkway.status(l)+" · /district metro walkway sign";
-                case "PLAYER_MARKET_DESK"->"Los comerciantes depositan materiales recuperados. Un lote por vendedor; recupera aquí los depósitos vencidos. /district metro exchange";
+                case "PLAYER_MARKET_DESK"->"Comerciantes: CH/EL; cocineros: comidas; mecánicos: kits. Un lote por vendedor; recupera aquí los depósitos vencidos. /district metro exchange";
                 case "PLAYER_MARKET_PICKUP"->"Entrego lotes exactos de otros jugadores. Consulta los precios y el ID antes de comprar. /district metro exchange";
                 case "WALKWAY_NORTH","WALKWAY_SOUTH"->l.metroWalkway.status(l)+" · /district metro walkway";
                 case "CUSTOMS_DESK","CUSTOMS_STORE"->l.metroCustoms.status(l)+" · /district metro customs";
