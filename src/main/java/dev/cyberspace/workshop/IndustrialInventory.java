@@ -13,9 +13,11 @@ final class IndustrialInventory {
         slots=DistrictInventory.usable(inv,slots);var out=new SimpleContainer(slots);
         for(int i=0;i<slots;i++)out.setItem(i,inv.getItem(i).copy());return out;
     }
-    static boolean take(SimpleContainer inv,Item item,IndustrialInputs.Need need){
+    static boolean take(SimpleContainer inv,Item item,IndustrialInputs.Need need){return take(inv,item,need,false);}
+    static boolean takeClean(SimpleContainer inv,Item item,IndustrialInputs.Need need){return take(inv,item,need,true);}
+    private static boolean take(SimpleContainer inv,Item item,IndustrialInputs.Need need,boolean legalOnly){
         int slots=inv.getContainerSize();int[] tier=new int[slots],grade=new int[slots],stock=new int[slots];
-        for(int i=0;i<slots;i++){var s=inv.getItem(i);if(s.is(item)){tier[i]=ResourceQuality.tier(s);grade[i]=ResourceQuality.grade(s);stock[i]=s.getCount();}}
+        for(int i=0;i<slots;i++){var s=inv.getItem(i);if(s.is(item)&&(!legalOnly||!MetroCrime.stolen(s))){tier[i]=ResourceQuality.tier(s);grade[i]=ResourceQuality.grade(s);stock[i]=s.getCount();}}
         int[] selected=IndustrialInputs.plan(tier,grade,stock,need);if(selected==null)return false;
         for(int i=0;i<slots;i++)if(selected[i]>0){var s=inv.getItem(i).copy();s.shrink(selected[i]);inv.setItem(i,s.isEmpty()?ItemStack.EMPTY:s);}
         return true;
