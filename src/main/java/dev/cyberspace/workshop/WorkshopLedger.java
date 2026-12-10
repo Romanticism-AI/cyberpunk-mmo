@@ -2068,8 +2068,8 @@ final class WorkshopLedger extends SavedData {
     }
     boolean playerMarketEligible(UUID id){return metroEnabled&&workHours()&&DistrictStory.eligible(this,id);}
     boolean listPlayerMarket(UUID id,Container inv,int slots,int selected,int quantity,int price){
-        if(!playerMarketEligible(id)||!specialist(id,Profession.TRADER)||!metroPlayerMarket.canList(id,activeTicks))return false;
-        var p=MetroPlayerMarket.plan(inv,slots,selected,quantity);if(p==null||!metroPlayerMarket.list(id,p.parcel(),price,activeTicks))return false;
+        if(!playerMarketEligible(id)||!metroPlayerMarket.canList(id,activeTicks))return false;
+        var p=MetroPlayerMarket.plan(inv,slots,selected,quantity);if(p==null||!MetroPlayerMarket.supplier(this,id,MetroPlayerMarket.family(p.parcel()))||!metroPlayerMarket.list(id,p.parcel(),price,activeTicks))return false;
         InventoryOps.apply(inv,p.plan());setDirty();return true;
     }
     boolean buyPlayerMarket(UUID buyer,Container inv,int slots,int listingId){
@@ -2093,9 +2093,9 @@ final class WorkshopLedger extends SavedData {
         balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.PLAYER_ORDER_DEPOSIT,price,"Pedido financiado");setDirty();return true;
     }
     boolean fillPlayerOrder(UUID seller,Container inv,int slots,int selected,int orderId){
-        if(!playerMarketEligible(seller)||!specialist(seller,Profession.TRADER))return false;
+        if(!playerMarketEligible(seller))return false;
         var o=metroPlayerOrders.find(orderId,activeTicks);
-        if(o==null||seller.equals(o.buyer())||!canPayWorks(seller,o.proceeds())||merchantBudget>Integer.MAX_VALUE-o.fee())return false;
+        if(o==null||!MetroPlayerMarket.supplier(this,seller,o.family())||seller.equals(o.buyer())||!canPayWorks(seller,o.proceeds())||merchantBudget>Integer.MAX_VALUE-o.fee())return false;
         var p=MetroPlayerOrders.plan(o,inv,slots,selected);
         if(p==null||!metroPlayerOrders.fill(o,p.parcel(),activeTicks))return false;
         InventoryOps.apply(inv,p.plan());balances.put(seller,credits(seller)+o.proceeds());merchantBudget+=o.fee();
