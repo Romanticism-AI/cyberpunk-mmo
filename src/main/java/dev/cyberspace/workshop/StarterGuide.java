@@ -25,6 +25,14 @@ final class StarterGuide {
                     "Después consulta a Alma. El pedido ofrece "+craft.proceeds()+" cr netos si sigue activo; no reservado.",kit?g.mechanic():g.food()));
             }
         }
+        if(l.metroEnabled()&&l.specialist(id,WorkshopLedger.Profession.COOK)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()){
+            for(var route:MetroMeals.Route.values())for(int slot=0;slot<DistrictInventory.usable(inv,slots);slot++){
+                int pay=l.regionalSpecialtyOffer(id,inv,slots,slot,route);
+                if(pay<=0)continue;
+                result.add(new Opportunity(WelcomeContract.Path.FOOD,WorkshopLedger.Profession.COOK,"Abastecimiento · "+route.label,
+                    MetroMeals.attendant(route)+": selecciona una "+MetroMeals.specialty(route).label+" limpia. Compra local "+pay+" cr mientras haya espacio y fondos. Sin cupo.",route.terminal));break;
+            }
+        }
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
