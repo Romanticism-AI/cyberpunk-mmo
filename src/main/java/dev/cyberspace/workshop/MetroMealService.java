@@ -31,7 +31,7 @@ final class MetroMealService {
         var l=WorkshopLedger.get(p.serverLevel());var cargo=l.metroMeals.custody(p.getUUID());
         if(confirm&&cargo!=null&&cargo.terminal.equals(pos))execute(p,"deliver");
         else if(confirm)execute(p,"buy");
-        else execute(p,"status");
+        else for(var route:MetroMeals.Route.values())if(route.terminal.equals(pos)){if(!FixerNet.openCanteen(p,route))msg(p,"Acércate al personal durante el turno comercial.",false);return;}
     }
     private static int msg(ServerPlayer p,String s,boolean ok){p.sendSystemMessage(Component.literal(s));return ok?1:0;}
 }
