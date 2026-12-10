@@ -522,4 +522,37 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.daily(cook).ordinary()==0&&l.daily(mechanic).ordinary()==0,"Private sales consume no ordinary job quota");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPrivateKitFabrication(GameTestHelper h){
+        var mechanic=UUID.randomUUID();var cook=UUID.randomUUID();var buyer=UUID.randomUUID();var l=fixture(h,mechanic,cook,buyer);
+        for(var id:new UUID[]{mechanic,cook,buyer}){
+            l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);
+            l.welcome.chooseFocus(id,id.equals(mechanic)?WorkshopLedger.Profession.MECHANIC:id.equals(cook)?WorkshopLedger.Profession.COOK:WorkshopLedger.Profession.LOGISTICS);
+        }
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("Balances").putInt(mechanic.toString(),16);tag.getCompound("Balances").putInt(buyer.toString(),100);l=WorkshopLedger.load(tag,reg);
+        int treasury=l.budget(),stock=l.metroFoundry.kits(),merchant=l.merchantBudget();
+        var goods=new SimpleContainer(9);
+        goods.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));
+        goods.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,1));
+        h.assertTrue(!l.makePrivateKit(mechanic,goods,9)&&goods.getItem(0).getCount()==2&&l.credits(mechanic)==16&&l.budget()==treasury,"Stolen metal cannot become legal private output");
+        goods.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,0,1));
+        h.assertTrue(!l.makePrivateKit(mechanic,goods,9),"Contaminated metal cannot become private kit");
+        goods.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));
+        h.assertTrue(!l.makePrivateKit(cook,goods,9),"No second specialization via personal production");
+        h.assertTrue(FixerDesk.resolve(LocalServiceRows.rows(l,mechanic,WorkerNpc.Role.TARO,goods,9,false,false),"mechanic_private_kit","private-kit:8")!=null&&FixerDesk.resolve(LocalServiceRows.rows(l,mechanic,WorkerNpc.Role.TARO,goods,9,false,true),"mechanic_private_kit","private-kit:8")==null,"Native bench quote requires free station");
+        h.assertTrue(l.makePrivateKit(mechanic,goods,9)&&!l.makePrivateKit(mechanic,goods,9)&&l.credits(mechanic)==8&&l.budget()==treasury+8&&l.metroFoundry.kits()==stock&&l.daily(mechanic).ordinary()==0,"Real input conversion, fee and no public stock or quota change");
+        h.assertTrue(goods.getItem(0).getCount()==2&&MetroCrime.stolen(goods.getItem(0)),"Unrelated stolen stack untouched");
+        int slot=-1;for(int k=0;k<9;k++)if(goods.getItem(k).is(WorkshopContent.REPAIR_KIT.get()))slot=k;
+        h.assertTrue(slot>=0&&l.listPlayerMarket(mechanic,goods,9,slot,1,55),"Actual personal production can enter player market");
+        int listing=l.metroPlayerMarket.own(mechanic).id();l=reload(h,l);var dest=new SimpleContainer(9);
+        h.assertTrue(l.buyPlayerMarket(buyer,dest,9,listing)&&dest.getItem(0).is(WorkshopContent.REPAIR_KIT.get())&&l.credits(mechanic)==60&&l.credits(buyer)==45&&l.merchantBudget()==merchant+3,"Personal manufacturing and sale conserve balances and goods");
+        var food=new SimpleContainer(9);food.setItem(0,ResourceQuality.harvested(WorkshopContent.SEWER_MEAT.get(),1,1,1));food.setItem(1,new ItemStack(net.minecraft.world.item.Items.STICK));
+        h.assertTrue(l.skewerPlayer(cook,food,9),"Existing personal recipe supplies market");
+        int cooked=-1;for(int k=0;k<9;k++)if(food.getItem(k).is(WorkshopContent.RAT_SKEWER.get()))cooked=k;
+        h.assertTrue(cooked>=0&&l.postPlayerOrder(buyer,6,1,1,1,12),"Funded order for player-prepared skewer");
+        int order=l.metroPlayerOrders.own(buyer).id();
+        h.assertTrue(l.fillPlayerOrder(cook,food,9,cooked,order)&&l.claimPlayerOrder(buyer,dest,9)&&l.credits(cook)==11&&l.credits(buyer)==33,"Cook supplies funded demand with actual private output");
+        h.succeed();
+    }
 }
