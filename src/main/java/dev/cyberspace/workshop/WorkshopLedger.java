@@ -1746,6 +1746,35 @@ final class WorkshopLedger extends SavedData {
         if(!metroMeals.consume(route))return Trade.NO_STOCK;
         InventoryOps.apply(inv,plan);budget+=RATION_BUY;balances.put(id,credits(id)-RATION_BUY);receipt(id,LinkReceipts.Kind.FOOD_BUY,RATION_BUY,route.label);setDirty();return Trade.BOUGHT;
     }
+    int regionalSpecialtyOffer(UUID id,Container inv,int slots,int selected,MetroMeals.Route route){
+        if(route==null||!playerMarketEligible(id)||!specialist(id,Profession.COOK)||inv==null||slots<1||slots>inv.getContainerSize()||selected<0||selected>=DistrictInventory.usable(inv,slots))return 0;
+        var spec=MetroMeals.specialty(route);var stack=inv.getItem(selected);
+        // Stock is canonical by SKU; do not strip custom components or stolen provenance.
+        if(stack.isEmpty()||!ItemStack.isSameItemSameComponents(stack,new ItemStack(spec.item()))||MetroCrime.stolen(stack)||metroMeals.specialtyStock(route)>=MetroMeals.SPECIAL_CAP||foodBudget<MetroMeals.SPECIAL_RESERVE+spec.purchase||!canPayWorks(id,spec.purchase))return 0;
+        return spec.purchase;
+    }
+    boolean sellRegionalSpecialty(UUID id,Container inv,int slots,int selected,MetroMeals.Route route){
+        int pay=regionalSpecialtyOffer(id,inv,slots,selected,route);if(pay==0)return false;
+        var rest=inv.getItem(selected).copy();rest.shrink(1);
+        if(!metroMeals.stockSpecialty(route))return false;
+        inv.setItem(selected,rest.isEmpty()?ItemStack.EMPTY:rest);inv.setChanged();
+        foodBudget-=pay;balances.put(id,credits(id)+pay);
+        receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,route.label+" · "+MetroMeals.specialty(route).label);setDirty();return true;
+    }
+    Trade regionalSpecialtyCheck(UUID id,Container inv,int slots,MetroMeals.Route route){
+        if(route==null||!playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        var spec=MetroMeals.specialty(route);
+        if(metroMeals.specialtyStock(route)==0)return Trade.NO_STOCK;
+        if(credits(id)<spec.retail||foodBudget>Integer.MAX_VALUE-spec.retail-foodEscrow())return Trade.NO_FUNDS;
+        return InventoryOps.planAdd(inv,slots,spec.item(),1)==null?Trade.FULL:Trade.BOUGHT;
+    }
+    Trade buyRegionalSpecialty(UUID id,Container inv,int slots,MetroMeals.Route route){
+        var check=regionalSpecialtyCheck(id,inv,slots,route);if(check!=Trade.BOUGHT)return check;
+        var spec=MetroMeals.specialty(route);var plan=InventoryOps.planAdd(inv,slots,spec.item(),1);
+        if(plan==null)return Trade.FULL;if(!metroMeals.consumeSpecialty(route))return Trade.NO_STOCK;
+        InventoryOps.apply(inv,plan);foodBudget+=spec.retail;balances.put(id,credits(id)-spec.retail);
+        receipt(id,LinkReceipts.Kind.FOOD_BUY,spec.retail,route.label+" · "+spec.label);setDirty();return Trade.BOUGHT;
+    }
     boolean signWalkway(UUID id){
         if(!metroEnabled||!workHours()||!DistrictStory.eligible(this,id)||!MetroWalkway.localHome(home(id))||!metroWalkway.sign(id))return false;
         setDirty();return true;
