@@ -590,12 +590,19 @@ public final class MetroFreightGameTests {
         h.assertTrue(!l.sellRegionalSpecialty(cook,bad,9,0,east),"No laundering stolen food");
         bad.setItem(0,new ItemStack(WorkshopContent.BAT_SKEWER.get()));
         h.assertTrue(l.regionalSpecialtyOffer(cook,bad,9,0,east)==32&&l.sellRegionalSpecialty(cook,bad,9,0,east),"Distinct dock menu");
+        l=reload(h,l);m=l.metroMeals;
+        h.assertTrue(m.specialtyStock(west)==1&&m.specialtyStock(east)==1&&m.stock(west)==4,"Regional specialty shelves persist independently");
         m.beginDay(1);
         h.assertTrue(m.serve(MetroMeals.Break.TESS,WorkshopLedger.DAY+8000)&&m.stock(west)==3&&m.specialtyStock(west)==1,"Ordinary ration preferred when available");
-        // Serialize with the original ledger clock for a valid reload of the current day.
+        var newcomer=UUID.randomUUID();l.alphaArrival(newcomer);
         var snapshot=l.save(new CompoundTag(),reg);snapshot.putLong("ActiveTicks",WorkshopLedger.DAY+8000);
+        snapshot.putInt("FoodBudget",MetroMeals.SPECIAL_RESERVE);
+        snapshot.getCompound("Balances").putInt(newcomer.toString(),20);
         l=WorkshopLedger.load(snapshot,reg);
-        h.assertTrue(l.metroMeals.specialtyStock(west)==1&&l.metroMeals.specialtyStock(east)==1&&l.metroMeals.stock(west)==3,"Regional specialty shelves persist independently");
+        var freshBag=new SimpleContainer(9);
+        h.assertTrue(!l.playerMarketEligible(newcomer)&&l.regionalSpecialtyCheck(newcomer,freshBag,9,west)==WorkshopLedger.Trade.BOUGHT,"Food retail available without career tutorial");
+        bad.setItem(0,new ItemStack(WorkshopContent.BAT_SKEWER.get()));
+        h.assertTrue(l.regionalSpecialtyOffer(cook,bad,9,0,east)==0&&!l.sellRegionalSpecialty(cook,bad,9,0,east)&&l.foodBudget()==MetroMeals.SPECIAL_RESERVE,"Shared food reserve protected even with local demand");
         h.succeed();
     }
 }
