@@ -558,4 +558,44 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.fillPlayerOrder(cook,food,9,cooked,order)&&l.claimPlayerOrder(buyer,dest,9)&&l.credits(cook)==11&&l.credits(buyer)==33,"Cook supplies funded demand with actual private output");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroCanteenSpecialties(GameTestHelper h){
+        var cook=UUID.randomUUID();var customer=UUID.randomUUID();var courier=UUID.randomUUID();var l=fixture(h,cook,customer,courier);
+        for(var id:new UUID[]{cook,customer,courier}){
+            l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);
+            l.welcome.chooseFocus(id,id.equals(cook)?WorkshopLedger.Profession.COOK:WorkshopLedger.Profession.LOGISTICS);
+        }
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.getCompound("Balances").putInt(customer.toString(),100);l=WorkshopLedger.load(tag,reg);
+        var west=MetroMeals.Route.CALDERAS;var east=MetroMeals.Route.DOCK;var foundry=MetroMeals.Route.FOUNDRY;
+        var inv=new SimpleContainer(9);inv.setItem(0,new ItemStack(WorkshopContent.RAT_SKEWER.get(),3));
+        int food=l.foodBudget(),central=l.rations(),industry=l.budget();
+        h.assertTrue(l.regionalSpecialtyOffer(cook,inv,9,0,west)==9&&l.regionalSpecialtyOffer(cook,inv,9,0,east)==0&&l.regionalSpecialtyOffer(courier,inv,9,0,west)==0,"Regional SKU and profession are authoritative");
+        var rows=MetroCanteenRows.rows(l,cook,inv,9,0,west);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroCanteenRows.desk(west)).encode()).rows().equals(rows)&&FixerDesk.resolve(rows,"mc_sell","sell:0:0:9")!=null,"Native canteen snapshot and quote");
+        h.assertTrue(StarterGuide.ordinary(l,cook,inv,9).stream().anyMatch(o->o.target().equals(west.terminal)&&o.title().startsWith("Abastecimiento")),"Local demand discoverable");
+        h.assertTrue(l.sellRegionalSpecialty(cook,inv,9,0,west)&&l.sellRegionalSpecialty(cook,inv,9,0,west)&&!l.sellRegionalSpecialty(cook,inv,9,0,west),"Finite shelf, no repeat after full");
+        h.assertTrue(inv.getItem(0).getCount()==1&&l.credits(cook)==18&&l.foodBudget()==food-18&&l.rations()==central&&l.budget()==industry&&l.daily(cook).ordinary()==0,"Goods and funds conserved, no public quota or freight change");
+        h.assertTrue(FixerDesk.resolve(MetroCanteenRows.rows(l,cook,inv,9,0,west),"mc_sell","sell:0:0:9")==null,"Stale quote rejected");
+        l=reload(h,l);var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(l.buyRegionalSpecialty(customer,full,1,west)==WorkshopLedger.Trade.FULL&&l.metroMeals.specialtyStock(west)==2,"Full inventory leaves stock intact");
+        var bag=new SimpleContainer(9);
+        h.assertTrue(l.buyRegionalSpecialty(customer,bag,9,west)==WorkshopLedger.Trade.BOUGHT&&bag.getItem(0).is(WorkshopContent.RAT_SKEWER.get())&&l.credits(customer)==88&&l.foodBudget()==food-6&&l.metroMeals.specialtyStock(foundry)==0,"Separate local shelf and conserved retail");
+        var m=l.metroMeals;m.beginDay(0);
+        h.assertTrue(m.serve(MetroMeals.Break.TESS,8000)&&!m.serve(MetroMeals.Break.TESS,8001)&&m.specialtyStock(west)==0&&m.stock(west)==0,"Named NPC consumes one real fallback meal");
+        h.assertTrue(l.mealShipmentOffer(courier,west)&&l.pickupMealShipment(courier,west),"Ordinary freight stays independent");
+        h.assertTrue(l.sellRegionalSpecialty(cook,inv,9,0,west)&&l.deliverMealShipment(courier,west)&&m.stock(west)==4&&m.specialtyStock(west)==1,"Specialty sale cannot displace reserved rations");
+        var bad=new SimpleContainer(9);bad.setItem(0,MetroCrime.stolenStack(WorkshopContent.BAT_SKEWER.get(),1));
+        h.assertTrue(!l.sellRegionalSpecialty(cook,bad,9,0,east),"No laundering stolen food");
+        bad.setItem(0,new ItemStack(WorkshopContent.BAT_SKEWER.get()));
+        h.assertTrue(l.regionalSpecialtyOffer(cook,bad,9,0,east)==32&&l.sellRegionalSpecialty(cook,bad,9,0,east),"Distinct dock menu");
+        m.beginDay(1);
+        h.assertTrue(m.serve(MetroMeals.Break.TESS,WorkshopLedger.DAY+8000)&&m.stock(west)==3&&m.specialtyStock(west)==1,"Ordinary ration preferred when available");
+        // Serialize with the original ledger clock for a valid reload of the current day.
+        var snapshot=l.save(new CompoundTag(),reg);snapshot.putLong("ActiveTicks",WorkshopLedger.DAY+8000);
+        l=WorkshopLedger.load(snapshot,reg);
+        h.assertTrue(l.metroMeals.specialtyStock(west)==1&&l.metroMeals.specialtyStock(east)==1&&l.metroMeals.stock(west)==3,"Regional specialty shelves persist independently");
+        h.succeed();
+    }
 }
