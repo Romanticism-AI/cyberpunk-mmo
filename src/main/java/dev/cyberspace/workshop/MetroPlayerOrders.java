@@ -54,6 +54,20 @@ final class MetroPlayerOrders {
             for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.getCount()>=o.count()&&o.matches(s.copyWithCount(o.count())))return true;}return false;
         }).max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
     }
+    /** Suggest a single-unit private recipe only for a real funded request and available inputs.
+     * It does not reserve the order or create a new contract. */
+    static Order bestCraft(WorkshopLedger l,UUID id,Container inv,int slots){
+        if(!l.playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
+        return l.metroPlayerOrders.active(l.activeTicks()).stream()
+            .filter(o->o.count()==1&&!id.equals(o.buyer())&&MetroPlayerMarket.supplier(l,id,o.family())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee())
+            .filter(o->switch(o.family()){
+                case 5->o.proceeds()>WorkshopLedger.PRIVATE_KIT_FEE&&l.privateKitPlan(id,inv,slots)!=null;
+                case 6->l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.RAT_SKEWER);
+                case 7->l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.BAT_SKEWER);
+                default->false;
+            })
+            .max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
+    }
     CompoundTag save(HolderLookup.Provider reg){
         var t=new CompoundTag();t.putInt("Sequence",sequence);var rows=new CompoundTag();
         orders.forEach((id,o)->{var q=new CompoundTag();q.putInt("Id",o.id);q.putInt("Family",o.family);q.putInt("Tier",o.tier);q.putInt("Grade",o.grade);q.putInt("Count",o.count);q.putInt("Price",o.price);q.putLong("Expires",o.expires);if(o.filled())q.put("Parcel",o.parcel.save(reg));rows.put(id.toString(),q);});t.put("Entries",rows);return t;
