@@ -35,12 +35,14 @@ final class MetroPlayerMarket {
         if(s.is(WorkshopContent.BIO_PIZZA.get()))return 3;
         if(s.is(WorkshopContent.FRESH_MEAL.get()))return 4;
         if(s.is(WorkshopContent.REPAIR_KIT.get()))return 5;
+        if(s.is(WorkshopContent.RAT_SKEWER.get()))return 6;
+        if(s.is(WorkshopContent.BAT_SKEWER.get()))return 7;
         return -1;
     }
-    static String label(int family){return switch(family){case 0->"Chatarra";case 1->"Componentes";case 2->"Perrito sintético";case 3->"Pizza recuperada";case 4->"Plato fresco";case 5->"Kit de reparación";default->"Mercancía no admitida";};}
-    static WorkshopLedger.Profession profession(int family){return switch(family){case 0,1->WorkshopLedger.Profession.TRADER;case 2,3,4->WorkshopLedger.Profession.COOK;case 5->WorkshopLedger.Profession.MECHANIC;default->null;};}
+    static String label(int family){return switch(family){case 0->"Chatarra";case 1->"Componentes";case 2->"Perrito sintético";case 3->"Pizza recuperada";case 4->"Plato fresco";case 5->"Kit de reparación";case 6->"Brocheta de rata";case 7->"Brocheta de murciélago";default->"Mercancía no admitida";};}
+    static WorkshopLedger.Profession profession(int family){return switch(family){case 0,1->WorkshopLedger.Profession.TRADER;case 2,3,4,6,7->WorkshopLedger.Profession.COOK;case 5->WorkshopLedger.Profession.MECHANIC;default->null;};}
     static boolean supplier(WorkshopLedger l,UUID id,int family){var skill=profession(family);return skill!=null&&l.specialist(id,skill);}
-    static int reference(int family,int tier,int grade){return switch(family){case 0,1->DistrictBalance.resourceValue(family,tier,grade);case 2->MenuFood.HOTDOG.price;case 3->MenuFood.PIZZA.price;case 4->MenuFood.FRESH.price;case 5->55;default->0;};}
+    static int reference(int family,int tier,int grade){return switch(family){case 0,1->DistrictBalance.resourceValue(family,tier,grade);case 2->MenuFood.HOTDOG.price;case 3->MenuFood.PIZZA.price;case 4->MenuFood.FRESH.price;case 5->55;case 6->12;case 7->WorkshopLedger.BAT_MEAL_PRICE;default->0;};}
     static String material(ItemStack s){int f=family(s);return label(f)+(f>=0&&f<=1?" T"+ResourceQuality.tier(s)+" · "+switch(ResourceQuality.grade(s)){case 0->"contaminado";case 2->"seleccionado";case 3->"superior";default->"estándar";}:"")+" ×"+s.getCount();}
     static boolean valid(ItemStack s){
         if(s==null||s.isEmpty()||s.getCount()<1||s.getCount()>MAX_QUANTITY||MetroCrime.stolen(s))return false;
