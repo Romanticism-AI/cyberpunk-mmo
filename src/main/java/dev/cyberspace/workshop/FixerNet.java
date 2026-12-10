@@ -59,7 +59,7 @@ public final class FixerNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     private static boolean accessible(ServerPlayer p,WorkerNpc.Role role,String desk){
-        if(role==null&&MetroCanteenRows.route(desk)!=null)return MetroLife.staffed(p,MetroCanteenRows.route(desk).terminal)&&WorkshopLedger.get(p.serverLevel()).playerMarketEligible(p.getUUID());
+        if(role==null&&MetroCanteenRows.route(desk)!=null)return MetroLife.staffed(p,MetroCanteenRows.route(desk).terminal)&&WorkshopLedger.get(p.serverLevel()).welcomeEnabled(p.getUUID());
         if(role==null&&MetroIncidentRows.site(desk)!=null)return MetroLife.at(p,MetroIncidentRows.site(desk).pos);
         if(role==null)return switch(desk){case "S02"->SalvageService.accessible(p);case "Q01"->ChemicalService.accessible(p);case "LONJA_DEPOSIT"->MetroLife.staffed(p,MetroPlayerMarket.DESK)&&WorkshopLedger.get(p.serverLevel()).playerMarketEligible(p.getUUID());case "LONJA_PICKUP"->MetroLife.staffed(p,MetroPlayerMarket.PICKUP)&&WorkshopLedger.get(p.serverLevel()).playerMarketEligible(p.getUUID());default->false;};
         if(role==WorkerNpc.Role.TARO)return MechanicService.accessible(p,WorkshopLedger.get(p.serverLevel()));
