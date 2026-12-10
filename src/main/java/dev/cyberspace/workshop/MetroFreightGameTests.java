@@ -540,6 +540,8 @@ public final class MetroFreightGameTests {
         h.assertTrue(!l.makePrivateKit(mechanic,goods,9),"Contaminated metal cannot become private kit");
         goods.setItem(2,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));
         h.assertTrue(!l.makePrivateKit(cook,goods,9),"No second specialization via personal production");
+        h.assertTrue(l.postPlayerOrder(buyer,5,1,1,1,55)&&MetroPlayerOrders.bestCraft(l,mechanic,goods,9)!=null&&MetroPlayerOrders.bestCraft(l,cook,goods,9)==null,"Funded demand discovers qualified private recipe");
+        h.assertTrue(StarterGuide.ordinary(l,mechanic,goods,9).stream().anyMatch(o->o.title().startsWith("Fabricar para pedido")&&o.target().equals(WorkerCycle.Layout.district().mechanic()))&&l.cancelPlayerOrder(buyer)&&MetroPlayerOrders.bestCraft(l,mechanic,goods,9)==null,"Physical production guidance removed on cancellation without consuming ingredients");
         h.assertTrue(FixerDesk.resolve(LocalServiceRows.rows(l,mechanic,WorkerNpc.Role.TARO,goods,9,false,false),"mechanic_private_kit","private-kit:8")!=null&&FixerDesk.resolve(LocalServiceRows.rows(l,mechanic,WorkerNpc.Role.TARO,goods,9,false,true),"mechanic_private_kit","private-kit:8")==null,"Native bench quote requires free station");
         h.assertTrue(l.makePrivateKit(mechanic,goods,9)&&!l.makePrivateKit(mechanic,goods,9)&&l.credits(mechanic)==8&&l.budget()==treasury+8&&l.metroFoundry.kits()==stock&&l.daily(mechanic).ordinary()==0,"Real input conversion, fee and no public stock or quota change");
         h.assertTrue(goods.getItem(0).getCount()==2&&MetroCrime.stolen(goods.getItem(0)),"Unrelated stolen stack untouched");
@@ -548,9 +550,10 @@ public final class MetroFreightGameTests {
         int listing=l.metroPlayerMarket.own(mechanic).id();l=reload(h,l);var dest=new SimpleContainer(9);
         h.assertTrue(l.buyPlayerMarket(buyer,dest,9,listing)&&dest.getItem(0).is(WorkshopContent.REPAIR_KIT.get())&&l.credits(mechanic)==60&&l.credits(buyer)==45&&l.merchantBudget()==merchant+3,"Personal manufacturing and sale conserve balances and goods");
         var food=new SimpleContainer(9);food.setItem(0,ResourceQuality.harvested(WorkshopContent.SEWER_MEAT.get(),1,1,1));food.setItem(1,new ItemStack(net.minecraft.world.item.Items.STICK));
+        h.assertTrue(l.postPlayerOrder(buyer,6,1,1,1,12)&&MetroPlayerOrders.bestCraft(l,cook,food,9)!=null&&MetroPlayerOrders.bestCraft(l,mechanic,food,9)==null,"Funded meal demand points to real private recipe");
         h.assertTrue(l.skewerPlayer(cook,food,9),"Existing personal recipe supplies market");
         int cooked=-1;for(int k=0;k<9;k++)if(food.getItem(k).is(WorkshopContent.RAT_SKEWER.get()))cooked=k;
-        h.assertTrue(cooked>=0&&l.postPlayerOrder(buyer,6,1,1,1,12),"Funded order for player-prepared skewer");
+        h.assertTrue(cooked>=0&&MetroPlayerOrders.bestSupply(l,cook,food,9)!=null,"Funded order now ready for real player-prepared skewer");
         int order=l.metroPlayerOrders.own(buyer).id();
         h.assertTrue(l.fillPlayerOrder(cook,food,9,cooked,order)&&l.claimPlayerOrder(buyer,dest,9)&&l.credits(cook)==11&&l.credits(buyer)==33,"Cook supplies funded demand with actual private output");
         h.succeed();
