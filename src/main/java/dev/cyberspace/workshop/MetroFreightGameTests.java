@@ -489,4 +489,37 @@ public final class MetroFreightGameTests {
         h.assertTrue(reload(h,l).metroIncidents.get(site).replaced()==2,"Replacement remains distinct from recovery across reload");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFinishedGoodsMarket(GameTestHelper h){
+        var buyer=UUID.randomUUID();var cook=UUID.randomUUID();var mechanic=UUID.randomUUID();var trader=UUID.randomUUID();
+        var l=fixture(h,buyer,cook,mechanic,trader);
+        for(var id:new UUID[]{buyer,cook,mechanic,trader}){
+            l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);
+            l.welcome.chooseFocus(id,id.equals(cook)?WorkshopLedger.Profession.COOK:id.equals(mechanic)?WorkshopLedger.Profession.MECHANIC:id.equals(trader)?WorkshopLedger.Profession.TRADER:WorkshopLedger.Profession.LOGISTICS);
+        }
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("Balances").putInt(buyer.toString(),300);l=WorkshopLedger.load(tag,reg);
+        int merchant=l.merchantBudget(),industry=l.budget();
+        var goods=new SimpleContainer(9);var receive=new SimpleContainer(9);
+        var pizza=new ItemStack(WorkshopContent.BIO_PIZZA.get(),3);goods.setItem(0,pizza.copy());
+        h.assertTrue(!l.listPlayerMarket(trader,goods,9,0,3,45)&&!l.listPlayerMarket(mechanic,goods,9,0,3,45)&&goods.getItem(0).getCount()==3,"Finished goods listings restricted to assigned profession");
+        var rows=MetroMarketRows.rows(l,cook,goods,9,0,true);
+        h.assertTrue(rows.size()<=64&&FixerDesk.resolve(rows,"pm_list_3_1",MetroMarketRows.quote(0,pizza,45))!=null,"Cook has native listing at reference price");
+        h.assertTrue(l.listPlayerMarket(cook,goods,9,0,3,45)&&goods.isEmpty(),"Cook deposits real food");
+        int listing=l.metroPlayerMarket.own(cook).id();l=reload(h,l);
+        h.assertTrue(l.buyPlayerMarket(buyer,receive,9,listing)&&!l.buyPlayerMarket(buyer,receive,9,listing)&&ItemStack.matches(receive.getItem(0),pizza)&&l.credits(cook)==42&&l.credits(buyer)==255&&l.merchantBudget()==merchant+3,"Persisted parcel and conserved purchase");
+        var kit=new ItemStack(WorkshopContent.REPAIR_KIT.get(),1);goods.setItem(2,kit.copy());
+        var requests=MetroMarketRows.rows(l,buyer,receive,9,0,true);
+        h.assertTrue(FixerDesk.resolve(requests,"pm_order_5_1_1_1","price:55")!=null&&MetroMarketRows.action("pm_order_5_1_1_1"),"Native funded kit quote");
+        h.assertTrue(!l.postPlayerOrder(buyer,5,2,1,1,55)&&!l.postPlayerOrder(buyer,5,1,2,1,55)&&l.postPlayerOrder(buyer,5,1,1,1,55)&&l.credits(buyer)==200,"Canonical finished product only; funds reserved");
+        var order=l.metroPlayerOrders.own(buyer);int id=order.id();l=reload(h,l);
+        h.assertTrue(MetroPlayerOrders.bestSupply(l,trader,goods,9)==null&&MetroPlayerOrders.bestSupply(l,mechanic,goods,9)!=null&&StarterGuide.ordinary(l,mechanic,goods,9).stream().anyMatch(o->o.skill()==WorkshopLedger.Profession.MECHANIC&&o.target().equals(MetroPlayerMarket.DESK)),"Funded demand routed to mechanic, not trader");
+        h.assertTrue(!l.fillPlayerOrder(cook,goods,9,2,id)&&!l.fillPlayerOrder(trader,goods,9,2,id)&&!l.fillPlayerOrder(mechanic,goods,9,0,id),"Reject wrong career or slot");
+        h.assertTrue(l.fillPlayerOrder(mechanic,goods,9,2,id)&&goods.isEmpty()&&l.credits(mechanic)==52&&l.merchantBudget()==merchant+6&&l.budget()==industry,"Kit sale transfers private escrow without subsidy");
+        l=reload(h,l);var full=new SimpleContainer(1);full.setItem(0,new ItemStack(net.minecraft.world.item.Items.STONE,64));
+        h.assertTrue(!l.claimPlayerOrder(buyer,full,1)&&!l.cancelPlayerOrder(buyer)&&l.claimPlayerOrder(buyer,goods,9)&&ItemStack.matches(goods.getItem(0),kit)&&!l.claimPlayerOrder(buyer,goods,9),"Full inventory retains exact purchased kit; cannot double settle");
+        h.assertTrue(!MetroPlayerMarket.valid(MetroCrime.stolenStack(WorkshopContent.RATION.get(),1))&&!MetroPlayerMarket.valid(new ItemStack(WorkshopContent.AID_RATION.get()))&&!MetroPlayerMarket.valid(new ItemStack(WorkshopContent.FILTERED_WATER.get()))&&!MetroPlayerMarket.valid(new ItemStack(WorkshopContent.RECOVERY_WRENCH.get())),"No stolen goods, aid, regulated water or tools in new catalog");
+        h.assertTrue(l.daily(cook).ordinary()==0&&l.daily(mechanic).ordinary()==0,"Private sales consume no ordinary job quota");
+        h.succeed();
+    }
 }
