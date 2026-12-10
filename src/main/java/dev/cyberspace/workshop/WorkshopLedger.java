@@ -2066,6 +2066,20 @@ final class WorkshopLedger extends SavedData {
         awardProfession(id,Profession.MECHANIC,20,2);settleJob(id,false,105,2,WelcomeContract.Path.TECHNICAL);
         receipt(id,LinkReceipts.Kind.UTILITY_REPAIR,pay,local?"Bomba · repuesto de Fundición":"Bomba · repuesto propio");story.contribute(this,id,DistrictStory.Work.FABRICATE);setDirty();return true;
     }
+    static final int PRIVATE_KIT_FEE=8;
+    /** Private bench service, not a public job: no salary, XP, quota or stock duplication. */
+    ItemStack[] privateKitPlan(UUID id,Container inv,int slots){
+        if(!playerMarketEligible(id)||!specialist(id,Profession.MECHANIC)||credits(id)<PRIVATE_KIT_FEE||budget>Integer.MAX_VALUE-PRIVATE_KIT_FEE-10000)return null;
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
+        if(!IndustrialInventory.takeClean(copy,WorkshopContent.SCRAP.get(),new IndustrialInputs.Need(2,0,0))||
+           !IndustrialInventory.takeClean(copy,WorkshopContent.ELECTRONICS.get(),new IndustrialInputs.Need(1,0,0)))return null;
+        return InventoryOps.planAdd(copy,copy.getContainerSize(),WorkshopContent.REPAIR_KIT.get(),1);
+    }
+    boolean makePrivateKit(UUID id,Container inv,int slots){
+        var plan=privateKitPlan(id,inv,slots);if(plan==null)return false;
+        InventoryOps.apply(inv,plan);balances.put(id,credits(id)-PRIVATE_KIT_FEE);budget+=PRIVATE_KIT_FEE;
+        receipt(id,LinkReceipts.Kind.RETAIL_BUY,PRIVATE_KIT_FEE,"Uso privado del banco de Taro");setDirty();return true;
+    }
     boolean playerMarketEligible(UUID id){return metroEnabled&&workHours()&&DistrictStory.eligible(this,id);}
     boolean listPlayerMarket(UUID id,Container inv,int slots,int selected,int quantity,int price){
         if(!playerMarketEligible(id)||!metroPlayerMarket.canList(id,activeTicks))return false;
