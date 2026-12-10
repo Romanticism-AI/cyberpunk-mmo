@@ -1762,7 +1762,7 @@ final class WorkshopLedger extends SavedData {
         receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,route.label+" · "+MetroMeals.specialty(route).label);setDirty();return true;
     }
     Trade regionalSpecialtyCheck(UUID id,Container inv,int slots,MetroMeals.Route route){
-        if(route==null||!playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
+        if(route==null||!metroEnabled||!welcomeEnabled(id)||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         var spec=MetroMeals.specialty(route);
         if(metroMeals.specialtyStock(route)==0)return Trade.NO_STOCK;
         if(credits(id)<spec.retail||foodBudget>Integer.MAX_VALUE-spec.retail-foodEscrow())return Trade.NO_FUNDS;
