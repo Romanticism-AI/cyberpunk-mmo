@@ -14,14 +14,14 @@ final class MetroPlayerOrders {
         boolean active(long now){return !filled()&&now<expires;}
         int fee(){return Math.max(1,(price+19)/20);}
         int proceeds(){return price-fee();}
-        String label(){return (family==0?"Chatarra":"Componentes")+" T"+tier+" · "+(grade==2?"seleccionado":"estándar")+" ×"+count;}
-        boolean matches(ItemStack s){return MetroPlayerMarket.valid(s)&&ResourceQuality.family(s.getItem())==family&&ResourceQuality.tier(s)==tier&&ResourceQuality.grade(s)==grade&&s.getCount()==count;}
+        String label(){return MetroPlayerMarket.label(family)+(family<=1?" T"+tier+" · "+(grade==2?"seleccionado":"estándar"):"")+" ×"+count;}
+        boolean matches(ItemStack s){return MetroPlayerMarket.valid(s)&&MetroPlayerMarket.family(s)==family&&(family>1||ResourceQuality.tier(s)==tier&&ResourceQuality.grade(s)==grade)&&s.getCount()==count;}
     }
     private final Map<UUID,Order> orders=new HashMap<>();
     private int sequence;
     static boolean valid(int family,int tier,int grade,int count,int price){
-        if(family<0||family>1||tier<1||tier>3||grade<1||grade>2||count<1||count>3)return false;
-        int v=DistrictBalance.resourceValue(family,tier,grade)*count;
+        if(family<0||family>5||tier<1||tier>3||grade<1||grade>2||count<1||count>3||family>1&&(tier!=1||grade!=1))return false;
+        int v=MetroPlayerMarket.reference(family,tier,grade)*count;
         return price>=Math.max(2,(v+1)/2)&&price<=2*v;
     }
     List<Order> active(long now){return orders.values().stream().filter(o->o.active(now)).sorted(Comparator.comparingInt(Order::id)).toList();}
@@ -46,11 +46,11 @@ final class MetroPlayerOrders {
         if(own==null)return null;
         if(own.filled())return new LinkMissionGuide.Objective("player_order","Lonja · pedido listo","Recoge "+own.label()+" con Eren. Ya está pagado.",MetroPlayerMarket.PICKUP,-1,"");
         if(!own.active(l.activeTicks()))return new LinkMissionGuide.Objective("player_order","Lonja · pedido vencido","Recupera "+own.price()+" cr con Alma.",MetroPlayerMarket.DESK,-1,"");
-        return new LinkMissionGuide.Objective("player_order","Lonja · pedido financiado","En espera de comerciante: "+own.label()+". Puedes cancelar con Alma.",MetroPlayerMarket.DESK,Math.max(0,(own.expires()-l.activeTicks())/20),"s activos");
+        return new LinkMissionGuide.Objective("player_order","Lonja · pedido financiado","En espera de proveedor: "+own.label()+". Puedes cancelar con Alma.",MetroPlayerMarket.DESK,Math.max(0,(own.expires()-l.activeTicks())/20),"s activos");
     }
     static Order bestSupply(WorkshopLedger l,UUID id,Container inv,int slots){
-        if(!l.playerMarketEligible(id)||!l.specialist(id,WorkshopLedger.Profession.TRADER)||inv==null||slots<1||slots>inv.getContainerSize())return null;
-        return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
+        if(!l.playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
+        return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->MetroPlayerMarket.supplier(l,id,o.family())&&!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
             for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.getCount()>=o.count()&&o.matches(s.copyWithCount(o.count())))return true;}return false;
         }).max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
     }
