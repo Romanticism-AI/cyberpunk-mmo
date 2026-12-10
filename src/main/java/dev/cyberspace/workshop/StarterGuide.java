@@ -16,6 +16,15 @@ final class StarterGuide {
         var result=new ArrayList<Opportunity>();
         var order=MetroPlayerOrders.bestSupply(l,id,inv,slots);
         if(order!=null)result.add(new Opportunity(order.family()==5?WelcomeContract.Path.TECHNICAL:order.family()>=2?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS,MetroPlayerMarket.profession(order.family()),"Pedido de jugador #"+order.id(),"Alma: entrega "+order.label()+" por "+order.proceeds()+" cr netos. Selecciona el material en la mano. No consume cupo de trabajo.",MetroPlayerMarket.DESK));
+        if(order==null){
+            var craft=MetroPlayerOrders.bestCraft(l,id,inv,slots);
+            if(craft!=null){
+                boolean kit=craft.family()==5;
+                result.add(new Opportunity(kit?WelcomeContract.Path.TECHNICAL:WelcomeContract.Path.FOOD,MetroPlayerMarket.profession(craft.family()),"Fabricar para pedido #"+craft.id(),
+                    (kit?"Taro: kit propio con 2 CH, 1 EL limpios y 8 cr de banco. ":"Ivo: prepara una brocheta con tus insumos. ")+
+                    "Después consulta a Alma. El pedido ofrece "+craft.proceeds()+" cr netos si sigue activo; no reservado.",kit?g.mechanic():g.food()));
+            }
+        }
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
@@ -92,7 +101,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!o.id().startsWith("loss_return:")&&!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())&&!MetroWalkway.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!o.id().equals("player_order")&&!o.id().startsWith("loss_return:")&&!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())&&!MetroWalkway.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
