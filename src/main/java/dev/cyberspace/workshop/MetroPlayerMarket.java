@@ -21,16 +21,33 @@ final class MetroPlayerMarket {
         boolean active(long now){return now<expires;}
         int fee(){return Math.max(1,(price+19)/20);}
         int proceeds(){return price-fee();}
-        String description(){return (item.is(WorkshopContent.SCRAP.get())?"Chatarra":"Componentes")+" ×"+item.getCount()+" · T"+ResourceQuality.tier(item)+" · calidad "+switch(ResourceQuality.grade(item)){case 0->"contaminada";case 2->"seleccionada";case 3->"superior";default->"estándar";};}
+        String description(){return material(item);}
     }
     record Deposit(ItemStack parcel,ItemStack[] plan){}
     private final HashMap<UUID,Listing> entries=new HashMap<>();
     private int sequence;
-    static boolean valid(ItemStack s){
-        return s!=null&&!s.isEmpty()&&s.getCount()>=1&&s.getCount()<=MAX_QUANTITY&&
-            (s.is(WorkshopContent.SCRAP.get())||s.is(WorkshopContent.ELECTRONICS.get()))&&ResourceQuality.harvested(s)&&!MetroCrime.stolen(s);
+    // Market families 0/1 are original industrial resources; 2-5 are finished goods.
+    // Separate namespace from ResourceQuality.family, which also describes organic raw inputs.
+    static int family(ItemStack s){
+        if(s.is(WorkshopContent.SCRAP.get()))return 0;
+        if(s.is(WorkshopContent.ELECTRONICS.get()))return 1;
+        if(s.is(WorkshopContent.RATION.get()))return 2;
+        if(s.is(WorkshopContent.BIO_PIZZA.get()))return 3;
+        if(s.is(WorkshopContent.FRESH_MEAL.get()))return 4;
+        if(s.is(WorkshopContent.REPAIR_KIT.get()))return 5;
+        return -1;
     }
-    static int value(ItemStack s){return valid(s)?DistrictBalance.resourceValue(ResourceQuality.family(s.getItem()),ResourceQuality.tier(s),ResourceQuality.grade(s))*s.getCount():0;}
+    static String label(int family){return switch(family){case 0->"Chatarra";case 1->"Componentes";case 2->"Perrito sintético";case 3->"Pizza recuperada";case 4->"Plato fresco";case 5->"Kit de reparación";default->"Mercancía no admitida";};}
+    static WorkshopLedger.Profession profession(int family){return switch(family){case 0,1->WorkshopLedger.Profession.TRADER;case 2,3,4->WorkshopLedger.Profession.COOK;case 5->WorkshopLedger.Profession.MECHANIC;default->null;};}
+    static boolean supplier(WorkshopLedger l,UUID id,int family){var skill=profession(family);return skill!=null&&l.specialist(id,skill);}
+    static int reference(int family,int tier,int grade){return switch(family){case 0,1->DistrictBalance.resourceValue(family,tier,grade);case 2->MenuFood.HOTDOG.price;case 3->MenuFood.PIZZA.price;case 4->MenuFood.FRESH.price;case 5->55;default->0;};}
+    static String material(ItemStack s){int f=family(s);return label(f)+(f>=0&&f<=1?" T"+ResourceQuality.tier(s)+" · "+switch(ResourceQuality.grade(s)){case 0->"contaminado";case 2->"seleccionado";case 3->"superior";default->"estándar";}:"")+" ×"+s.getCount();}
+    static boolean valid(ItemStack s){
+        if(s==null||s.isEmpty()||s.getCount()<1||s.getCount()>MAX_QUANTITY||MetroCrime.stolen(s))return false;
+        int f=family(s);
+        return f>=0&&(f<=1?ResourceQuality.harvested(s):ResourceQuality.grade(s)==ResourceQuality.STANDARD);
+    }
+    static int value(ItemStack s){return valid(s)?reference(family(s),ResourceQuality.tier(s),ResourceQuality.grade(s))*s.getCount():0;}
     static boolean priceValid(ItemStack s,int price){int v=value(s);return v>0&&price>=Math.max(2,(v+1)/2)&&price<=2*v;}
     static Deposit plan(Container inv,int slots,int selected,int count){
         var copy=IndustrialInventory.copy(inv,slots);if(copy==null||selected<0||selected>=copy.getContainerSize()||count<1||count>MAX_QUANTITY)return null;
@@ -64,6 +81,6 @@ final class MetroPlayerMarket {
         if(active(now).size()>ACTIVE_LIMIT)throw new IllegalStateException("Too many active player listings");
     }
     void validateParticipants(WorkshopLedger l){
-        for(var id:entries.keySet())if(!l.welcomeEnabled(id)||!l.specialist(id,WorkshopLedger.Profession.TRADER))throw new IllegalStateException("Invalid player market seller");
+        for(var id:entries.keySet())if(!l.welcomeEnabled(id)||!supplier(l,id,family(entries.get(id).item())))throw new IllegalStateException("Invalid player market seller");
     }
 }
