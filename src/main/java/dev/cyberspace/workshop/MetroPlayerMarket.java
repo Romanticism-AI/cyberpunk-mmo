@@ -26,7 +26,7 @@ final class MetroPlayerMarket {
     record Deposit(ItemStack parcel,ItemStack[] plan){}
     private final HashMap<UUID,Listing> entries=new HashMap<>();
     private int sequence;
-    // Market families 0/1 are original industrial resources; 2-5 are finished goods.
+    // Market families 0/1 are original industrial resources; 2-7 are finished goods.
     // Separate namespace from ResourceQuality.family, which also describes organic raw inputs.
     static int family(ItemStack s){
         if(s.is(WorkshopContent.SCRAP.get()))return 0;
