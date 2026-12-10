@@ -324,7 +324,7 @@ public final class MetroLife {
         new Address("TRIAGE","Bajo Puente · Sala de Triaje",MetroTriage.DESK,"Amal · rehabilitación sanitaria, suministros y atención entre jugadores."),
         new Address("CUSTOMS_STORE","Puerto Seco · Depósito bajo custodia",MetroCustoms.DESK,"Belén · consignaciones retenidas, revisión y expedición local."),
         new Address("WALKWAY","Patios de Turno · Pasaje de Servicio",MetroWalkway.NORTH,"Tania · petición vecinal y mantenimiento de conexión peatonal."),
-        new Address("PLAYER_MARKET","Calderas · Lonja de jugadores",MetroPlayerMarket.DESK,"Alma recibe lotes industriales; Eren entrega a compradores. /district metro exchange"),
+        new Address("PLAYER_MARKET","Calderas · Lonja de jugadores",MetroPlayerMarket.DESK,"Alma recibe CH/EL originales, comida y kits; Eren entrega a compradores. /district metro exchange"),
         new Address("LOSS_SUMIDERO","Sumidero · depósito local",MetroCrime.Site.SUMIDERO.pos,"Control de mercancías y restitución."),
         new Address("LOSS_PUERTO","Puerto Seco · depósito local",MetroCrime.Site.PUERTO.pos,"Control de mercancías y restitución."),
         new Address("LOSS_CALDERAS","Calderas · depósito local",MetroCrime.Site.CALDERAS.pos,"Control de raciones y restitución."));
