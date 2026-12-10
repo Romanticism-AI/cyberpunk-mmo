@@ -15,6 +15,21 @@ final class MetroMeals {
         final String key,label;final BlockPos terminal;final int wage;
         Route(String key,String label,BlockPos terminal,int wage){this.key=key;this.label=label;this.terminal=terminal;this.wage=wage;}
     }
+    /** Independent specialty shelf. It never reserves or displaces a four-ration shipment. */
+    static final int SPECIAL_CAP=2, SPECIAL_RESERVE=60;
+    enum Specialty {
+        RAT("Brocheta de rata",9,12), BAT("Brocheta de murciélago",32,42);
+        final String label;final int purchase,retail;
+        Specialty(String label,int purchase,int retail){this.label=label;this.purchase=purchase;this.retail=retail;}
+        net.minecraft.world.item.Item item(){return this==RAT?WorkshopContent.RAT_SKEWER.get():WorkshopContent.BAT_SKEWER.get();}
+    }
+    static Specialty specialty(Route r){return r==Route.DOCK?Specialty.BAT:Specialty.RAT;}
+    static String attendant(Route r){return switch(r){case FOUNDRY->"Eda";case DOCK->"Milo";case CALDERAS->"Luma";};}
+    private final int[] specialtyStock=new int[Route.values().length];
+    int specialtyStock(Route r){return specialtyStock[r.ordinal()];}
+    boolean stockSpecialty(Route r){if(r==null||specialtyStock(r)>=SPECIAL_CAP)return false;specialtyStock[r.ordinal()]++;return true;}
+    boolean consumeSpecialty(Route r){if(r==null||specialtyStock(r)<=0)return false;specialtyStock[r.ordinal()]--;return true;}
+    String specialtyStatus(Route r){var s=specialty(r);return s.label+" "+specialtyStock(r)+"/"+SPECIAL_CAP+" · compra al cocinero "+s.purchase+" cr · venta "+s.retail+" cr";}
     enum Break {
         RHEA("FOUNDRY_SHIFT",Route.FOUNDRY,8000),BRAM("FOUNDRY_BENCH",Route.FOUNDRY,10600),
         CIRO("IMPORT_DISPATCH",Route.DOCK,8200),LEON("WORKS_EAST",Route.DOCK,11000),
@@ -62,18 +77,21 @@ final class MetroMeals {
         for(var b:Break.values())if(b.employee.equals(employee)&&(servedMask&(1<<b.ordinal()))==0&&t>=b.start&&t<b.start+1200)return b;
         return null;
     }
-    boolean serve(Break b,long now){if(b==null||due(b.employee,now)!=b||!consume(b.route))return false;servedMask|=1<<b.ordinal();return true;}
+    boolean serve(Break b,long now){if(b==null||due(b.employee,now)!=b||!consume(b.route)&&!consumeSpecialty(b.route))return false;servedMask|=1<<b.ordinal();return true;}
     int served(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(servedMask&(1<<b.ordinal()))!=0)n++;return n;}
     int missed(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(missedMask&(1<<b.ordinal()))!=0)n++;return n;}
     String status(Route r){
-        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida registrada ayer "+missed(r)+"/"+diners(r)+" · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. ";
+        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida registrada ayer "+missed(r)+"/"+diners(r)+" · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. "+specialtyStatus(r)+". ";
     }
     CompoundTag save(){
-        var t=new CompoundTag();t.putIntArray("Stock",stock);t.putLong("Day",mealDay);t.putInt("Served",servedMask);t.putInt("Missed",missedMask);
+        var t=new CompoundTag();t.putIntArray("Stock",stock);t.putIntArray("SpecialtyStock",specialtyStock);t.putLong("Day",mealDay);t.putInt("Served",servedMask);t.putInt("Missed",missedMask);
         var rows=new CompoundTag();for(var r:Route.values()){var s=shipment(r);if(s==null)continue;var row=new CompoundTag();if(s.owner!=null)row.putUUID("Owner",s.owner);row.putLong("Deadline",s.deadline);rows.put(r.name(),row);}t.put("Shipments",rows);return t;
     }
     void load(CompoundTag t,long now){
         var a=t.getIntArray("Stock");if((a.length!=stock.length&&a.length!=2)||Arrays.stream(a).anyMatch(x->x<0||x>CAP))throw new IllegalStateException("Invalid regional meals");
+        var special=t.getIntArray("SpecialtyStock");
+        if(t.contains("SpecialtyStock")&&(special.length!=specialtyStock.length||Arrays.stream(special).anyMatch(x->x<0||x>SPECIAL_CAP)))throw new IllegalStateException("Invalid specialty inventory");
+        Arrays.fill(specialtyStock,0);if(special.length==specialtyStock.length)System.arraycopy(special,0,specialtyStock,0,special.length);
         Arrays.fill(stock,0);System.arraycopy(a,0,stock,0,a.length);mealDay=t.getLong("Day");servedMask=t.getInt("Served");missedMask=t.getInt("Missed");Arrays.fill(shipments,null);
         if(mealDay< -1||mealDay>now/WorkshopLedger.DAY||servedMask<0||servedMask>mask()||missedMask<0||missedMask>mask()||mealDay<0&&(servedMask!=0||missedMask!=0))throw new IllegalStateException("Invalid meal history");
         var rows=t.getCompound("Shipments");var owners=new java.util.HashSet<UUID>();
