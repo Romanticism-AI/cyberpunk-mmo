@@ -10,7 +10,7 @@ final class MetroFoundryRows {
     static final String DESK="FOUNDRY";
     static boolean action(String id){
         return id!=null&&switch(id){
-            case "mf_info","mf_buy","mf_ch","mf_el","mf_accept_1","mf_accept_2","mf_work","mf_cancel","mf_pump_pickup","mf_pump_return"->true;
+            case "mf_info","mf_buy","mf_ch","mf_el","mf_accept_1","mf_accept_2","mf_work","mf_cancel","mf_pump_pickup","mf_pump_return","mf_export_pickup","mf_export_return"->true;
             default->false;
         };
     }
@@ -35,6 +35,8 @@ final class MetroFoundryRows {
         }
         if(l.metroKitFreight.carrying(id))rows.add(FixerDesk.row("mf_pump_return","pump:return","Devolver repuesto","Devuelve el kit en custodia a Bram. Sin salario.","Devolver",true));
         else rows.add(FixerDesk.row("mf_pump_pickup","pump:"+f.kits()+":"+l.metroUtility.wear()+":"+l.metroKitFreight.prepared(),"Repuesto para bombeo","Retira el kit sellado para Niko. Salario reservado "+MetroKitFreight.WAGE+" cr al entregar.","Recoger",l.pumpKitOffer(id)));
+        if(l.metroExport.carrying(id))rows.add(FixerDesk.row("mf_export_return","export:"+l.metroExport.deadline(),"Devolver consignación de exportación","Se conserva el mismo lote para otro transportista. Sin salario.","Devolver",true));
+        else rows.add(FixerDesk.row("mf_export_pickup","export:"+f.kits()+":"+l.metroExport.prepared()+":"+l.metroExport.lastDeliveryDay(),"Exportación industrial · 2 kits",l.metroExport.status(l)+" Registra la carga en báscula este y entrega con Ciro en Puerto Seco.","Recoger",l.foundryExportOffer(id)));
         return List.copyOf(rows);
     }
     static void execute(ServerPlayer p,String action){
@@ -45,6 +47,8 @@ final class MetroFoundryRows {
             case "mf_accept_2"->MetroFoundryService.execute(p,"2");
             case "mf_work"->MetroFoundryService.execute(p,"work");
             case "mf_cancel"->MetroFoundryService.execute(p,"cancel");
+            case "mf_export_pickup"->MetroExport.execute(p,"pickup");
+            case "mf_export_return"->MetroExport.execute(p,"return");
             case "mf_pump_pickup"->MetroKitFreight.execute(p,"pickup");
             case "mf_pump_return"->MetroKitFreight.execute(p,"return");
             case "mf_ch","mf_el"->{
