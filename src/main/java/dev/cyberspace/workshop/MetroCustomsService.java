@@ -13,13 +13,14 @@ final class MetroCustomsService {
     static int execute(ServerPlayer p,String action){
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();var m=l.metroCustoms;
         if(!l.metroEnabled()||!DistrictTalentRuntime.eligible(p))return msg(p,"Red cerrada.",false);
-        if(action==null||action.isBlank()||action.equals("status"))return msg(p,m.status(l)+" · /district metro customs install|audit|pickup|return|raid",true);
+        if(action==null||action.isBlank()||action.equals("status"))return msg(p,m.status(l)+l.metroCustody.status(MetroCrime.Site.PUERTO,l.activeTicks())+" · /district metro customs install|audit|pickup|return|raid",true);
         if(action.equals("install")){
             if(work.containsKey(level)||!MetroLife.staffed(p,MetroCustoms.DESK)||!l.customsInstallable(id,p.getInventory(),36))return msg(p,"Faltan turno, rango, kits, caja o cupo.",false);
             work.put(level,new Work(id,level.getGameTime(),0));return msg(p,"Montaje iniciado; permanece con Belen 25 segundos.",true);
         }
         if(action.equals("pickup"))return MetroImportService.execute(p,"puerto");
         if(action.equals("return"))return MetroImportService.execute(p,"return");
+        if("raid".equals(action)&&(l.affinity.member(id)==FactionAffinity.Faction.MILITECH||l.metroCustody.active(MetroCrime.Site.PUERTO,true,l.activeTicks())))return msg(p,"Aduana bajo custodia reforzada o tu propia afiliación Militech. El tránsito y el comercio legal siguen abiertos.",false);
         boolean ok=switch(action){
             case "audit"->MetroLife.staffed(p,MetroCustoms.STORE)&&l.auditCustoms(id);
             case "raid"->MetroLife.at(p,MetroCustoms.STORE)&&l.raidCustoms(id,p.getInventory(),36,!level.getEntitiesOfClass(MilitechGuard.class,p.getBoundingBox().inflate(12),g->g.isAlive()&&g.distanceToSqr(p)<=144&&g.hasLineOfSight(p)).isEmpty());
