@@ -362,7 +362,7 @@ public final class MetroLife {
         if(pos.equals(MetroMicrozones.SURVEY)){MetroMicrozones.execute(p,p.isShiftKeyDown()?"inspect":"status");return;}
         if(pos.equals(MetroMicrozones.WATER)){MetroMicrozones.execute(p,p.isShiftKeyDown()?(l.metroMicrozones.carrying(p.getUUID())?"deliver":"buy"):"status");return;}
         if(MetroMealService.terminals().contains(pos)){MetroMealService.interact(p,pos,p.isShiftKeyDown());return;}
-        if(pos.equals(MetroFoundryService.BENCH)){if(l.specialist(p.getUUID(),WorkshopLedger.Profession.LOGISTICS)){MetroKitFreight.execute(p,p.isShiftKeyDown()?"pickup":"status");}else MetroFoundryService.interact(p,p.isShiftKeyDown());return;}
+        if(pos.equals(MetroFoundryService.BENCH)){if(p.isShiftKeyDown()&&l.specialist(p.getUUID(),WorkshopLedger.Profession.LOGISTICS)){MetroKitFreight.execute(p,"pickup");}else MetroFoundryService.interact(p,p.isShiftKeyDown());return;}
         if(MetroImportService.terminals().contains(pos)){MetroImportService.interact(p,pos,p.isShiftKeyDown());return;}
         if(MetroCollective.terminals().contains(pos)){MetroCollective.execute(p,p.isShiftKeyDown()?"contribute":"status");return;}
         if(pos.equals(MetroUtility.PUMP)){if(p.isShiftKeyDown()&&l.metroKitFreight.carrying(p.getUUID()))MetroKitFreight.execute(p,"deliver");else if(p.isShiftKeyDown()&&l.galleryWaterOffer(p.getUUID()))MetroMicrozones.execute(p,"pickup");else MetroUtility.execute(p,p.isShiftKeyDown()?"repair":"status");return;}
