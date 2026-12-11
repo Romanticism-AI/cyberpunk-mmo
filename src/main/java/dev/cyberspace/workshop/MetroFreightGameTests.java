@@ -1098,7 +1098,7 @@ public final class MetroFreightGameTests {
         h.assertTrue(g.join(b,east,now,positions)&&g.active()&&g.participants().size()==2&&!g.canJoin(c,west,now),"Two distinct accounts required");
         var senderRows=MetroPulseService.rows(l,a,west,true);var receiverRows=MetroPulseService.rows(l,b,east,true);
         h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,senderRows,west.desk).encode()).rows().equals(senderRows)&&FixerNet.View.decode(new FixerNet.View(true,0,receiverRows,east.desk).encode()).rows().equals(receiverRows),"Both native console views are valid");
-        h.assertTrue(g.clue(a)!=null&&g.clue(b)==null&&g.clue(c)==null&&senderRows.stream().anyMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().noneMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().filter(r->r.id().equals("pg_cyan")||r.id().equals("pg_magenta")||r.id().equals("pg_amber")).count()==3,"Only sender gets secret; all three receiver choices indistinguishable");
+        h.assertTrue(g.clue(a)!=null&&g.clue(b)==null&&g.clue(c)==null&&senderRows.stream().anyMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().noneMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().anyMatch(r->r.id().equals("pg_decoder"))&&senderRows.stream().noneMatch(r->r.id().equals("pg_decoder"))&&receiverRows.stream().filter(r->r.id().equals("pg_cyan")||r.id().equals("pg_magenta")||r.id().equals("pg_amber")).count()==3,"Only sender gets secret; all three receiver choices indistinguishable");
         var clue=g.clue(a);var quote=g.quote();
         h.assertTrue(g.submit(a,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(c,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,east,clue,quote,now,java.util.Map.of(b,ep))==MetroPulseGame.Result.REJECTED,"Only receiver, correct console, both present");
         var wrong=java.util.Arrays.stream(MetroPulseGame.Signal.values()).filter(s->s!=clue).findFirst().orElseThrow();
@@ -1107,7 +1107,8 @@ public final class MetroFreightGameTests {
         for(int round=0;round<MetroPulseGame.ROUNDS;round++){
             var from=round%2==0?a:b;var to=round%2==0?b:a;var side=round%2==0?east:west;var signal=g.clue(from);
             h.assertTrue(signal!=null&&g.clue(to)==null&&g.receiver(to),"Alternating private signal each round");
-            var result=g.submit(to,side,signal,g.quote(),++now,positions);
+            var answer=g.decoded(to,signal);h.assertTrue(answer!=null&&g.decoded(from,signal)==null&&(round<2?answer==signal:answer!=signal)&&!g.mapping(to).isEmpty()&&g.mapping(from).isEmpty(),"Receiver-only phase translation becomes nontrivial after two rounds");
+            var result=g.submit(to,side,answer,g.quote(),++now,positions);
             h.assertTrue(result==(round==MetroPulseGame.ROUNDS-1?MetroPulseGame.Result.COMPLETE:MetroPulseGame.Result.CORRECT),"Complete exactly six alternating rounds");
         }
         h.assertTrue(g.completed()==1&&!g.hasSessions()&&l.credits(a)==balance&&l.budget()==budget&&l.foodBudget()==food&&l.daily(a).ordinary()==quota,"Anonymous success, no economic gain");
