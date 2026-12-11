@@ -60,6 +60,7 @@ final class LinkReceipts {
         WATER_TREATMENT("U02","Servicio de agua.",true,false),
         UTILITY_SUPPLY("U02","Insumo industrial recibido.",false,false),
         FOOD_BUY("Ivo","Compra de ración.",true,false),
+        CIVIC_SERUM("Ivo","Nutriente recibido para el huerto vecinal.",false,false),
         FOOD_SELL("Ivo","Venta de ración.",false,false),
         HOUSING_RENT("Vera","Asignación de vivienda.",true,false),
         CLINIC_INSTALL("Clínica","Instalación clínica.",true,false),
