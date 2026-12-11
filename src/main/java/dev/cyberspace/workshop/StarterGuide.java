@@ -15,7 +15,11 @@ final class StarterGuide {
         var g=WorkerCycle.Layout.district();
         var result=new ArrayList<Opportunity>();
         var order=MetroPlayerOrders.bestSupply(l,id,inv,slots);
-        if(order!=null)result.add(new Opportunity(order.family()==5?WelcomeContract.Path.TECHNICAL:order.family()>=2?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS,MetroPlayerMarket.profession(order.family()),"Pedido de jugador #"+order.id(),"Alma: entrega "+order.label()+" por "+order.proceeds()+" cr netos. Selecciona el material en la mano. No consume cupo de trabajo.",MetroPlayerMarket.DESK));
+        if(order!=null){
+            var supplier=MetroPlayerOrders.supplierSkill(l,id,order);
+            var path=supplier==WorkshopLedger.Profession.RECOVERY?WelcomeContract.Path.RECOVERY:order.family()==5?WelcomeContract.Path.TECHNICAL:order.family()>=2?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS;
+            result.add(new Opportunity(path,supplier,(MetroPlayerOrders.wholesale(l,order)?"Pedido mayorista #":"Pedido de jugador #")+order.id(),"Alma: entrega "+order.label()+" por "+order.proceeds()+" cr netos. Selecciona el material en la mano. No consume cupo de trabajo.",MetroPlayerMarket.DESK));
+        }
         if(order==null){
             var craft=MetroPlayerOrders.bestCraft(l,id,inv,slots);
             if(craft!=null){
