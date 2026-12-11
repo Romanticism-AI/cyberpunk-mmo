@@ -21,7 +21,7 @@ final class MetroExport {
     long deadline(){return deadline;}
     long lastDeliveryDay(){return lastDeliveryDay;}
     boolean carrying(UUID id){return id!=null&&id.equals(owner);}
-    boolean available(long now){return now>=0&&now/WorkshopLedger.DAY>lastDeliveryDay&&owner==null;}
+    boolean available(long now){return now>=0&&now<=Long.MAX_VALUE-CUSTODY&&now/WorkshopLedger.DAY>lastDeliveryDay&&owner==null;}
     boolean canPrepare(int kits,long now){return !prepared&&available(now)&&kits>=LOCAL_RESERVE+PACK;}
     boolean prepare(int kits,long now){if(!canPrepare(kits,now))return false;prepared=true;return true;}
     boolean pickup(UUID id,long now){
