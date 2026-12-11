@@ -23,7 +23,7 @@ final class MetroNeighborhoodRows {
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots,String desk){
         var w=l.metroNeighborhoodWater;var rows=new ArrayList<FixerNet.Row>();
         if(DISPATCH.equals(desk)){
-            rows.add(FixerDesk.row("nw_info","info","Niko · distribución vecinal","Reserva central "+l.agriculture.drinkingStock()+" · protegidas "+MetroNeighborhoodWater.CENTRAL_RESERVE+" botellas · caja de alquileres "+l.housingFunds()+" cr. "+l.metroUtility.detail(l.metroCollective.open()),"Consultar",false));
+            rows.add(FixerDesk.row("nw_info","info","Niko · distribución vecinal","Reserva central "+l.agriculture.drinkingStock()+" · protegidas "+MetroNeighborhoodWater.CENTRAL_RESERVE+" botellas · caja de alquileres "+l.housingFunds()+" cr · protegidos "+MetroNeighborhoodWater.reserve(l)+" cr para obra y reserva. "+l.metroUtility.detail(l.metroCollective.open()),"Consultar",false));
             var own=w.custody(id);
             if(own!=null)rows.add(FixerDesk.row("nw_return","return:"+own.name()+":"+w.shipment(own).deadline(),"Devolver carga · "+own.label,"Regresa a consigna; no hay cobro ni pago.","Devolver",l.workHours()));
             else for(var r:MetroNeighborhoodWater.Route.values()){
