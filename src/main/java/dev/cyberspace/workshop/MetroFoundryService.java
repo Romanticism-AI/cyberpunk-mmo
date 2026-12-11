@@ -13,6 +13,7 @@ final class MetroFoundryService {
     static final BlockPos BENCH=MetroDistrict.p(352,300);
     private record Work(UUID order,UUID owner,long last,int elapsed){}
     private static final Map<ServerLevel,Work> work=new IdentityHashMap<>();
+    static boolean busy(ServerLevel level){return work.containsKey(level);}
     static boolean accessible(ServerPlayer p){return MetroLife.staffed(p,BENCH);}
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id){
         var j=l.metroFoundry.job();if(!l.metroEnabled()||j==null||!j.owner().equals(id))return null;
@@ -30,7 +31,8 @@ final class MetroFoundryService {
     }
     static void interact(ServerPlayer p,boolean confirm){
         var l=WorkshopLedger.get(p.serverLevel());var j=l.metroFoundry.job();
-        execute(p,confirm?(j==null?"1":"work"):"status");
+        if(confirm)execute(p,j==null?"1":"work");
+        else if(!FixerNet.openFoundry(p))msg(p,"Acércate a Bram durante el turno.",false);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
         var w=work.get(level);if(w==null)return;var j=l.metroFoundry.job();var p=level.getServer().getPlayerList().getPlayer(w.owner);long now=level.getGameTime();
