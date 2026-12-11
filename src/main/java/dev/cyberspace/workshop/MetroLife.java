@@ -223,7 +223,7 @@ public final class MetroLife {
                 if(!FixerNet.openCanteen(p,route))say(p,e.name+" · "+l.metroMeals.status(route)+" Acércate al mostrador durante el turno.",true);
                 return true;
             }
-            if(e.key.equals("NIGHT_BROKER")){say(p,e.name+" · "+(l.nightExchangeEligible(p.getUUID())?l.metroNightExchange.status(l)+" · /district metro night":"Reparo aparatos usados. No tengo nada más que ofrecer."),true);return true;}
+            if(e.key.equals("NIGHT_BROKER")){if(!FixerNet.openNight(p))say(p,e.name+" · "+(l.nightExchangeEligible(p.getUUID())?l.metroNightExchange.status(l)+" · Acércate durante la noche.":"Reparo aparatos usados. No tengo nada más que ofrecer."),true);return true;}
             var routine=MetroPopulation.byKey(e.key);
             if(routine!=null){say(p,e.name+" · "+routine.activity(l.activeTicks())+" · "+routine.detail(),true);return true;}
             String detail=switch(e.key){
