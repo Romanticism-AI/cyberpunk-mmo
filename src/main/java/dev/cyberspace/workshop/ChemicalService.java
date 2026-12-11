@@ -53,6 +53,8 @@ final class ChemicalService {
             var check=l.chemicalSupplyCheck(id,inv,slots,board);
             rows.add(FixerDesk.row(board?"chemical_supply_board":"chemical_supply_casing","q01:supply:"+board,board?"Entregar 1 componente":"Entregar 2 chatarra","Mantenimiento de Q01 · "+(board?18:14)+" cr · favores distintos "+l.chemicalFavors(id)+"/2. "+check,"Entregar",check==WorkshopLedger.Trade.SOLD));
         }
+        if(l.metroEnabled()&&(l.specialist(id,WorkshopLedger.Profession.TRADER)||l.alchemistTrained(id)))
+            rows.add(FixerDesk.row("chemical_organic","q01:organic:"+l.activeTicks()/WorkshopLedger.DAY+":"+l.chemicalRaw(),"Abastecimiento orgánico T1","Q01 compra 3 unidades originales estándar de sustrato de rata por "+WorkshopLedger.Q01_ORGANIC_PAY+" cr si faltan insumos. Un lote por día activo; caja protegida. Sin cupo ni XP.","Entregar",l.chemicalOrganicPlan(id,inv,slots)!=null));
         var j=l.chemicalJob();
         if(j!=null&&j.owner().equals(id)){
             rows.add(FixerDesk.row("chemical_work","q01:"+j.id(),"Preparar "+j.quantity()+" celdas","Permanece junto a Dra. Selene Voss durante el trabajo. Pago "+j.pay()+" cr; "+Math.max(0,(j.deadline()-l.activeTicks())/20)+" s activos de plazo.","Trabajar",true));
@@ -66,6 +68,7 @@ final class ChemicalService {
         switch(action){
             case "mutant_sell"->tell(p,l.sellMutantMeat(id,p.getInventory(),36)?"Muestra adquirida por el laboratorio.":"No hay demanda, presupuesto o muestra válida.");
             case "chemical_buy_1","chemical_buy_2"->tell(p,"Compra · "+l.buyChemical(id,p.getInventory(),36,Integer.parseInt(action.substring(action.length()-1))));
+            case "chemical_organic"->tell(p,l.supplyChemicalOrganic(id,p.getInventory(),36)?"Lote orgánico recibido.":"Demanda, caja, turno o mercancía cambiaron.");
             case "chemical_supply_board","chemical_supply_casing"->tell(p,"Suministro · "+l.chemicalSupply(id,p.getInventory(),36,action.endsWith("board")));
             case "chemical_job_1","chemical_job_2"->tell(p,"Encargo · "+l.acceptChemical(id,Integer.parseInt(action.substring(action.length()-1))));
             case "chemical_work"->{var j=l.chemicalJob();if(j==null||!j.owner().equals(id)||working.containsKey(level))return;working.put(level,new Work(j.id(),id,level.getGameTime(),0));tell(p,"Preparando · permanece junto al puesto.");}
