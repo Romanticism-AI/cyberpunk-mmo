@@ -39,7 +39,7 @@ final class MetroNeighborhoodWater {
         lots[r.ordinal()]=new Shipment(id,now+CUSTODY);return true;
     }
     boolean deliver(Route r,UUID id,long now){
-        if(custody(id)!=r||now>=shipment(r).deadline()||stock(r)+PACK>CAP)return false;
+        if(r==null||id==null||custody(id)!=r||now>=shipment(r).deadline()||stock(r)+PACK>CAP)return false;
         stock[r.ordinal()]+=PACK;lots[r.ordinal()]=null;return true;
     }
     boolean release(UUID id){var r=custody(id);if(r==null)return false;lots[r.ordinal()]=new Shipment(null,0);return true;}
