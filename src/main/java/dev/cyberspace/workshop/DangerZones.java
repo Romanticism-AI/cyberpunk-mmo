@@ -57,7 +57,7 @@ public final class DangerZones {
         if(l.affinity.friendly(id,faction,contract))return true;
         if(l.affinity.score(id,faction)<=-12||l.affinity.rivalContract(id,faction,contract))return false;
         if(zone==Zone.YARD&&(l.security.flagged(id,l.activeTicks())||l.affinity.score(id,MILITECH)<=-12))return false;
-        return meritAllowed(DistrictTalents.level(l,id),l.maraJobs(id));
+        return MetroLicenses.valid(l,id,zone)||meritAllowed(DistrictTalents.level(l,id),l.maraJobs(id));
     }
     static final int MERIT_LEVEL=DistrictBalance.FRONTIER_LEVEL, MERIT_JOBS=12;
     static boolean meritAllowed(int level,int jobs){return level>=MERIT_LEVEL&&jobs>=MERIT_JOBS;}
@@ -67,7 +67,7 @@ public final class DangerZones {
     }
     static boolean insideAllowed(ServerPlayer p,Zone zone){return zone!=null&&zone(p.position())==zone&&permitted(p,zone);}
     static boolean hostile(WorkshopLedger l,UUID id){
-        return !l.affinity.friendly(id,CHATARREROS,l.combat.contract(id,l.activeTicks()));
+        return !l.affinity.friendly(id,CHATARREROS,l.combat.contract(id,l.activeTicks()))&&!MetroLicenses.valid(l,id,Zone.YARD);
     }
     static boolean zoneIdentity(String id){return crewIndex(id)>=0;}
     static int crewIndex(String id){for(int i=0;i<CREW_COUNT;i++)if(identity(i).equals(id))return i;return -1;}
@@ -171,7 +171,7 @@ public final class DangerZones {
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
         if(DistrictMap.walkable(l,exit))p.teleportTo(exit.getX()+.5,exit.getY(),exit.getZ()+.5);
-        p.displayClientMessage(Component.literal(w.alphaInstalled()&&!w.story.frontierOpen()?"FRONTERA · Cerrada hasta el pacto colectivo. Consulta el estado del mundo en District Link.":z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros o N15 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones o N15 y 12 encargos de Mara."),true);
+        p.displayClientMessage(Component.literal(w.alphaInstalled()&&!w.story.frontierOpen()?"FRONTERA · Cerrada hasta el pacto colectivo. Consulta el estado del mundo en District Link.":z==Zone.YARD?"MILITECH · Acceso restringido. Aliado de Chatarreros, permiso S03 vigente o N15 y 12 encargos de Mara.":"QUIMIOBARONES · No tienes nombre aquí. Aliado de Quimiobarones, permiso Q03 vigente o N15 y 12 encargos de Mara."),true);
     }
     void step(ServerLevel l,WorkshopLedger w){
         if(!installed)return;long now=w.activeTicks();if(now%20!=0)return;
