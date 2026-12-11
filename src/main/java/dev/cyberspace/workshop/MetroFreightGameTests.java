@@ -893,4 +893,38 @@ public final class MetroFreightGameTests {
         h.assertTrue(!l.metroLicenses.active(r,deep,l.activeTicks())&&!l.metroLicenses.active(r,yard,l.activeTicks())&&!DangerZones.entryAllowed(l,r,deep),"Both permits expire independently");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroTraumaSupplyAndTreatment(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var med=UUID.randomUUID();var novice=UUID.randomUUID();var patient=UUID.randomUUID();var other=UUID.randomUUID();
+        var people=new UUID[]{a,b,med,novice,patient,other};var l=fixture(h,people);
+        for(int k=0;k<people.length;k++){
+            var id=people[k];l.welcome.start(id);l.welcome.complete(id,k<2?WelcomeContract.Path.LOGISTICS:WelcomeContract.Path.TECHNICAL);l.welcome.claim(id);
+            l.welcome.chooseFocus(id,k<2?WorkshopLedger.Profession.LOGISTICS:k<4?WorkshopLedger.Profession.RIPPERDOC:WorkshopLedger.Profession.COOK);
+        }
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.getCompound("ClinicalPractice").putInt(med.toString(),3);tag.getCompound("Balances").putInt(patient.toString(),150);tag.getCompound("Balances").putInt(other.toString(),65);l=WorkshopLedger.load(tag,reg);
+        int industry=l.budget(),clinic=l.clinicFunds(),food=l.foodBudget();
+        h.assertTrue(l.metroTrauma.funds()==220&&l.metroTrauma.ready()==0&&!l.traumaPatientOffer(patient)&&!l.prepareTrauma(med),"Corporate capital does not create ready medical stock");
+        var bag=new SimpleContainer(9);var rows=MetroTraumaService.rows(l,a,MetroTraumaService.DISPATCH,false,false,false);
+        h.assertTrue(FixerNet.resolve(rows,"tt_pickup","pickup:220:0:0:false")!=null&&FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroTraumaService.DISPATCH).encode()).rows().equals(rows)&&StarterGuide.ordinary(l,a,bag,9).stream().anyMatch(o->o.title().equals("Suministros de Trauma Team")),"Native dispatch quote and physical funded opportunity");
+        h.assertTrue(!l.pickupTrauma(med)&&l.pickupTrauma(a)&&!l.pickupTrauma(b)&&!l.deliverTrauma(a)&&!l.canAcceptJob(a,false)&&l.metroTrauma.funds()==148&&l.credits(a)==0,"Prepaid lot and exclusive cargo, no early payout");
+        h.assertTrue(MetroTrauma.objective(l,a).target().equals(MetroTrauma.SCALE)&&!l.inspectTrauma(b)&&l.inspectTrauma(a)&&MetroTrauma.objective(l,a).target().equals(MetroTrauma.DESK),"Actual weighing and owner-specific route");
+        l=reload(h,l);h.assertTrue(l.returnTrauma(a)&&l.pickupTrauma(b)&&l.metroTrauma.funds()==148&&!l.metroTrauma.checked()&&!l.deliverTrauma(b),"Returned lot conserves prepaid stock and wage");
+        h.assertTrue(l.inspectTrauma(b)&&l.deliverTrauma(b)&&!l.deliverTrauma(b)&&l.metroTrauma.raw()==4&&l.metroTrauma.ready()==0&&l.credits(b)==32,"Actual arrival and one salary");
+        h.assertTrue(!l.prepareTrauma(novice)&&!l.traumaPatientOffer(patient)&&StarterGuide.ordinary(l,med,bag,9).stream().anyMatch(o->o.title().equals("Preparación corporativa")),"Accredited preparer required before care");
+        h.assertTrue(l.prepareTrauma(med)&&l.metroTrauma.raw()==2&&l.metroTrauma.ready()==2&&l.metroTrauma.funds()==136&&l.credits(med)==12,"Preparation conserves stock and pays from corporate cash");
+        l=reload(h,l);
+        var patientRows=MetroTraumaService.rows(l,patient,MetroTraumaService.WARD,true,false,false);
+        h.assertTrue(FixerDesk.resolve(patientRows,"tt_treat","treat:2:0")!=null&&FixerNet.View.decode(new FixerNet.View(true,150,patientRows,MetroTraumaService.WARD).encode()).rows().equals(patientRows),"Patient sees explicit local price");
+        h.assertTrue(MetroTraumaService.rows(l,patient,MetroTraumaService.WARD,false,false,false).stream().noneMatch(r->r.id().equals("tt_treat")&&r.enabled())&&MetroTraumaService.rows(l,patient,MetroTraumaService.WARD,true,true,false).stream().noneMatch(r->r.id().equals("tt_treat")&&r.enabled()),"No quote for healthy patient or occupied bench");
+        h.assertTrue(l.treatTrauma(patient)&&!l.treatTrauma(patient)&&l.credits(patient)==85&&l.metroTrauma.ready()==1&&l.metroTrauma.funds()==201,"Once per active day, exactly one dose and real payment");
+        h.assertTrue(l.prepareTrauma(med)&&l.treatTrauma(other)&&l.credits(other)==0&&l.metroTrauma.raw()==0&&l.metroTrauma.ready()==2&&l.metroTrauma.funds()==254&&l.credits(med)==24,"Separate patient and operator settlements");
+        h.assertTrue(l.budget()==industry&&l.clinicFunds()==clinic&&l.foodBudget()==food&&l.metroTriage.stock()==0&&l.daily(med).ordinary()==2&&l.daily(b).ordinary()==1&&l.daily(patient).ordinary()==0,"No subsidy from community, no use of patient work quota");
+        l=reload(h,l);h.assertTrue(!l.traumaPatientOffer(patient)&&l.traumaFreightOffer(a),"Daily treatment restriction persisted; real remaining capacity creates demand");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",WorkshopLedger.DAY+6001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.treatTrauma(patient)&&l.credits(patient)==20&&l.metroTrauma.ready()==1,"Next active day permits new settlement");
+        var exp=new MetroTrauma();h.assertTrue(exp.pickup(a,6000)&&exp.expire(6000+MetroTrauma.CUSTODY)&&exp.prepared()&&exp.pickup(b,6000+MetroTrauma.CUSTODY)&&exp.funds()==148,"Expired manifest is reassigned without duplicate spending");
+        h.succeed();
+    }
 }
