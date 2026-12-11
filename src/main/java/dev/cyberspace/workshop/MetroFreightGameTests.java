@@ -927,4 +927,28 @@ public final class MetroFreightGameTests {
         var exp=new MetroTrauma();h.assertTrue(exp.pickup(a,6000)&&exp.expire(6000+MetroTrauma.CUSTODY)&&exp.prepared()&&exp.pickup(b,6000+MetroTrauma.CUSTODY)&&exp.funds()==148,"Expired manifest is reassigned without duplicate spending");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroClinicalProductionCycle(GameTestHelper h){
+        var med=UUID.randomUUID();var novice=UUID.randomUUID();var patient=UUID.randomUUID();var trader=UUID.randomUUID();
+        var l=fixture(h,med,novice,patient,trader);var ids=new UUID[]{med,novice,patient,trader};
+        for(int k=0;k<ids.length;k++){var id=ids[k];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.TECHNICAL);l.welcome.claim(id);l.welcome.chooseFocus(id,k<2?WorkshopLedger.Profession.RIPPERDOC:k==2?WorkshopLedger.Profession.MECHANIC:WorkshopLedger.Profession.TRADER);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.putLong("ClinicStation",new net.minecraft.core.BlockPos(48,65,92).asLong());tag.getCompound("ClinicalPractice").putInt(med.toString(),3);tag.getCompound("Balances").putInt(patient.toString(),100);tag.getCompound("ClinicStock").putInt("arm_r1",1);l=WorkshopLedger.load(tag,reg);
+        var bag=new SimpleContainer(9);bag.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),4,1,1));bag.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),2,1,1));
+        h.assertTrue(l.clinicalProductionCheck(med,"arm_r1",bag,9)==WorkshopLedger.Clinic.NO_FUNDS,"No hidden startup funding for recurrent clinic production");
+        h.assertTrue(l.operate(patient,"arm_r1",null,0,100)==WorkshopLedger.Clinic.OK&&l.clinicFunds()==90&&l.clinicStock("arm_r1")==0,"Real patient sale finances replenishment");
+        h.assertTrue(l.clinicalProductionCheck(novice,"arm_r1",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED&&l.clinicalProductionCheck(trader,"arm_r1",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED&&l.clinicalProductionCheck(med,"os_mil",bag,9)==WorkshopLedger.Clinic.UNKNOWN,"No novice or faction implant bypass");
+        var bad=new SimpleContainer(9);bad.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));bad.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,1));
+        h.assertTrue(l.clinicalProductionCheck(med,"arm_r1",bad,9)==WorkshopLedger.Clinic.NO_MATERIALS&&l.clinicalPracticeCheck(novice,"arm_r1",bad,9)==WorkshopLedger.Clinic.NO_MATERIALS,"No stolen laundering through training or clinic stock");
+        bad.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,2));h.assertTrue(l.clinicalProductionCheck(med,"arm_r1",bad,9)==WorkshopLedger.Clinic.NO_MATERIALS,"Do not consume higher tier material at basic price");
+        var rows=ClinicProductionRows.rows(l,med,bag,9,false,false);
+        h.assertTrue(FixerDesk.resolve(rows,"cp_make_arm_r1","arm_r1:0:90")!=null&&FixerNet.View.decode(new FixerNet.View(true,0,rows,ClinicProductionRows.DESK).encode()).rows().equals(rows)&&StarterGuide.ordinary(l,med,bag,9).stream().anyMatch(o->o.title().equals("Fabricación clínica C01")),"Native funded work quote and guidance");
+        h.assertTrue(ClinicProductionRows.rows(l,med,bag,9,true,true).stream().noneMatch(r->r.id().startsWith("cp_make_")&&r.enabled()),"Busy bench disables parallel manufacture");
+        int cash=l.budget();h.assertTrue(l.completeClinicalProduction(med,"arm_r1",bag,9)==WorkshopLedger.Clinic.OK&&l.clinicFunds()==42&&l.credits(med)==48&&l.clinicStock("arm_r1")==1&&bag.getItem(0).getCount()==2&&bag.getItem(1).getCount()==1&&l.budget()==cash&&l.daily(med).ordinary()==1,"Materials and independent clinic treasury settle once");
+        l=reload(h,l);h.assertTrue(l.clinicStock("arm_r1")==1&&l.clinicFunds()==42&&l.completeClinicalProduction(med,"arm_r1",bag,9)==WorkshopLedger.Clinic.NO_FUNDS&&bag.getItem(0).getCount()==2,"Persistent reserve protects clinic and no rejected consumption");
+        tag=l.save(new CompoundTag(),reg);tag.putInt("ClinicFunds",100);tag.getCompound("ClinicStock").putInt("arm_r1",2);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.completeClinicalProduction(med,"arm_r1",bag,9)==WorkshopLedger.Clinic.FULL&&l.completeClinicalProduction(med,"leg_r1",bag,9)==WorkshopLedger.Clinic.OK&&bag.isEmpty()&&l.clinicStock("leg_r1")==1,"Stock cap and alternate genuine demand");
+        h.succeed();
+    }
 }
