@@ -65,6 +65,16 @@ final class MetroNeighborhoodWater {
     int shortage(Route r){return count(r,shortage);}
     int previousShortage(Route r){return count(r,previousShortage);}
     int previousServed(Route r){return count(r,previousServed);}
+    String residentStatus(String employee,long now){
+        if(day!=now/WorkshopLedger.DAY)return "";
+        for(var v:Visit.values())if(v.employee.equals(employee)){
+            int b=bit(v);
+            if((served&b)!=0)return "Hoy conseguí agua con "+v.route.attendant+".";
+            if((shortage&b)!=0)return "Fui al puesto de "+v.route.attendant+", pero no quedaba agua. "+(due(employee,now)==v?"Aún puedo esperar un reparto.":"Volveré en el próximo turno.");
+            if(due(employee,now)==v)return "Voy a buscar agua al puesto de "+v.route.attendant+".";
+        }
+        return "";
+    }
     String status(Route r){
         var s=shipment(r);
         return r.label+" · agua "+stock(r)+"/"+CAP+" · atendidos hoy "+served(r)+" · espera observada "+shortage(r)+" · ayer "+previousServed(r)+" atendidos / "+previousShortage(r)+" sin agua · "+(s==null?"sin lote":s.owner()==null?"lote preparado":"lote en tránsito")+" · venta "+PRICE+" cr.";
