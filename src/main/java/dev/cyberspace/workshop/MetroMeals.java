@@ -42,7 +42,7 @@ final class MetroMeals {
     private final int[] stock=new int[Route.values().length];
     private final Shipment[] shipments=new Shipment[Route.values().length];
     private long mealDay=-1;
-    private int servedMask,missedMask;
+    private int servedMask,missedMask,observedMask;
     int stock(Route r){return stock[r.ordinal()];}
     Shipment shipment(Route r){return shipments[r.ordinal()];}
     boolean needs(Route r){return stock(r)<=CAP-PACK&&shipment(r)==null;}
@@ -70,21 +70,22 @@ final class MetroMeals {
     boolean beginDay(long day){
         if(day==mealDay)return false;
         if(day<mealDay)throw new IllegalStateException("Invalid meal clock");
-        missedMask=mealDay<0?0:mask()&~servedMask;servedMask=0;mealDay=day;return true;
+        missedMask=mealDay<0?0:observedMask&~servedMask;servedMask=observedMask=0;mealDay=day;return true;
     }
     Break due(String employee,long now){
         if(mealDay!=now/WorkshopLedger.DAY)return null;long t=now%WorkshopLedger.DAY;
         for(var b:Break.values())if(b.employee.equals(employee)&&(servedMask&(1<<b.ordinal()))==0&&t>=b.start&&t<b.start+1200)return b;
         return null;
     }
-    boolean serve(Break b,long now){if(b==null||due(b.employee,now)!=b||!consume(b.route)&&!consumeSpecialty(b.route))return false;servedMask|=1<<b.ordinal();return true;}
+    boolean observe(Break b,long now){if(b==null||due(b.employee,now)!=b)return false;int bit=1<<b.ordinal();if((observedMask&bit)!=0)return false;observedMask|=bit;return true;}
+    boolean serve(Break b,long now){if(b==null||due(b.employee,now)!=b||!consume(b.route)&&!consumeSpecialty(b.route))return false;int bit=1<<b.ordinal();servedMask|=bit;observedMask|=bit;return true;}
     int served(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(servedMask&(1<<b.ordinal()))!=0)n++;return n;}
     int missed(Route r){int n=0;for(var b:Break.values())if(b.route==r&&(missedMask&(1<<b.ordinal()))!=0)n++;return n;}
     String status(Route r){
-        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida registrada ayer "+missed(r)+"/"+diners(r)+" · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. "+specialtyStatus(r)+". ";
+        var s=shipment(r);return r.label+" · "+stock(r)+"/"+CAP+" raciones · turno servido "+served(r)+"/"+diners(r)+" · sin comida al llegar ayer "+missed(r)+"/"+diners(r)+" · "+(s==null?(needs(r)?"demanda de reparto":"almacén suficiente"):s.owner==null?"lote preparado":"lote en tránsito")+". Ración 5 cr. "+specialtyStatus(r)+". ";
     }
     CompoundTag save(){
-        var t=new CompoundTag();t.putIntArray("Stock",stock);t.putIntArray("SpecialtyStock",specialtyStock);t.putLong("Day",mealDay);t.putInt("Served",servedMask);t.putInt("Missed",missedMask);
+        var t=new CompoundTag();t.putIntArray("Stock",stock);t.putIntArray("SpecialtyStock",specialtyStock);t.putLong("Day",mealDay);t.putInt("Served",servedMask);t.putInt("Missed",missedMask);t.putInt("Observed",observedMask);
         var rows=new CompoundTag();for(var r:Route.values()){var s=shipment(r);if(s==null)continue;var row=new CompoundTag();if(s.owner!=null)row.putUUID("Owner",s.owner);row.putLong("Deadline",s.deadline);rows.put(r.name(),row);}t.put("Shipments",rows);return t;
     }
     void load(CompoundTag t,long now){
@@ -92,8 +93,8 @@ final class MetroMeals {
         var special=t.getIntArray("SpecialtyStock");
         if(t.contains("SpecialtyStock")&&(special.length!=specialtyStock.length||Arrays.stream(special).anyMatch(x->x<0||x>SPECIAL_CAP)))throw new IllegalStateException("Invalid specialty inventory");
         Arrays.fill(specialtyStock,0);if(special.length==specialtyStock.length)System.arraycopy(special,0,specialtyStock,0,special.length);
-        Arrays.fill(stock,0);System.arraycopy(a,0,stock,0,a.length);mealDay=t.getLong("Day");servedMask=t.getInt("Served");missedMask=t.getInt("Missed");Arrays.fill(shipments,null);
-        if(mealDay< -1||mealDay>now/WorkshopLedger.DAY||servedMask<0||servedMask>mask()||missedMask<0||missedMask>mask()||mealDay<0&&(servedMask!=0||missedMask!=0))throw new IllegalStateException("Invalid meal history");
+        Arrays.fill(stock,0);System.arraycopy(a,0,stock,0,a.length);mealDay=t.getLong("Day");servedMask=t.getInt("Served");missedMask=t.contains("Observed")?t.getInt("Missed"):0;observedMask=t.contains("Observed")?t.getInt("Observed"):servedMask;Arrays.fill(shipments,null);
+        if(mealDay< -1||mealDay>now/WorkshopLedger.DAY||servedMask<0||servedMask>mask()||missedMask<0||missedMask>mask()||observedMask<0||observedMask>mask()||(servedMask&~observedMask)!=0||mealDay<0&&(servedMask!=0||missedMask!=0||observedMask!=0))throw new IllegalStateException("Invalid meal history");
         var rows=t.getCompound("Shipments");var owners=new java.util.HashSet<UUID>();
         for(String key:rows.getAllKeys()){
             var r=Route.valueOf(key);var row=rows.getCompound(key);var owner=row.hasUUID("Owner")?row.getUUID("Owner"):null;long deadline=row.getLong("Deadline");
