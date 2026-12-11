@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 /** Pilot staffed-by-operator clinic. Future NPC/matasano gates reuse this ledger. */
 public final class ClinicService {
     private ClinicService(){}
-    private record Training(java.util.UUID player,String part,BlockPos station,long lastTick,int elapsed){}
+    private record Training(java.util.UUID player,String part,BlockPos station,long lastTick,int elapsed,boolean commercial){}
     private static final java.util.Map<ServerLevel,Training> training=new java.util.IdentityHashMap<>();
     static void pause(ServerLevel level){training.remove(level);}
     static void clear(){training.clear();}
@@ -21,19 +21,40 @@ public final class ClinicService {
         if(!eligible(p,l)||training.containsKey(level))return msg(p,"C01: estación ocupada o fuera de alcance.",false);
         var result=l.clinicalPracticeCheck(p.getUUID(),part,p.getInventory(),36);
         if(result!=WorkshopLedger.Clinic.OK)return msg(p,"Práctica clínica: "+result,false);
-        training.put(level,new Training(p.getUUID(),part,station(p,l),level.getGameTime(),0));
+        training.put(level,new Training(p.getUUID(),part,station(p,l),level.getGameTime(),0,false));
         return msg(p,"Fabricación supervisada por protocolo C01: permanece junto al banco. Requiere 2 CH y 1 EL. Si hay espacio, la pieza abastece la clínica; con stock lleno, se desmonta la práctica y conservas los materiales.",true);
+    }
+    static boolean productionAccessible(ServerPlayer p){
+        var l=accounts(p.serverLevel());return l.metroEnabled()&&MetroLife.CLINIC_BENCH.equals(station(p,l))&&MetroLife.staffed(p,MetroLife.CLINIC_DESK)&&l.welcomeEnabled(p.getUUID());
+    }
+    static boolean occupied(ServerPlayer p,WorkshopLedger l){
+        var t=training.get(p.serverLevel());return t!=null&&t.station().equals(station(p,l));
+    }
+    static boolean busy(ServerLevel l){return training.containsKey(l);}
+    static boolean ownProduction(ServerPlayer p){var t=training.get(p.serverLevel());return t!=null&&t.commercial()&&t.player().equals(p.getUUID());}
+    static int produce(ServerPlayer p,String part){
+        var l=accounts(p.serverLevel());var level=p.serverLevel();
+        if(!productionAccessible(p)||busy(level))return msg(p,"C01: banco ocupado o fuera de alcance.",false);
+        var result=l.clinicalProductionCheck(p.getUUID(),part,p.getInventory(),36);
+        if(result!=WorkshopLedger.Clinic.OK)return msg(p,"Fabricación C01: "+result,false);
+        training.put(level,new Training(p.getUUID(),part,station(p,l),level.getGameTime(),0,true));
+        return msg(p,"Fabricación C01 iniciada. Permanece junto a Iris doce segundos; material y pago se liquidan al terminar.",true);
+    }
+    static int cancelProduction(ServerPlayer p){
+        if(!ownProduction(p))return msg(p,"No tienes fabricación propia.",false);
+        pause(p.serverLevel());return msg(p,"Fabricación cancelada sin coste.",true);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
         var t=training.get(level);if(t==null)return;
         var p=level.getServer().getPlayerList().getPlayer(t.player());long now=level.getGameTime();
-        if(p==null||p.serverLevel()!=level||now-t.lastTick()>1||!eligible(p,l)||!t.station().equals(station(p,l))||l.clinicalPracticeCheck(t.player(),t.part(),p.getInventory(),36)!=WorkshopLedger.Clinic.OK){
+        if(p==null||p.serverLevel()!=level||now-t.lastTick()>1||!eligible(p,l)||!t.station().equals(station(p,l))||(t.commercial()?l.clinicalProductionCheck(t.player(),t.part(),p.getInventory(),36):l.clinicalPracticeCheck(t.player(),t.part(),p.getInventory(),36))!=WorkshopLedger.Clinic.OK){
             pause(level);if(p!=null)msg(p,"Práctica interrumpida; no se han consumido materiales.",false);return;
         }
         if(now<=t.lastTick())return;
         int elapsed=t.elapsed()+1;
-        if(elapsed>=120){pause(level);var result=l.completeClinicalPractice(t.player(),t.part(),p.getInventory(),36);msg(p,"Práctica clínica: "+result+" · módulos acreditados "+l.clinicalPractice(t.player())+"/2",result==WorkshopLedger.Clinic.OK);dev.cyberspace.cyberware.CyberwareNet.refresh(p);}
-        else{training.put(level,new Training(t.player(),t.part(),t.station(),now,elapsed));if(elapsed%10==0)p.displayClientMessage(Component.literal("Formación C01 · "+elapsed*100/120+"%"),true);}
+        int required=t.commercial()?240:120;
+        if(elapsed>=required){pause(level);var result=t.commercial()?l.completeClinicalProduction(t.player(),t.part(),p.getInventory(),36):l.completeClinicalPractice(t.player(),t.part(),p.getInventory(),36);msg(p,t.commercial()?"Fabricación C01: "+result:"Práctica clínica: "+result+" · módulos acreditados "+l.clinicalPractice(t.player())+"/2",result==WorkshopLedger.Clinic.OK);dev.cyberspace.cyberware.CyberwareNet.refresh(p);}
+        else{training.put(level,new Training(t.player(),t.part(),t.station(),now,elapsed,t.commercial()));if(elapsed%10==0)p.displayClientMessage(Component.literal((t.commercial()?"Fabricación":"Formación")+" C01 · "+elapsed*100/required+"%"),true);}
     }
     private static WorkshopLedger accounts(ServerLevel l){return WorkshopLedger.get(l.getServer().overworld());}
     public static Cyberware.Profile profile(ServerLevel l,java.util.UUID id,Cyberware.Profile legacy){return accounts(l).implantProfile(id,legacy);}
@@ -64,7 +85,7 @@ public final class ClinicService {
         if(p.isCreative()||station(p,l)==null)return dev.cyberspace.cyberware.ClinicView.absent();
         var stock=new java.util.HashMap<String,Integer>();var restricted=new java.util.HashSet<String>();
         for(String id:WorkshopLedger.CLINIC_PARTS){stock.put(id,l.clinicStock(id));if(!l.professionalImplantAllowed(p.getUUID(),id))restricted.add(id);}
-        return new dev.cyberspace.cyberware.ClinicView(true,l.workHours(),l.credits(p.getUUID()),stock,restricted);
+        return new dev.cyberspace.cyberware.ClinicView(true,l.workHours()&&!occupied(p,l),l.credits(p.getUUID()),stock,restricted);
     }
     public static void interact(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
         if(!(e.getEntity() instanceof ServerPlayer p)||e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
@@ -85,7 +106,7 @@ public final class ClinicService {
     }
     public static int operate(ServerPlayer p,String id,Cyberware.Slot remove,long revision){
         var l=accounts(p.serverLevel());
-        if(p.isCreative()||station(p,l)==null)return msg(p,"Requiere jugador en supervivencia/aventura junto a la clínica.",false);
+        if(p.isCreative()||station(p,l)==null||occupied(p,l))return msg(p,"Requiere banco libre y jugador en supervivencia/aventura junto a la clínica.",false);
         CyberwareRuntime.profile(p); // migrate legacy once before validating revision
         var result=l.operate(p.getUUID(),id,remove,revision,p.serverLevel().getGameTime());
         if(result==WorkshopLedger.Clinic.OK)CyberwareRuntime.refresh(p);
@@ -97,7 +118,7 @@ public final class ClinicService {
     }
     static int consent(ServerPlayer patient,ServerPlayer operator,String part,long revision){
         var l=accounts(patient.serverLevel());
-        if(!eligible(patient,l)||!operatorAuthorized(operator,l,part)||!together(patient,operator,l))return msg(patient,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
+        if(!eligible(patient,l)||!operatorAuthorized(operator,l,part)||!together(patient,operator,l)||occupied(patient,l))return msg(patient,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
         var profile=CyberwareRuntime.profile(patient);
         var implant=Cyberware.find(part).orElse(null);
         if(implant==null||implant.id().equals(profile.installed().get(implant.slot()))||!view(patient).allowed(profile,implant)||patient.serverLevel().getGameTime()<profile.readyAt())return msg(patient,"La instalación no está disponible.",false);
@@ -111,7 +132,7 @@ public final class ClinicService {
     }
     static int treat(ServerPlayer operator,ServerPlayer patient,String part,String token){
         var l=accounts(operator.serverLevel());
-        if(!operatorAuthorized(operator,l,part)||!eligible(patient,l)||!together(patient,operator,l))return msg(operator,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
+        if(!operatorAuthorized(operator,l,part)||!eligible(patient,l)||!together(patient,operator,l)||occupied(patient,l))return msg(operator,"Se requiere operador autorizado y ambos jugadores en clínica.",false);
         CyberwareRuntime.profile(patient);
         var result=token==null?l.treat(operator.getUUID(),patient.getUUID(),part,operator.serverLevel().getGameTime()):l.treat(operator.getUUID(),patient.getUUID(),part,operator.serverLevel().getGameTime(),token);
         if(result==WorkshopLedger.Clinic.OK){CyberwareRuntime.refresh(patient);msg(patient,"Tratamiento clínico completado: "+part,true);}
