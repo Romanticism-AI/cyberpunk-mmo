@@ -18,6 +18,8 @@ final class MetroIncidents {
     Loss get(MetroCrime.Site site){return cases.get(site);}
     static String label(MetroCrime.Site s){return switch(s){case SUMIDERO->"Sumidero";case PUERTO->"Puerto Seco";case CALDERAS->"Calderas";};}
     static BlockPos post(MetroCrime.Site s){return switch(s){case SUMIDERO->MetroDistrict.p(-300,352);case PUERTO->MetroDistrict.p(480,32);case CALDERAS->MetroDistrict.p(-352,96);};}
+    static BlockPos control(MetroCrime.Site site,Loss loss){return site==MetroCrime.Site.PUERTO&&loss!=null&&loss.bonded()?MetroCustoms.STORE:site.pos;}
+    static String label(MetroCrime.Site site,Loss loss){return site==MetroCrime.Site.PUERTO&&loss!=null&&loss.bonded()?"Puerto Seco · Aduana":label(site);}
     static BlockPos sign(MetroCrime.Site s){return s.pos.offset(-2,0,1);}
     static BlockPos patrolTarget(MetroCrime.Site s){return switch(s){case SUMIDERO->MetroDistrict.p(-288,355);case PUERTO->MetroDistrict.p(480,35);case CALDERAS->MetroDistrict.p(-352,93);};}
     boolean active(MetroCrime.Site s,long now){var x=get(s);return x!=null&&x.active(now);}
