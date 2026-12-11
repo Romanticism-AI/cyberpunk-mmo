@@ -24,6 +24,9 @@ final class MetroWayfinding {
         set(level,p(-370,351),"CLASIFICACION","VESTA",s.open()?"BANCO ABIERTO":"OBRA PUBLICA",s.open()?"LOTES "+s.used(l.activeTicks())+"/3":s.purchased()?"MONTAJE":s.supplied()?"MATERIALES":s.surveyed()?"FLETE":"DIAGNOSTICO");
         var e=l.metroSubstation;
         set(level,p(398,-161),"SUBESTACION 09","AREL",e.open()?"ACCESO PUBLICO":"CLAUSURADA",e.open()?e.operational()?"DESGASTE "+e.wear()+"/6":"CALIBRAR":e.supplied()?"MONTAJE":e.surveyed()?"CALIBRADORES":"DIAGNOSTICO");
+        var nw=l.metroNeighborhoodWater;
+        set(level,p(-269,-110),"AGUA VECINAL","ASHA",l.workHours()?"AGUA "+nw.stock(MetroNeighborhoodWater.Route.BRIDGE)+"/4":"FUERA DE TURNO","8 CR");
+        set(level,p(-78,-105),"AGUA VECINAL","YUN",l.workHours()?"AGUA "+nw.stock(MetroNeighborhoodWater.Route.COURT)+"/4":"FUERA DE TURNO","8 CR");
         var trauma=l.metroTrauma;
         set(level,p(334,-224),"TRAUMA TEAM",l.workHours()?"PUESTO ABIERTO":"FUERA DE TURNO","LISTOS "+trauma.ready()+"/"+MetroTrauma.CAP,"65 CR / SIN RESCATE");
         set(level,p(335,-231),"NADIA","RECEPCION",trauma.prepared()?"LOTE RESERVADO":"CAJA CORPORATIVA","PENDIENTES "+trauma.raw());
