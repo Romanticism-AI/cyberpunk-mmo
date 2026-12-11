@@ -17,7 +17,7 @@ final class StarterGuide {
         var order=MetroPlayerOrders.bestSupply(l,id,inv,slots);
         if(order!=null){
             var supplier=MetroPlayerOrders.supplierSkill(l,id,order);
-            var path=supplier==WorkshopLedger.Profession.RECOVERY?WelcomeContract.Path.RECOVERY:order.family()==5?WelcomeContract.Path.TECHNICAL:order.family()>=2?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS;
+            var path=supplier==WorkshopLedger.Profession.RECOVERY?WelcomeContract.Path.RECOVERY:(order.family()==5||order.family()>=8)?WelcomeContract.Path.TECHNICAL:order.family()>=2?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS;
             result.add(new Opportunity(path,supplier,(MetroPlayerOrders.wholesale(l,order)?"Pedido mayorista #":"Pedido de jugador #")+order.id(),"Alma: entrega "+order.label()+" por "+order.proceeds()+" cr netos. Selecciona el material en la mano. No consume cupo de trabajo.",MetroPlayerMarket.DESK));
         }
         if(order==null){
