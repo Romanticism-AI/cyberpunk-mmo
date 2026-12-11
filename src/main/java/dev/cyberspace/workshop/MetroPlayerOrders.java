@@ -48,9 +48,18 @@ final class MetroPlayerOrders {
         if(!own.active(l.activeTicks()))return new LinkMissionGuide.Objective("player_order","Lonja · pedido vencido","Recupera "+own.price()+" cr con Alma.",MetroPlayerMarket.DESK,-1,"");
         return new LinkMissionGuide.Objective("player_order","Lonja · pedido financiado","En espera de proveedor: "+own.label()+". Puedes cancelar con Alma.",MetroPlayerMarket.DESK,Math.max(0,(own.expires()-l.activeTicks())/20),"s activos");
     }
+    // Wholesale is a restricted channel: a collector may fill raw industrial orders
+    // funded by a merchant, but cannot operate the public listing business.
+    static boolean wholesale(WorkshopLedger l,Order o){return o!=null&&o.family()<=1&&l.specialist(o.buyer(),WorkshopLedger.Profession.TRADER);}
+    static WorkshopLedger.Profession supplierSkill(WorkshopLedger l,UUID id,Order o){
+        if(o==null||id==null)return null;
+        if(wholesale(l,o)&&l.specialist(id,WorkshopLedger.Profession.RECOVERY))return WorkshopLedger.Profession.RECOVERY;
+        return MetroPlayerMarket.supplier(l,id,o.family())?MetroPlayerMarket.profession(o.family()):null;
+    }
+    static boolean supplier(WorkshopLedger l,UUID id,Order o){return supplierSkill(l,id,o)!=null;}
     static Order bestSupply(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
-        return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->MetroPlayerMarket.supplier(l,id,o.family())&&!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
+        return l.metroPlayerOrders.active(l.activeTicks()).stream().filter(o->supplier(l,id,o)&&!id.equals(o.buyer())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee()).filter(o->{
             for(int i=0;i<DistrictInventory.usable(inv,slots);i++){var s=inv.getItem(i);if(s.getCount()>=o.count()&&o.matches(s.copyWithCount(o.count())))return true;}return false;
         }).max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
     }
