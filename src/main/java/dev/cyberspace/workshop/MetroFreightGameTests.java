@@ -1026,4 +1026,50 @@ public final class MetroFreightGameTests {
         l=reload(h,l);h.assertTrue(l.metroMeals.served(route)==2,"Employee service history persists");
         h.succeed();
     }
+
+    private static net.minecraft.world.phys.Vec3 socialPoint(net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.atBottomCenterOf(p);}
+    private static long socialWalk(MetroSocialRun m,UUID a,UUID b,long now,net.minecraft.world.phys.Vec3 fromA,net.minecraft.world.phys.Vec3 toA,net.minecraft.world.phys.Vec3 fromB,net.minecraft.world.phys.Vec3 toB){
+        int steps=Math.max(1,(int)Math.ceil(Math.max(fromA.distanceTo(toA),fromB.distanceTo(toB))));
+        for(int j=1;j<=steps;j++){
+            double fraction=(double)j/steps;
+            m.sample(++now,java.util.Map.of(a,fromA.lerp(toA,fraction),b,fromB.lerp(toB,fraction)));
+        }
+        return now;
+    }
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroSocialCircuit(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();var l=fixture(h,a,b,c);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",15000);l=WorkshopLedger.load(tag,reg);
+        var m=l.metroSocialRun;m.beginDay(0);long now=15000;
+        var start=socialPoint(MetroSocialRun.START);var west=socialPoint(MetroSocialRun.WEST);var east=socialPoint(MetroSocialRun.EAST);var meet=socialPoint(MetroSocialRun.MEET);
+        var present=java.util.Map.of(a,start,b,start,c,start);
+        int cash=l.budget(),food=l.foodBudget(),housing=l.housingFunds(),balance=l.credits(a),jobs=l.daily(a).ordinary();
+        var rows=MetroSocialService.rows(l,a,true);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroSocialService.DESK).encode()).rows().equals(rows)&&FixerDesk.resolve(rows,"sr_join","join:0")!=null,"Native recreational menu has distinct actions");
+        h.assertTrue(!m.join(a,14999,present)&&!m.join(a,17501,present)&&!m.join(a,now,java.util.Map.of(a,west))&&m.join(a,now,present)&&!m.join(a,now,present)&&!m.active(a)&&m.waiting(a),"Opt-in and physical registration");
+        h.assertTrue(m.join(b,now,present)&&m.active(a)&&m.active(b)&&m.partner(a).equals(b)&&m.partner(b).equals(a)&&m.teams()==1,"Two distinct participants form one team");
+        h.assertTrue(MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.WEST)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST)&&MetroSocialRun.objective(l,c)==null,"Separate private route assignments");
+        h.assertTrue(LinkMissionGuide.objectives(l,a).stream().anyMatch(o->o.id().startsWith(MetroSocialRun.PREFIX))&&l.welcome.focus(a)==null,"Leisure is independent of logistics specialization");
+        now=socialWalk(m,a,b,now,start,west,start,start);
+        h.assertTrue(m.completed()==0&&MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.MEET)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST),"One checkpoint alone cannot complete the team");
+        now=socialWalk(m,a,b,now,west,meet,start,meet);
+        h.assertTrue(MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST)&&m.completed()==0,"Meeting before both checkpoints cannot bypass the circuit");
+        now=socialWalk(m,a,b,now,meet,meet,meet,east);
+        now=socialWalk(m,a,b,now,meet,meet,east,meet);
+        h.assertTrue(MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.START)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.START),"Both checks and simultaneous rendezvous unlock return");
+        now=socialWalk(m,a,b,now,meet,start,meet,start);
+        h.assertTrue(!m.active(a)&&!m.active(b)&&m.completed()==1&&m.best()>0&&m.best()<=now-15000,"One team result, measured in actual active ticks");
+        h.assertTrue(l.budget()==cash&&l.foodBudget()==food&&l.housingFunds()==housing&&l.credits(a)==balance&&l.daily(a).ordinary()==jobs,"No currency, XP or ordinary quota settlement");
+        h.assertTrue(m.join(a,now,present)&&m.join(b,now,present),"Repeat is recreational only");
+        var restored=new MetroSocialRun();restored.load(m.save(),now);
+        h.assertTrue(restored.completed()==1&&restored.best()==m.best()&&!restored.hasSessions(),"Only anonymous records survive restart, no active pair or pending reservation");
+        restored.beginDay(1);h.assertTrue(restored.completed()==0&&restored.best()==0&&restored.status(WorkshopLedger.DAY+15000).contains("ayer 1 circuitos"),"Daily record rolls over");
+        m.sample(now+1,java.util.Map.of(a,west,b,start));h.assertTrue(!m.active(a)&&m.completed()==1,"Teleport-like displacement invalidates the run");
+        var absent=new MetroSocialRun();absent.beginDay(0);h.assertTrue(absent.join(a,15000,present)&&absent.join(b,15000,present),"New pair");
+        absent.sample(15001,java.util.Map.of(a,start));h.assertTrue(!absent.hasSessions()&&absent.completed()==0,"Disconnect or invalid pedestrian cancels both");
+        var waiting=new MetroSocialRun();waiting.beginDay(0);h.assertTrue(waiting.join(a,15000,present),"Pending partner");
+        waiting.sample(16200,present);h.assertTrue(!waiting.hasSessions()&&waiting.completed()==0,"Unmatched registration expires");
+        h.assertTrue(waiting.join(a,16200,present)&&waiting.join(b,16200,present)&&waiting.cancel(a,"cancel").size()==2&&!waiting.hasSessions(),"Voluntary withdrawal informs both players");
+        h.succeed();
+    }
 }
