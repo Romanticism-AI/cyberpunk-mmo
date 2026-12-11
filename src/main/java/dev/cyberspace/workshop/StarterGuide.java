@@ -48,6 +48,7 @@ final class StarterGuide {
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
             if(focus==WorkshopLedger.Profession.LOGISTICS){
+                if(l.foundryExportOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Exportación industrial","Bram: retira dos kits excedentes, pasa por báscula este y entrega a Ciro por "+MetroExport.WAGE+" cr.",MetroExport.ORIGIN));
                 for(var r:MetroRecovery.Route.values()){
                     int n=l.regionalSupplyOffer(id,r);
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma puesto de origen.",MetroCustoms.origin(l,r)));
