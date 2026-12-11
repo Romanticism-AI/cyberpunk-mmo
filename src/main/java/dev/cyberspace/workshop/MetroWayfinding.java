@@ -24,6 +24,10 @@ final class MetroWayfinding {
         set(level,p(-370,351),"CLASIFICACION","VESTA",s.open()?"BANCO ABIERTO":"OBRA PUBLICA",s.open()?"LOTES "+s.used(l.activeTicks())+"/3":s.purchased()?"MONTAJE":s.supplied()?"MATERIALES":s.surveyed()?"FLETE":"DIAGNOSTICO");
         var e=l.metroSubstation;
         set(level,p(398,-161),"SUBESTACION 09","AREL",e.open()?"ACCESO PUBLICO":"CLAUSURADA",e.open()?e.operational()?"DESGASTE "+e.wear()+"/6":"CALIBRAR":e.supplied()?"MONTAJE":e.surveyed()?"CALIBRADORES":"DIAGNOSTICO");
+        var trauma=l.metroTrauma;
+        set(level,p(334,-224),"TRAUMA TEAM",l.workHours()?"PUESTO ABIERTO":"FUERA DE TURNO","LISTOS "+trauma.ready()+"/"+MetroTrauma.CAP,"65 CR / SIN RESCATE");
+        set(level,p(335,-231),"NADIA","RECEPCION",trauma.prepared()?"LOTE RESERVADO":"CAJA CORPORATIVA","PENDIENTES "+trauma.raw());
+        set(level,p(335,-240),"KEIRA","ESTABILIZACION","PAQUETES "+trauma.ready(),"65 CR");
         var t=l.metroTriage;
         set(level,p(-304,-98),"TRIAJE","AMAL",t.open()?"SALA ABIERTA":"REFUGIO PUBLICO",t.open()?"SUMINISTROS "+t.stock()+"/6":t.inspected()?"MONTAJE":"INSPECCION");
         var c=l.metroCustoms;
