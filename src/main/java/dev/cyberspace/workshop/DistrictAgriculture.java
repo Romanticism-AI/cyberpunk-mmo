@@ -84,11 +84,45 @@ final class DistrictAgriculture {
         if(l.specialist(owner,WorkshopLedger.Profession.CHEMIST))practices.merge(owner,1,(a,b)->a|b);
         l.setDirty();return Result.OK;
     }
+    record SerumPlan(Result result,ItemStack[] inventory,int count){
+        static SerumPlan denied(Result reason){return new SerumPlan(reason,null,0);}
+    }
+    /** The real recipe and its market preview use the same exact copy-only plan. */
+    SerumPlan serumPlan(WorkshopLedger l,UUID owner,Container inv,int slots,int selected){
+        if(!enabled||!valid(inv,slots)||selected< -1||selected>=DistrictInventory.usable(inv,slots))return SerumPlan.denied(Result.INVALID);
+        if(owner==null||!l.specialist(owner,WorkshopLedger.Profession.CHEMIST))return SerumPlan.denied(Result.LOCKED);
+        if(selected==-1){
+            if(!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return SerumPlan.denied(Result.LOCKED);
+            var water=WorkshopContent.FILTERED_WATER.get();var nutrient=WorkshopContent.RAT_DUNG.get();
+            if(InventoryOps.count(inv,slots,water)<1||InventoryOps.count(inv,slots,nutrient)<1||MetroCrime.selectedStolen(inv,slots,water,1)||MetroCrime.selectedStolen(inv,slots,nutrient,1)||ResourceQuality.firstGrade(inv,slots,nutrient)==ResourceQuality.CONTAMINATED)return SerumPlan.denied(Result.NO_INPUT);
+            var plan=InventoryOps.planExchange(inv,slots,new ItemStack[]{stack(water),stack(nutrient)},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())});
+            return plan==null?SerumPlan.denied(Result.FULL):new SerumPlan(Result.OK,plan,1);
+        }
+        var sample=inv.getItem(selected);int tier=sample.is(WorkshopContent.BAT_GUANO.get())?2:sample.is(WorkshopContent.SUBSTRATE.get())?3:0;
+        int grade=ResourceQuality.grade(sample);
+        if(tier==0||ResourceQuality.tier(sample)!=tier||SerumBatch.doses(tier,grade)==0||MetroCrime.stolen(sample))return SerumPlan.denied(Result.NO_INPUT);
+        if(!SerumBatch.qualified(tier,grade,DistrictTalents.level(l,owner),l.profession(owner,WorkshopLedger.Profession.CHEMIST).level(),l.alchemistTrained(owner)))return SerumPlan.denied(Result.LOCKED);
+        int water=SerumBatch.water(tier),bottles=SerumBatch.bottles(tier,grade),count=SerumBatch.doses(tier,grade);
+        var waterItem=WorkshopContent.FILTERED_WATER.get();
+        if(InventoryOps.count(inv,slots,waterItem)<water||InventoryOps.count(inv,slots,Items.GLASS_BOTTLE)<bottles||MetroCrime.selectedStolen(inv,slots,waterItem,water)||MetroCrime.selectedStolen(inv,slots,Items.GLASS_BOTTLE,bottles))return SerumPlan.denied(Result.NO_INPUT);
+        var copy=IndustrialInventory.copy(inv,slots);removeOne(copy,selected);
+        var output=ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),count,ResourceQuality.STANDARD,tier);
+        var plan=InventoryOps.planExchange(copy,copy.getContainerSize(),new ItemStack[]{new ItemStack(waterItem,water),new ItemStack(Items.GLASS_BOTTLE,bottles)},new ItemStack[]{output});
+        return plan==null?SerumPlan.denied(Result.FULL):new SerumPlan(Result.OK,plan,count);
+    }
+    boolean canFulfillSerumOrder(WorkshopLedger l,UUID owner,Container inv,int slots,int family,int count){
+        if(!l.alchemistTrained(owner)||family<8||family>10||!valid(inv,slots)||count<1)return false;
+        if(family==8){var q=serumPlan(l,owner,inv,slots,-1);return q.result()==Result.OK&&q.count()>=count;}
+        for(int i=0;i<DistrictInventory.usable(inv,slots);i++){
+            var sample=inv.getItem(i);
+            if(family==9&&!sample.is(WorkshopContent.BAT_GUANO.get())||family==10&&!sample.is(WorkshopContent.SUBSTRATE.get()))continue;
+            var q=serumPlan(l,owner,inv,slots,i);if(q.result()==Result.OK&&q.count()>=count)return true;
+        }
+        return false;
+    }
     Result serum(WorkshopLedger l,UUID owner,Container inv,int slots){
-        if(!enabled||!valid(inv,slots))return Result.INVALID;
-        if(owner==null||!l.specialist(owner,WorkshopLedger.Profession.CHEMIST)||!l.alchemistTrained(owner)&&practices.getOrDefault(owner,0)!=1)return Result.LOCKED;
-        if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<1||InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Result.NO_INPUT;
-        if(!InventoryOps.exchange(inv,slots,new ItemStack[]{stack(WorkshopContent.FILTERED_WATER.get()),stack(WorkshopContent.RAT_DUNG.get())},new ItemStack[]{stack(WorkshopContent.GROWTH_SERUM.get())}))return Result.FULL;
+        var q=serumPlan(l,owner,inv,slots,-1);if(q.result()!=Result.OK)return q.result();
+        InventoryOps.apply(inv,q.inventory());
         if(!l.alchemistTrained(owner))practices.put(owner,3);
         l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,4);l.story.contribute(l,owner,DistrictStory.Work.CHEMISTRY);l.setDirty();return Result.OK;
     }
@@ -97,16 +131,10 @@ final class DistrictAgriculture {
     }
     private static void removeOne(Container inv,int slot){var s=inv.getItem(slot).copy();s.shrink(1);inv.setItem(slot,s.isEmpty()?ItemStack.EMPTY:s);}
     Result serumBatch(WorkshopLedger l,UUID owner,Container inv,int slots,int selected){
-        if(!enabled||!valid(inv,slots)||owner==null||selected<0||selected>=DistrictInventory.usable(inv,slots))return Result.INVALID;
-        var sample=inv.getItem(selected);int tier=sample.is(WorkshopContent.BAT_GUANO.get())?2:sample.is(WorkshopContent.SUBSTRATE.get())?3:0;
-        int grade=ResourceQuality.grade(sample);if(tier==0||ResourceQuality.tier(sample)!=tier||SerumBatch.doses(tier,grade)==0)return Result.NO_INPUT;
-        if(!SerumBatch.qualified(tier,grade,DistrictTalents.level(l,owner),l.profession(owner,WorkshopLedger.Profession.CHEMIST).level(),l.alchemistTrained(owner)))return Result.LOCKED;
-        int water=SerumBatch.water(tier),bottles=SerumBatch.bottles(tier,grade),count=SerumBatch.doses(tier,grade);
-        if(InventoryOps.count(inv,slots,WorkshopContent.FILTERED_WATER.get())<water||InventoryOps.count(inv,slots,Items.GLASS_BOTTLE)<bottles)return Result.NO_INPUT;
-        var copy=IndustrialInventory.copy(inv,slots);removeOne(copy,selected);
-        var output=ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),count,ResourceQuality.STANDARD,tier);
-        if(!InventoryOps.exchange(copy,copy.getContainerSize(),new ItemStack[]{new ItemStack(WorkshopContent.FILTERED_WATER.get(),water),new ItemStack(Items.GLASS_BOTTLE,bottles)},new ItemStack[]{output}))return Result.FULL;
-        InventoryOps.apply(inv,IndustrialInventory.snapshot(copy));l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,tier==2?12:24,tier);l.setDirty();return Result.OK;
+        if(selected<0)return Result.INVALID;
+        var q=serumPlan(l,owner,inv,slots,selected);if(q.result()!=Result.OK)return q.result();
+        int tier=inv.getItem(selected).is(WorkshopContent.BAT_GUANO.get())?2:3;
+        InventoryOps.apply(inv,q.inventory());l.awardProfession(owner,WorkshopLedger.Profession.CHEMIST,tier==2?12:24,tier);l.setDirty();return Result.OK;
     }
     static int growthTicks(WorkshopLedger l,UUID owner,Crop crop){
         int base=crop.ticks;
