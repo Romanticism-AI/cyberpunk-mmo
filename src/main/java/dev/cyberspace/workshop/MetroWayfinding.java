@@ -25,6 +25,8 @@ final class MetroWayfinding {
         var e=l.metroSubstation;
         set(level,p(398,-161),"SUBESTACION 09","AREL",e.open()?"ACCESO PUBLICO":"CLAUSURADA",e.open()?e.operational()?"DESGASTE "+e.wear()+"/6":"CALIBRAR":e.supplied()?"MONTAJE":e.surveyed()?"CALIBRADORES":"DIAGNOSTICO");
         set(level,p(-208,-54),"FRECUENCIA CERO",MetroSocialRun.registration(l.activeTicks())?"INSCRIPCION":MetroSocialRun.hours(l.activeTicks())?"CIRCUITO EN CURSO":"FUERA DE HORARIO","PAREJAS "+l.metroSocialRun.teams(),"HOY "+l.metroSocialRun.completed());
+        set(level,p(-214,-55),"SINCRONIA","CONSOLA OESTE",MetroSocialRun.hours(l.activeTicks())?"6 RONDAS":"CERRADA","SIN APUESTAS");
+        set(level,p(-198,-54),"SINCRONIA","CONSOLA ESTE",MetroSocialRun.hours(l.activeTicks())?"6 RONDAS":"CERRADA","HOY "+l.metroPulseGame.completed());
         var nw=l.metroNeighborhoodWater;
         set(level,p(-269,-110),"AGUA VECINAL","ASHA",l.workHours()?"AGUA "+nw.stock(MetroNeighborhoodWater.Route.BRIDGE)+"/4":"FUERA DE TURNO","8 CR");
         set(level,p(-78,-105),"AGUA VECINAL","YUN",l.workHours()?"AGUA "+nw.stock(MetroNeighborhoodWater.Route.COURT)+"/4":"FUERA DE TURNO","8 CR");
