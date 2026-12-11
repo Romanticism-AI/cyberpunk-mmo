@@ -15,7 +15,7 @@ final class MetroIncidentRows {
     static boolean action(String id){return "mi_info".equals(id)||"mi_return".equals(id)||"mi_replace".equals(id);}
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots,int selected,MetroCrime.Site site){
         var rows=new ArrayList<FixerNet.Row>();long now=l.activeTicks();var loss=l.metroIncidents.get(site);
-        rows.add(FixerDesk.row("mi_info","info",MetroIncidents.label(site)+" · control local",l.metroIncidents.status(site,now)+". Las calles siguen abiertas. No se identifican públicamente los responsables.","Consultar",false));
+        rows.add(FixerDesk.row("mi_info","info",MetroIncidents.label(site)+" · control local",l.custodyStatus(site)+". Tras recuperar el stock, consulta al guardia de la zona para reforzar custodia. Las calles siguen abiertas. No se identifican públicamente los responsables.","Consultar",false));
         if(loss==null||!loss.active(now))return List.copyOf(rows);
         int n=l.restitutionOffer(id,inv,slots,selected,site),pay=l.replacementOffer(id,inv,slots,selected,site);
         String key=loss.key()+":"+loss.remaining()+":"+selected;
