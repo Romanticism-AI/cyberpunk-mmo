@@ -951,4 +951,29 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.completeClinicalProduction(med,"arm_r1",bag,9)==WorkshopLedger.Clinic.FULL&&l.completeClinicalProduction(med,"leg_r1",bag,9)==WorkshopLedger.Clinic.OK&&bag.isEmpty()&&l.clinicStock("leg_r1")==1,"Stock cap and alternate genuine demand");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroAdvancedClinicalRecipes(GameTestHelper h){
+        var med=UUID.randomUUID();var l=fixture(h,med);
+        l.welcome.start(med);l.welcome.complete(med,WelcomeContract.Path.TECHNICAL);l.welcome.claim(med);l.welcome.chooseFocus(med,WorkshopLedger.Profession.RIPPERDOC);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.putLong("ClinicStation",new net.minecraft.core.BlockPos(48,65,92).asLong());tag.putInt("ClinicFunds",500);tag.getCompound("ClinicalPractice").putInt(med.toString(),3);
+        var progress=new CompoundTag();progress.putInt("XP",DistrictBalance.professionThreshold(4));progress.putLong("Day",DistrictBalance.day());tag.getCompound("RipperdocProgress").put(med.toString(),progress);l=WorkshopLedger.load(tag,reg);
+        var bag=new SimpleContainer(9);bag.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));bag.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,2));
+        h.assertTrue(ClinicRecipe.ALL.size()==WorkshopLedger.CLINIC_PARTS.size()&&ClinicRecipe.ALL.stream().map(ClinicRecipe::part).collect(java.util.stream.Collectors.toSet()).equals(WorkshopLedger.CLINIC_PARTS),"Every existing implant stock has one recipe");
+        for(var recipe:ClinicRecipe.ALL){int price=dev.cyberspace.cyberware.Cyberware.find(recipe.part()).orElseThrow().price();h.assertTrue(recipe.pay()<=price-price*30/100,"Replenishment cannot exceed net sale revenue at maximum clinical commission");}
+        h.assertTrue(l.clinicalProductionCheck(med,"arm_r2",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED,"Rank without precision talent is insufficient");
+        h.assertTrue(l.professionalTalents.unlock(l,med,ProfessionalTalents.Node.CLINIC_STUDY)&&l.professionalTalents.unlock(l,med,ProfessionalTalents.Node.CLINIC_FEE)&&l.professionalTalents.unlock(l,med,ProfessionalTalents.Node.CLINIC_PRECISION),"Actual talent progression");
+        var lower=new SimpleContainer(9);lower.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));lower.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,1));
+        h.assertTrue(l.clinicalProductionCheck(med,"arm_r2",lower,9)==WorkshopLedger.Clinic.NO_MATERIALS&&l.completeClinicalProduction(med,"arm_r2",bag,9)==WorkshopLedger.Clinic.OK&&bag.isEmpty()&&l.credits(med)==70&&l.clinicFunds()==430,"Advanced fabrication needs exact T2 components");
+        bag.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,2));bag.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,3));
+        h.assertTrue(l.clinicalProductionCheck(med,"os_mil",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED,"Faction design requires issuer authorization");
+        for(int day=0;day<5;day++)l.affinity.award(med,FactionAffinity.Faction.MILITECH,12,day);
+        h.assertTrue(l.affinity.join(med,FactionAffinity.Faction.MILITECH,4),"Faction membership fixture");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",4L*WorkshopLedger.DAY+6001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.clinicalProductionCheck(med,"os_mil",bag,9)==WorkshopLedger.Clinic.OK&&l.clinicalProductionCheck(med,"os_scrap",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED,"Issuer membership does not authorize rival design");
+        h.assertTrue(l.completeClinicalProduction(med,"os_mil",bag,9)==WorkshopLedger.Clinic.OK&&bag.isEmpty()&&l.clinicStock("os_mil")==1&&l.clinicFunds()==294&&l.credits(med)==206,"Faction technology consumes T2 and T3 resources and actual funds");
+        l=reload(h,l);h.assertTrue(l.clinicStock("arm_r2")==1&&l.clinicStock("os_mil")==1&&l.professionalTalents.has(med,ProfessionalTalents.Node.CLINIC_PRECISION),"Advanced stock, rank and talent persist");
+        h.succeed();
+    }
 }
