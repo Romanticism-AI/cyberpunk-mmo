@@ -29,7 +29,7 @@ public final class MilitechGuard extends PathfinderMob {
     @Override protected InteractionResult mobInteract(Player p,InteractionHand h){
         if(h!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(level().isClientSide)return InteractionResult.SUCCESS;
-        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());if(post==MilitechSecurity.LEGACY_POSTS){sp.sendSystemMessage(Component.literal(DangerZones.permitted(sp,DangerZones.Zone.YARD)?"Militech · Adelante. El sitio no está bajo nuestra protección.":"Militech · Aliado de Chatarreros o N15 y 12 encargos de Mara. No puedes pasar."));return InteractionResult.CONSUME;}if(post>=MilitechSecurity.LEGACY_POSTS+5){
+        if(p instanceof ServerPlayer sp){var w=WorkshopLedger.get(sp.serverLevel());if(post==MilitechSecurity.LEGACY_POSTS){sp.sendSystemMessage(Component.literal(DangerZones.permitted(sp,DangerZones.Zone.YARD)?"Militech · Adelante. El sitio no está bajo nuestra protección.":"Militech · Aliado de Chatarreros, permiso S03 vigente o N15 y 12 encargos de Mara. No puedes pasar."));return InteractionResult.CONSUME;}if(post>=MilitechSecurity.LEGACY_POSTS+5){
             int slot=post-1;
             if(slot<MilitechSecurity.POSTS.size())for(var site:MetroCrime.Site.values())for(boolean bonded:new boolean[]{false,true}){
                 if(bonded&&site!=MetroCrime.Site.PUERTO||!MilitechSecurity.POSTS.get(slot).equals(MetroCustody.guardPost(site,bonded))||!w.security.assigned(getUUID(),MetroCustody.guardPost(site,bonded)))continue;
