@@ -124,6 +124,12 @@ public final class UrbanEvents {
             if(l.metroTrauma.available())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRAUMA_SUPPLY,"trauma:supply:"+day,"Nadia · Trauma Team","Consignación corporativa financiada: cuatro paquetes, Ciro y báscula este. 32 cr por entrega."));
             if(l.metroTrauma.canPrepare())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRAUMA_PREP,"trauma:prep:"+day,"Keira · Trauma Team","Se necesitan matasanos acreditados para preparar paquetes recibidos. 12 cr por dos unidades."));
         }
+        if(l.metroEnabled()&&l.alphaOpened()&&l.workHours())for(var r:MetroNeighborhoodWater.Route.values()){
+            boolean supply=l.neighborhoodWaterDemand(r);int waiting=l.metroNeighborhoodWater.shortage(r);
+            if(!supply&&waiting==0)continue;
+            var channel=r==MetroNeighborhoodWater.Route.BRIDGE?LinkInboxData.Channel.NEIGHBORHOOD_BRIDGE:LinkInboxData.Channel.NEIGHBORHOOD_COURT;
+            result.add(new LinkInboxData.Notice(channel,"water:"+r.name()+":"+l.activeTicks()/WorkshopLedger.DAY+":"+(supply?"funded":"waiting"),r.attendant+" · "+r.label,(waiting>0?"Residentes sin agua al llegar al puesto: "+waiting+". ":"")+(supply?"Reparto financiado de dos botellas con Niko por "+r.wage+" cr.":"No hay lote libre financiado; se conserva la reserva central.")));
+        }
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.customsDemand())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.CUSTOMS_HELD,"customs:"+l.activeTicks()/WorkshopLedger.DAY,"Darío · Aduana","Consignación EL T2 de Puerto Seco retenida. Comerciante sin alerta ni reputación negativa: revisión 14 cr."));
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.metroWalkway.requested()&&!l.metroWalkway.open()&&l.housingFunds()>=MetroWalkway.PAY+MetroWalkway.RESERVE)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.WALKWAY_WORK,"walkway:"+l.metroWalkway.completed(),"Tania · Ventilación","Obra vecinal financiada: tramo "+(l.metroWalkway.completed()+1)+"/2. Mecánico R2, un kit, 65 cr."));
         if(l.metroEnabled())for(var site:MetroCrime.Site.values())if(l.metroIncidents.active(site,l.activeTicks())){var loss=l.metroIncidents.get(site);result.add(new LinkInboxData.Notice(LinkInboxData.Channel.METRO_LOSS,"loss:"+loss.key(),"Red del distrito",MetroIncidents.label(site,loss)+" · "+l.metroIncidents.status(site,l.activeTicks())+". Devuelve mercancía identificada sin recompensa o consulta reposición legal remunerada en el depósito durante el turno comercial."));}
@@ -140,6 +146,7 @@ public final class UrbanEvents {
         if(l.metroEnabled())for(var site:MetroCrime.Site.values())if(l.metroIncidents.active(site,l.activeTicks()))active.add("Inspección local · "+MetroIncidents.label(site));
         if(l.workHours()&&l.customsDemand())active.add("Consignación retenida en Aduana");
         if(l.workHours()&&l.triageDemand())active.add("Abastecimiento sanitario de Bajo Puente");
+        if(l.metroEnabled()&&l.workHours())for(var r:MetroNeighborhoodWater.Route.values())if(l.neighborhoodWaterDemand(r)||l.metroNeighborhoodWater.shortage(r)>0)active.add("Agua vecinal · "+r.label);
         if(l.metroEnabled()&&l.workHours()&&l.metroTrauma.available())active.add("Consignación de Trauma Team");
         if(l.metroEnabled()&&l.workHours()&&l.metroTrauma.canPrepare())active.add("Preparación clínica corporativa");
         if(l.metroEnabled()&&l.workHours()&&l.metroSubstation.open()&&!l.metroSubstation.operational())active.add("Calibración eléctrica agotada");
