@@ -111,9 +111,9 @@ final class LinkMissionGuide {
                 int units=0;
                 for(int slot=0;slot<DistrictInventory.usable(inventory,slots);slot++)
                     units=Math.max(units,ledger.restitutionOffer(player,inventory,slots,slot,site));
-                if(units>0)result.add(new Objective("loss_return:"+loss.key(),"Devolución voluntaria · "+MetroIncidents.label(site),
+                if(units>0)result.add(new Objective("loss_return:"+loss.key(),"Devolución voluntaria · "+MetroIncidents.label(site,loss),
                     "Selecciona la mercancía identificada y acude al control local. Hasta "+units+" u. por operación. Sin pago ni anulación de sanciones.",
-                    site.pos,Math.max(0,(MetroIncidents.WINDOW-(ledger.activeTicks()-loss.tick()))/20),"s activos"));
+                    MetroIncidents.control(site,loss),Math.max(0,(MetroIncidents.WINDOW-(ledger.activeTicks()-loss.tick()))/20),"s activos"));
             }
         }
         return List.copyOf(result);
