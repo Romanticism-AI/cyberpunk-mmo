@@ -96,6 +96,7 @@ final class LinkMissionGuide {
         var sorting=MetroSorting.objective(ledger,player);if(sorting!=null)result.add(sorting);
         var substation=MetroSubstation.objective(ledger,player);if(substation!=null)result.add(substation);
         var triage=MetroTriage.objective(ledger,player);if(triage!=null)result.add(triage);
+        var waiting=MetroTriageWaiting.objective(ledger,player);if(waiting!=null)result.add(waiting);
         var customs=MetroCustoms.objective(ledger,player);if(customs!=null)result.add(customs);
         var walkway=MetroWalkway.objective(ledger,player);if(walkway!=null)result.add(walkway);
         var night=MetroNightExchange.objective(ledger,player);if(night!=null)result.add(night);
