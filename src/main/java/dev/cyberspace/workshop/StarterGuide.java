@@ -50,6 +50,14 @@ final class StarterGuide {
         }
         if(l.civicSerumSlot(id,inv,slots)>=0)
             result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.CHEMIST,"Huerto vecinal · suero T2","Ivo: entrega una dosis T2 para la próxima siembra de Ada, "+WorkshopLedger.CIVIC_SERUM_PAY+" cr. Compra puntual, sin cupo ni reserva.",g.food()));
+        for(var site:MetroCrime.Site.values())if(l.custodyMaterialSlot(id,inv,slots,site)>=0){
+            var loss=l.metroIncidents.get(site);
+            result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,l.welcome.focus(id),"Custodia · "+MetroIncidents.label(site),"Militech: entrega 1 CH T1 original al guardia correspondiente para proteger el depósito resuelto; sin salario ni cupo.",MetroCustody.guardPost(site,loss.bonded())));
+        }
+        for(var zone:DangerZones.Zone.values())if(l.licenseOffer(id,zone))
+            result.add(new Opportunity(WelcomeContract.Path.RECOVERY,WorkshopLedger.Profession.RECOVERY,"Permiso · "+(zone==DangerZones.Zone.YARD?"S03":"Q03"),"Permiso de un día activo por "+MetroLicenses.PRICE+" cr. Consulta condiciones antes de entrar; no concede recursos.",zone==DangerZones.Zone.YARD?SalvageService.OPERATOR:ChemicalService.OPERATOR));
+        if(l.nightFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Consignación nocturna","Risco: recoge tres unidades para S02, 12 cr. Entrega en turno de tarde.",MetroNightExchange.DESK));
+        if(l.nightExchangeOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.TRADER,"Lote nocturno","Risco: tres unidades sustraídas; pago desde S02.",MetroNightExchange.DESK));
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
@@ -59,7 +67,6 @@ final class StarterGuide {
                     int n=l.regionalSupplyOffer(id,r);
                     if(n>0)result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Importación · "+r.label,"Retira "+n+" unidades T2 por "+r.wage(n)+" cr. Confirma puesto de origen.",MetroCustoms.origin(l,r)));
                 }
-                if(l.nightFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Consignación nocturna","Risco: recoge tres unidades para S02, 12 cr. Entrega en turno de tarde.",MetroNightExchange.DESK));
                 if(l.triageFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Suministros de Triaje","Ciro: recoge cuatro suministros para Bajo Puente, 40 cr y báscula oeste. /district metro triage pickup",MetroTriage.ORIGIN));
                 if(l.substationFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Componentes certificados","Iria: recoge 3 EL para Fundición, 40 cr y báscula este.",MetroSubstation.BENCH));
                 if(l.galleryWaterOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Reserva hidráulica","Niko: recoge dos aguas para Elena por "+MetroMicrozones.WAGE+" cr. /district metro gallery pickup",MetroUtility.PUMP));
@@ -87,7 +94,6 @@ final class StarterGuide {
                     }
                 }
             }
-            if(focus==WorkshopLedger.Profession.TRADER&&l.nightExchangeOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Lote nocturno","Risco: tres unidades sustraídas; pago desde S02.",MetroNightExchange.DESK));
             if(focus==WorkshopLedger.Profession.TRADER&&l.customsAuditOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Revisión de aduana","Belen: registra la consignación T2 retenida por 14 cr.",MetroCustoms.STORE));
             if(focus==WorkshopLedger.Profession.TRADER&&l.substationLotOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,focus,"Certificación de componentes","Iria: entrega 3 EL T1 originales estándar, 60 cr.",MetroSubstation.BENCH));
             if(focus==WorkshopLedger.Profession.RECOVERY&&l.metroSorting.open()){
