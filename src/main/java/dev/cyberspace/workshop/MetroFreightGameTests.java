@@ -339,9 +339,14 @@ public final class MetroFreightGameTests {
         var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));goods.setItem(1,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
         h.assertTrue(!l.sellNightExchange(t,goods,9)&&l.salvageFunds()==cash,"No legal provenance relabeling");
         goods.setItem(0,MetroCrime.stolenStack(WorkshopContent.SCRAP.get(),2));
+        var night=MetroNightRows.rows(l,t,goods,9);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,night,MetroNightRows.DESK).encode()).rows().equals(night)&&FixerDesk.resolve(night,"mn_sell","lot:2:1:14:0")!=null,"Night quote on native menu");
+        h.assertTrue(StarterGuide.ordinary(l,t,goods,9).stream().anyMatch(o->o.title().equals("Lote nocturno")&&o.target().equals(MetroNightExchange.DESK)),"Night offers no longer hidden by daytime guard");
         h.assertTrue(!l.sellNightExchange(outsider,goods,9)&&!l.sellNightExchange(c,goods,9)&&l.sellNightExchange(t,goods,9)&&goods.isEmpty(),"Known trader only, exactly three stolen units consumed");
         h.assertTrue(l.credits(t)==14&&l.salvageFunds()==cash-26&&l.salvageRaw()==10&&l.salvageElectronics()==3&&l.budget()==industry,"Purchase and courier wage financed from same faction account; no remote material");
+        h.assertTrue(StarterGuide.ordinary(l,c,goods,9).stream().anyMatch(o->o.title().equals("Consignación nocturna")),"Night transport appears during correct shift");
         h.assertTrue(l.pickupNightFreight(c)&&!l.pickupNightFreight(other)&&!l.canAcceptJob(c,false)&&!l.deliverNightFreight(c),"Exclusive cargo and afternoon-only delivery");
+        h.assertTrue(FixerDesk.resolve(MetroNightRows.rows(l,c,goods,9),"mn_return","return:"+l.metroNightExchange.deadline())!=null,"Native return retains exact custody identity");
         l=reload(h,l);h.assertTrue(l.returnNightFreight(c)&&l.pickupNightFreight(other)&&l.salvageFunds()==cash-26,"Reassigned lot is not paid twice");
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",36001);l=WorkshopLedger.load(tag,reg);
         var extra=new SimpleContainer(9);extra.setItem(0,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
@@ -815,6 +820,71 @@ public final class MetroFreightGameTests {
         var r1=new MetroTriageService.Request(a,1000);var r2=new MetroTriageService.Request(b,1000);
         h.assertTrue(!r1.key().equals(r2.key())&&!r1.valid(b,999)&&!r1.valid(a,1000),"Consent identities cannot collide on same expiry");
         h.assertTrue(q.leave(b)&&q.current(6100)==null,"Revocation clears queue");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFactionCustody(GameTestHelper h){
+        var thief=UUID.randomUUID();var ally=UUID.randomUUID();var loyal=UUID.randomUUID();var outsider=UUID.randomUUID();
+        var l=fixture(h,thief,ally,loyal,outsider);
+        for(var id:new UUID[]{thief,ally,loyal,outsider}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,WorkshopLedger.Profession.TRADER);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        l.factionAward(ally,FactionAffinity.Faction.MILITECH,12);
+        for(int day=0;day<5;day++)l.affinity.award(loyal,FactionAffinity.Faction.MILITECH,12,day);
+        h.assertTrue(l.affinity.join(loyal,FactionAffinity.Faction.MILITECH,4),"Membership fixture");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",4L*WorkshopLedger.DAY+18000);l=WorkshopLedger.load(tag,reg);
+        var site=MetroCrime.Site.SUMIDERO;var bag=new SimpleContainer(9);var material=new SimpleContainer(9);
+        material.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));
+        int stock=l.metroResidues.raidStock(site),cash=l.budget(),merchant=l.merchantBudget();
+        h.assertTrue(!l.metroTheft(loyal,bag,9,site,false)&&l.metroResidues.raidStock(site)==stock,"Militech member cannot raid own custody");
+        h.assertTrue(l.metroTheft(thief,bag,9,site,false)&&!l.reinforceCustody(ally,material,9,site),"Unresolved or night case cannot be reinforced");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",5L*WorkshopLedger.DAY+6001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.restitute(outsider,bag,9,0,site)&&l.metroResidues.raidStock(site)==stock,"Real goods recovered");
+        var desk=new MetroCustodyRows.Desk(site,false);var loss=l.metroIncidents.get(site);
+        var rows=MetroCustodyRows.rows(l,ally,material,9,desk);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroCustodyRows.desk(site,false)).encode()).rows().equals(rows)&&FixerDesk.resolve(rows,"mcust_reinforce",loss.key()+":0")!=null,"Case-specific native custody quote");
+        h.assertTrue(!l.reinforceCustody(outsider,material,9,site)&&!l.reinforceCustody(thief,material,9,site)&&l.reinforceCustody(ally,material,9,site)&&!l.reinforceCustody(loyal,material,9,site),"One qualified independent contribution");
+        h.assertTrue(material.getItem(0).getCount()==1&&l.affinity.score(ally,FactionAffinity.Faction.MILITECH)==15&&l.credits(ally)==0&&l.budget()==cash&&l.merchantBudget()==merchant&&l.daily(ally).ordinary()==0,"Only seal material and limited affinity change");
+        l=reload(h,l);h.assertTrue(l.metroCustody.active(site,false,l.activeTicks())&&!l.metroCustody.active(site,true,l.activeTicks()),"Persistent distinct custody");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",5L*WorkshopLedger.DAY+18001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.metroTheft(thief,bag,9,site,false)&&l.metroTheft(outsider,bag,9,MetroCrime.Site.PUERTO,false),"Only affected depot protected; no district-wide block");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",6L*WorkshopLedger.DAY+18001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.metroCustody.active(site,false,l.activeTicks())&&l.metroTheft(thief,new SimpleContainer(9),9,site,false),"Custody expires and actual stock becomes vulnerable again");
+        var port=new MetroCustody();var bonded=new MetroIncidents.Loss(UUID.randomUUID(),thief,100,1,0,0,true,false);
+        h.assertTrue(port.seal(MetroCrime.Site.PUERTO,bonded,101)&&port.active(MetroCrime.Site.PUERTO,true,102)&&!port.active(MetroCrime.Site.PUERTO,false,102)&&MetroCustody.guardPost(MetroCrime.Site.PUERTO,true).equals(MetroDistrict.p(527,29)),"Bonded depot has independent guard and custody scope");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFactionLicenseEconomy(GameTestHelper h){
+        var r=UUID.randomUUID();var c=UUID.randomUUID();var m=UUID.randomUUID();var low=UUID.randomUUID();
+        var l=fixture(h,r,c,m,low);
+        var ids=new UUID[]{r,c,m,low};var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RECOVERY,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.MECHANIC,WorkshopLedger.Profession.RECOVERY};
+        for(int k=0;k<ids.length;k++){var id=ids[k];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.RECOVERY);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[k]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.getCompound("DangerZones").putBoolean("Installed",true);
+        tag.getCompound("CharacterXP").putInt(r.toString(),DistrictBalance.threshold(15));
+        tag.getCompound("CharacterXP").putInt(c.toString(),DistrictBalance.threshold(15));
+        var rank=new CompoundTag();rank.putInt("XP",DistrictBalance.professionThreshold(3));rank.putLong("Day",DistrictBalance.day());tag.getCompound("RecoveryProgress").put(r.toString(),rank);
+        for(var id:ids)tag.getCompound("Balances").putInt(id.toString(),100);
+        l=WorkshopLedger.load(tag,reg);for(var id:ids)for(var faction:new FactionAffinity.Faction[]{FactionAffinity.Faction.CHATARREROS,FactionAffinity.Faction.QUIMIOBARONES})l.factionAward(id,faction,12);
+        var yard=DangerZones.Zone.YARD;var deep=DangerZones.Zone.DEEP;
+        h.assertTrue(!l.licenseOffer(r,deep)&&!DangerZones.entryAllowed(l,r,deep),"Collective frontier cannot be bypassed");
+        var story=l.story;var goods=new SimpleContainer(9);goods.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),2,1,1));goods.setItem(1,ResourceQuality.harvested(WorkshopContent.ELECTRONICS.get(),1,1,1));
+        h.assertTrue(story.advance(l,r,DistrictStory.Action.MARKET)&&story.advance(l,c,DistrictStory.Action.WORKSHOP)&&story.inspectFilter(l,m)&&story.contribute(l,r,DistrictStory.Work.RECOVER)&&story.contribute(l,c,DistrictStory.Work.DELIVER)&&story.contribute(l,m,DistrictStory.Work.FABRICATE)&&story.advance(l,r,DistrictStory.Action.DEPOSIT,goods,9)&&story.advance(l,c,DistrictStory.Action.PICKUP)&&story.advance(l,c,DistrictStory.Action.DELIVER)&&story.inspectFilter(l,m)&&story.advance(l,r,DistrictStory.Action.CIVIC)&&story.advance(l,c,DistrictStory.Action.CIVIC)&&story.advance(l,m,DistrictStory.Action.COMMERCIAL),"Actual three-profession campaign unlock");
+        h.assertTrue(!l.licenseOffer(low,deep)&&!l.licenseOffer(c,deep)&&l.licenseOffer(r,deep)&&!l.licenseOffer(r,yard),"Rank, profession and separate faction shifts");
+        var rows=ChemicalService.rows(l,r,goods,9);
+        h.assertTrue(FixerDesk.resolve(rows,"license_deep","license:0")!=null&&FixerNet.View.decode(new FixerNet.View(true,100,rows,"Q01").encode()).rows().equals(rows),"Native chemical permit quote");
+        int chemical=l.chemicalFunds(),salvage=l.salvageFunds(),cash=l.budget();
+        h.assertTrue(l.buyLicense(r,deep)&&!l.buyLicense(r,deep)&&l.credits(r)==60&&l.chemicalFunds()==chemical+40&&l.salvageFunds()==salvage&&DangerZones.entryAllowed(l,r,deep)&&!DangerZones.entryAllowed(l,r,yard),"Fee reaches only issuer treasury, exact temporary access");
+        l=reload(h,l);h.assertTrue(MetroLicenses.valid(l,r,deep)&&l.story.frontierOpen(),"Permit persists with actual campaign");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",12001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.licenseOffer(r,yard)&&FixerDesk.resolve(SalvageService.rows(l,r,goods,9),"license_yard","license:0")!=null&&l.buyLicense(r,yard)&&l.credits(r)==20&&l.salvageFunds()==salvage+40&&l.budget()==cash&&DangerZones.entryAllowed(l,r,yard)&&!DangerZones.hostile(l,r),"S03 permit makes limited truce without membership");
+        h.assertTrue(l.affinity.member(r)==null&&l.affinity.score(r,FactionAffinity.Faction.CHATARREROS)==12&&l.daily(r).ordinary()==0,"No affinity, XP or quota awarded for payment");
+        l.factionPenalty(r,FactionAffinity.Faction.CHATARREROS,12);
+        h.assertTrue(!MetroLicenses.valid(l,r,yard)&&!DangerZones.entryAllowed(l,r,yard)&&DangerZones.hostile(l,r),"Loss of standing invalidates truce immediately");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",36002);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.metroLicenses.active(r,deep,l.activeTicks())&&!l.metroLicenses.active(r,yard,l.activeTicks())&&!DangerZones.entryAllowed(l,r,deep),"Both permits expire independently");
         h.succeed();
     }
 }
