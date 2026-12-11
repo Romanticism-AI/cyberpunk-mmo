@@ -33,6 +33,13 @@ final class StarterGuide {
                     MetroMeals.attendant(route)+": selecciona una "+MetroMeals.specialty(route).label+" limpia. Compra local "+pay+" cr mientras haya espacio y fondos. Sin cupo.",route.terminal));break;
             }
         }
+        if(l.metroEnabled()&&l.specialist(id,WorkshopLedger.Profession.TRADER)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()){
+            for(var input:MetroFoundry.Input.values())for(int slot=0;slot<DistrictInventory.usable(inv,slots);slot++){
+                int pay=l.localFoundryOffer(id,inv,slots,slot,input);if(pay<=0)continue;
+                result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.TRADER,"Contingencia · Fundición · "+input.label,
+                    "Bram: selecciona 1 "+input.label+" original estándar. Compra local "+pay+" cr, sin cupo. No reservado.",MetroFoundryService.BENCH));break;
+            }
+        }
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
