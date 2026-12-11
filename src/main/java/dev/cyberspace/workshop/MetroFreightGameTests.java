@@ -678,4 +678,32 @@ public final class MetroFreightGameTests {
         h.assertTrue(blocked,"Completed work cannot advance or replay");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFoundryExportChain(GameTestHelper h){
+        var first=UUID.randomUUID();var second=UUID.randomUUID();var mechanic=UUID.randomUUID();
+        var l=fixture(h,first,second,mechanic);
+        for(var id:new UUID[]{first,second,mechanic}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(mechanic)?WorkshopLedger.Profession.MECHANIC:WorkshopLedger.Profession.LOGISTICS);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("MetroFoundry").putInt("Kits",3);l=WorkshopLedger.load(tag,reg);
+        var bag=new SimpleContainer(9);int cash=l.budget(),merchant=l.merchantBudget();
+        h.assertTrue(!l.foundryExportOffer(first)&&!l.pickupFoundryExport(first)&&l.metroFoundry.kits()==3,"Protect local retail and pump reserves");
+        tag=l.save(new CompoundTag(),reg);tag.getCompound("MetroFoundry").putInt("Kits",4);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.foundryExportOffer(first)&&!l.foundryExportOffer(mechanic)&&StarterGuide.ordinary(l,first,bag,9).stream().anyMatch(o->o.title().equals("Exportación industrial")&&o.target().equals(MetroExport.ORIGIN)),"Surplus creates an actual logistics opportunity");
+        var quote=MetroFoundryRows.rows(l,first,bag,9,0,false);
+        h.assertTrue(FixerDesk.resolve(quote,"mf_export_pickup","export:4:false:-1")!=null,"Native manifest quote");
+        h.assertTrue(l.pickupFoundryExport(first)&&l.metroFoundry.kits()==2&&l.budget()==cash&&l.credits(first)==0&&!l.canAcceptJob(first,false)&&!l.foundryExportOffer(second),"Real stock custody and no early payment");
+        h.assertTrue(!l.deliverFoundryExport(first)&&!l.inspectFoundryExport(second)&&l.inspectFoundryExport(first)&&!l.inspectFoundryExport(first),"Owner and mandatory inspection");
+        var objective=MetroExport.objective(l,first);h.assertTrue(objective.target().equals(MetroExport.DEST),"Navigation advances after weighing");
+        l=reload(h,l);
+        h.assertTrue(l.metroExport.checked()&&l.returnFoundryExport(first)&&!l.metroExport.checked()&&l.pickupFoundryExport(second)&&l.metroFoundry.kits()==2&&l.budget()==cash,"Return preserves consignment, not duplicate stock");
+        h.assertTrue(MetroExport.objective(l,second).target().equals(MetroExport.SCALE)&&!l.deliverFoundryExport(second)&&l.inspectFoundryExport(second)&&l.deliverFoundryExport(second)&&!l.deliverFoundryExport(second),"Replacement carrier reweighs and settles once");
+        h.assertTrue(l.budget()==cash+MetroExport.NET&&l.credits(second)==MetroExport.WAGE&&l.credits(first)==0&&l.merchantBudget()==merchant&&l.daily(second).ordinary()==1&&l.metroFoundry.kits()==2,"Exact external price split and no duplicate goods");
+        tag=l.save(new CompoundTag(),reg);tag.getCompound("MetroFoundry").putInt("Kits",4);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(!l.foundryExportOffer(first)&&MetroExport.objective(l,second)==null,"One delivery per active day and no stale tracking");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",WorkshopLedger.DAY+6001);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.foundryExportOffer(first),"Next active day can export newly available surplus");
+        var state=new MetroExport();
+        h.assertTrue(state.prepare(4,6000)&&state.pickup(first,6000)&&state.expire(6000+MetroExport.CUSTODY)&&state.prepared()&&!state.checked()&&state.owner()==null&&state.pickup(second,6000+MetroExport.CUSTODY),"Expired cargo is reassigned without new goods");
+        h.succeed();
+    }
 }
