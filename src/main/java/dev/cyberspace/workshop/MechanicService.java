@@ -15,7 +15,49 @@ public final class MechanicService {
     private MechanicService(){}
     private record Work(UUID order,UUID player,long lastTick,int elapsed){}
     private static final Map<ServerLevel,Work> working=new IdentityHashMap<>();
-    static boolean busy(ServerLevel level){return working.containsKey(level);}
+    static final int PRIVATE_KIT_TICKS=200;
+    record PrivateWork(UUID player,long started,long lastTick,int elapsed,int duration){
+        boolean interrupted(long now,boolean present){return !present||now<lastTick||now-lastTick>1;}
+        PrivateWork advance(long now){
+            if(now==lastTick)return this;
+            if(interrupted(now,true)||complete())throw new IllegalStateException("Invalid bench work advance");
+            return new PrivateWork(player,started,now,elapsed+1,duration);
+        }
+        boolean complete(){return elapsed>=duration;}
+    }
+    private static final Map<ServerLevel,PrivateWork> privateWork=new IdentityHashMap<>();
+    static PrivateWork privateWork(ServerLevel level){return privateWork.get(level);}
+    static boolean busy(ServerLevel level){return working.containsKey(level)||privateWork.containsKey(level);}
+    static int startPrivate(ServerPlayer p){
+        var level=p.serverLevel();var l=WorkshopLedger.get(level);
+        if(!accessible(p,l)||busy(level)||EquipmentCommission.busy(level)||l.privateKitPlan(p.getUUID(),p.getInventory(),36)==null)
+            return msg(p,"Materiales, saldo o banco no disponibles.",false);
+        int duration=Math.max(20,l.professionalTalents.mechanicTicks(p.getUUID(),DistrictTalentRuntime.fabricationTicks(p,PRIVATE_KIT_TICKS)));
+        long now=level.getGameTime();privateWork.put(level,new PrivateWork(p.getUUID(),now,now,0,duration));
+        return msg(p,"Montaje privado iniciado. Permanece junto a Taro; materiales y tasa se descuentan al terminar.",true);
+    }
+    static int cancelPrivate(ServerPlayer p){
+        var active=privateWork.get(p.serverLevel());
+        if(active==null||!active.player.equals(p.getUUID()))return msg(p,"No tienes montaje privado.",false);
+        privateWork.remove(p.serverLevel());return msg(p,"Montaje privado cancelado. Sin coste.",true);
+    }
+    private static void tickPrivate(ServerLevel level,WorkshopLedger l){
+        var job=privateWork.get(level);if(job==null)return;
+        var p=level.getServer().getPlayerList().getPlayer(job.player);long now=level.getGameTime();
+        boolean present=p!=null&&p.serverLevel()==level&&accessible(p,l)&&!EquipmentCommission.busy(level)&&!working.containsKey(level);
+        if(job.interrupted(now,present)){
+            privateWork.remove(level);if(p!=null)msg(p,"Montaje privado interrumpido. No se han consumido materiales ni créditos.",false);return;
+        }
+        var next=job.advance(now);if(next==job)return;
+        if(next.complete()){
+            privateWork.remove(level);
+            boolean ok=l.makePrivateKit(p.getUUID(),p.getInventory(),36);
+            msg(p,ok?"Kit propio fabricado · 8 cr de banco.":"Los insumos, saldo o requisitos cambiaron. Montaje cancelado sin coste.",ok);
+        }else{
+            privateWork.put(level,next);
+            if(next.elapsed()%10==0)p.displayClientMessage(Component.literal("Montaje privado · "+next.elapsed()*100/next.duration()+"%"),true);
+        }
+    }
     static boolean accessible(ServerPlayer p,WorkshopLedger l){
         var level=p.serverLevel();var station=WorkerCycle.Layout.district().mechanic();
         if(level!=level.getServer().overworld()||!p.isAlive()||p.isCreative()||p.isSpectator()||!l.mapBound()||!l.workHours())return false;
@@ -36,7 +78,7 @@ public final class MechanicService {
         var j=l.mechanicJob();
         if(action.equals("work")){
             if(j==null||!j.owner().equals(p.getUUID()))return msg(p,"No tienes pedido de fabricación.",false);
-            if(working.containsKey(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()))return msg(p,"Fabricación en curso.",false);
+            if(busy(p.serverLevel())||EquipmentCommission.busy(p.serverLevel()))return msg(p,"Fabricación en curso.",false);
             working.put(p.serverLevel(),new Work(j.id(),p.getUUID(),p.serverLevel().getGameTime(),0));
             return msg(p,"Fabricando · permanece junto al banco.",true);
         }
@@ -45,6 +87,7 @@ public final class MechanicService {
         return msg(p,"Mecánico: "+result,result==WorkshopLedger.MechanicResult.OK);
     }
     static void tick(ServerLevel level,WorkshopLedger l){
+        tickPrivate(level,l);
         var work=working.get(level);if(work==null)return;
         var p=level.getServer().getPlayerList().getPlayer(work.player());var j=l.mechanicJob();long now=level.getGameTime();
         if(p==null||p.serverLevel()!=level||j==null||!j.id().equals(work.order())||now-work.lastTick()>1||!accessible(p,l)){
@@ -60,7 +103,7 @@ public final class MechanicService {
             if(elapsed%10==0)p.displayClientMessage(Component.literal("Fabricación · "+elapsed*100/required+"%"),true);
         }
     }
-    static void pause(ServerLevel level){working.remove(level);}
-    public static void stopped(ServerStoppedEvent e){working.clear();MetroFoundryService.clear();MetroWorksService.clear();MetroSalvageWork.clear();KitchenService.clear();ChemicalService.clear();ClinicService.clear();EquipmentCommission.clear();EquipmentNet.clear();}
+    static void pause(ServerLevel level){working.remove(level);privateWork.remove(level);}
+    public static void stopped(ServerStoppedEvent e){working.clear();privateWork.clear();MetroFoundryService.clear();MetroWorksService.clear();MetroSalvageWork.clear();KitchenService.clear();ChemicalService.clear();ClinicService.clear();EquipmentCommission.clear();EquipmentNet.clear();}
     private static int msg(ServerPlayer p,String text,boolean success){p.sendSystemMessage(Component.literal(text));return success?1:0;}
 }
