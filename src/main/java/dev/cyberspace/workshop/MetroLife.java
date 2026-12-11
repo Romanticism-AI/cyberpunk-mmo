@@ -236,7 +236,7 @@ public final class MetroLife {
             }
             if(e.key.equals("NIGHT_BROKER")){if(!FixerNet.openNight(p))say(p,e.name+" · "+(l.nightExchangeEligible(p.getUUID())?l.metroNightExchange.status(l)+" · Acércate durante la noche.":"Reparo aparatos usados. No tengo nada más que ofrecer."),true);return true;}
             var routine=MetroPopulation.byKey(e.key);
-            if(routine!=null){say(p,e.name+" · "+routine.activity(l.activeTicks())+" · "+routine.detail(),true);return true;}
+            if(routine!=null){String water=l.metroNeighborhoodWater.residentStatus(e.key,l.activeTicks());say(p,e.name+" · "+routine.activity(l.activeTicks())+" · "+routine.detail()+(water.isEmpty()?"":" "+water),true);return true;}
             String detail=switch(e.key){
                 case "WORKS_WEST","WORKS_NORTH","WORKS_EAST"->l.metroCollective.detail(l)+" · Consulta el almacén y los bastidores señalizados.";
                 case "LB_FOOD"->"Agua, asistencia y raciones según existencias. /district metro food|aid|water";
