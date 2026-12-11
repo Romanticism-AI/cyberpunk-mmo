@@ -472,7 +472,7 @@ final class WorkshopLedger extends SavedData {
         int bit=clinicalPracticeBit(part);if(bit==0||slots<1||slots>inv.getContainerSize())return Clinic.UNKNOWN;
         if((clinicalPractice.getOrDefault(id,0)&bit)!=0)return Clinic.OCCUPIED;
         // Full shelves permit a supervised assembly/disassembly exercise, never extra stock.
-        if(InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<2||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<1)return Clinic.NO_MATERIALS;
+        if(MetroCrime.selectedStolen(inv,slots,WorkshopContent.SCRAP.get(),2)||MetroCrime.selectedStolen(inv,slots,WorkshopContent.ELECTRONICS.get(),1)||InventoryOps.count(inv,slots,WorkshopContent.SCRAP.get())<2||InventoryOps.count(inv,slots,WorkshopContent.ELECTRONICS.get())<1)return Clinic.NO_MATERIALS;
         return Clinic.OK;
     }
     Clinic completeClinicalPractice(UUID id,String part,Container inv,int slots){
@@ -481,6 +481,34 @@ final class WorkshopLedger extends SavedData {
         clinicalPractice.merge(id,clinicalPracticeBit(part),(a,b)->a|b);
         if(clinicalPractice(id)==2)story.contribute(this,id,DistrictStory.Work.CLINIC);
         awardProfession(id,Profession.RIPPERDOC,15);practiceXP(id,30,1);setDirty();return Clinic.OK;
+    }
+    static final int CLINIC_PRODUCTION_PAY=48,CLINIC_RESERVE=20;
+    static final java.util.List<String> CLINIC_BASIC_PRODUCTION=java.util.List.of("arm_r1","leg_r1","eye_scrap","hands_civil");
+    private static boolean takeClinicalStandard(net.minecraft.world.SimpleContainer inv,Item item,int left){
+        for(int i=0;i<inv.getContainerSize()&&left>0;i++){
+            var s=inv.getItem(i);if(!s.is(item)||MetroCrime.stolen(s)||ResourceQuality.tier(s)!=1||ResourceQuality.grade(s)!=ResourceQuality.STANDARD)continue;
+            int n=Math.min(left,s.getCount());left-=n;var rem=s.copy();rem.shrink(n);inv.setItem(i,rem.isEmpty()?ItemStack.EMPTY:rem);
+        }
+        return left==0;
+    }
+    private static ItemStack[] clinicalInputs(Container inv,int slots){
+        var copy=IndustrialInventory.copy(inv,slots);
+        return copy!=null&&takeClinicalStandard(copy,WorkshopContent.SCRAP.get(),2)&&takeClinicalStandard(copy,WorkshopContent.ELECTRONICS.get(),1)?IndustrialInventory.snapshot(copy):null;
+    }
+    Clinic clinicalProductionCheck(UUID id,String part,Container inv,int slots){
+        if(!metroEnabled||!workHours()||clinicStation==null||!DistrictStory.eligible(this,id))return Clinic.CLOSED;
+        if(!CLINIC_BASIC_PRODUCTION.contains(part))return Clinic.UNKNOWN;
+        if(!clinicalQualified(id,part)||!canAcceptJob(id,false))return Clinic.PROFESSION_LOCKED;
+        if(clinicStock(part)>=2)return Clinic.FULL;
+        if(clinicFunds<CLINIC_RESERVE+CLINIC_PRODUCTION_PAY||!canPayWorks(id,CLINIC_PRODUCTION_PAY))return Clinic.NO_FUNDS;
+        return clinicalInputs(inv,slots)==null?Clinic.NO_MATERIALS:Clinic.OK;
+    }
+    Clinic completeClinicalProduction(UUID id,String part,Container inv,int slots){
+        var result=clinicalProductionCheck(id,part,inv,slots);if(result!=Clinic.OK)return result;
+        var plan=clinicalInputs(inv,slots);if(plan==null)return Clinic.NO_MATERIALS;
+        InventoryOps.apply(inv,plan);clinicStock.put(part,clinicStock(part)+1);clinicFunds-=CLINIC_PRODUCTION_PAY;
+        balances.put(id,credits(id)+CLINIC_PRODUCTION_PAY);awardProfession(id,Profession.RIPPERDOC,12,1);settleJob(id,false,55,1);
+        receipt(id,LinkReceipts.Kind.CLINIC_PRODUCTION,CLINIC_PRODUCTION_PAY,dev.cyberspace.cyberware.Cyberware.find(part).orElseThrow().label());setDirty();return Clinic.OK;
     }
     private net.minecraft.core.BlockPos clinicStation;
     static final java.util.Set<String> CLINIC_PARTS=java.util.Set.of("arm_r1","eye_scrap","leg_r1","hands_civil","arm_r2","leg_r2","hands_scrap","os_deck","skeleton_mil","os_scrap","os_mil","circulatory_chem");
