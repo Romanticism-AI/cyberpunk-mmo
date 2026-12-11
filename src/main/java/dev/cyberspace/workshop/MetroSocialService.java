@@ -23,7 +23,7 @@ final class MetroSocialService {
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,boolean near){
         var m=l.metroSocialRun;var rows=new ArrayList<FixerNet.Row>();
         rows.add(FixerDesk.row("sr_info","info","Frecuencia Cero · circuito cooperativo",m.status(l.activeTicks()),"Consultar",false));
-        rows.add(FixerDesk.row("sr_rules","rules","Dos jugadores · dos caminos","Cada jugador debe recorrer su propia marca, encontrarse ambos en el Pasaje del Humo y volver juntos al local. Máximo cinco minutos activos; a pie. No es un encargo laboral.","Consultar",false));
+        rows.add(FixerDesk.row("sr_rules","rules","Dos jugadores · dos caminos","Oeste: Bajo Puente y Calderas. Este: Patios de Turno. Ambos deben encontrarse en el Pasaje del Humo y volver juntos al local. Máximo cinco minutos activos; a pie. No es un encargo laboral.","Consultar",false));
         if(m.active(id)||m.waiting(id))rows.add(FixerDesk.row("sr_cancel","cancel","Abandonar circuito","Cancela tu inscripción o el circuito de ambos. Sin pérdida de créditos.","Salir",true));
         else rows.add(FixerDesk.row("sr_join","join:"+l.activeTicks()/WorkshopLedger.DAY,"Buscar pareja de recorrido","Acepta voluntariamente una pareja presente. Espera junto al mostrador; la salida se confirma cuando se inscribe otra persona.","Inscribirme",near&&!l.metroPulseGame.participating(id)&&m.canJoin(id,l.activeTicks())));
         return List.copyOf(rows);
