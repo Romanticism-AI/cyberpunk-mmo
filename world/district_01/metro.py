@@ -169,7 +169,7 @@ STAFF += [(-366,351,-363,351),(-368,110,-369,116)]
 STAFF += [(402,-161,407,-161)]
 STAFF += [(-300,-98,-295,-98)]
 STAFF += [(528,28,533,28),(550,29,554,29)]
-STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152),(339,-230,343,-230),(339,-239,343,-239)]
+STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152),(339,-230,343,-230),(339,-239,343,-239),(-265,-110,-263,-108),(-74,-105,-73,-107)]
 WALKWAY_GATES=[[(x,z) for x in range(-115,-112)] for z in (-49,-44)]
 CUSTOMS_GATE=[(x,25) for x in range(526,529)]
 CUSTOMS_INTERIOR=[(528,15),(533,15)]
@@ -701,6 +701,32 @@ def geometry(id,b):
     if x<=352<=X and z<=300<=Z:
         # Covered machining station on the loading lane; clear pedestrian approach at south.
         r += [fill(348,69,298,358,69,302,"waxed_cut_copper"),fill(348,65,298,348,68,298,"iron_block"),fill(358,65,302,358,68,302,"iron_block"),setb(350,65,299,"smithing_table"),setb(350,65,298,"blast_furnace")]
+    if x<=-266<=X and z<=-110<=Z:
+        # Bajo Puente: sheltered water collection with a visible supply tank and open southern approach.
+        r += [fill(-272,64,-114,-262,64,-106,"polished_andesite"),
+              fill(-272,65,-114,-272,68,-114,"waxed_weathered_cut_copper"),
+              fill(-262,65,-114,-262,68,-114,"waxed_weathered_cut_copper"),
+              fill(-272,65,-106,-272,68,-106,"gray_concrete"),
+              fill(-262,65,-106,-262,68,-106,"gray_concrete"),
+              fill(-272,69,-114,-262,69,-106,"waxed_weathered_cut_copper"),
+              fill(-270,65,-114,-268,67,-112,"dark_prismarine"),
+              fill(-270,68,-114,-268,68,-112,"cyan_stained_glass"),
+              fill(-263,65,-114,-263,66,-112,"smooth_stone"),
+              setb(-267,68,-108,"sea_lantern"),
+              setb(-266,65,-110,"lodestone"),
+              sign(-269,65,-110,["AGUA VECINAL","ASHA","STOCK LOCAL","8 CR"])]
+    if x<=-75<=X and z<=-105<=Z:
+        # Ventilation: adapted ground-floor gallery, not a new obstruction in the residential courtyard.
+        r += [fill(-81,64,-110,-72,64,-102,"polished_andesite"),
+              fill(-81,65,-110,-81,67,-110,"waxed_cut_copper"),
+              fill(-72,65,-110,-72,67,-110,"waxed_cut_copper"),
+              fill(-81,68,-110,-72,68,-102,"waxed_weathered_cut_copper"),
+              fill(-80,65,-109,-78,66,-108,"prismarine_bricks"),
+              fill(-80,67,-109,-78,67,-108,"cyan_stained_glass"),
+              fill(-72,65,-108,-72,65,-106,"smooth_stone"),
+              setb(-76,67,-103,"sea_lantern"),
+              setb(-75,65,-105,"lodestone"),
+              sign(-78,65,-105,["AGUA VECINAL","YUN","STOCK LOCAL","8 CR"])]
     if x<=-288<=X and z<=-150<=Z:
         r += [setb(-288,65,-150,"smithing_table"),sign(-291,65,-152,["CLINICA","IRIS VEGA","IMPLANTES","STOCK C01"]),
               fill(-300,65,-147,-294,67,-147,"white_concrete"),fill(-300,65,-147,-300,67,-141,"white_concrete"),fill(-300,68,-147,-294,68,-141,"sea_lantern")]
@@ -735,7 +761,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V26 local incidents and restitution"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"neighborhood_water":{"origin":[32,-92],"bridge":[-266,-110],"court":[-75,-105],"resident_queues":[[-266,-109],[-75,-104]]},"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -912,6 +938,10 @@ def verify_routes(files):
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
     assert seen[idx(-288,-149)],"Bajo Puente clinic approach"
+    for wx,wz in ((-266,-109),(-75,-104)):assert seen[idx(wx,wz)],"Neighborhood water queue must connect to streets"
+    water_routes=[distance(32,-91,-266,-109),distance(32,-91,-75,-104)]
+    assert water_routes[0]>=290 and water_routes[1]>=100,water_routes
+    print(f"METRO_NEIGHBORHOOD_WATER {water_routes}")
     assert seen[idx(338,-229)] and seen[idx(338,-238)],"Trauma Team reception and ward connected to public streets"
     trauma_route=distance(480,105,416,233)+distance(416,233,338,-229)
     assert trauma_route>=500,("Corporate medical supply route",trauma_route)
