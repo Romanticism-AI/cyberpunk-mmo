@@ -119,6 +119,11 @@ public final class UrbanEvents {
             else if(l.substationDemand()||l.metroSubstation.prepared()&&l.metroSubstation.carrier()==null)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.SUBSTATION_DEMAND,"components:"+day,"Iria · Subestación 09",l.metroSubstation.prepared()?"Lote certificado en espera de repartidor. 40 cr al entregar en Fundición tras báscula.":"Fundición necesita componentes: comerciante, 3 EL T1 originales estándar por 60 cr."));
         }
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&(l.triageDemand()||l.metroTriage.prepared()&&l.metroTriage.carrier()==null))result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRIAGE_SUPPLY,"triage:"+l.activeTicks()/WorkshopLedger.DAY,"Amal · Bajo Puente","Triaje necesita suministros estériles. Ciro: cuatro unidades selladas, báscula oeste y entrega con Soren. 40 cr por flete."));
+        if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()){
+            long day=l.activeTicks()/WorkshopLedger.DAY;
+            if(l.metroTrauma.available())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRAUMA_SUPPLY,"trauma:supply:"+day,"Nadia · Trauma Team","Consignación corporativa financiada: cuatro paquetes, Ciro y báscula este. 32 cr por entrega."));
+            if(l.metroTrauma.canPrepare())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.TRAUMA_PREP,"trauma:prep:"+day,"Keira · Trauma Team","Se necesitan matasanos acreditados para preparar paquetes recibidos. 12 cr por dos unidades."));
+        }
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.customsDemand())result.add(new LinkInboxData.Notice(LinkInboxData.Channel.CUSTOMS_HELD,"customs:"+l.activeTicks()/WorkshopLedger.DAY,"Darío · Aduana","Consignación EL T2 de Puerto Seco retenida. Comerciante sin alerta ni reputación negativa: revisión 14 cr."));
         if(l.metroEnabled()&&l.alphaOpened()&&l.workHours()&&l.metroWalkway.requested()&&!l.metroWalkway.open()&&l.housingFunds()>=MetroWalkway.PAY+MetroWalkway.RESERVE)result.add(new LinkInboxData.Notice(LinkInboxData.Channel.WALKWAY_WORK,"walkway:"+l.metroWalkway.completed(),"Tania · Ventilación","Obra vecinal financiada: tramo "+(l.metroWalkway.completed()+1)+"/2. Mecánico R2, un kit, 65 cr."));
         if(l.metroEnabled())for(var site:MetroCrime.Site.values())if(l.metroIncidents.active(site,l.activeTicks())){var loss=l.metroIncidents.get(site);result.add(new LinkInboxData.Notice(LinkInboxData.Channel.METRO_LOSS,"loss:"+loss.key(),"Red del distrito",MetroIncidents.label(site,loss)+" · "+l.metroIncidents.status(site,l.activeTicks())+". Devuelve mercancía identificada sin recompensa o consulta reposición legal remunerada en el depósito durante el turno comercial."));}
@@ -135,6 +140,8 @@ public final class UrbanEvents {
         if(l.metroEnabled())for(var site:MetroCrime.Site.values())if(l.metroIncidents.active(site,l.activeTicks()))active.add("Inspección local · "+MetroIncidents.label(site));
         if(l.workHours()&&l.customsDemand())active.add("Consignación retenida en Aduana");
         if(l.workHours()&&l.triageDemand())active.add("Abastecimiento sanitario de Bajo Puente");
+        if(l.metroEnabled()&&l.workHours()&&l.metroTrauma.available())active.add("Consignación de Trauma Team");
+        if(l.metroEnabled()&&l.workHours()&&l.metroTrauma.canPrepare())active.add("Preparación clínica corporativa");
         if(l.metroEnabled()&&l.workHours()&&l.metroSubstation.open()&&!l.metroSubstation.operational())active.add("Calibración eléctrica agotada");
         else if(l.workHours()&&l.substationDemand())active.add("Demanda de componentes certificados");
         return active.isEmpty()?"No hay turno público con necesidad confirmada.":"Turnos activos: "+String.join(", ",active)+". Consulta Distrito.";
