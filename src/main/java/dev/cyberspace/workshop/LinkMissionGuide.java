@@ -89,6 +89,7 @@ final class LinkMissionGuide {
         var metro=MetroCollective.objective(ledger,player,inventory,slots);if(metro!=null)result.add(metro);
         var supply=MetroImportService.objective(ledger,player);if(supply!=null)result.add(supply);
         var foundry=MetroFoundryService.objective(ledger,player);if(foundry!=null)result.add(foundry);
+        var export=MetroExport.objective(ledger,player);if(export!=null)result.add(export);
         var meal=MetroMealService.objective(ledger,player);if(meal!=null)result.add(meal);
         var kit=MetroKitFreight.objective(ledger,player);if(kit!=null)result.add(kit);
         var gallery=MetroMicrozones.objective(ledger,player);if(gallery!=null)result.add(gallery);
