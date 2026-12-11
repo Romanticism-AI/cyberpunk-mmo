@@ -66,6 +66,7 @@ final class LinkReceipts {
         CIVIC_SERUM("Ivo","Nutriente recibido para el huerto vecinal.",false,false),
         FOOD_SELL("Ivo","Venta de ración.",false,false),
         HOUSING_RENT("Vera","Asignación de vivienda.",true,false),
+        CLINIC_PRODUCTION("Iris · C01","Implante básico fabricado para la clínica."),
         CLINIC_INSTALL("Clínica","Instalación clínica.",true,false),
         CLINIC_REMOVE("Clínica","Retirada clínica.",true,false),
         CLINIC_SERVICE("Clínica","Comisión por tratamiento autorizado.",false,false),
