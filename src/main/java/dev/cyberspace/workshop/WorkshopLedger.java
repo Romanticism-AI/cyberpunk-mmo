@@ -2044,11 +2044,33 @@ final class WorkshopLedger extends SavedData {
         budget=Math.addExact(budget,j.pay());setDirty();return true;
     }
     private void expireFoundry(){var j=metroFoundry.job();if(j!=null&&activeTicks>=j.deadline())cancelFoundry(j.owner());}
-    Trade buyFoundryKit(UUID id,Container inv,int slots){
+    int localFoundryOffer(UUID id,Container inv,int slots,int selected,MetroFoundry.Input input){
+        if(input==null||!playerMarketEligible(id)||!specialist(id,Profession.TRADER)||inv==null||slots<1||slots>inv.getContainerSize()||selected<0||selected>=DistrictInventory.usable(inv,slots))return 0;
+        // Preserve existing freight commitments and certified supply after the substation opens.
+        int committed=input==MetroFoundry.Input.CH?metroFoundry.scrap()+reservedFoundryDeliveryUnits():metroFoundry.electronics()+metroSubstation.reserved();
+        if(committed>=input.limit||input==MetroFoundry.Input.EL&&metroSubstation.open())return 0;
+        if(budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-MetroFoundry.LOCAL_RESERVE<input.pay||!canPayWorks(id,input.pay))return 0;
+        var stack=inv.getItem(selected);
+        return stack.is(input.item())&&ResourceQuality.harvested(stack)&&ResourceQuality.tier(stack)==1&&ResourceQuality.grade(stack)==ResourceQuality.STANDARD&&!MetroCrime.stolen(stack)?input.pay:0;
+    }
+    boolean sellLocalFoundryInput(UUID id,Container inv,int slots,int selected,MetroFoundry.Input input){
+        int pay=localFoundryOffer(id,inv,slots,selected,input);if(pay<=0)return false;
+        var rest=inv.getItem(selected).copy();rest.shrink(1);
+        metroFoundry.receive(input==MetroFoundry.Input.CH?1:0,input==MetroFoundry.Input.EL?1:0);
+        inv.setItem(selected,rest.isEmpty()?ItemStack.EMPTY:rest);inv.setChanged();
+        budget-=pay;balances.put(id,credits(id)+pay);
+        receipt(id,LinkReceipts.Kind.FOUNDRY_INPUT,pay,input.label+" · compra de contingencia");setDirty();return true;
+    }
+    Trade foundryKitCheck(UUID id,Container inv,int slots){
         if(!metroEnabled||!welcomeEnabled(id)||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;
         if(metroFoundry.kits()==0)return Trade.NO_STOCK;
         int price=buyPrice(WorkshopContent.REPAIR_KIT.get());
         if(credits(id)<price||budget>Integer.MAX_VALUE-price-10000)return Trade.NO_FUNDS;
+        return InventoryOps.planAdd(inv,slots,WorkshopContent.REPAIR_KIT.get(),1)==null?Trade.FULL:Trade.BOUGHT;
+    }
+    Trade buyFoundryKit(UUID id,Container inv,int slots){
+        var check=foundryKitCheck(id,inv,slots);if(check!=Trade.BOUGHT)return check;
+        int price=buyPrice(WorkshopContent.REPAIR_KIT.get());
         var plan=InventoryOps.planAdd(inv,slots,WorkshopContent.REPAIR_KIT.get(),1);if(plan==null)return Trade.FULL;
         if(!metroFoundry.sellKit())return Trade.NO_STOCK;
         InventoryOps.apply(inv,plan);budget+=price;balances.put(id,credits(id)-price);receipt(id,LinkReceipts.Kind.RETAIL_BUY,price,"Kit de Fundición");setDirty();return Trade.BOUGHT;
