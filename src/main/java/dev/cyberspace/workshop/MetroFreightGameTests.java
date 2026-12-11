@@ -299,6 +299,8 @@ public final class MetroFreightGameTests {
         h.assertTrue(!l.raidCustoms(c,loot,9,false)&&!l.metroTheft(thief,loot,9,MetroCrime.Site.PUERTO,false),"One port quota shared by old and new caches");
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",30001);l=WorkshopLedger.load(tag,reg);
         int before=l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos());
+        var loss=l.metroIncidents.get(MetroCrime.Site.PUERTO);
+        h.assertTrue(MetroIncidents.control(MetroCrime.Site.PUERTO,loss).equals(MetroCustoms.STORE)&&LinkMissionGuide.objectives(l,t,loot,9).stream().anyMatch(o->o.id().equals("loss_return:"+loss.key())&&o.target().equals(MetroCustoms.STORE)),"Bonded parcel navigation reaches the actual customs store");
         h.assertTrue(l.pickupRegionalSupply(c,route)&&l.deliverRegionalSupply(c,route)&&!l.metroCustoms.cleared()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+3,"Actual reduced delivery, clearance reset for next consignment");
         h.assertTrue(l.metroIncidents.get(MetroCrime.Site.PUERTO).bonded()&&l.restitute(t,loot,9,0,MetroCrime.Site.PUERTO)&&loot.isEmpty()&&l.metroRecovery.stock(MetroRecovery.NODES.get(5).pos())==before+4&&!l.metroIncidents.active(MetroCrime.Site.PUERTO,l.activeTicks()),"Bonded restitution restores T2 to actual node, not T1 or a second shipment");
         h.assertTrue(reload(h,l).metroCustoms.open(),"Permanent public warehouse");
@@ -880,11 +882,13 @@ public final class MetroFreightGameTests {
         int chemical=l.chemicalFunds(),salvage=l.salvageFunds(),cash=l.budget();
         h.assertTrue(l.buyLicense(r,deep)&&!l.buyLicense(r,deep)&&l.credits(r)==60&&l.chemicalFunds()==chemical+40&&l.salvageFunds()==salvage&&DangerZones.entryAllowed(l,r,deep)&&!DangerZones.entryAllowed(l,r,yard),"Fee reaches only issuer treasury, exact temporary access");
         l=reload(h,l);h.assertTrue(MetroLicenses.valid(l,r,deep)&&l.story.frontierOpen(),"Permit persists with actual campaign");
+        var permit=MetroLicenses.objective(l,r,deep);
+        h.assertTrue(permit!=null&&permit.target().equals(DangerZones.DEEP_EXIT)&&permit.seconds()==1200&&LinkMissionGuide.objectives(l,r).stream().anyMatch(o->o.id().equals(permit.id()))&&MetroLicenses.objective(l,c,deep)==null,"Private permit expiry and exit navigation");
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",12001);l=WorkshopLedger.load(tag,reg);
         h.assertTrue(l.licenseOffer(r,yard)&&FixerDesk.resolve(SalvageService.rows(l,r,goods,9),"license_yard","license:0")!=null&&l.buyLicense(r,yard)&&l.credits(r)==20&&l.salvageFunds()==salvage+40&&l.budget()==cash&&DangerZones.entryAllowed(l,r,yard)&&!DangerZones.hostile(l,r),"S03 permit makes limited truce without membership");
         h.assertTrue(l.affinity.member(r)==null&&l.affinity.score(r,FactionAffinity.Faction.CHATARREROS)==12&&l.daily(r).ordinary()==0,"No affinity, XP or quota awarded for payment");
         l.factionPenalty(r,FactionAffinity.Faction.CHATARREROS,12);
-        h.assertTrue(!MetroLicenses.valid(l,r,yard)&&!DangerZones.entryAllowed(l,r,yard)&&DangerZones.hostile(l,r),"Loss of standing invalidates truce immediately");
+        h.assertTrue(!MetroLicenses.valid(l,r,yard)&&!DangerZones.entryAllowed(l,r,yard)&&DangerZones.hostile(l,r)&&MetroLicenses.objective(l,r,yard)==null&&l.metroLicenses.status(l,r,yard).startsWith("Permiso suspendido"),"Loss of standing invalidates truce and navigation immediately");
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",36002);l=WorkshopLedger.load(tag,reg);
         h.assertTrue(!l.metroLicenses.active(r,deep,l.activeTicks())&&!l.metroLicenses.active(r,yard,l.activeTicks())&&!DangerZones.entryAllowed(l,r,deep),"Both permits expire independently");
         h.succeed();
