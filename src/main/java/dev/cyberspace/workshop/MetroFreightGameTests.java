@@ -89,8 +89,10 @@ public final class MetroFreightGameTests {
         var bag=new SimpleContainer(9);h.assertTrue(l.buyRegionalMeal(a,bag,9,r)==WorkshopLedger.Trade.BOUGHT&&l.metroMeals.stock(r)==3&&l.rations()==central-4&&l.budget()==cash-12-r.wage+5,"Retail only consumes local stock");
         var m=l.metroMeals;var b=MetroMeals.Break.RHEA;m.beginDay(0);
         h.assertTrue(!m.serve(b,7999)&&m.serve(b,8000)&&!m.serve(b,8001)&&m.stock(r)==2,"Named worker consumes once during actual break");
-        m.beginDay(1);h.assertTrue(m.missed(r)==1&&m.served(r)==0,"Missed meal history by role");
-        var restored=new MetroMeals();restored.load(m.save(),WorkshopLedger.DAY);h.assertTrue(restored.stock(r)==2&&restored.missed(r)==1,"Local stock and history persist");
+        m.beginDay(1);h.assertTrue(m.missed(r)==0&&m.served(r)==0,"An absent employee is not a confirmed missed meal");
+        var restored=new MetroMeals();restored.load(m.save(),WorkshopLedger.DAY);h.assertTrue(restored.stock(r)==2&&restored.missed(r)==0,"Local stock and observed history persist");
+        var empty=new MetroMeals();empty.beginDay(0);h.assertTrue(empty.observe(MetroMeals.Break.RHEA,8000)&&!empty.observe(MetroMeals.Break.RHEA,8001)&&!empty.serve(MetroMeals.Break.RHEA,8001),"A physical visit with no food is observed exactly once");
+        empty.beginDay(1);h.assertTrue(empty.missed(r)==1&&empty.missed(MetroMeals.Route.DOCK)==0,"Only observed unserved meal is counted");
         h.succeed();
     }
 
@@ -974,6 +976,35 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.clinicalProductionCheck(med,"os_mil",bag,9)==WorkshopLedger.Clinic.OK&&l.clinicalProductionCheck(med,"os_scrap",bag,9)==WorkshopLedger.Clinic.PROFESSION_LOCKED,"Issuer membership does not authorize rival design");
         h.assertTrue(l.completeClinicalProduction(med,"os_mil",bag,9)==WorkshopLedger.Clinic.OK&&bag.isEmpty()&&l.clinicStock("os_mil")==1&&l.clinicFunds()==294&&l.credits(med)==206,"Faction technology consumes T2 and T3 resources and actual funds");
         l=reload(h,l);h.assertTrue(l.clinicStock("arm_r2")==1&&l.clinicStock("os_mil")==1&&l.professionalTalents.has(med,ProfessionalTalents.Node.CLINIC_PRECISION),"Advanced stock, rank and talent persist");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroNeighborhoodWaterChain(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var buyer=UUID.randomUUID();
+        var l=fixture(h,a,b,buyer);for(var id:new UUID[]{a,b,buyer}){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,id.equals(buyer)?WorkshopLedger.Profession.TRADER:WorkshopLedger.Profession.LOGISTICS);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putInt("HousingFunds",200);tag.getCompound("Agriculture").putInt("DrinkingStock",10);tag.getCompound("Balances").putInt(buyer.toString(),30);l=WorkshopLedger.load(tag,reg);
+        var west=MetroNeighborhoodWater.Route.BRIDGE;var court=MetroNeighborhoodWater.Route.COURT;
+        int budget=l.budget(),food=l.foodBudget(),rent=l.housingFunds();
+        h.assertTrue(MetroNeighborhoodWater.reserve(l)==150&&l.neighborhoodWaterOffer(a,west)&&l.neighborhoodWaterOffer(a,court)&&!l.neighborhoodWaterOffer(buyer,west),"Real funded supply and role gate");
+        var rows=MetroNeighborhoodRows.rows(l,a,new SimpleContainer(9),9,MetroNeighborhoodRows.DISPATCH);
+        h.assertTrue(FixerDesk.resolve(rows,"nw_bridge","BRIDGE:0:false")!=null&&FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroNeighborhoodRows.DISPATCH).encode()).rows().equals(rows),"Native dispatch quote");
+        h.assertTrue(StarterGuide.ordinary(l,a,new SimpleContainer(9),9).stream().anyMatch(o->o.title().equals("Agua vecinal · Bajo Puente")),"Funded work appears in career guide");
+        h.assertTrue(l.pickupNeighborhoodWater(a,west)&&l.agriculture.drinkingStock()==8&&l.foodBudget()==food+6&&l.housingFunds()==rent-28&&!l.canAcceptJob(a,false)&&!l.traumaFreightOffer(a),"Prepaid load preserves central reserve and excludes parallel work");
+        h.assertTrue(!l.pickupNeighborhoodWater(a,court)&&!l.pickupNeighborhoodWater(b,west)&&!l.deliverNeighborhoodWater(a,court),"Exclusive owner and destination");
+        l=reload(h,l);h.assertTrue(MetroNeighborhoodWater.objective(l,a).target().equals(west.terminal)&&l.returnNeighborhoodWater(a)&&l.pickupNeighborhoodWater(b,west)&&l.housingFunds()==rent-28&&l.agriculture.drinkingStock()==8,"Persisted consignment can be reassigned without duplicate cost");
+        h.assertTrue(l.deliverNeighborhoodWater(b,west)&&!l.deliverNeighborhoodWater(b,west)&&l.credits(b)==22&&l.metroNeighborhoodWater.stock(west)==2,"Exactly one delivery and one salary");
+        h.assertTrue(l.pickupNeighborhoodWater(a,court)&&l.agriculture.drinkingStock()==6&&l.housingFunds()==150&&l.deliverNeighborhoodWater(a,court)&&l.credits(a)==16,"Second route and exact protected central and rent funds");
+        var bag=new SimpleContainer(9);
+        h.assertTrue(l.buyNeighborhoodWater(buyer,bag,9,west)==WorkshopLedger.Trade.BOUGHT&&bag.getItem(0).is(WorkshopContent.FILTERED_WATER.get())&&l.credits(buyer)==22&&l.housingFunds()==158&&l.metroNeighborhoodWater.stock(west)==1,"Real local sale, not central stock");
+        var w=l.metroNeighborhoodWater;w.beginDay(0);var elo=MetroNeighborhoodWater.Visit.ELOISA;var nerea=MetroNeighborhoodWater.Visit.NEREA;
+        h.assertTrue(!w.observe(elo,7599)&&w.observe(elo,7600)&&!w.observe(elo,7601)&&w.stock(west)==0&&w.served(west)==1,"Observed resident receives a real bottle once");
+        h.assertTrue(w.observe(nerea,10800)&&!w.observe(nerea,10801)&&w.shortage(west)==1&&w.shortage(court)==0,"No inferred shortage for an absent resident");
+        l=reload(h,l);w=l.metroNeighborhoodWater;h.assertTrue(w.shortage(west)==1&&w.served(west)==1&&w.stock(court)==2,"Local inventory and observations persist");
+        w.beginDay(1);h.assertTrue(w.previousShortage(west)==1&&w.previousServed(west)==1&&w.previousShortage(court)==0,"Observed daily history");
+        h.assertTrue(!l.neighborhoodWaterOffer(a,west)&&l.budget()==budget&&l.foodBudget()==food+12,"Central reserve prevents unfunded replenishment; industrial money untouched");
+        var state=new MetroNeighborhoodWater();state.beginDay(0);h.assertTrue(state.observe(elo,7600)&&state.shortage(west)==1&&state.prepare(west)&&state.pickup(west,a,7600)&&state.deliver(west,a,7601)&&state.observe(elo,7602)&&state.shortage(west)==0&&state.served(west)==1,"A late delivery can satisfy a waiting resident during the same visit");
+        var expired=new MetroNeighborhoodWater();h.assertTrue(expired.prepare(west)&&expired.pickup(west,a,6000)&&expired.expire(6000+MetroNeighborhoodWater.CUSTODY)&&expired.pickup(west,b,6000+MetroNeighborhoodWater.CUSTODY),"Expired lot remains prepared and can be assigned again");
         h.succeed();
     }
 }
