@@ -706,4 +706,86 @@ public final class MetroFreightGameTests {
         h.assertTrue(state.prepare(4,6000)&&state.pickup(first,6000)&&state.expire(6000+MetroExport.CUSTODY)&&state.prepared()&&!state.checked()&&state.owner()==null&&state.pickup(second,6000+MetroExport.CUSTODY),"Expired cargo is reassigned without new goods");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroSerumWholesaleProduction(GameTestHelper h){
+        var collector=UUID.randomUUID();var chemist=UUID.randomUUID();var farmer=UUID.randomUUID();var apprentice=UUID.randomUUID();
+        var l=fixture(h,collector,chemist,farmer,apprentice);
+        var people=new UUID[]{collector,chemist,farmer,apprentice};
+        var careers=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RECOVERY,WorkshopLedger.Profession.CHEMIST,WorkshopLedger.Profession.COOK,WorkshopLedger.Profession.CHEMIST};
+        for(int k=0;k<people.length;k++){var id=people[k];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.TECHNICAL);l.welcome.claim(id);l.welcome.chooseFocus(id,careers[k]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.getCompound("Agriculture").getCompound("Practices").putInt(chemist.toString(),3);
+        tag.getCompound("CharacterXP").putInt(chemist.toString(),DistrictBalance.threshold(6));
+        var rank=new CompoundTag();rank.putInt("XP",DistrictBalance.professionThreshold(2));rank.putLong("Day",DistrictBalance.day());tag.getCompound("ChemistProgress").put(chemist.toString(),rank);
+        tag.getCompound("Balances").putInt(chemist.toString(),100);tag.getCompound("Balances").putInt(farmer.toString(),100);l=WorkshopLedger.load(tag,reg);
+        var raw=new SimpleContainer(9);var guano=ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,1,2);raw.setItem(0,guano.copy());
+        var serum2=ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),1,1,2);
+        var serum3=ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),1,1,3);
+        h.assertTrue(l.alchemistTrained(chemist)&&!l.alchemistTrained(apprentice)&&!MetroPlayerMarket.supplier(l,apprentice,9),"Accreditation matters for chemical sales");
+        h.assertTrue(l.postPlayerOrder(chemist,11,1,1,1,20),"Chemist funds real T2 nutrient order");
+        var order=l.metroPlayerOrders.own(chemist);
+        h.assertTrue(MetroPlayerOrders.wholesale(l,order)&&MetroPlayerOrders.supplierSkill(l,collector,order)==WorkshopLedger.Profession.RECOVERY&&MetroPlayerOrders.bestSupply(l,collector,raw,9)!=null,"Collector is a qualified nutrient wholesaler");
+        h.assertTrue(!l.listPlayerMarket(collector,raw,9,0,1,20)&&l.fillPlayerOrder(collector,raw,9,0,order.id())&&raw.isEmpty()&&l.credits(collector)==19,"Exact input removed, no public listing career bypass");
+        l=reload(h,l);var lab=new SimpleContainer(9);
+        h.assertTrue(l.claimPlayerOrder(chemist,lab,9)&&ItemStack.matches(lab.getItem(0),guano),"Exact harvested nutrient survives transport and reload");
+        lab.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));lab.setItem(2,new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE,3));
+        h.assertTrue(l.agriculture.serumBatch(l,chemist,lab,9,0)==DistrictAgriculture.Result.OK,"Actual U02 recipe produces serum");
+        int slot=-1;for(int k=0;k<9;k++)if(lab.getItem(k).is(WorkshopContent.GROWTH_SERUM.get()))slot=k;
+        h.assertTrue(slot>=0&&lab.getItem(slot).getCount()==4&&MetroPlayerMarket.canonicalSerum(lab.getItem(slot),9),"Four genuine tier-two doses");
+        h.assertTrue(!MetroPlayerMarket.valid(ResourceQuality.harvested(WorkshopContent.BAT_GUANO.get(),1,2,2))&&!MetroPlayerMarket.valid(MetroCrime.stolenStack(WorkshopContent.GROWTH_SERUM.get(),1))&&!MetroPlayerMarket.valid(ResourceQuality.retail(WorkshopContent.GROWTH_SERUM.get(),1,1,2)),"No unsupported quality, stolen or noncanonical serum substitution");
+        h.assertTrue(!l.postPlayerOrder(farmer,9,2,1,1,16)&&l.postPlayerOrder(farmer,9,1,1,1,16),"Tier encoded by distinct SKU only");
+        var request=l.metroPlayerOrders.own(farmer);
+        h.assertTrue(request.matches(serum2)&&!request.matches(serum3)&&!request.matches(new ItemStack(WorkshopContent.GROWTH_SERUM.get())),"Orders cannot substitute serum tiers");
+        h.assertTrue(!l.fillPlayerOrder(apprentice,lab,9,slot,request.id())&&StarterGuide.ordinary(l,chemist,lab,9).stream().anyMatch(o->o.skill()==WorkshopLedger.Profession.CHEMIST&&o.path()==WelcomeContract.Path.TECHNICAL&&o.target().equals(MetroPlayerMarket.DESK)),"Actual output guides trained chemical supplier");
+        h.assertTrue(l.fillPlayerOrder(chemist,lab,9,slot,request.id())&&lab.getItem(slot).getCount()==3&&l.credits(chemist)==95&&l.credits(farmer)==84,"Exact funded serum settlement");
+        l=reload(h,l);var farm=new SimpleContainer(9);
+        h.assertTrue(l.claimPlayerOrder(farmer,farm,9)&&ItemStack.matches(farm.getItem(0),serum2)&&l.listPlayerMarket(chemist,lab,9,slot,3,48),"Serum tier survives pickup, residual batch can enter listings");
+        int listing=l.metroPlayerMarket.own(chemist).id();l=reload(h,l);
+        h.assertTrue(l.buyPlayerMarket(farmer,farm,9,listing)&&farm.getItem(0).getCount()==4&&ResourceQuality.tier(farm.getItem(0))==2&&l.credits(chemist)==140&&l.credits(farmer)==36,"Exact listed parcel and fee, no tier loss");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroChemicalCivicAndQ01(GameTestHelper h){
+        var chemist=UUID.randomUUID();var trader=UUID.randomUUID();var cook=UUID.randomUUID();
+        var l=fixture(h,chemist,trader,cook);
+        var people=new UUID[]{chemist,trader,cook};var careers=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.CHEMIST,WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.COOK};
+        for(int k=0;k<people.length;k++){var id=people[k];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.TECHNICAL);l.welcome.claim(id);l.welcome.chooseFocus(id,careers[k]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);
+        tag.getCompound("Agriculture").getCompound("Practices").putInt(chemist.toString(),3);
+        tag.putInt("Rations",4);tag.getCompound("FoodProduction").putInt("Protein",2);tag.getCompound("ChemicalExchange").putInt("Raw",2);l=WorkshopLedger.load(tag,reg);
+        var bag=new SimpleContainer(9);bag.setItem(0,ResourceQuality.harvested(WorkshopContent.GROWTH_SERUM.get(),2,1,2));
+        int food=l.foodBudget();
+        h.assertTrue(l.civicSerumSlot(chemist,bag,9)==0&&l.civicSerumSlot(trader,bag,9)<0&&l.civicSerumSlot(cook,bag,9)<0,"Emergency garden buys only from accredited alchemist");
+        var rows=LocalServiceRows.rows(l,chemist,WorkerNpc.Role.IVO,bag,9,false,false);
+        h.assertTrue(FixerDesk.resolve(rows,"civic_serum","civic:serum:"+l.activeTicks()/WorkshopLedger.DAY+":0")!=null,"Native civic quote");
+        h.assertTrue(l.supplyCivicSerum(chemist,bag,9)&&bag.getItem(0).getCount()==1&&l.foodBudget()==food-14&&l.credits(chemist)==14&&l.civicGarden.nutrient()&&!l.supplyCivicSerum(chemist,bag,9),"Only one paid dose for actual next planting");
+        l=reload(h,l);var ada=UUID.randomUUID();
+        h.assertTrue(l.civicGarden.nutrient()&&l.civicGarden.plant(l,ada)&&!l.civicGarden.nutrient()&&l.agriculture.plot(CivicGarden.PLOT).yield()==4&&!l.supplyCivicSerum(chemist,bag,9),"Persistent nutrient actually consumed for enriched crop");
+        var raw=new SimpleContainer(9);raw.setItem(0,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),2,1,1));raw.setItem(1,MetroCrime.stolenStack(WorkshopContent.RAT_DUNG.get(),3));
+        int funds=l.chemicalFunds();
+        h.assertTrue(l.chemicalOrganicPlan(trader,raw,9)==null,"No partial or stolen organic supply");
+        raw.setItem(2,ResourceQuality.harvested(WorkshopContent.RAT_DUNG.get(),4,1,1));
+        h.assertTrue(l.chemicalOrganicPlan(cook,raw,9)==null&&l.chemicalOrganicPlan(trader,raw,9)!=null,"Correct profession and full lot");
+        h.assertTrue(FixerDesk.resolve(ChemicalService.rows(l,trader,raw,9),"chemical_organic","q01:organic:"+l.activeTicks()/WorkshopLedger.DAY+":2")!=null,"Q01 native quote reflects raw stock");
+        h.assertTrue(l.supplyChemicalOrganic(trader,raw,9)&&l.chemicalRaw()==5&&l.chemicalFunds()==funds-9&&l.credits(trader)==9&&raw.getItem(2).getCount()==3&&MetroCrime.stolen(raw.getItem(1)),"Original selected units enter real raw inventory");
+        l=reload(h,l);h.assertTrue(l.prepareChemical()&&l.chemicalRaw()==3&&l.chemicalStock()==1&&!l.supplyChemicalOrganic(trader,raw,9)&&l.daily(trader).ordinary()==0,"Actual cell production uses local raw supply; persistent daily limit");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroExpandedMarketProtocol(GameTestHelper h){
+        var people=new UUID[9];for(int k=0;k<people.length;k++)people[k]=UUID.randomUUID();
+        var l=fixture(h,people);
+        var reg=h.getLevel().registryAccess();
+        for(var id:people){l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,WorkshopLedger.Profession.TRADER);}
+        var tag=l.save(new CompoundTag(),reg);for(var id:people)tag.getCompound("Balances").putInt(id.toString(),1000);l=WorkshopLedger.load(tag,reg);
+        for(int k=1;k<people.length;k++)h.assertTrue(l.postPlayerOrder(people[k],0,1,1,1,6),"Eight active requests");
+        var bag=new SimpleContainer(9);bag.setItem(0,ResourceQuality.harvested(WorkshopContent.SCRAP.get(),3,1,1));
+        var rows=MetroMarketRows.rows(l,people[0],bag,9,0,true);
+        h.assertTrue(rows.size()==64&&FixerNet.View.decode(new FixerNet.View(true,1000,rows,"LONJA_DEPOSIT").encode()).rows().equals(rows),"Full expanded catalogue fits existing 64-row native protocol");
+        h.assertTrue(MetroMarketRows.action("pm_order_12_1_1_3")&&!MetroMarketRows.action("pm_order_13_1_1_3"),"Bound family ID parsing");
+        h.succeed();
+    }
 }
