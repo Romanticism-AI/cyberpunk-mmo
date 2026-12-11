@@ -26,7 +26,7 @@ final class MetroPlayerMarket {
     record Deposit(ItemStack parcel,ItemStack[] plan){}
     private final HashMap<UUID,Listing> entries=new HashMap<>();
     private int sequence;
-    // Market families 0/1 are original industrial resources; 2-7 are finished goods.
+    // Families 0/1 are original industrial resources; 2-7 are finished goods; 8-10 are serum tiers.
     // Separate namespace from ResourceQuality.family, which also describes organic raw inputs.
     static int family(ItemStack s){
         if(s.is(WorkshopContent.SCRAP.get()))return 0;
@@ -37,17 +37,24 @@ final class MetroPlayerMarket {
         if(s.is(WorkshopContent.REPAIR_KIT.get()))return 5;
         if(s.is(WorkshopContent.RAT_SKEWER.get()))return 6;
         if(s.is(WorkshopContent.BAT_SKEWER.get()))return 7;
+        if(s.is(WorkshopContent.GROWTH_SERUM.get()))return 7+ResourceQuality.tier(s);
         return -1;
     }
-    static String label(int family){return switch(family){case 0->"Chatarra";case 1->"Componentes";case 2->"Perrito sintético";case 3->"Pizza recuperada";case 4->"Plato fresco";case 5->"Kit de reparación";case 6->"Brocheta de rata";case 7->"Brocheta de murciélago";default->"Mercancía no admitida";};}
-    static WorkshopLedger.Profession profession(int family){return switch(family){case 0,1->WorkshopLedger.Profession.TRADER;case 2,3,4,6,7->WorkshopLedger.Profession.COOK;case 5->WorkshopLedger.Profession.MECHANIC;default->null;};}
-    static boolean supplier(WorkshopLedger l,UUID id,int family){var skill=profession(family);return skill!=null&&l.specialist(id,skill);}
-    static int reference(int family,int tier,int grade){return switch(family){case 0,1->DistrictBalance.resourceValue(family,tier,grade);case 2->MenuFood.HOTDOG.price;case 3->MenuFood.PIZZA.price;case 4->MenuFood.FRESH.price;case 5->55;case 6->12;case 7->WorkshopLedger.BAT_MEAL_PRICE;default->0;};}
+    static String label(int family){return switch(family){case 0->"Chatarra";case 1->"Componentes";case 2->"Perrito sintético";case 3->"Pizza recuperada";case 4->"Plato fresco";case 5->"Kit de reparación";case 6->"Brocheta de rata";case 7->"Brocheta de murciélago";case 8->"Suero de cultivo T1";case 9->"Suero de cultivo T2";case 10->"Suero de cultivo T3";default->"Mercancía no admitida";};}
+    static WorkshopLedger.Profession profession(int family){return switch(family){case 0,1->WorkshopLedger.Profession.TRADER;case 2,3,4,6,7->WorkshopLedger.Profession.COOK;case 5->WorkshopLedger.Profession.MECHANIC;case 8,9,10->WorkshopLedger.Profession.CHEMIST;default->null;};}
+    static boolean supplier(WorkshopLedger l,UUID id,int family){var skill=profession(family);return skill!=null&&l.specialist(id,skill)&&(skill!=WorkshopLedger.Profession.CHEMIST||l.alchemistTrained(id));}
+    static int reference(int family,int tier,int grade){return switch(family){case 0,1->DistrictBalance.resourceValue(family,tier,grade);case 2->MenuFood.HOTDOG.price;case 3->MenuFood.PIZZA.price;case 4->MenuFood.FRESH.price;case 5->55;case 6->12;case 7->WorkshopLedger.BAT_MEAL_PRICE;case 8->12;case 9->16;case 10->20;default->0;};}
     static String material(ItemStack s){int f=family(s);return label(f)+(f>=0&&f<=1?" T"+ResourceQuality.tier(s)+" · "+switch(ResourceQuality.grade(s)){case 0->"contaminado";case 2->"seleccionado";case 3->"superior";default->"estándar";}:"")+" ×"+s.getCount();}
     static boolean valid(ItemStack s){
         if(s==null||s.isEmpty()||s.getCount()<1||s.getCount()>MAX_QUANTITY||MetroCrime.stolen(s))return false;
         int f=family(s);
-        return f>=0&&(f<=1?ResourceQuality.harvested(s):ResourceQuality.grade(s)==ResourceQuality.STANDARD);
+        return f>=0&&(f<=1?ResourceQuality.harvested(s):f>=8?canonicalSerum(s,f):ResourceQuality.grade(s)==ResourceQuality.STANDARD);
+    }
+    static boolean canonicalSerum(ItemStack s,int family){
+        if(family<8||family>10||s==null||s.isEmpty()||MetroCrime.stolen(s))return false;
+        var item=WorkshopContent.GROWTH_SERUM.get();
+        var canonical=family==8?new ItemStack(item):ResourceQuality.harvested(item,1,ResourceQuality.STANDARD,family-7);
+        return ItemStack.isSameItemSameComponents(s,canonical);
     }
     static int value(ItemStack s){return valid(s)?reference(family(s),ResourceQuality.tier(s),ResourceQuality.grade(s))*s.getCount():0;}
     static boolean priceValid(ItemStack s,int price){int v=value(s);return v>0&&price>=Math.max(2,(v+1)/2)&&price<=2*v;}
