@@ -20,7 +20,7 @@ final class MetroPlayerOrders {
     private final Map<UUID,Order> orders=new HashMap<>();
     private int sequence;
     static boolean valid(int family,int tier,int grade,int count,int price){
-        if(family<0||family>10||tier<1||tier>3||grade<1||grade>2||count<1||count>3||family>1&&(tier!=1||grade!=1))return false;
+        if(family<0||family>12||tier<1||tier>3||grade<1||grade>2||count<1||count>3||family>1&&(tier!=1||grade!=1))return false;
         int v=MetroPlayerMarket.reference(family,tier,grade)*count;
         return price>=Math.max(2,(v+1)/2)&&price<=2*v;
     }
@@ -50,7 +50,7 @@ final class MetroPlayerOrders {
     }
     // Wholesale is a restricted channel: a collector may fill raw industrial orders
     // funded by a merchant, but cannot operate the public listing business.
-    static boolean wholesale(WorkshopLedger l,Order o){return o!=null&&o.family()<=1&&l.specialist(o.buyer(),WorkshopLedger.Profession.TRADER);}
+    static boolean wholesale(WorkshopLedger l,Order o){return o!=null&&(o.family()<=1&&l.specialist(o.buyer(),WorkshopLedger.Profession.TRADER)||o.family()>=11&&(l.specialist(o.buyer(),WorkshopLedger.Profession.TRADER)||l.alchemistTrained(o.buyer())));}
     static WorkshopLedger.Profession supplierSkill(WorkshopLedger l,UUID id,Order o){
         if(o==null||id==null)return null;
         if(wholesale(l,o)&&l.specialist(id,WorkshopLedger.Profession.RECOVERY))return WorkshopLedger.Profession.RECOVERY;
