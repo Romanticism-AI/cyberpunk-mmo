@@ -723,7 +723,7 @@ def geometry(id,b):
         # Covered machining station on the loading lane; clear pedestrian approach at south.
         r += [fill(348,69,298,358,69,302,"waxed_cut_copper"),fill(348,65,298,348,68,298,"iron_block"),fill(358,65,302,358,68,302,"iron_block"),setb(350,65,299,"smithing_table"),setb(350,65,298,"blast_furnace")]
     # Colored ground marks leave public paths walkable and never obstruct ordinary services.
-    for sx,sz,color in ((-273,-80,"magenta_concrete"),(-96,-32,"cyan_concrete"),(-224,-32,"yellow_concrete")):
+    for sx,sz,color in ((-273,-80,"magenta_concrete"),(-352,96,"magenta_concrete"),(-96,-32,"cyan_concrete"),(-224,-32,"yellow_concrete")):
         if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,64,sz,color))
     if x<=-266<=X and z<=-110<=Z:
         # Bajo Puente: sheltered water collection with a visible supply tank and open southern approach.
@@ -785,7 +785,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V26 local incidents and restitution"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"pulse_game":{"west":[-212,-55],"east":[-200,-54]},"social_run":{"desk":[-205,-54],"start":[-205,-53],"west":[-273,-80],"east":[-96,-32],"meet":[-224,-32]},"neighborhood_water":{"origin":[32,-92],"bridge":[-266,-110],"court":[-75,-105],"resident_queues":[[-266,-109],[-75,-104]]},"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"pulse_game":{"west":[-212,-55],"east":[-200,-54]},"social_run":{"desk":[-205,-54],"start":[-205,-53],"west":[-273,-80],"west_market":[-352,96],"east":[-96,-32],"meet":[-224,-32]},"neighborhood_water":{"origin":[32,-92],"bridge":[-266,-110],"court":[-75,-105],"resident_queues":[[-266,-109],[-75,-104]]},"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -918,11 +918,11 @@ def verify_routes(files):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
     assert seen[idx(-212,-54)] and seen[idx(-200,-53)],"Both cooperative arcade console approaches reachable"
-    social_points=[(-205,-53),(-273,-80),(-96,-32),(-224,-32)]
+    social_points=[(-205,-53),(-273,-80),(-352,96),(-96,-32),(-224,-32)]
     assert all(seen[idx(x,z)] for x,z in social_points),"Frecuencia Cero and all public route marks reachable"
-    west_run=distance(*social_points[0],*social_points[1])+distance(*social_points[1],*social_points[3])+distance(*social_points[3],*social_points[0])
-    east_run=distance(*social_points[0],*social_points[2])+distance(*social_points[2],*social_points[3])+distance(*social_points[3],*social_points[0])
-    assert min(west_run,east_run)>=100 and max(west_run,east_run)<=1100,(west_run,east_run)
+    west_run=sum(distance(*social_points[a],*social_points[b]) for a,b in ((0,1),(1,2),(2,4),(4,0)))
+    east_run=sum(distance(*social_points[a],*social_points[b]) for a,b in ((0,3),(3,4),(4,0)))
+    assert min(west_run,east_run)>=450 and max(west_run,east_run)<=1100 and max(west_run,east_run)-min(west_run,east_run)<=300,(west_run,east_run)
     print(f"METRO_SOCIAL_RUN {west_run} {east_run}")
     assert seen[idx(-242,-12)] and seen[idx(-241,-13)] and seen[idx(-246,-9)],"Night stall public access and broker route"
     assert seen[idx(-366,151)] and seen[idx(-342,151)],"Public player market approaches"
