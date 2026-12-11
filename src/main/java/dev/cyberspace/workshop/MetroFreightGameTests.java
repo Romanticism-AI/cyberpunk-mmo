@@ -1041,7 +1041,7 @@ public final class MetroFreightGameTests {
         var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();var l=fixture(h,a,b,c);
         var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",15000);l=WorkshopLedger.load(tag,reg);
         var m=l.metroSocialRun;m.beginDay(0);long now=15000;
-        var start=socialPoint(MetroSocialRun.START);var west=socialPoint(MetroSocialRun.WEST);var east=socialPoint(MetroSocialRun.EAST);var meet=socialPoint(MetroSocialRun.MEET);
+        var start=socialPoint(MetroSocialRun.START);var west=socialPoint(MetroSocialRun.WEST);var market=socialPoint(MetroSocialRun.WEST_MARKET);var east=socialPoint(MetroSocialRun.EAST);var meet=socialPoint(MetroSocialRun.MEET);
         var present=java.util.Map.of(a,start,b,start,c,start);
         int cash=l.budget(),food=l.foodBudget(),housing=l.housingFunds(),balance=l.credits(a),jobs=l.daily(a).ordinary();
         var rows=MetroSocialService.rows(l,a,true);
@@ -1051,8 +1051,10 @@ public final class MetroFreightGameTests {
         h.assertTrue(MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.WEST)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST)&&MetroSocialRun.objective(l,c)==null,"Separate private route assignments");
         h.assertTrue(LinkMissionGuide.objectives(l,a).stream().anyMatch(o->o.id().startsWith(MetroSocialRun.PREFIX))&&l.welcome.focus(a)==null,"Leisure is independent of logistics specialization");
         now=socialWalk(m,a,b,now,start,west,start,start);
-        h.assertTrue(m.completed()==0&&MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.MEET)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST),"One checkpoint alone cannot complete the team");
-        now=socialWalk(m,a,b,now,west,meet,start,meet);
+        h.assertTrue(m.completed()==0&&MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.WEST_MARKET)&&MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST),"Bajo Puente alone does not complete western route");
+        now=socialWalk(m,a,b,now,west,market,start,start);
+        h.assertTrue(MetroSocialRun.objective(l,a).target().equals(MetroSocialRun.MEET),"Calderas completes west checkpoints");
+        now=socialWalk(m,a,b,now,market,meet,start,meet);
         h.assertTrue(MetroSocialRun.objective(l,b).target().equals(MetroSocialRun.EAST)&&m.completed()==0,"Meeting before both checkpoints cannot bypass the circuit");
         now=socialWalk(m,a,b,now,meet,meet,meet,east);
         now=socialWalk(m,a,b,now,meet,meet,east,meet);
@@ -1070,6 +1072,48 @@ public final class MetroFreightGameTests {
         var waiting=new MetroSocialRun();waiting.beginDay(0);h.assertTrue(waiting.join(a,15000,present),"Pending partner");
         waiting.sample(16200,present);h.assertTrue(!waiting.hasSessions()&&waiting.completed()==0,"Unmatched registration expires");
         h.assertTrue(waiting.join(a,16200,present)&&waiting.join(b,16200,present)&&waiting.cancel(a,"cancel").size()==2&&!waiting.hasSessions(),"Voluntary withdrawal informs both players");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPulseCooperation(GameTestHelper h){
+        var a=UUID.randomUUID();var b=UUID.randomUUID();var c=UUID.randomUUID();var l=fixture(h,a,b,c);
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",15000);l=WorkshopLedger.load(tag,reg);
+        var g=l.metroPulseGame;g.beginDay(0);long now=15000;
+        var west=MetroPulseGame.Side.WEST;var east=MetroPulseGame.Side.EAST;
+        var wp=socialPoint(west.terminal.south());var ep=socialPoint(east.terminal.south());
+        var positions=java.util.Map.of(a,wp,b,ep,c,wp);
+        int balance=l.credits(a),budget=l.budget(),food=l.foodBudget(),quota=l.daily(a).ordinary();
+        h.assertTrue(!g.join(a,west,14999,positions)&&!g.join(a,west,21701,positions)&&!g.join(a,east,now,positions),"Time and console range enforced");
+        h.assertTrue(g.join(a,west,now,positions)&&!g.join(c,west,now,positions)&&!g.join(a,east,now,positions)&&!g.active(),"One occupant per console, cannot pair with oneself");
+        h.assertTrue(g.join(b,east,now,positions)&&g.active()&&g.participants().size()==2&&!g.canJoin(c,west,now),"Two distinct accounts required");
+        var senderRows=MetroPulseService.rows(l,a,west,true);var receiverRows=MetroPulseService.rows(l,b,east,true);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,senderRows,west.desk).encode()).rows().equals(senderRows)&&FixerNet.View.decode(new FixerNet.View(true,0,receiverRows,east.desk).encode()).rows().equals(receiverRows),"Both native console views are valid");
+        h.assertTrue(g.clue(a)!=null&&g.clue(b)==null&&g.clue(c)==null&&senderRows.stream().anyMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().noneMatch(r->r.id().equals("pg_clue"))&&receiverRows.stream().filter(r->r.id().equals("pg_cyan")||r.id().equals("pg_magenta")||r.id().equals("pg_amber")).count()==3,"Only sender gets secret; all three receiver choices indistinguishable");
+        var clue=g.clue(a);var quote=g.quote();
+        h.assertTrue(g.submit(a,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(c,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,east,clue,quote,now,java.util.Map.of(b,ep))==MetroPulseGame.Result.REJECTED,"Only receiver, correct console, both present");
+        var wrong=java.util.Arrays.stream(MetroPulseGame.Signal.values()).filter(s->s!=clue).findFirst().orElseThrow();
+        h.assertTrue(g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.WRONG&&g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.REJECTED,"Wrong attempt changes quote; replay cannot count twice");
+        for(int round=0;round<MetroPulseGame.ROUNDS;round++){
+            var from=round%2==0?a:b;var to=round%2==0?b:a;var side=round%2==0?east:west;var signal=g.clue(from);
+            h.assertTrue(signal!=null&&g.clue(to)==null&&g.receiver(to),"Alternating private signal each round");
+            var result=g.submit(to,side,signal,g.quote(),++now,positions);
+            h.assertTrue(result==(round==MetroPulseGame.ROUNDS-1?MetroPulseGame.Result.COMPLETE:MetroPulseGame.Result.CORRECT),"Complete exactly six alternating rounds");
+        }
+        h.assertTrue(g.completed()==1&&!g.hasSessions()&&l.credits(a)==balance&&l.budget()==budget&&l.foodBudget()==food&&l.daily(a).ordinary()==quota,"Anonymous success, no economic gain");
+        h.assertTrue(g.join(a,west,now,positions)&&g.join(b,east,now,positions),"Another recreational session");
+        var restored=new MetroPulseGame();restored.load(g.save(),now);
+        h.assertTrue(!restored.hasSessions()&&restored.completed()==1,"Restart preserves only anonymous completed count");
+        g.sample(now+1,java.util.Map.of(a,wp));h.assertTrue(!g.hasSessions(),"Leaving console interrupts both");
+        h.assertTrue(g.join(a,west,now,positions)&&g.join(b,east,now,positions),"New session after interruption");
+        for(int j=0;j<3;j++){
+            var answer=g.clue(a);var bad=java.util.Arrays.stream(MetroPulseGame.Signal.values()).filter(s->s!=answer).findFirst().orElseThrow();
+            h.assertTrue(g.submit(b,east,bad,g.quote(),now,positions)==(j==2?MetroPulseGame.Result.FAILED:MetroPulseGame.Result.WRONG),"Three errors terminate without success");
+        }
+        h.assertTrue(g.completed()==1&&!g.hasSessions(),"Failed game does not count");
+        h.assertTrue(g.join(a,west,now,positions)&&g.join(b,east,now,positions),"Deadline fixture");
+        g.sample(now+MetroPulseGame.LIMIT,positions);h.assertTrue(!g.hasSessions(),"Ninety-second timeout");
+        restored.beginDay(1);h.assertTrue(restored.completed()==0&&restored.publicStatus(WorkshopLedger.DAY+15000).contains("ayer 1"),"Daily anonymous record rollover");
         h.succeed();
     }
 }
