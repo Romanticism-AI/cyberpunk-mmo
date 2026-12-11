@@ -22,7 +22,7 @@ final class MetroFoundryService {
     static int execute(ServerPlayer p,String action){
         var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();var j=l.metroFoundry.job();
         if(!accessible(p))return msg(p,"Acércate a Bram y al banco de Fundición durante el turno.",false);
-        if("status".equals(action)||action==null||action.isBlank())return msg(p,l.metroFoundry.status()+" · "+l.foundryOffer(id)+" kits por encargo (18 cr/u). /district metro foundry 1|2|work|cancel|buy",true);
+        if("status".equals(action)||action==null||action.isBlank())return msg(p,l.metroFoundry.status()+" · "+l.metroExport.status(l)+" · "+l.foundryOffer(id)+" kits por encargo (18 cr/u). /district metro foundry 1|2|work|cancel|buy",true);
         if("buy".equals(action)){var r=l.buyFoundryKit(id,p.getInventory(),36);return msg(p,"Kit de Fundición · "+r,r==WorkshopLedger.Trade.BOUGHT);}
         if("1".equals(action)||"2".equals(action)){boolean ok=l.acceptFoundry(id,Integer.parseInt(action));return msg(p,ok?"Pedido reservado. Agáchate y pulsa para trabajar.":"Sin demanda, materiales, rango, caja o cupo.",ok);}
         if("cancel".equals(action)){boolean ok=l.cancelFoundry(id);if(ok)work.remove(level);return msg(p,ok?"Pedido cancelado; insumos y salario liberados.":"No tienes ese pedido.",ok);}
