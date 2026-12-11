@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 /** Paid temporary cooperation, not membership or a waiver of extraction requirements. */
 final class MetroLicenses {
     static final int PRICE=40,RANK=3,LEVEL=15;
+    static final String PREFIX="faction_license:";
     static final long DURATION=WorkshopLedger.DAY;
     private final EnumMap<DangerZones.Zone,HashMap<UUID,Long>> expiry=new EnumMap<>(DangerZones.Zone.class);
     MetroLicenses(){for(var z:DangerZones.Zone.values())expiry.put(z,new HashMap<>());}
@@ -31,8 +32,16 @@ final class MetroLicenses {
             DistrictTalents.level(l,id)>=LEVEL&&l.profession(id,WorkshopLedger.Profession.RECOVERY).level()>=RANK&&standing(l,id,z);
     }
     static boolean valid(WorkshopLedger l,UUID id,DangerZones.Zone z){return qualified(l,id,z)&&l.metroLicenses.active(id,z,l.activeTicks());}
-    String status(UUID id,DangerZones.Zone z,long now){
-        return active(id,z,now)?"Permiso vigente · "+((until(id,z)-now+19)/20)+" s activos":"Sin permiso temporal";
+    String status(WorkshopLedger l,UUID id,DangerZones.Zone z){
+        long now=l.activeTicks();
+        return active(id,z,now)?(valid(l,id,z)?"Permiso vigente":"Permiso suspendido por requisitos")+" · "+((until(id,z)-now+19)/20)+" s activos":"Sin permiso temporal";
+    }
+    static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id,DangerZones.Zone z){
+        if(!valid(l,id,z))return null;
+        long until=l.metroLicenses.until(id,z),left=until-l.activeTicks();
+        String name=z==DangerZones.Zone.YARD?"S03":"Q03";
+        var target=z==DangerZones.Zone.YARD?DangerZones.YARD_EXIT:DangerZones.DEEP_EXIT;
+        return new LinkMissionGuide.Objective(PREFIX+z.name()+":"+until,"Permiso temporal · "+name,"Acceso autorizado hasta el vencimiento. Localiza la salida antes de que termine; herramientas, rango y fauna mantienen sus requisitos.",target,(left+19)/20,"s activos");
     }
     CompoundTag save(){
         var t=new CompoundTag();for(var z:DangerZones.Zone.values()){var row=new CompoundTag();expiry.get(z).forEach((id,end)->row.putLong(id.toString(),end));t.put(z.name(),row);}return t;
