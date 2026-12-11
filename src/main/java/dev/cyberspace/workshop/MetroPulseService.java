@@ -13,18 +13,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 final class MetroPulseService {
-    static boolean action(String id){return id!=null&&switch(id){case "pg_info","pg_clue","pg_join","pg_cancel","pg_cyan","pg_magenta","pg_amber"->true;default->false;};}
+    static boolean action(String id){return id!=null&&switch(id){case "pg_info","pg_clue","pg_decoder","pg_join","pg_cancel","pg_cyan","pg_magenta","pg_amber"->true;default->false;};}
     static boolean accessible(ServerPlayer p,String desk){
         var side=MetroPulseGame.Side.parse(desk);var l=WorkshopLedger.get(p.serverLevel());
         return side!=null&&MetroSocialRun.hours(l.activeTicks())&&MetroSocialService.pedestrian(p,l)&&MetroLife.at(p,side.terminal);
     }
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,MetroPulseGame.Side side,boolean near){
         var g=l.metroPulseGame;var rows=new ArrayList<FixerNet.Row>();
-        rows.add(FixerDesk.row("pg_info","info","Sincronía · consola "+(side==MetroPulseGame.Side.WEST?"oeste":"este"),g.status(id,l.activeTicks())+" Seis rondas alternas, tres errores como máximo. La comunicación entre jugadores es imprescindible.","Consultar",false));
+        rows.add(FixerDesk.row("pg_info","info","Sincronía · consola "+(side==MetroPulseGame.Side.WEST?"oeste":"este"),g.status(id,l.activeTicks())+" Seis rondas alternas, tres errores terminan la sesión. Desde la tercera ronda, traduce la señal con el decodificador.","Consultar",false));
         if(g.participating(id)){
             var clue=g.clue(id);
             if(clue!=null&&g.side(id)==side)rows.add(FixerDesk.row("pg_clue","clue","TU SEÑAL: "+clue.label,"Comunica esta señal por chat o voz a tu pareja. No pulses por ella.","Transmitir",false));
-            if(g.receiver(id)&&g.side(id)==side)for(var symbol:MetroPulseGame.Signal.values())rows.add(FixerDesk.row("pg_"+symbol.name().toLowerCase(java.util.Locale.ROOT),g.quote(),symbol.label,"Selecciona únicamente la señal comunicada por tu pareja.","Reproducir",near));
+            if(g.receiver(id)&&g.side(id)==side){rows.add(FixerDesk.row("pg_decoder","decoder:"+g.quote(),"Decodificador de fase",g.mapping(id),"Consultar",false));for(var symbol:MetroPulseGame.Signal.values())rows.add(FixerDesk.row("pg_"+symbol.name().toLowerCase(java.util.Locale.ROOT),g.quote(),symbol.label,"Reproduce el resultado de traducir la señal que te comunica tu pareja.","Reproducir",near));}
             rows.add(FixerDesk.row("pg_cancel","cancel","Abandonar mesa","Finaliza el juego para ambos sin coste.","Salir",true));
         }else rows.add(FixerDesk.row("pg_join","join:"+side.name()+":"+l.activeTicks()/WorkshopLedger.DAY,"Ocupar consola","Esperad en consolas distintas. Se alternan emisor y receptor. Sin apuestas ni recompensa económica.","Participar",near&&!l.metroSocialRun.active(id)&&!l.metroSocialRun.waiting(id)&&g.canJoin(id,side,l.activeTicks())));
         return List.copyOf(rows);
