@@ -16,7 +16,7 @@ final class MetroCanteenRows {
     static boolean action(String id){return "mc_info".equals(id)||"mc_ration".equals(id)||"mc_buy".equals(id)||"mc_sell".equals(id);}
     static List<FixerNet.Row> rows(WorkshopLedger l,UUID id,Container inv,int slots,int selected,MetroMeals.Route route){
         var rows=new ArrayList<FixerNet.Row>();var spec=MetroMeals.specialty(route);var stock=l.metroMeals;
-        rows.add(FixerDesk.row("mc_info","info",route.label,stock.status(route)+" La reserva de especialidades es independiente de las cargas de Ivo.","Consultar",false));
+        rows.add(FixerDesk.row("mc_info","info",route.label,stock.status(route)+" La reserva de especialidades es independiente de las cargas de Ivo; si un empleado toma una, la caja industrial reembolsa su coste.","Consultar",false));
         boolean valid=inv!=null&&slots>0&&slots<=inv.getContainerSize();
         rows.add(FixerDesk.row("mc_ration","ration:"+stock.stock(route),"Ración sintética · 5 cr","Existencias locales: "+stock.stock(route)+"/"+MetroMeals.CAP+".","Comprar",valid&&l.metroEnabled()&&l.welcomeEnabled(id)&&l.workHours()&&stock.stock(route)>0&&l.credits(id)>=WorkshopLedger.RATION_BUY&&l.budget()<=Integer.MAX_VALUE-WorkshopLedger.RATION_BUY-10000&&InventoryOps.planAdd(inv,slots,WorkshopContent.RATION.get(),1)!=null));
         var check=l.regionalSpecialtyCheck(id,inv,slots,route);
