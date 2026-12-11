@@ -40,8 +40,8 @@ final class MetroNeighborhoodRows {
         return List.copyOf(rows);
     }
     static List<FixerNet.Row> rows(ServerPlayer p,String desk){return rows(WorkshopLedger.get(p.serverLevel()),p.getUUID(),p.getInventory(),36,desk);}
-    static void execute(ServerPlayer p,String action,String desk){
-        if(!accessible(p,desk))return;
+    static boolean execute(ServerPlayer p,String action,String desk){
+        if(!accessible(p,desk))return false;
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();var r=route(desk);
         boolean ok=DISPATCH.equals(desk)?switch(action){
             case "nw_bridge"->l.pickupNeighborhoodWater(id,MetroNeighborhoodWater.Route.BRIDGE);
@@ -53,7 +53,7 @@ final class MetroNeighborhoodRows {
             case "nw_buy"->l.buyNeighborhoodWater(id,p.getInventory(),36,r)==WorkshopLedger.Trade.BOUGHT;
             default->false;
         };
-        p.sendSystemMessage(Component.literal(ok?"Red vecinal · operación registrada.":"Comprueba turno, saldo, cupo, existencias y custodia."));
+        p.sendSystemMessage(Component.literal(ok?"Red vecinal · operación registrada.":"Comprueba turno, saldo, cupo, existencias y custodia."));return ok;
     }
     static int command(ServerPlayer p,String action){
         var l=WorkshopLedger.get(p.serverLevel());var id=p.getUUID();
@@ -64,10 +64,10 @@ final class MetroNeighborhoodRows {
         }
         if(DISPATCH.equals(action))return FixerNet.openNeighborhood(p,DISPATCH)?1:0;
         for(var r:MetroNeighborhoodWater.Route.values()){
-            if(r.key.equals(action)&&accessible(p,DISPATCH)){execute(p,r==MetroNeighborhoodWater.Route.BRIDGE?"nw_bridge":"nw_court",DISPATCH);return 1;}
-            if(accessible(p,desk(r))&&(action.equals("deliver")||action.equals("buy"))){execute(p,action.equals("deliver")?"nw_deliver":"nw_buy",desk(r));return 1;}
+            if(r.key.equals(action)&&accessible(p,DISPATCH))return execute(p,r==MetroNeighborhoodWater.Route.BRIDGE?"nw_bridge":"nw_court",DISPATCH)?1:0;
+            if(accessible(p,desk(r))&&(action.equals("deliver")||action.equals("buy")))return execute(p,action.equals("deliver")?"nw_deliver":"nw_buy",desk(r))?1:0;
         }
-        if(action.equals("return")&&accessible(p,DISPATCH)){execute(p,"nw_return",DISPATCH);return 1;}
+        if(action.equals("return")&&accessible(p,DISPATCH))return execute(p,"nw_return",DISPATCH)?1:0;
         p.sendSystemMessage(Component.literal("Acércate al puesto correspondiente durante el turno."));return 0;
     }
 }
