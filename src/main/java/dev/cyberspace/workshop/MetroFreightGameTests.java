@@ -605,4 +605,37 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.regionalSpecialtyOffer(cook,bad,9,0,east)==0&&!l.sellRegionalSpecialty(cook,bad,9,0,east)&&l.foodBudget()==MetroMeals.SPECIAL_RESERVE,"Shared food reserve protected even with local demand");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFoundryLocalSupply(GameTestHelper h){
+        var trader=UUID.randomUUID();var courier=UUID.randomUUID();var mechanic=UUID.randomUUID();var inspector=UUID.randomUUID();
+        var l=fixture(h,trader,courier,mechanic,inspector);
+        var ids=new UUID[]{trader,courier,mechanic,inspector};
+        var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.LOGISTICS,WorkshopLedger.Profession.MECHANIC,WorkshopLedger.Profession.RECOVERY};
+        for(int i=0;i<ids.length;i++){var id=ids[i];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[i]);}
+        var ch=MetroFoundry.Input.CH;var el=MetroFoundry.Input.EL;
+        var bag=new SimpleContainer(9);bag.setItem(0,ResourceQuality.harvested(ch.item(),5,1,1));bag.setItem(1,ResourceQuality.harvested(el.item(),3,1,1));
+        int cash=l.budget(),central=l.scrap(),merchant=l.merchantScrap();
+        h.assertTrue(l.localFoundryOffer(trader,bag,9,0,ch)==7&&l.localFoundryOffer(trader,bag,9,1,el)==19&&l.localFoundryOffer(mechanic,bag,9,0,ch)==0,"Original industrial demand and professional eligibility");
+        var rows=MetroFoundryRows.rows(l,trader,bag,9,0,false);
+        h.assertTrue(FixerNet.View.decode(new FixerNet.View(true,0,rows,MetroFoundryRows.DESK).encode()).rows().equals(rows)&&FixerDesk.resolve(rows,"mf_ch","input:0:0:7")!=null,"Native foundry quote and view");
+        h.assertTrue(StarterGuide.ordinary(l,trader,bag,9).stream().anyMatch(o->o.title().startsWith("Contingencia")&&o.target().equals(MetroFoundryService.BENCH)),"Physical supply opportunity discoverable");
+        var cargo=UUID.randomUUID();var route=MetroFreight.Route.WEST;
+        h.assertTrue(l.reserveDelivery(cargo,courier,3,route)&&l.sellLocalFoundryInput(trader,bag,9,0,ch)&&!l.sellLocalFoundryInput(trader,bag,9,0,ch),"Committed freight counts toward contingency threshold");
+        h.assertTrue(l.metroFoundry.scrap()==1&&l.reservedFoundryDeliveryUnits()==3&&l.merchantScrap()==merchant&&l.scrap()==central&&l.budget()==cash-7&&l.credits(trader)==7,"Only real local inventory and payment change");
+        h.assertTrue(FixerDesk.resolve(MetroFoundryRows.rows(l,trader,bag,9,0,false),"mf_ch","input:0:0:7")==null,"Old quote invalidated");
+        h.assertTrue(l.sellLocalFoundryInput(trader,bag,9,1,el)&&l.sellLocalFoundryInput(trader,bag,9,1,el)&&!l.sellLocalFoundryInput(trader,bag,9,1,el),"Emergency EL ceiling is two");
+        l=reload(h,l);
+        h.assertTrue(l.metroFoundry.scrap()==1&&l.metroFoundry.electronics()==2&&l.credits(trader)==45&&l.daily(trader).ordinary()==0&&l.reservedFoundryDeliveryUnits()==3,"Persistent local stock and reserved route");
+        h.assertTrue(l.pickUpDelivery(cargo,courier,route.origin)&&l.inspectFreight(cargo,courier,route)&&l.completeDelivery(cargo,courier,route.destination)&&l.metroFoundry.scrap()==4,"Original courier delivers all reserved goods");
+        h.assertTrue(l.acceptFoundry(mechanic,1),"Actual materials create production work");
+        var job=l.metroFoundry.job();h.assertTrue(FixerDesk.resolve(MetroFoundryRows.rows(l,mechanic,bag,9,0,false),"mf_work",job.id().toString())!=null&&FixerDesk.resolve(MetroFoundryRows.rows(l,mechanic,bag,9,0,true),"mf_work",job.id().toString())==null,"Busy bench denies another start");
+        h.assertTrue(l.completeFoundry(mechanic,job.id())&&l.metroFoundry.scrap()==2&&l.metroFoundry.electronics()==1&&l.metroFoundry.kits()==1,"Real production consumes mixed supply once");
+        var wrong=new SimpleContainer(9);wrong.setItem(0,ResourceQuality.retail(ch.item(),1,1,1));wrong.setItem(1,ResourceQuality.harvested(ch.item(),1,0,1));wrong.setItem(2,ResourceQuality.harvested(ch.item(),1,1,2));wrong.setItem(3,MetroCrime.stolenStack(ch.item(),1));
+        for(int slot=0;slot<4;slot++)h.assertTrue(l.localFoundryOffer(trader,wrong,9,slot,ch)==0,"No retail loop, contamination, advanced or stolen substitution");
+        h.assertTrue(l.metroSubstation.survey(inspector)&&l.metroSubstation.supply(trader)&&l.metroSubstation.install(mechanic)&&!l.sellLocalFoundryInput(trader,bag,9,1,el),"Permanent certified route replaces direct EL contingency");
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.putInt("Budget",MetroFoundry.LOCAL_RESERVE);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.localFoundryOffer(trader,bag,9,0,ch)==0&&!l.sellLocalFoundryInput(trader,bag,9,0,ch)&&l.budget()==MetroFoundry.LOCAL_RESERVE,"Industrial reserve cannot be drained by spot purchasing");
+        h.succeed();
+    }
 }
