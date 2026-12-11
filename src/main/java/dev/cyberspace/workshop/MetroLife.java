@@ -103,7 +103,7 @@ public final class MetroLife {
                 var w=java.util.Arrays.stream(Weapon.values()).filter(v->v.id.equals(item)).findFirst().orElse(null);
                 return EquipmentCommission.start(p,w);}
             case "restitution" -> {
-                for(var site:MetroCrime.Site.values())if(at(p,site.pos)){
+                for(var site:MetroCrime.Site.values())if(at(p,MetroIncidents.control(site,l.metroIncidents.get(site)))){
                     if("replace".equals(item)){boolean ok=l.replaceIncident(id,p.getInventory(),36,p.getInventory().selected,site);return say(p,ok?l.metroIncidents.status(site,l.activeTicks()):"Reposición no disponible: origen, oficio, caja y capacidad.",ok);}
                     if(!"return".equals(item))return say(p,MetroIncidents.label(site)+" · "+l.metroIncidents.status(site,l.activeTicks())+" · /district metro restitution return o replace con la mercancía en mano.",true);
                     boolean ok=l.restitute(id,p.getInventory(),36,p.getInventory().selected,site);
@@ -351,7 +351,8 @@ public final class MetroLife {
         if(!l.metroEnabled()||AlphaAdmission.maintenanceOperator(p)||!MetroFreight.terminals().contains(pos)&&!pos.equals(MetroUtility.PUMP)&&!MetroCollective.terminals().contains(pos)&&!MetroImportService.terminals().contains(pos)&&!pos.equals(MetroFoundryService.BENCH)&&!MetroMealService.terminals().contains(pos)&&!pos.equals(MetroMicrozones.SURVEY)&&!pos.equals(MetroMicrozones.WATER)&&!pos.equals(MetroSorting.DESK)&&!pos.equals(MetroSorting.BENCH)&&!pos.equals(MetroSubstation.DESK)&&!pos.equals(MetroSubstation.BENCH)&&!pos.equals(MetroTriage.DESK)&&!pos.equals(MetroTriage.BENCH)&&!pos.equals(MetroCustoms.DESK)&&!pos.equals(MetroCustoms.STORE)&&!pos.equals(MetroWalkway.NORTH)&&!pos.equals(MetroWalkway.SOUTH)&&!pos.equals(MetroNightExchange.DESK)&&!pos.equals(MetroPlayerMarket.DESK)&&!pos.equals(MetroPlayerMarket.PICKUP)&&java.util.Arrays.stream(MetroCrime.Site.values()).noneMatch(site->site.pos.equals(pos)))return;
         event.setCanceled(true);event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
         if(event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND||!at(p,pos))return;
-        for(var site:MetroCrime.Site.values())if(site.pos.equals(pos)){if(!FixerNet.openIncident(p,site))execute(p,"restitution","status");return;}
+        if(!p.isShiftKeyDown()&&pos.equals(MetroCustoms.STORE)&&l.metroIncidents.active(MetroCrime.Site.PUERTO,l.activeTicks())&&l.metroIncidents.get(MetroCrime.Site.PUERTO).bonded()){if(!FixerNet.openIncident(p,MetroCrime.Site.PUERTO))execute(p,"restitution","status");return;}
+        for(var site:MetroCrime.Site.values())if(site.pos.equals(pos)){if(!FixerNet.openIncident(p,site)){if(site==MetroCrime.Site.PUERTO&&l.metroIncidents.get(site)!=null&&l.metroIncidents.get(site).bonded())say(p,"Expediente aduanero · consulta el almacén de Aduana. "+l.custodyStatus(site),true);else execute(p,"restitution","status");}return;}
         if(pos.equals(MetroPlayerMarket.DESK)||pos.equals(MetroPlayerMarket.PICKUP)){if(!FixerNet.openPlayerMarket(p,pos.equals(MetroPlayerMarket.DESK)))MetroPlayerMarketService.execute(p,"status");return;}
         if(pos.equals(MetroNightExchange.DESK)){MetroNightService.interact(p,p.isShiftKeyDown());return;}
         if(pos.equals(MetroWalkway.NORTH)||pos.equals(MetroWalkway.SOUTH)){MetroWalkwayService.execute(p,p.isShiftKeyDown()?"repair":"status");return;}
