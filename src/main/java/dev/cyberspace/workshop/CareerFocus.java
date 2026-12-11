@@ -29,7 +29,7 @@ final class CareerFocus {
             case MECHANIC->rank<2?"R2: uniforme y talento de preparación.":rank<3?"R3: pedidos de hasta dos kits.":"Optimiza banco y comisiones cuando exista demanda.";
             case COOK->rank<2?"R2: talento para pizza; N6 para despiece T2.":rank<3?"R3: pedidos de cuatro raciones.":"R4: plato fresco con talentos; atiende escasez y recetas.";
             case CHEMIST->!l.alchemistTrained(id)?"Acreditación: dos prácticas U02 o dos favores distintos Q01.":rank<2?"R2: cultivos reforzados y talentos.":"Q01: preparación según calibración; U02: sueros y cultivo.";
-            case RIPPERDOC->l.clinicalPractice(id)<2?"C01: dos prácticas distintas de fabricación, con materiales propios.":"Atiende pacientes reales con consentimiento. R4 y talento amplían catálogo.";
+            case RIPPERDOC->l.clinicalPractice(id)<2?"C01: dos prácticas distintas de fabricación, con materiales propios.":"Atiende pacientes reales con consentimiento; Iris compra producción básica y Trauma Team remunera preparación de paquetes si hay demanda. R4 y talento amplían catálogo.";
             case TRADER->rank<2?"Pedidos de Nela por escasez real; R2: chaleco con Mara y talento comercial.":"Pedidos de Nela y R4: lotes de tres con talentos; vende recursos originales, no reventas.";
         };
         return ProfessionCatalog.Job.valueOf(skill.name()).label+" · R"+rank+"/5 · "+p.xp()+" XP"+(rank<5?" / "+p.nextThreshold():"")+" · "+next;
@@ -74,7 +74,7 @@ final class CareerFocus {
                 yield null;
             }
             case CHEMIST->l.agriculture.enabled()?goal("Laboratorio U02",!l.alchemistTrained(id)?"Aprende a filtrar agua y preparar tu primer suero con insumos reales. Necesitas una botella y créditos para el tratamiento.":"Cultiva, trata agua y prepara sueros; consulta Q01 si prefieres pedidos de celdas.",SewerZone.APPROACH):null;
-            case RIPPERDOC->l.clinicStation()==null?null:goal("Clínica C01",l.clinicalPractice(id)<2?"Fabrica brazo básico y óptica recuperada; cada práctica utiliza 2 CH y 1 componente propios.":"Busca pacientes que soliciten tratamiento y otorguen consentimiento. No se generan pacientes ficticios.",DistrictMap.CLINIC_OPERATOR);
+            case RIPPERDOC->l.clinicStation()==null?null:goal("Clínica C01",l.clinicalPractice(id)<2?"Fabrica brazo básico y óptica recuperada; cada práctica utiliza 2 CH y 1 componente propios.":"Busca pacientes que soliciten tratamiento y otorguen consentimiento, o consulta los encargos financiados de Iris y Keira. No se generan pacientes ficticios.",DistrictMap.CLINIC_OPERATOR);
             case TRADER->{
                 if(l.workHours()&&(l.tradeCheck(id,inv,slots,WorkshopContent.SCRAP.get(),false,1)==WorkshopLedger.Trade.SOLD||l.tradeCheck(id,inv,slots,WorkshopContent.ELECTRONICS.get(),false,1)==WorkshopLedger.Trade.SOLD))
                     yield goal("Mercado","Vende materiales a Nela. Solo los recursos de origen recuperado aportan XP comercial.",g.merchant());
