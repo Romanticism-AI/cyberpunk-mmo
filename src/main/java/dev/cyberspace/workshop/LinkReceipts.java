@@ -69,6 +69,7 @@ final class LinkReceipts {
         COOK("Ivo","Pedido de cocina completado."),
         HUNT("Ivo","Abastecimiento de U01 completado."),
         COMMUNITY_FOOD("Ivo","Abastecimiento comunitario completado."),
+        FACTION_LICENSE("Organización","Permiso temporal de recuperación.",true,false),
         CHEMICAL_ORGANIC("Dra. Selene Voss","Suministro orgánico Q01 registrado.",false,false),
         CHEMICAL_WORK("Dra. Selene Voss","Pedido Q01 completado."), CHEMICAL_SUPPLY("Dra. Selene Voss","Suministro de mantenimiento Q01.",false,false),
         CHEMICAL_BUY("Quimiobarones","Compra en Q01.",true,false),
