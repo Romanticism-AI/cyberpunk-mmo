@@ -638,4 +638,44 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.localFoundryOffer(trader,bag,9,0,ch)==0&&!l.sellLocalFoundryInput(trader,bag,9,0,ch)&&l.budget()==MetroFoundry.LOCAL_RESERVE,"Industrial reserve cannot be drained by spot purchasing");
         h.succeed();
     }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroWholesaleChain(GameTestHelper h){
+        var gatherer=UUID.randomUUID();var trader=UUID.randomUUID();var customer=UUID.randomUUID();
+        var l=fixture(h,gatherer,trader,customer);
+        var ids=new UUID[]{gatherer,trader,customer};
+        var skills=new WorkshopLedger.Profession[]{WorkshopLedger.Profession.RECOVERY,WorkshopLedger.Profession.TRADER,WorkshopLedger.Profession.MECHANIC};
+        for(int k=0;k<ids.length;k++){var id=ids[k];l.welcome.start(id);l.welcome.complete(id,WelcomeContract.Path.LOGISTICS);l.welcome.claim(id);l.welcome.chooseFocus(id,skills[k]);}
+        var reg=h.getLevel().registryAccess();var tag=l.save(new CompoundTag(),reg);tag.getCompound("Balances").putInt(trader.toString(),100);tag.getCompound("Balances").putInt(customer.toString(),100);l=WorkshopLedger.load(tag,reg);
+        var raw=new SimpleContainer(9);var material=ResourceQuality.harvested(WorkshopContent.SCRAP.get(),3,1,1);raw.setItem(0,material.copy());
+        int fees=l.merchantBudget(),industry=l.budget();
+        h.assertTrue(!l.listPlayerMarket(gatherer,raw,9,0,3,18)&&l.postPlayerOrder(customer,0,1,1,3,18),"Collector cannot operate public listing business");
+        int normal=l.metroPlayerOrders.own(customer).id();
+        h.assertTrue(!l.fillPlayerOrder(gatherer,raw,9,0,normal)&&MetroPlayerOrders.bestSupply(l,gatherer,raw,9)==null&&l.cancelPlayerOrder(customer),"Only merchant-funded orders admit collector");
+        h.assertTrue(l.postPlayerOrder(trader,0,1,1,3,18)&&l.credits(trader)==82,"Merchant pays actual capital");
+        var order=l.metroPlayerOrders.own(trader);
+        var rows=MetroMarketRows.rows(l,gatherer,raw,9,0,true);
+        h.assertTrue(MetroPlayerOrders.wholesale(l,order)&&MetroPlayerOrders.supplierSkill(l,gatherer,order)==WorkshopLedger.Profession.RECOVERY&&FixerDesk.resolve(rows,"pm_fill_"+order.id(),"order:"+order.id()+":18:"+MetroMarketRows.quote(0,material,18))!=null,"Wholesale native quote");
+        h.assertTrue(StarterGuide.ordinary(l,gatherer,raw,9).stream().anyMatch(o->o.skill()==WorkshopLedger.Profession.RECOVERY&&o.path()==WelcomeContract.Path.RECOVERY&&o.title().startsWith("Pedido mayorista")),"Collector's own career guide");
+        h.assertTrue(!l.fillPlayerOrder(trader,raw,9,0,order.id())&&!l.fillPlayerOrder(customer,raw,9,0,order.id())&&l.fillPlayerOrder(gatherer,raw,9,0,order.id())&&raw.isEmpty()&&l.credits(gatherer)==17,"Exact goods, role and single escrow payment");
+        l=reload(h,l);var warehouse=new SimpleContainer(9);var bought=new SimpleContainer(9);
+        h.assertTrue(l.claimPlayerOrder(trader,warehouse,9)&&ItemStack.matches(warehouse.getItem(0),material)&&l.listPlayerMarket(trader,warehouse,9,0,3,23),"Trader receives original parcel and can distribute it");
+        int listing=l.metroPlayerMarket.own(trader).id();l=reload(h,l);
+        h.assertTrue(l.buyPlayerMarket(customer,bought,9,listing)&&ItemStack.matches(bought.getItem(0),material)&&l.credits(customer)==77&&l.credits(trader)==103&&l.credits(gatherer)==17&&l.merchantBudget()==fees+3&&l.budget()==industry,"Full producer-merchant-consumer cycle conserves material and credits");
+        h.assertTrue(l.daily(gatherer).ordinary()==0&&l.daily(trader).ordinary()==0,"No public quota or extra XP minted");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroPrivateBenchClock(GameTestHelper h){
+        var id=UUID.randomUUID();var job=new MechanicService.PrivateWork(id,100,100,0,3);
+        h.assertTrue(job.advance(100)==job&&!job.complete()&&!job.interrupted(100,true),"Repeated tick cannot advance fabrication");
+        h.assertTrue(job.interrupted(102,true)&&job.interrupted(101,false)&&job.interrupted(99,true),"Gap, missing player and reversed clock interrupt");
+        job=job.advance(101);h.assertTrue(job.elapsed()==1&&job.started()==100&&job.player().equals(id)&&!job.complete(),"One physical tick per progress");
+        job=job.advance(102);h.assertTrue(!job.complete(),"No early settlement");
+        job=job.advance(103);h.assertTrue(job.complete(),"Exact completion threshold");
+        boolean blocked=false;try{job.advance(104);}catch(IllegalStateException expected){blocked=true;}
+        h.assertTrue(blocked,"Completed work cannot advance or replay");
+        h.succeed();
+    }
 }
