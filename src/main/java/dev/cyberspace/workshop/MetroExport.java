@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 final class MetroExport {
     static final String ID="foundry_export";
     static final BlockPos ORIGIN=MetroFoundryService.BENCH,SCALE=MetroRecovery.EAST_SCALE,DEST=MetroRecovery.ORIGIN;
-    static final int PACK=2,LOCAL_RESERVE=2,EXTERNAL_PRICE=100,WAGE=32,NET=EXTERNAL_PRICE-WAGE;
+    static final int PACK=2,LOCAL_RESERVE=2,EXTERNAL_PRICE=180,WAGE=32,NET=EXTERNAL_PRICE-WAGE;
     static final long CUSTODY=2L*WorkshopLedger.DAY;
     private boolean prepared,checked;
     private UUID owner;
