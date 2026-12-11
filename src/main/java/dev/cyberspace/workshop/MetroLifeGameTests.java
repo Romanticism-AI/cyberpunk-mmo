@@ -43,8 +43,10 @@ public final class MetroLifeGameTests {
     public static void metroCivilianSchedules(GameTestHelper h){
         var ids=new java.util.HashSet<String>();var positions=new java.util.HashSet<net.minecraft.core.BlockPos>();
         h.assertTrue(MetroLife.EMPLOYEES.stream().map(e->e.name().split(" · ")[0]).distinct().count()==MetroLife.EMPLOYEES.size(),"No ambiguous duplicate personal names in metropolitan register");
-        h.assertTrue(MetroPopulation.ALL.size()==14&&MetroLife.EMPLOYEES.size()==59,"Fourteen scheduled civilians, 59 metropolitan identities");
+        h.assertTrue(MetroPopulation.ALL.size()==14&&MetroLife.EMPLOYEES.size()==61,"Fourteen scheduled civilians, 61 metropolitan identities");
         h.assertTrue(MetroLife.EMPLOYEES.stream().anyMatch(e->e.key().equals("TRAUMA_DESK")&&e.terminal().equals(MetroTrauma.DESK))&&MetroLife.EMPLOYEES.stream().anyMatch(e->e.key().equals("TRAUMA_BENCH")&&e.terminal().equals(MetroTrauma.BENCH)),"Corporate staff own two distinct physical stations");
+        for(var route:MetroNeighborhoodWater.Route.values())h.assertTrue(MetroLife.EMPLOYEES.stream().anyMatch(e->e.terminal().equals(route.terminal)&&e.name().startsWith(route.attendant+" ·")),"Physical neighborhood attendant: "+route.label);
+        for(var visit:MetroNeighborhoodWater.Visit.values())h.assertTrue(MetroPopulation.byKey(visit.employee)!=null&&visit.queue.equals(visit.route.terminal.south()),"Named resident and physical queue");
         for(var routine:MetroPopulation.ALL){
             var e=MetroLife.EMPLOYEES.stream().filter(n->n.key().equals(routine.key())).findFirst().orElseThrow();
             h.assertTrue(ids.add(routine.key())&&positions.add(e.station())&&positions.add(e.rest())&&positions.add(routine.social()),"Unique civilian stops");
