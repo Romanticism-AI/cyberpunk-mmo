@@ -29,14 +29,15 @@ final class MetroMarketRows {
             }
             for(var o:l.metroPlayerOrders.active(now)){
                 var d=MetroPlayerOrders.plan(o,inv,slots,selected);
-                boolean ready=eligible&&MetroPlayerMarket.supplier(l,id,o.family())&&!id.equals(o.buyer())&&d!=null&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee();
-                rows.add(FixerDesk.row("pm_fill_"+o.id(),"order:"+o.id()+":"+o.price()+":"+(d==null?"none":quote(selected,d.parcel(),o.price())),"Pedido #"+o.id()+" · "+o.label(),"Comprador ya financió "+o.price()+" cr. Recibes "+o.proceeds()+" cr al entregar el lote exacto de tu mano. "+(d==null?"Material de mano no coincide.":""),"Entregar",ready));
+                boolean ready=eligible&&MetroPlayerOrders.supplier(l,id,o)&&!id.equals(o.buyer())&&d!=null&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee();
+                rows.add(FixerDesk.row("pm_fill_"+o.id(),"order:"+o.id()+":"+o.price()+":"+(d==null?"none":quote(selected,d.parcel(),o.price())),(MetroPlayerOrders.wholesale(l,o)?"Mayorista #":"Pedido #")+o.id()+" · "+o.label(),"Comprador ya financió "+o.price()+" cr. Recibes "+o.proceeds()+" cr al entregar el lote exacto de tu mano. "+(MetroPlayerOrders.wholesale(l,o)?"Admite recolectores y comerciantes. ":"")+(d==null?"Material de mano no coincide.":""),"Entregar",ready));
             }
             if(request!=null&&!request.filled())rows.add(FixerDesk.row("pm_cancel","order:"+request.id(),"Cancelar pedido propio",request.label()+" · devolución de "+request.price()+" cr"+(request.active(now)?".":". Pedido vencido."),"Reembolso",eligible&&l.canPayWorks(id,request.price())));
             if(request==null)for(int family=0;family<=7;family++)for(int tier=1;tier<=(family<=1?3:1);tier++)for(int grade=1;grade<=(family<=1?2:1);grade++)for(int n:new int[]{1,3}){
                 int price=MetroPlayerMarket.reference(family,tier,grade)*n;
+                boolean wholesale=family<=1&&l.specialist(id,WorkshopLedger.Profession.TRADER);
                 var label=MetroPlayerMarket.label(family)+(family<=1?" T"+tier+" "+(grade==2?"select.":"estándar"):"")+" ×"+n;
-                rows.add(FixerDesk.row("pm_order_"+family+"_"+tier+"_"+grade+"_"+n,"price:"+price,"Pedir "+label,"Reserva "+price+" cr durante dos días activos. Si nadie entrega, recupera todo el saldo con Alma. Si se cumple, recoge con Eren.","Financiar",eligible&&l.credits(id)>=price&&l.metroPlayerOrders.canPost(id,now)&&MetroPlayerOrders.valid(family,tier,grade,n,price)));
+                rows.add(FixerDesk.row("pm_order_"+family+"_"+tier+"_"+grade+"_"+n,"price:"+price,(wholesale?"Comprar al por mayor · ":"Pedir ")+label,"Reserva "+price+" cr durante dos días activos. "+(wholesale?"Admite proveedores recolectores. ":"")+" Si nadie entrega, recupera todo el saldo con Alma. Si se cumple, recoge con Eren.","Financiar",eligible&&l.credits(id)>=price&&l.metroPlayerOrders.canPost(id,now)&&MetroPlayerOrders.valid(family,tier,grade,n,price)));
             }
         }else{
             for(var lot:l.metroPlayerMarket.active(now))rows.add(FixerDesk.row("pm_buy_"+lot.id(),"lot:"+lot.id()+":"+lot.price(),"#"+lot.id()+" · "+material(lot.item()),"Precio total "+lot.price()+" cr. Se entrega el material exacto depositado por otro jugador.","Comprar",eligible&&!id.equals(lot.seller())&&l.credits(id)>=lot.price()&&l.canPayWorks(lot.seller(),lot.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-lot.fee()&&InventoryOps.planAdd(inv,slots,lot.item(),lot.item().getCount())!=null));
