@@ -25,7 +25,7 @@ final class MetroSocialService {
         rows.add(FixerDesk.row("sr_info","info","Frecuencia Cero · circuito cooperativo",m.status(l.activeTicks()),"Consultar",false));
         rows.add(FixerDesk.row("sr_rules","rules","Dos jugadores · dos caminos","Cada jugador debe recorrer su propia marca, encontrarse ambos en el Pasaje del Humo y volver juntos al local. Máximo cinco minutos activos; a pie. No es un encargo laboral.","Consultar",false));
         if(m.active(id)||m.waiting(id))rows.add(FixerDesk.row("sr_cancel","cancel","Abandonar circuito","Cancela tu inscripción o el circuito de ambos. Sin pérdida de créditos.","Salir",true));
-        else rows.add(FixerDesk.row("sr_join","join:"+l.activeTicks()/WorkshopLedger.DAY,"Buscar pareja de recorrido","Acepta voluntariamente una pareja presente. Espera junto al mostrador; la salida se confirma cuando se inscribe otra persona.","Inscribirme",near&&m.canJoin(id,l.activeTicks())));
+        else rows.add(FixerDesk.row("sr_join","join:"+l.activeTicks()/WorkshopLedger.DAY,"Buscar pareja de recorrido","Acepta voluntariamente una pareja presente. Espera junto al mostrador; la salida se confirma cuando se inscribe otra persona.","Inscribirme",near&&!l.metroPulseGame.participating(id)&&m.canJoin(id,l.activeTicks())));
         return List.copyOf(rows);
     }
     static List<FixerNet.Row> rows(ServerPlayer p){return rows(WorkshopLedger.get(p.serverLevel()),p.getUUID(),MetroSocialRun.near(p.position(),MetroSocialRun.START));}
@@ -43,7 +43,7 @@ final class MetroSocialService {
         var l=WorkshopLedger.get(p.serverLevel());var m=l.metroSocialRun;
         if("sr_cancel".equals(id)){messages(p.serverLevel(),m.cancel(p.getUUID(),"Frecuencia Cero · circuito abandonado voluntariamente."));return;}
         if(!"sr_join".equals(id))return;
-        if(!m.join(p.getUUID(),l.activeTicks(),positions(p.serverLevel(),l,p.getUUID()))){p.sendSystemMessage(Component.literal("Inscripción no disponible: comprueba horario y posición junto a la salida."));return;}
+        if(l.metroPulseGame.participating(p.getUUID())||!m.join(p.getUUID(),l.activeTicks(),positions(p.serverLevel(),l,p.getUUID()))){p.sendSystemMessage(Component.literal("Inscripción no disponible: comprueba horario y posición junto a la salida."));return;}
         var partner=m.partner(p.getUUID());
         if(partner==null){p.sendSystemMessage(Component.literal("Frecuencia Cero · espera una pareja junto a la salida durante un minuto activo."));return;}
         p.sendSystemMessage(Component.literal("Pareja confirmada · sigue la marca este en District Link."));
