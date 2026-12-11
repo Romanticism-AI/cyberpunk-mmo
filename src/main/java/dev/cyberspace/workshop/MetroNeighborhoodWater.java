@@ -6,9 +6,10 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Water stays in one inventory: central reserve, sealed shipment, local shelf or consumption. */
 final class MetroNeighborhoodWater {
-    static final int CAP=4,PACK=2,WHOLESALE=3,PRICE=8,HOUSING_RESERVE=150,CENTRAL_RESERVE=6;
+    static final int CAP=4,PACK=2,WHOLESALE=3,PRICE=8,CENTRAL_RESERVE=6;
     static final long CUSTODY=2L*WorkshopLedger.DAY;
     static final BlockPos ORIGIN=MetroUtility.PUMP;
+    static int reserve(WorkshopLedger l){return MetroWalkway.RESERVE+(2-l.metroWalkway.completed())*MetroWalkway.PAY;}
     enum Route {
         BRIDGE("puente","Bajo Puente",MetroDistrict.p(-266,-110),22,"Asha"),
         COURT("ventilacion","Ventilación",MetroDistrict.p(-75,-105),16,"Yun");
