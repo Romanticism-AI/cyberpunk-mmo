@@ -216,6 +216,7 @@ public final class MetroLife {
             var e=EMPLOYEES.get(i);var l=WorkshopLedger.get(p.serverLevel());
             if(e.key.equals("PLAYER_MARKET_DESK")||e.key.equals("PLAYER_MARKET_PICKUP")){LinkPersonalData.get(p.serverLevel()).discover(p.getUUID(),LinkPersonalData.Contact.LONJA,true);if(!FixerNet.openPlayerMarket(p,e.key.equals("PLAYER_MARKET_DESK")))say(p,e.name+" · Acércate al mostrador durante el turno comercial.",true);return true;}
             if(e.key.equals("IMPORT_DISPATCH")&&l.metroExport.carrying(p.getUUID())){MetroExport.execute(p,p.isShiftKeyDown()?"deliver":"status");return true;}
+            if(e.key.equals("TRIAGE_BENCH")){if(!FixerNet.openTriage(p))say(p,e.name+" · "+l.metroTriage.status()+" Acércate al puesto durante el turno.",true);return true;}
             if(e.key.equals("FOUNDRY_BENCH")){if(!FixerNet.openFoundry(p))say(p,e.name+" · "+l.metroFoundry.status()+" Acércate al banco durante el turno.",true);return true;}
             for(var route:MetroMeals.Route.values())if(e.terminal.equals(route.terminal)){
                 if(!FixerNet.openCanteen(p,route))say(p,e.name+" · "+l.metroMeals.status(route)+" Acércate al mostrador durante el turno.",true);
