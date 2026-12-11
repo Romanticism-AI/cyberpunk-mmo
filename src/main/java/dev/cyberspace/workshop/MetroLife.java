@@ -243,7 +243,7 @@ public final class MetroLife {
                 case "FOUNDRY_MEALS"->l.metroMeals.status(MetroMeals.Route.FOUNDRY);
                 case "DOCK_MEALS"->l.metroMeals.status(MetroMeals.Route.DOCK);
                 case "COURT_ADMIN"->"8 viviendas · /district rent 53–60 · "+l.metroWalkway.status(l)+" · /district metro walkway sign";
-                case "PLAYER_MARKET_DESK"->"Comerciantes: CH/EL; cocineros: comidas; mecánicos: kits. Un lote por vendedor; recupera aquí los depósitos vencidos. /district metro exchange";
+                case "PLAYER_MARKET_DESK"->"Comerciantes: CH/EL y nutrientes; cocineros: comidas; mecánicos: kits; alquimistas: sueros. Un lote por vendedor; recupera aquí los depósitos vencidos. /district metro exchange";
                 case "PLAYER_MARKET_PICKUP"->"Entrego lotes exactos de otros jugadores. Consulta los precios y el ID antes de comprar. /district metro exchange";
                 case "WALKWAY_NORTH","WALKWAY_SOUTH"->l.metroWalkway.status(l)+" · /district metro walkway";
                 case "CUSTOMS_DESK","CUSTOMS_STORE"->l.metroCustoms.status(l)+" · /district metro customs";
@@ -331,7 +331,7 @@ public final class MetroLife {
         new Address("TRIAGE","Bajo Puente · Sala de Triaje",MetroTriage.DESK,"Amal · rehabilitación sanitaria, suministros y atención entre jugadores."),
         new Address("CUSTOMS_STORE","Puerto Seco · Depósito bajo custodia",MetroCustoms.DESK,"Belén · consignaciones retenidas, revisión y expedición local."),
         new Address("WALKWAY","Patios de Turno · Pasaje de Servicio",MetroWalkway.NORTH,"Tania · petición vecinal y mantenimiento de conexión peatonal."),
-        new Address("PLAYER_MARKET","Calderas · Lonja de jugadores",MetroPlayerMarket.DESK,"Alma recibe CH/EL originales, comida y kits; Eren entrega a compradores. /district metro exchange"),
+        new Address("PLAYER_MARKET","Calderas · Lonja de jugadores",MetroPlayerMarket.DESK,"Alma recibe CH/EL y nutrientes originales, comida, kits y sueros; Eren entrega a compradores. /district metro exchange"),
         new Address("LOSS_SUMIDERO","Sumidero · depósito local",MetroCrime.Site.SUMIDERO.pos,"Control de mercancías y restitución."),
         new Address("LOSS_PUERTO","Puerto Seco · depósito local",MetroCrime.Site.PUERTO.pos,"Control de mercancías y restitución."),
         new Address("LOSS_CALDERAS","Calderas · depósito local",MetroCrime.Site.CALDERAS.pos,"Control de raciones y restitución."));
