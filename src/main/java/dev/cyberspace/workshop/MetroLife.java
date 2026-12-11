@@ -299,7 +299,7 @@ public final class MetroLife {
             var meal=l.metroMeals.due(e.key,l.activeTicks());
             var water=l.metroNeighborhoodWater.due(e.key,l.activeTicks());
             var target=meal!=null&&level.isPositionEntityTicking(meal.seat())&&DistrictMap.walkable(level,meal.seat())?meal.seat():water!=null&&level.isPositionEntityTicking(water.queue)&&DistrictMap.walkable(level,water.queue)?water.queue:scheduled;
-            if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){MetroLocalRoutes.stop(n);if(meal!=null&&target.equals(meal.seat())&&employeePresent(level,l,meal.route.terminal)){boolean observed=l.metroMeals.observe(meal,l.activeTicks());if(l.metroMeals.serve(meal,l.activeTicks())||observed)l.setDirty();}if(water!=null&&target.equals(water.queue)&&employeePresent(level,l,water.route.terminal)&&l.metroNeighborhoodWater.observe(water,l.activeTicks()))l.setDirty();continue;}
+            if(n.position().distanceToSqr(Vec3.atBottomCenterOf(target))<1){MetroLocalRoutes.stop(n);if(meal!=null&&target.equals(meal.seat())&&employeePresent(level,l,meal.route.terminal))l.serveRegionalEmployee(meal);if(water!=null&&target.equals(water.queue)&&employeePresent(level,l,water.route.terminal)&&l.metroNeighborhoodWater.observe(water,l.activeTicks()))l.setDirty();continue;}
             MetroLocalRoutes.go(level,n,target);
         }
     }
