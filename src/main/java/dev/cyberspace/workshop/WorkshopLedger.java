@@ -41,6 +41,8 @@ final class WorkshopLedger extends SavedData {
     final MetroSorting metroSorting=new MetroSorting();
     final MetroSubstation metroSubstation=new MetroSubstation();
     final MetroTriage metroTriage=new MetroTriage();
+    // Live presence only; never persisted as a consent or payment entitlement.
+    final MetroTriageWaiting triageWaiting=new MetroTriageWaiting();
     final MetroCustoms metroCustoms=new MetroCustoms();
     final MetroWalkway metroWalkway=new MetroWalkway();
     final MetroNightExchange metroNightExchange=new MetroNightExchange();
