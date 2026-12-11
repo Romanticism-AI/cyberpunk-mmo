@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 final class MetroSocialRun {
     static final String PREFIX="social_run:";
     static final BlockPos DESK=MetroDistrict.p(-205,-54), START=MetroDistrict.p(-205,-53),
-        WEST=MetroDistrict.p(-273,-80), EAST=MetroDistrict.p(-96,-32), MEET=MetroDistrict.p(-224,-32);
+        WEST=MetroDistrict.p(-273,-80), WEST_MARKET=MetroDistrict.p(-352,96), EAST=MetroDistrict.p(-96,-32), MEET=MetroDistrict.p(-224,-32);
     static final int OPEN=15000,LAST_START=17500,CLOSE=23500,MAX_TIME=6000,WAIT=1200,MAX_TEAMS=8;
     static final double RADIUS_SQUARED=9,MAX_STEP_SQUARED=9,MAX_SEPARATION_SQUARED=16*16;
     static final int SEPARATION_GRACE=100;
@@ -23,7 +23,7 @@ final class MetroSocialRun {
         final long start,deadline;
         long last,separatedSince=-1;
         Vec3 wp,ep;
-        boolean visitedWest,visitedEast,reunited;
+        boolean visitedWest,visitedWestMarket,visitedEast,reunited;
         Team(UUID west,UUID east,long now,Vec3 wp,Vec3 ep){
             this.west=west;this.east=east;start=last=now;deadline=Math.min(now+MAX_TIME,now/WorkshopLedger.DAY*WorkshopLedger.DAY+CLOSE);this.wp=wp;this.ep=ep;
         }
@@ -32,6 +32,7 @@ final class MetroSocialRun {
         BlockPos target(UUID id){
             if(reunited)return START;
             if(west.equals(id)&&!visitedWest)return WEST;
+            if(west.equals(id)&&!visitedWestMarket)return WEST_MARKET;
             if(east.equals(id)&&!visitedEast)return EAST;
             return MEET;
         }
@@ -86,9 +87,10 @@ final class MetroSocialRun {
             }
             if(now==t.last)continue;
             t.last=now;t.wp=w;t.ep=e;
-            if(!t.visitedWest&&near(w,WEST)){t.visitedWest=true;out.add(new Message(t.west,"Marca oeste registrada. Reúnete en el Pasaje del Humo."));}
+            if(!t.visitedWest&&near(w,WEST)){t.visitedWest=true;out.add(new Message(t.west,"Marca de Bajo Puente registrada. Continúa hacia Calderas."));}
+            if(t.visitedWest&&!t.visitedWestMarket&&near(w,WEST_MARKET)){t.visitedWestMarket=true;out.add(new Message(t.west,"Marca de Calderas registrada. Reúnete en el Pasaje del Humo."));}
             if(!t.visitedEast&&near(e,EAST)){t.visitedEast=true;out.add(new Message(t.east,"Marca este registrada. Reúnete en el Pasaje del Humo."));}
-            if(!t.reunited&&t.visitedWest&&t.visitedEast&&near(w,MEET)&&near(e,MEET)){t.reunited=true;add(out,t,"Encuentro confirmado. Regresad juntos a Frecuencia Cero.");}
+            if(!t.reunited&&t.visitedWest&&t.visitedWestMarket&&t.visitedEast&&near(w,MEET)&&near(e,MEET)){t.reunited=true;add(out,t,"Encuentro confirmado. Regresad juntos a Frecuencia Cero.");}
             if(t.reunited&&w.distanceToSqr(e)>MAX_SEPARATION_SQUARED){
                 if(t.separatedSince<0){t.separatedSince=now;add(out,t,"Frecuencia Cero · estáis separados; acercaos antes de cinco segundos.");}
                 else if(now-t.separatedSince>=SEPARATION_GRACE){it.remove();add(out,t,"Frecuencia Cero · circuito cancelado: el regreso requiere permanecer juntos.");continue;}
@@ -110,7 +112,7 @@ final class MetroSocialRun {
     static LinkMissionGuide.Objective objective(WorkshopLedger l,UUID id){
         var m=l.metroSocialRun;var t=m.team(id);
         if(!l.metroEnabled()||!l.welcomeEnabled(id)||t==null)return null;
-        var target=t.target(id);String label=target.equals(WEST)?"Marca oeste · Bajo Puente":target.equals(EAST)?"Marca este · Patios de Turno":target.equals(MEET)?"Reunión de pareja · Pasaje del Humo":"Regreso a Frecuencia Cero";
+        var target=t.target(id);String label=target.equals(WEST)?"Marca oeste · Bajo Puente":target.equals(WEST_MARKET)?"Marca oeste · Calderas":target.equals(EAST)?"Marca este · Patios de Turno":target.equals(MEET)?"Reunión de pareja · Pasaje del Humo":"Regreso a Frecuencia Cero";
         return new LinkMissionGuide.Objective(PREFIX+t.key,"Circuito · "+label,target.equals(MEET)?"Ambos deben completar su marca y coincidir aquí.":target.equals(START)?"Regresad juntos al local; no os separéis más de 16 bloques.":"Llega a tu propia marca a pie.",target,Math.max(0,(t.deadline-l.activeTicks()+19)/20),"s activos");
     }
     CompoundTag save(){var t=new CompoundTag();t.putLong("Day",day);t.putInt("Completed",completed);t.putInt("Best",best);t.putInt("PreviousCompleted",previousCompleted);t.putInt("PreviousBest",previousBest);return t;}
