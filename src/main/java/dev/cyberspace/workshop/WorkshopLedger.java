@@ -879,7 +879,8 @@ final class WorkshopLedger extends SavedData {
     private int chemicalBoards,chemicalCasings,chemicalCalibration=2;
     private final Map<UUID,Integer> chemicalFavors=new HashMap<>();
     private ChemicalJob chemicalJob;
-    private long chemicalCompletedDay=-1;
+    private long chemicalCompletedDay=-1,chemicalOrganicDay=-1;
+    static final int Q01_ORGANIC_PACK=3,Q01_ORGANIC_PAY=9,Q01_ORGANIC_RESERVE=60;
     enum ChemicalResult { OK,CLOSED,BUSY,LOCKED,NO_DEMAND,NOT_OWNER,STALE }
     int chemicalBoards(){return chemicalBoards;}int chemicalCasings(){return chemicalCasings;}int chemicalCalibration(){return chemicalCalibration;}
     int chemicalFavors(UUID id){return Integer.bitCount(chemicalFavors.getOrDefault(id,0));}
@@ -912,6 +913,24 @@ final class WorkshopLedger extends SavedData {
         if(specialist(id,Profession.CHEMIST)&&(old&bit)==0){practiceXP(id,15,1);factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,6);}else factionAward(id,FactionAffinity.Faction.QUIMIOBARONES,2);
         if(chemicalTrained(id)&&professionalTalents.has(id,ProfessionalTalents.Node.CHEMIST_SUPPLY))awardProfession(id,Profession.CHEMIST,2);
         receipt(id,LinkReceipts.Kind.CHEMICAL_SUPPLY,pay,board?"Controlador electrónico":"Material de carcasa");setDirty();return Trade.SOLD;
+    }
+    ItemStack[] chemicalOrganicPlan(UUID id,Container inv,int slots){
+        if(!playerMarketEligible(id)||!chemicalHours()||!chemicalEligible(id)||!(specialist(id,Profession.TRADER)||alchemistTrained(id))||
+            chemicalOrganicDay>=activeTicks/DAY||chemicalRaw>3||chemicalStock>CHEM_CAP-2||chemicalFunds<Q01_ORGANIC_RESERVE+Q01_ORGANIC_PAY||!canPayWorks(id,Q01_ORGANIC_PAY))return null;
+        var copy=IndustrialInventory.copy(inv,slots);if(copy==null)return null;
+        int left=Q01_ORGANIC_PACK;
+        for(int i=0;i<copy.getContainerSize()&&left>0;i++){
+            var stack=copy.getItem(i);
+            if(!stack.is(WorkshopContent.RAT_DUNG.get())||!ResourceQuality.harvested(stack)||ResourceQuality.tier(stack)!=1||ResourceQuality.grade(stack)!=ResourceQuality.STANDARD||MetroCrime.stolen(stack))continue;
+            int n=Math.min(left,stack.getCount());left-=n;
+            var remaining=stack.copy();remaining.shrink(n);copy.setItem(i,remaining.isEmpty()?ItemStack.EMPTY:remaining);
+        }
+        return left==0?IndustrialInventory.snapshot(copy):null;
+    }
+    boolean supplyChemicalOrganic(UUID id,Container inv,int slots){
+        var plan=chemicalOrganicPlan(id,inv,slots);if(plan==null)return false;
+        InventoryOps.apply(inv,plan);chemicalRaw+=Q01_ORGANIC_PACK;chemicalFunds-=Q01_ORGANIC_PAY;chemicalOrganicDay=activeTicks/DAY;
+        balances.put(id,credits(id)+Q01_ORGANIC_PAY);receipt(id,LinkReceipts.Kind.CHEMICAL_ORGANIC,Q01_ORGANIC_PAY,"3 unidades T1 para la reserva de insumos Q01");setDirty();return true;
     }
     int chemicalOffer(UUID id){
         if(!canAcceptJob(id,false)||!chemicalHours()||!chemicalEligible(id)||!chemicalTrained(id)||chemicalJob!=null||chemicalCompletedDay==activeTicks/DAY)return 0;
@@ -975,17 +994,17 @@ final class WorkshopLedger extends SavedData {
         receipt(id,LinkReceipts.Kind.CHEMICAL_BUY,cost,"Celda de esfuerzo ×"+quantity);setDirty();return Trade.BOUGHT;
     }
     private void saveChemical(CompoundTag tag){
-        var row=new CompoundTag();row.putInt("Funds",chemicalFunds);row.putInt("Raw",chemicalRaw);row.putInt("Stock",chemicalStock);row.putInt("Prepared",chemicalPrepared);row.putInt("Boards",chemicalBoards);row.putInt("Casings",chemicalCasings);row.putInt("Calibration",chemicalCalibration);row.putLong("CompletedDay",chemicalCompletedDay);
+        var row=new CompoundTag();row.putInt("Funds",chemicalFunds);row.putInt("Raw",chemicalRaw);row.putInt("Stock",chemicalStock);row.putInt("Prepared",chemicalPrepared);row.putInt("Boards",chemicalBoards);row.putInt("Casings",chemicalCasings);row.putInt("Calibration",chemicalCalibration);row.putLong("CompletedDay",chemicalCompletedDay);row.putLong("OrganicDay",chemicalOrganicDay);
         var favors=new CompoundTag();chemicalFavors.forEach((id,bits)->favors.putInt(id.toString(),bits));row.put("Favors",favors);
         if(chemicalJob!=null){var j=new CompoundTag();j.putUUID("Id",chemicalJob.id());j.putUUID("Owner",chemicalJob.owner());j.putInt("Quantity",chemicalJob.quantity());j.putLong("Deadline",chemicalJob.deadline());row.put("Job",j);}tag.put("ChemicalExchange",row);
     }
     private void loadChemical(CompoundTag tag){
         if(!tag.contains("ChemicalExchange"))return;
         var row=tag.getCompound("ChemicalExchange");chemicalFunds=row.getInt("Funds");chemicalRaw=row.getInt("Raw");chemicalStock=row.getInt("Stock");chemicalPrepared=row.getInt("Prepared");chemicalBoards=row.getInt("Boards");chemicalCasings=row.getInt("Casings");chemicalCalibration=row.contains("Calibration")?row.getInt("Calibration"):2;
-        chemicalCompletedDay=row.contains("CompletedDay")?row.getLong("CompletedDay"):-1;
+        chemicalCompletedDay=row.contains("CompletedDay")?row.getLong("CompletedDay"):-1;chemicalOrganicDay=row.contains("OrganicDay")?row.getLong("OrganicDay"):-1;
         var favors=row.getCompound("Favors");for(String key:favors.getAllKeys())try{int bits=favors.getInt(key);if(bits>0&&bits<=3)chemicalFavors.put(UUID.fromString(key),bits);}catch(IllegalArgumentException ignored){}
         if(row.contains("Job")){var j=row.getCompound("Job");chemicalJob=new ChemicalJob(j.getUUID("Id"),j.getUUID("Owner"),j.getInt("Quantity"),j.getLong("Deadline"));}
-        if(chemicalBoards<0||chemicalBoards>4||chemicalCasings<0||chemicalCasings>4||chemicalCalibration<0||chemicalCalibration>12||chemicalCompletedDay< -1||chemicalCompletedDay>activeTicks/DAY||chemicalJob!=null&&(!chemicalTrained(chemicalJob.owner())||!chemicalInputs(chemicalJob.quantity())||chemicalFunds>Integer.MAX_VALUE-chemicalEscrow()))throw new IllegalStateException("Invalid Q01 reservation");
+        if(chemicalBoards<0||chemicalBoards>4||chemicalCasings<0||chemicalCasings>4||chemicalCalibration<0||chemicalCalibration>12||chemicalOrganicDay< -1||chemicalOrganicDay>activeTicks/DAY||chemicalCompletedDay< -1||chemicalCompletedDay>activeTicks/DAY||chemicalJob!=null&&(!chemicalTrained(chemicalJob.owner())||!chemicalInputs(chemicalJob.quantity())||chemicalFunds>Integer.MAX_VALUE-chemicalEscrow()))throw new IllegalStateException("Invalid Q01 reservation");
         if(chemicalFunds<0||chemicalRaw<0||chemicalRaw>CHEM_RAW_CAP||chemicalStock<0||chemicalStock>CHEM_CAP||chemicalPrepared<0||chemicalPrepared>3)throw new IllegalStateException("Invalid chemical exchange");
     }
     private int foodBudget=100,rations=20;
