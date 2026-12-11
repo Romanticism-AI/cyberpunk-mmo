@@ -166,7 +166,14 @@ public final class DangerZones {
     static void enforce(ServerPlayer p){
         var l=p.serverLevel();if(l!=l.getServer().overworld()||p.isCreative()&&p.hasPermissions(2)||p.isSpectator()||!p.isAlive())return;
         var w=WorkshopLedger.get(l);var z=zone(p.position());
-        if(!w.danger.installed||z==null||entryAllowed(w,p.getUUID(),z))return;
+        if(!w.danger.installed||z==null)return;
+        if(entryAllowed(w,p.getUUID(),z)){
+            if(MetroLicenses.valid(w,p.getUUID(),z)&&p.tickCount%100==0){
+                long left=w.metroLicenses.until(p.getUUID(),z)-w.activeTicks();
+                if(left<=1200)p.displayClientMessage(Component.literal("PERMISO "+(z==Zone.YARD?"S03":"Q03")+" · "+((left+19)/20)+" s activos · vuelve hacia la salida."),true);
+            }
+            return;
+        }
         var exit=z==Zone.YARD?YARD_EXIT:DEEP_EXIT;
         RecoveryWork.release(p.getUUID());
         if(!DistrictMap.walkable(l,exit))exit=new BlockPos(48,65,96);
