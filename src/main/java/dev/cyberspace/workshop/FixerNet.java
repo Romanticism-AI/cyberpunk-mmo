@@ -38,7 +38,7 @@ public final class FixerNet {
             validate(v);return v;
         }
         private static void validate(View v){
-            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01","LONJA_DEPOSIT","LONJA_PICKUP","INCIDENT_SUMIDERO","INCIDENT_PUERTO","INCIDENT_CALDERAS","CANTEEN_FOUNDRY","CANTEEN_DOCK","CANTEEN_CALDERAS","FOUNDRY","TRIAGE_BENCH","CUSTODY_SUMIDERO","CUSTODY_PUERTO","CUSTODY_PUERTO_BONDED","CUSTODY_CALDERAS","NIGHT_EXCHANGE","TRAUMA_DESK","TRAUMA_BENCH","TRAUMA_DISPATCH").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
+            if(v==null||v.desk==null||!java.util.Set.of("MARA","NELA","TARO","IVO","VERA","S02","Q01","LONJA_DEPOSIT","LONJA_PICKUP","INCIDENT_SUMIDERO","INCIDENT_PUERTO","INCIDENT_CALDERAS","CANTEEN_FOUNDRY","CANTEEN_DOCK","CANTEEN_CALDERAS","FOUNDRY","TRIAGE_BENCH","CUSTODY_SUMIDERO","CUSTODY_PUERTO","CUSTODY_PUERTO_BONDED","CUSTODY_CALDERAS","NIGHT_EXCHANGE","TRAUMA_DESK","TRAUMA_BENCH","TRAUMA_DISPATCH","CLINIC_PRODUCTION").contains(v.desk)||v.credits<0||v.rows==null||v.rows.size()>64)throw new IllegalArgumentException("Invalid fixer view header");
             var ids=new java.util.HashSet<String>();
             for(var row:v.rows){
                 if(row==null||!row.valid())throw new IllegalArgumentException("Invalid fixer row in "+v.desk+": "+(row==null?"null":row.id()));
@@ -59,6 +59,7 @@ public final class FixerNet {
         public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     private static boolean accessible(ServerPlayer p,WorkerNpc.Role role,String desk){
+        if(role==null&&ClinicProductionRows.DESK.equals(desk))return ClinicService.productionAccessible(p);
         if(role==null&&MetroTraumaService.terminal(desk)!=null)return MetroTraumaService.accessible(p,desk);
         if(role==null&&MetroNightRows.DESK.equals(desk))return MetroNightRows.accessible(p);
         if(role==null&&MetroCustodyRows.parse(desk)!=null)return MetroCustodyRows.accessible(p,MetroCustodyRows.parse(desk));
@@ -76,6 +77,7 @@ public final class FixerNet {
         return worker!=null&&p.distanceToSqr(worker)<=16&&p.position().distanceToSqr(Vec3.atBottomCenterOf(station))<=16&&p.hasLineOfSight(worker);
     }
     private static long now(ServerPlayer p){return p.serverLevel().getServer().overworld().getGameTime();}
+    static boolean openClinicProduction(ServerPlayer p){return open(p,null,ClinicProductionRows.DESK);}
     static boolean openTrauma(ServerPlayer p,String desk){return open(p,null,desk);}
     static boolean openNight(ServerPlayer p){return open(p,null,MetroNightRows.DESK);}
     static boolean openCustody(ServerPlayer p,MetroCrime.Site site,boolean bonded){return open(p,null,MetroCustodyRows.desk(site,bonded));}
@@ -109,6 +111,7 @@ public final class FixerNet {
     private static List<Row> deskRows(ServerPlayer p,Session s){
         if(s.role()!=null)return FixerDesk.rows(p,s.role());
         var l=WorkshopLedger.get(p.serverLevel());
+        if(ClinicProductionRows.DESK.equals(s.desk()))return ClinicProductionRows.rows(p);
         if(MetroTraumaService.terminal(s.desk())!=null)return MetroTraumaService.rows(p,s.desk());
         if(MetroNightRows.DESK.equals(s.desk()))return MetroNightRows.rows(l,p.getUUID(),p.getInventory(),36);
         var custody=MetroCustodyRows.parse(s.desk());if(custody!=null)return MetroCustodyRows.rows(l,p.getUUID(),p.getInventory(),36,custody);
@@ -138,7 +141,7 @@ public final class FixerNet {
                     // Close the local desk before the equipment screen is opened.
                     sessions.remove(p);send(p,false);EquipmentNet.open(p);return;
                 }
-                if(row!=null){if(MetroTraumaService.terminal(s.desk())!=null)MetroTraumaService.executeRow(p,row.id(),s.desk());else if(MetroNightRows.DESK.equals(s.desk()))MetroNightRows.execute(p,row.id());else if(MetroCustodyRows.parse(s.desk())!=null)MetroCustodyRows.execute(p,row.id(),MetroCustodyRows.parse(s.desk()));else if(MetroTriageService.DESK.equals(s.desk()))MetroTriageService.executeRow(p,row.id());else if(MetroFoundryRows.DESK.equals(s.desk()))MetroFoundryRows.execute(p,row.id());else if(MetroCanteenRows.route(s.desk())!=null)MetroCanteenRows.execute(p,row.id(),MetroCanteenRows.route(s.desk()));else if(MetroIncidentRows.site(s.desk())!=null)MetroIncidentRows.execute(p,row.id(),MetroIncidentRows.site(s.desk()));else if(s.role()!=null)FixerDesk.execute(p,row.id());else if(s.desk().equals("S02"))SalvageService.execute(p,row.id());else if(s.desk().equals("Q01"))ChemicalService.execute(p,row.id());else if(s.desk().equals("LONJA_DEPOSIT")||s.desk().equals("LONJA_PICKUP"))MetroMarketRows.execute(p,row.id(),s.desk().equals("LONJA_DEPOSIT"));}
+                if(row!=null){if(ClinicProductionRows.DESK.equals(s.desk()))ClinicProductionRows.execute(p,row.id());else if(MetroTraumaService.terminal(s.desk())!=null)MetroTraumaService.executeRow(p,row.id(),s.desk());else if(MetroNightRows.DESK.equals(s.desk()))MetroNightRows.execute(p,row.id());else if(MetroCustodyRows.parse(s.desk())!=null)MetroCustodyRows.execute(p,row.id(),MetroCustodyRows.parse(s.desk()));else if(MetroTriageService.DESK.equals(s.desk()))MetroTriageService.executeRow(p,row.id());else if(MetroFoundryRows.DESK.equals(s.desk()))MetroFoundryRows.execute(p,row.id());else if(MetroCanteenRows.route(s.desk())!=null)MetroCanteenRows.execute(p,row.id(),MetroCanteenRows.route(s.desk()));else if(MetroIncidentRows.site(s.desk())!=null)MetroIncidentRows.execute(p,row.id(),MetroIncidentRows.site(s.desk()));else if(s.role()!=null)FixerDesk.execute(p,row.id());else if(s.desk().equals("S02"))SalvageService.execute(p,row.id());else if(s.desk().equals("Q01"))ChemicalService.execute(p,row.id());else if(s.desk().equals("LONJA_DEPOSIT")||s.desk().equals("LONJA_PICKUP"))MetroMarketRows.execute(p,row.id(),s.desk().equals("LONJA_DEPOSIT"));}
             }
             send(p,false);
         });
