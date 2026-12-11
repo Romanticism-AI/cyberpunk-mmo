@@ -51,6 +51,7 @@ final class MetroImportService {
     }
     static void interact(ServerPlayer p,BlockPos pos,boolean confirm){
         var l=WorkshopLedger.get(p.serverLevel());var r=l.metroRecovery.custody(p.getUUID());
+        if(l.metroExport.carrying(p.getUUID())&&(pos.equals(MetroExport.SCALE)||pos.equals(MetroExport.DEST))){MetroExport.execute(p,!confirm?"status":pos.equals(MetroExport.SCALE)?"inspect":"deliver");return;}
         if(!confirm){execute(p,"status");return;}
         if(r==null&&pos.equals(MetroRecovery.ORIGIN)){for(var route:MetroRecovery.Route.values()){if(MetroCustoms.origin(l,route).equals(pos)&&l.regionalSupplyOffer(p.getUUID(),route)>0){execute(p,route.key);return;}}msg(p,"No hay manifiestos disponibles.",false);return;}
         if(r!=null&&pos.equals(r.scale))execute(p,"inspect");
