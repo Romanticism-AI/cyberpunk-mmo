@@ -23,10 +23,10 @@ final class StarterGuide {
         if(order==null){
             var craft=MetroPlayerOrders.bestCraft(l,id,inv,slots);
             if(craft!=null){
-                boolean kit=craft.family()==5;
-                result.add(new Opportunity(kit?WelcomeContract.Path.TECHNICAL:WelcomeContract.Path.FOOD,MetroPlayerMarket.profession(craft.family()),"Fabricar para pedido #"+craft.id(),
-                    (kit?"Taro: kit propio con 2 CH, 1 EL limpios y 8 cr de banco. ":"Ivo: prepara una brocheta con tus insumos. ")+
-                    "Después consulta a Alma. El pedido ofrece "+craft.proceeds()+" cr netos si sigue activo; no reservado.",kit?g.mechanic():g.food()));
+                boolean kit=craft.family()==5,serum=craft.family()>=8&&craft.family()<=10;
+                result.add(new Opportunity(kit||serum?WelcomeContract.Path.TECHNICAL:WelcomeContract.Path.FOOD,MetroPlayerMarket.profession(craft.family()),"Fabricar para pedido #"+craft.id(),
+                    (kit?"Taro: kit propio con 2 CH, 1 EL limpios y 8 cr de banco. ":serum?"Laboratorio U02: prepara "+craft.label()+" con tus insumos (selecciona el nutriente para lotes avanzados). ":"Ivo: prepara una brocheta con tus insumos. ")+
+                    "Después consulta a Alma. El pedido ofrece "+craft.proceeds()+" cr netos si sigue activo; no reservado.",kit?g.mechanic():serum?AgricultureService.LAB:g.food()));
             }
         }
         if(l.metroEnabled()&&l.specialist(id,WorkshopLedger.Profession.COOK)&&inv!=null&&slots>0&&slots<=inv.getContainerSize()){
