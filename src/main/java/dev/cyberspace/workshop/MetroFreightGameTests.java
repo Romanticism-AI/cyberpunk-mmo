@@ -349,6 +349,8 @@ public final class MetroFreightGameTests {
         h.assertTrue(FixerDesk.resolve(MetroNightRows.rows(l,c,goods,9),"mn_return","return:"+l.metroNightExchange.deadline())!=null,"Native return retains exact custody identity");
         l=reload(h,l);h.assertTrue(l.returnNightFreight(c)&&l.pickupNightFreight(other)&&l.salvageFunds()==cash-26,"Reassigned lot is not paid twice");
         tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",36001);l=WorkshopLedger.load(tag,reg);
+        var contactRows=SalvageService.rows(l,t,goods,9);
+        h.assertTrue(contactRows.stream().anyMatch(x->x.id().equals("night_contact"))&&FixerNet.View.decode(new FixerNet.View(true,l.credits(t),contactRows,"S02").encode()).rows().equals(contactRows),"Discovered night contact no longer invalidates S02 snapshot");
         var extra=new SimpleContainer(9);extra.setItem(0,MetroCrime.stolenStack(WorkshopContent.ELECTRONICS.get(),1));
         h.assertTrue(!l.metroFence(t,extra,9,0)&&!l.processSalvage()&&extra.getItem(0).getCount()==1,"Other S02 receipts and processing cannot consume reserved electronic capacity");
         h.assertTrue(!l.deliverNightFreight(c)&&l.deliverNightFreight(other)&&!l.deliverNightFreight(other)&&l.credits(other)==12&&l.salvageFunds()==cash-26&&l.salvageRaw()==12&&l.salvageElectronics()==4,"Real delivery and single wage from prepaid escrow");
