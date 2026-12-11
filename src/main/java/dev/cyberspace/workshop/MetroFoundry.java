@@ -5,6 +5,14 @@ import net.minecraft.nbt.CompoundTag;
 /** Local physical warehouse, not a second interface onto Taro's stock. */
 final class MetroFoundry {
     static final int CH_CAP=16,CH_TARGET=12,EL_CAP=8,KIT_CAP=6,PAY=18,WORK_TICKS=240;
+    // Small emergency shelf: bulk deliveries remain the primary supply chain.
+    static final int LOCAL_CH_LIMIT=4,LOCAL_EL_LIMIT=2,LOCAL_RESERVE=160;
+    enum Input {
+        CH("Chatarra T1",7,LOCAL_CH_LIMIT), EL("Componentes T1",19,LOCAL_EL_LIMIT);
+        final String label;final int pay,limit;
+        Input(String label,int pay,int limit){this.label=label;this.pay=pay;this.limit=limit;}
+        net.minecraft.world.item.Item item(){return this==CH?WorkshopContent.SCRAP.get():WorkshopContent.ELECTRONICS.get();}
+    }
     record Job(UUID id,UUID owner,int quantity,long deadline){
         Job{if(id==null||owner==null||quantity<1||quantity>2||deadline<1)throw new IllegalArgumentException("Invalid foundry order");}
         int pay(){return quantity*PAY;}
