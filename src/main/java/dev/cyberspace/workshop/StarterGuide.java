@@ -44,6 +44,8 @@ final class StarterGuide {
                     "Bram: selecciona 1 "+input.label+" original estándar. Compra local "+pay+" cr, sin cupo. No reservado.",MetroFoundryService.BENCH));break;
             }
         }
+        if(l.civicSerumSlot(id,inv,slots)>=0)
+            result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.CHEMIST,"Huerto vecinal · suero T2","Ivo: entrega una dosis T2 para la próxima siembra de Ada, "+WorkshopLedger.CIVIC_SERUM_PAY+" cr. Compra puntual, sin cupo ni reserva.",g.food()));
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
