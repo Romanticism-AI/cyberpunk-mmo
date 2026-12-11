@@ -2160,7 +2160,7 @@ final class WorkshopLedger extends SavedData {
     boolean fillPlayerOrder(UUID seller,Container inv,int slots,int selected,int orderId){
         if(!playerMarketEligible(seller))return false;
         var o=metroPlayerOrders.find(orderId,activeTicks);
-        if(o==null||!MetroPlayerMarket.supplier(this,seller,o.family())||seller.equals(o.buyer())||!canPayWorks(seller,o.proceeds())||merchantBudget>Integer.MAX_VALUE-o.fee())return false;
+        if(o==null||!MetroPlayerOrders.supplier(this,seller,o)||seller.equals(o.buyer())||!canPayWorks(seller,o.proceeds())||merchantBudget>Integer.MAX_VALUE-o.fee())return false;
         var p=MetroPlayerOrders.plan(o,inv,slots,selected);
         if(p==null||!metroPlayerOrders.fill(o,p.parcel(),activeTicks))return false;
         InventoryOps.apply(inv,p.plan());balances.put(seller,credits(seller)+o.proceeds());merchantBudget+=o.fee();
