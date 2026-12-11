@@ -30,6 +30,8 @@ final class LinkReceipts {
         SUBSTATION_CERTIFY("Iria","Lote certificado y flete financiado."),
         SUBSTATION_FREIGHT("Rhea","Componentes certificados recibidos."),
         SUBSTATION_MAINTENANCE("Iria","Calibración eléctrica restaurada."),
+        NEIGHBORHOOD_WATER("Red vecinal","Entrega de agua a barrio."),
+        NEIGHBORHOOD_BUY("Red vecinal","Compra local de agua.",true,false),
         TRAUMA_FREIGHT("Nadia · Trauma Team","Suministros corporativos recibidos."),
         TRAUMA_PREP("Keira · Trauma Team","Preparación clínica corporativa."),
         TRAUMA_PATIENT("Trauma Team","Estabilización presencial.",true,false),
