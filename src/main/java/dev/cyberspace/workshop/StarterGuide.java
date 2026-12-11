@@ -44,6 +44,10 @@ final class StarterGuide {
                     "Bram: selecciona 1 "+input.label+" original estándar. Compra local "+pay+" cr, sin cupo. No reservado.",MetroFoundryService.BENCH));break;
             }
         }
+        if(l.chemicalOrganicPlan(id,inv,slots)!=null){
+            var supplier=l.alchemistTrained(id)?WorkshopLedger.Profession.CHEMIST:WorkshopLedger.Profession.TRADER;
+            result.add(new Opportunity(supplier==WorkshopLedger.Profession.CHEMIST?WelcomeContract.Path.TECHNICAL:WelcomeContract.Path.LOGISTICS,supplier,"Abastecimiento orgánico Q01","Selene Voss: entrega 3 unidades T1 originales estándar por "+WorkshopLedger.Q01_ORGANIC_PAY+" cr si persiste escasez. Sin cupo.",ChemicalService.OPERATOR));
+        }
         if(l.civicSerumSlot(id,inv,slots)>=0)
             result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.CHEMIST,"Huerto vecinal · suero T2","Ivo: entrega una dosis T2 para la próxima siembra de Ada, "+WorkshopLedger.CIVIC_SERUM_PAY+" cr. Compra puntual, sin cupo ni reserva.",g.food()));
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
