@@ -23,7 +23,7 @@ final class MetroPulseGame {
     private Waiting waiting;
     private UUID west,east,key;
     private long deadline,day=-1;
-    private int round,errors,completed,previous;
+    private int round,errors,phase,completed,previous;
     private Signal signal;
     static boolean registration(long now){return MetroSocialRun.hours(now)&&now%WorkshopLedger.DAY<=MetroSocialRun.CLOSE-LIMIT;}
     boolean beginDay(long next){if(next==day)return false;if(next<day)throw new IllegalStateException("Invalid pulse day");previous=completed;completed=0;day=next;return true;}
@@ -36,7 +36,7 @@ final class MetroPulseGame {
     Set<UUID> participants(){if(active())return Set.of(west,east);return waiting==null?Set.of():Set.of(waiting.owner());}
     boolean at(Side s,Map<UUID,Vec3> positions,UUID id){return s!=null&&MetroSocialRun.near(positions.get(id),s.terminal.south());}
     boolean canJoin(UUID id,Side side,long now){return id!=null&&side!=null&&day==now/WorkshopLedger.DAY&&registration(now)&&!active()&&!participating(id)&&(waiting==null||waiting.side()!=side);}
-    private void chooseSignal(){var values=Signal.values();signal=values[java.util.concurrent.ThreadLocalRandom.current().nextInt(values.length)];}
+    private void chooseSignal(){var values=Signal.values();var rng=java.util.concurrent.ThreadLocalRandom.current();signal=values[rng.nextInt(values.length)];phase=round<2?0:rng.nextInt(1,values.length);}
     boolean join(UUID id,Side side,long now,Map<UUID,Vec3> positions){
         if(waiting!=null&&(now>=waiting.until()||!at(waiting.side(),positions,waiting.owner())))waiting=null;
         if(!canJoin(id,side,now)||!at(side,positions,id))return false;
@@ -47,6 +47,9 @@ final class MetroPulseGame {
     Side sender(){return round%2==0?Side.WEST:Side.EAST;}
     Signal clue(UUID id){return active()&&side(id)==sender()?signal:null;}
     boolean receiver(UUID id){return active()&&side(id)==sender().other();}
+    private Signal translate(Signal input){return Signal.values()[(input.ordinal()+phase)%Signal.values().length];}
+    Signal decoded(UUID id,Signal input){return receiver(id)&&input!=null?translate(input):null;}
+    String mapping(UUID id){if(!receiver(id))return "";return (phase==0?"Canal directo. ":"Interferencia activa. ")+java.util.Arrays.stream(Signal.values()).map(s->s.label+" → "+translate(s).label).collect(java.util.stream.Collectors.joining(" · "));}
     String quote(){return active()?key+":"+round+":"+errors:"closed";}
     String status(UUID id,long now){
         if(waiting!=null&&waiting.owner().equals(id))return "Esperando a otra persona en la consola opuesta.";
@@ -57,11 +60,11 @@ final class MetroPulseGame {
     enum Result { REJECTED,CORRECT,WRONG,FAILED,COMPLETE }
     Result submit(UUID id,Side station,Signal choice,String quote,long now,Map<UUID,Vec3> positions){
         if(!active()||!MetroSocialRun.hours(now)||now>=deadline||side(id)!=station||!receiver(id)||choice==null||!quote().equals(quote)||!at(Side.WEST,positions,west)||!at(Side.EAST,positions,east))return Result.REJECTED;
-        if(choice!=signal){if(++errors>=MAX_ERRORS){clear();return Result.FAILED;}return Result.WRONG;}
+        if(choice!=translate(signal)){if(++errors>=MAX_ERRORS){clear();return Result.FAILED;}return Result.WRONG;}
         if(++round>=ROUNDS){if(completed<Integer.MAX_VALUE)completed++;clear();return Result.COMPLETE;}
         chooseSignal();return Result.CORRECT;
     }
-    private void clear(){waiting=null;west=east=key=null;signal=null;deadline=0;round=errors=0;}
+    private void clear(){waiting=null;west=east=key=null;signal=null;deadline=0;round=errors=phase=0;}
     Set<UUID> cancel(UUID id){if(!participating(id))return Set.of();var ids=participants();clear();return ids;}
     Set<UUID> sample(long now,Map<UUID,Vec3> positions){
         if(waiting!=null&&(!registration(now)||now>=waiting.until()||!at(waiting.side(),positions,waiting.owner())))return cancel(waiting.owner());
