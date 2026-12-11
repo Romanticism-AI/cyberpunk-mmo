@@ -1072,6 +1072,15 @@ public final class MetroFreightGameTests {
         var waiting=new MetroSocialRun();waiting.beginDay(0);h.assertTrue(waiting.join(a,15000,present),"Pending partner");
         waiting.sample(16200,present);h.assertTrue(!waiting.hasSessions()&&waiting.completed()==0,"Unmatched registration expires");
         h.assertTrue(waiting.join(a,16200,present)&&waiting.join(b,16200,present)&&waiting.cancel(a,"cancel").size()==2&&!waiting.hasSessions(),"Voluntary withdrawal informs both players");
+        var crowded=new MetroSocialRun();crowded.beginDay(0);var crowd=new java.util.LinkedHashMap<UUID,net.minecraft.world.phys.Vec3>();for(int j=0;j<18;j++)crowd.put(UUID.randomUUID(),start);
+        var people=new java.util.ArrayList<>(crowd.keySet());for(int j=0;j<16;j++)h.assertTrue(crowded.join(people.get(j),15000,crowd),"Eight simultaneous independent pairs");
+        h.assertTrue(crowded.teams()==8&&!crowded.join(people.get(16),15000,crowd)&&crowded.cancel(people.get(0),"cancel").size()==2&&crowded.join(people.get(16),15000,crowd)&&crowded.join(people.get(17),15000,crowd),"Bounded concurrency without locking other pairs");
+        var apart=new MetroSocialRun();apart.beginDay(0);h.assertTrue(apart.join(a,15000,present)&&apart.join(b,15000,present),"Separation fixture");
+        long t=socialWalk(apart,a,b,15000,start,west,start,east);t=socialWalk(apart,a,b,t,west,market,east,meet);t=socialWalk(apart,a,b,t,market,meet,meet,meet);
+        var far=meet.add(25,0,0);t=socialWalk(apart,a,b,t,meet,far,meet,meet);
+        h.assertTrue(apart.hasSessions(),"Short separation allows recovery");
+        for(int j=0;j<MetroSocialRun.SEPARATION_GRACE;j++)apart.sample(++t,java.util.Map.of(a,far,b,meet));
+        h.assertTrue(!apart.hasSessions()&&apart.completed()==0,"Sustained separation invalidates team return");
         h.succeed();
     }
 
@@ -1093,7 +1102,8 @@ public final class MetroFreightGameTests {
         var clue=g.clue(a);var quote=g.quote();
         h.assertTrue(g.submit(a,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(c,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,west,clue,quote,now,positions)==MetroPulseGame.Result.REJECTED&&g.submit(b,east,clue,quote,now,java.util.Map.of(b,ep))==MetroPulseGame.Result.REJECTED,"Only receiver, correct console, both present");
         var wrong=java.util.Arrays.stream(MetroPulseGame.Signal.values()).filter(s->s!=clue).findFirst().orElseThrow();
-        h.assertTrue(g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.WRONG&&g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.REJECTED,"Wrong attempt changes quote; replay cannot count twice");
+        h.assertTrue(g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.WRONG&&g.submit(b,east,wrong,quote,now,positions)==MetroPulseGame.Result.REJECTED&&FixerDesk.resolve(MetroPulseService.rows(l,b,east,true),"pg_"+wrong.name().toLowerCase(java.util.Locale.ROOT),quote)==null,"Wrong attempt changes quote; replay cannot count twice");
+        l.metroSocialRun.beginDay(0);h.assertTrue(MetroSocialService.rows(l,a,true).stream().noneMatch(r->r.id().equals("sr_join")&&r.enabled()),"Cannot enter circuit while occupying signal console");
         for(int round=0;round<MetroPulseGame.ROUNDS;round++){
             var from=round%2==0?a:b;var to=round%2==0?b:a;var side=round%2==0?east:west;var signal=g.clue(from);
             h.assertTrue(signal!=null&&g.clue(to)==null&&g.receiver(to),"Alternating private signal each round");
