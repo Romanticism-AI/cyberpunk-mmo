@@ -58,6 +58,8 @@ final class StarterGuide {
             result.add(new Opportunity(WelcomeContract.Path.RECOVERY,WorkshopLedger.Profession.RECOVERY,"Permiso · "+(zone==DangerZones.Zone.YARD?"S03":"Q03"),"Permiso de un día activo por "+MetroLicenses.PRICE+" cr. Consulta condiciones antes de entrar; no concede recursos.",zone==DangerZones.Zone.YARD?SalvageService.OPERATOR:ChemicalService.OPERATOR));
         if(l.nightFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Consignación nocturna","Risco: recoge tres unidades para S02, 12 cr. Entrega en turno de tarde.",MetroNightExchange.DESK));
         if(l.nightExchangeOffer(id,inv,slots))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.TRADER,"Lote nocturno","Risco: tres unidades sustraídas; pago desde S02.",MetroNightExchange.DESK));
+        if(l.traumaFreightOffer(id))result.add(new Opportunity(WelcomeContract.Path.LOGISTICS,WorkshopLedger.Profession.LOGISTICS,"Suministros de Trauma Team","Ciro: retira cuatro paquetes; báscula este y entrega a Nadia en Cordón Corporativo. 32 cr.",MetroTrauma.ORIGIN));
+        if(l.traumaPrepOffer(id))result.add(new Opportunity(WelcomeContract.Path.TECHNICAL,WorkshopLedger.Profession.RIPPERDOC,"Preparación corporativa","Keira: prepara dos paquetes durante diez segundos. 12 cr, un cupo ordinario.",MetroTrauma.BENCH));
         if(!l.canAcceptJob(id,false)||!l.workHours())return List.copyOf(result);
         if(l.metroEnabled()&&l.welcome.stage(id)==WelcomeContract.Stage.CLAIMED){
             var focus=l.welcome.focus(id);
