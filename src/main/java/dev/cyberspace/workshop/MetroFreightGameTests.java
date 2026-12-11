@@ -257,6 +257,15 @@ public final class MetroFreightGameTests {
         l=reload(h,l);h.assertTrue(l.returnTriage(c)&&l.pickupTriage(alt)&&l.budget()==cash-217&&!l.inspectTriageFreight(c),"Same supply lot returned and reassigned");
         h.assertTrue(l.inspectTriageFreight(alt)&&l.deliverTriage(alt)&&!l.deliverTriage(alt)&&l.metroTriage.stock()==4&&l.credits(alt)==40,"Real local clinical stock and single payout");
         int available=l.budget();
+        int beforeStock=l.metroTriage.stock(),beforePatient=l.credits(patient),beforeMedic=l.credits(med);
+        h.assertTrue(l.triageWaiting.join(patient,l.activeTicks())&&!l.triageWaiting.join(alt,l.activeTicks()),"One live waiting patient without financial reservation");
+        var waiting=MetroTriageWaiting.objective(l,med);var own=MetroTriageWaiting.objective(l,patient);
+        h.assertTrue(waiting!=null&&own!=null&&waiting.target().equals(MetroTriage.BENCH)&&waiting.id().equals(own.id())&&MetroTriageWaiting.objective(l,mech)==null&&l.budget()==available&&l.metroTriage.stock()==beforeStock&&l.credits(patient)==beforePatient&&l.credits(med)==beforeMedic,"Waiting is visible only to qualified medic and patient; no payment or treatment");
+        h.assertTrue(LinkMissionGuide.objectives(l,med).stream().anyMatch(o->o.id().equals(waiting.id())),"Clinical demand appears in optional navigation");
+        l.triageWaiting.serving(patient,true);h.assertTrue(MetroTriageWaiting.objective(l,med)==null&&MetroTriageWaiting.objective(l,patient)!=null,"Serving request not advertised twice");
+        l.triageWaiting.serving(patient,false);h.assertTrue(!l.triageWaiting.leave(alt)&&l.triageWaiting.leave(patient)&&MetroTriageWaiting.objective(l,med)==null,"Only owner can withdraw");
+        h.assertTrue(l.triageWaiting.join(patient,l.activeTicks())&&!MetroTriageWaiting.objective(l,med).id().equals(waiting.id()),"New waiting ticket has new identity");
+        l=reload(h,l);h.assertTrue(MetroTriageWaiting.objective(l,med)==null&&l.budget()==available&&l.metroTriage.stock()==beforeStock,"Live presence does not survive reload or create entitlement");
         h.assertTrue(!l.treatTriage(mech,patient)&&!l.treatTriage(med,med)&&l.treatTriage(med,patient)&&l.metroTriage.stock()==3&&l.credits(patient)==32&&l.credits(med)==9&&l.budget()==available+19,"Distinct accredited operator, actual cost and stock, conserved payment");
         h.assertTrue(l.treatTriage(med,patient)&&l.credits(patient)==4&&l.metroTriage.stock()==2&&!l.treatTriage(med,patient),"No treatment settlement when patient lacks funds");
         l=reload(h,l);h.assertTrue(l.metroTriage.stock()==2&&l.triageFreightOffer(c),"Genuine replenishment demand after two uses");
@@ -792,6 +801,20 @@ public final class MetroFreightGameTests {
         var rows=MetroMarketRows.rows(l,people[0],bag,9,0,true);
         h.assertTrue(rows.size()==64&&FixerNet.View.decode(new FixerNet.View(true,1000,rows,"LONJA_DEPOSIT").encode()).rows().equals(rows),"Full expanded catalogue fits existing 64-row native protocol");
         h.assertTrue(MetroMarketRows.action("pm_order_12_1_1_3")&&!MetroMarketRows.action("pm_order_13_1_1_3"),"Bound family ID parsing");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroTriageWaitingLifecycle(GameTestHelper h){
+        var q=new MetroTriageWaiting();var a=UUID.randomUUID();var b=UUID.randomUUID();
+        h.assertTrue(q.join(a,100)&&q.current(100)!=null&&!q.join(b,100)&&q.current(99)==null,"Physical wait lifetime and single occupant");
+        var key=q.current(100).key();
+        q.serving(b,true);h.assertTrue(!q.serving(),"Only ticket owner can be marked serving");
+        q.serving(a,true);h.assertTrue(q.serving()&&q.current(6099)!=null&&q.current(6100)==null,"Wait expires after five active minutes");
+        q.expire(6100);h.assertTrue(!q.serving()&&q.join(b,6100)&&!q.current(6100).key().equals(key),"Expiry releases queue and invalidates identity");
+        var r1=new MetroTriageService.Request(a,1000);var r2=new MetroTriageService.Request(b,1000);
+        h.assertTrue(!r1.key().equals(r2.key())&&!r1.valid(b,999)&&!r1.valid(a,1000),"Consent identities cannot collide on same expiry");
+        h.assertTrue(q.leave(b)&&q.current(6100)==null,"Revocation clears queue");
         h.succeed();
     }
 }
