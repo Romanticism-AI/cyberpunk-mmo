@@ -169,7 +169,7 @@ STAFF += [(-366,351,-363,351),(-368,110,-369,116)]
 STAFF += [(402,-161,407,-161)]
 STAFF += [(-300,-98,-295,-98)]
 STAFF += [(528,28,533,28),(550,29,554,29)]
-STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152),(339,-230,343,-230),(339,-239,343,-239),(-265,-110,-263,-108),(-74,-105,-73,-107)]
+STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152),(339,-230,343,-230),(339,-239,343,-239),(-265,-110,-263,-108),(-74,-105,-73,-107),(-204,-54,-201,-56)]
 WALKWAY_GATES=[[(x,z) for x in range(-115,-112)] for z in (-49,-44)]
 CUSTOMS_GATE=[(x,25) for x in range(526,529)]
 CUSTOMS_INTERIOR=[(528,15),(533,15)]
@@ -402,9 +402,26 @@ def infrastructure(x,z,kind):
             for v,g in ((20,gap),(43,gap-5)):
                 r += [fill(x+a,65,z+v,x+b,68,z+v,wall),fill(x+g,65,z+v,x+g+3,68,z+v,"air"),fill(x+g,64,z+v,x+g+3,64,z+v,"gray_concrete")]
         if kind=="smoke_passage":
-            for a,b in ((5,24),(40,59)):
+            for a,b in ((5,24),):
                 r += [fill(x+a,70,z+5,x+b,70,z+15,"waxed_weathered_cut_copper"),fill(x+a,65,z+5,x+a,69,z+5,wall),fill(x+b,65,z+15,x+b,69,z+15,wall)]
                 for u in range(a+2,b-1,6):r += [fill(x+u,65,z+8,x+u+2,65,z+11,"polished_andesite"),setb(x+u,69,z+9,"sea_lantern")]
+            # Frecuencia Cero: the eastern maintenance bay becomes a public night lounge.
+            r += [fill(-216,64,-59,-197,64,-48,"polished_blackstone"),
+                  fill(-216,65,-59,-197,69,-59,"gray_concrete"),
+                  fill(-216,65,-59,-216,69,-48,"gray_concrete"),
+                  fill(-197,65,-59,-197,69,-48,"gray_concrete"),
+                  fill(-216,70,-59,-197,70,-48,"waxed_weathered_cut_copper"),
+                  fill(-213,67,-59,-210,68,-59,"magenta_stained_glass"),
+                  fill(-204,67,-59,-200,68,-59,"cyan_stained_glass"),
+                  fill(-214,65,-57,-211,65,-57,"polished_andesite"),
+                  fill(-214,65,-51,-211,65,-51,"polished_andesite"),
+                  fill(-200,65,-51,-199,65,-50,"smooth_stone"),
+                  fill(-213,69,-55,-211,69,-55,"sea_lantern"),
+                  fill(-204,69,-55,-202,69,-55,"sea_lantern"),
+                  fill(-211,64,-53,-207,64,-50,"magenta_concrete"),
+                  fill(-206,64,-53,-204,64,-50,"cyan_concrete"),
+                  setb(-205,65,-54,"lodestone"),sign(-208,65,-54,["FRECUENCIA CERO","LEX","CIRCUITO A PIE","SIN APUESTAS"]),
+                  fill(-214,70,-48,-199,70,-48,"magenta_concrete")]
             # Small repair stall in the old maintenance court. The alley remains public in all shifts.
             r += [fill(-251,64,-19,-234,64,-5,"polished_andesite"),
                   fill(-251,70,-19,-234,70,-5,"waxed_weathered_cut_copper"),
@@ -701,6 +718,9 @@ def geometry(id,b):
     if x<=352<=X and z<=300<=Z:
         # Covered machining station on the loading lane; clear pedestrian approach at south.
         r += [fill(348,69,298,358,69,302,"waxed_cut_copper"),fill(348,65,298,348,68,298,"iron_block"),fill(358,65,302,358,68,302,"iron_block"),setb(350,65,299,"smithing_table"),setb(350,65,298,"blast_furnace")]
+    # Colored ground marks leave public paths walkable and never obstruct ordinary services.
+    for sx,sz,color in ((-273,-80,"magenta_concrete"),(-96,-32,"cyan_concrete"),(-224,-32,"yellow_concrete")):
+        if x<=sx<=X and z<=sz<=Z:r.append(setb(sx,64,sz,color))
     if x<=-266<=X and z<=-110<=Z:
         # Bajo Puente: sheltered water collection with a visible supply tank and open southern approach.
         r += [fill(-272,64,-114,-262,64,-106,"polished_andesite"),
@@ -761,7 +781,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V26 local incidents and restitution"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"neighborhood_water":{"origin":[32,-92],"bridge":[-266,-110],"court":[-75,-105],"resident_queues":[[-266,-109],[-75,-104]]},"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"social_run":{"desk":[-205,-54],"start":[-205,-53],"west":[-273,-80],"east":[-96,-32],"meet":[-224,-32]},"neighborhood_water":{"origin":[32,-92],"bridge":[-266,-110],"court":[-75,-105],"resident_queues":[[-266,-109],[-75,-104]]},"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -893,6 +913,12 @@ def verify_routes(files):
             for n in (k-width,k+width,k-1 if k%width else -1,k+1 if k%width!=width-1 else -1):
                 if 0<=n<size and walk[n] and not visited[n]:visited[n]=1;queue.append((n,d+1))
         raise AssertionError("no detour")
+    social_points=[(-205,-53),(-273,-80),(-96,-32),(-224,-32)]
+    assert all(seen[idx(x,z)] for x,z in social_points),"Frecuencia Cero and all public route marks reachable"
+    west_run=distance(*social_points[0],*social_points[1])+distance(*social_points[1],*social_points[3])+distance(*social_points[3],*social_points[0])
+    east_run=distance(*social_points[0],*social_points[2])+distance(*social_points[2],*social_points[3])+distance(*social_points[3],*social_points[0])
+    assert min(west_run,east_run)>=100 and max(west_run,east_run)<=1100,(west_run,east_run)
+    print(f"METRO_SOCIAL_RUN {west_run} {east_run}")
     assert seen[idx(-242,-12)] and seen[idx(-241,-13)] and seen[idx(-246,-9)],"Night stall public access and broker route"
     assert seen[idx(-366,151)] and seen[idx(-342,151)],"Public player market approaches"
     market_cross=distance(-366,151,-342,151)
