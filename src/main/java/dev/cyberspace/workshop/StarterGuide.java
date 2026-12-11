@@ -133,7 +133,7 @@ final class StarterGuide {
     static LinkMissionGuide.Objective resolve(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.welcomeEnabled(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         var g=WorkerCycle.Layout.district();var stage=l.welcome.stage(id);
-        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!o.id().equals("player_order")&&!o.id().startsWith("loss_return:")&&!o.id().startsWith(MetroTriageWaiting.PREFIX)&&!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())&&!MetroWalkway.ID.equals(o.id())).toList();
+        var jobs=LinkMissionGuide.objectives(l,id,inv,slots).stream().filter(o->!o.id().equals("player_order")&&!o.id().startsWith("loss_return:")&&!o.id().startsWith(MetroTriageWaiting.PREFIX)&&!o.id().startsWith(MetroLicenses.PREFIX)&&!DistrictStory.OBJECTIVE.equals(o.id())&&!MetroCollective.ID.equals(o.id())&&!MetroMicrozones.ID.equals(o.id())&&!MetroSorting.ID.equals(o.id())&&!MetroSubstation.ID.equals(o.id())&&!MetroTriage.ID.equals(o.id())&&!MetroCustoms.ID.equals(o.id())&&!MetroWalkway.ID.equals(o.id())).toList();
         if(!jobs.isEmpty()){
             var job=jobs.stream().min(java.util.Comparator.comparingLong(o->o.seconds()<0?Long.MAX_VALUE:o.seconds())).orElseThrow();
             return new LinkMissionGuide.Objective(ID,"Siguiente objetivo · encargo activo",job.action(),job.target(),job.seconds(),job.timing());
