@@ -16,6 +16,7 @@ final class LinkReceipts {
         SUPPLY_WORKSHOP("Taro","Suministros recibidos en el taller. Buen trabajo."),
         DELIVERY("Taro","La carga llegó al taller. Gracias por la entrega."),
         REGIONAL_IMPORT("Ciro","Lote de recuperación entregado en su barrio."),
+        FOUNDRY_INPUT("Bram","Compra industrial local registrada.",false,false),
         FOUNDRY_PRODUCTION("Bram","Producción industrial almacenada."),
         MEAL_FREIGHT("Ivo","Reparto de comidas certificado."),
         PUMP_FREIGHT("Niko","Repuesto de Fundición recibido en bombeo."),
