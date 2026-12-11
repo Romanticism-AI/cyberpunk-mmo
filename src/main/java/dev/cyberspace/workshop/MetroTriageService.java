@@ -62,9 +62,32 @@ final class MetroTriageService {
         };
         return msg(p,ok?m.status():"Operación rechazada: verifica puesto, oficio, turno, fondos, capacidad y custodia.",ok);
     }
+    static final String DESK="TRIAGE_BENCH";
+    static boolean action(String id){return id!=null&&switch(id){case "mt_info","mt_wait","mt_leave","mt_request","mt_cancel","mt_treat","mt_deliver"->true;default->false;};}
+    static java.util.List<FixerNet.Row> rows(ServerPlayer p){
+        var level=p.serverLevel();var l=WorkshopLedger.get(level);var id=p.getUUID();long now=level.getGameTime();
+        var ticket=l.triageWaiting.current(l.activeTicks());var req=requests.get(level);if(req!=null&&!req.valid(req.patient(),now))req=null;
+        boolean busy=work.containsKey(level),own=ticket!=null&&ticket.patient().equals(id),ownConsent=req!=null&&req.patient().equals(id);
+        boolean patient=present(p)&&injured(p)&&l.triagePatientEligible(id);
+        String key=ticket==null?"none":ticket.key().toString(),auth=req==null?"none":Long.toString(req.expires());
+        var rows=new java.util.ArrayList<FixerNet.Row>();
+        rows.add(FixerDesk.row("mt_info","info","Amal · Sala de Triaje",l.metroTriage.status()+" "+(ticket==null?"Sin solicitud de espera.":"Paciente en espera; no equivale a consentimiento."),"Consultar",false));
+        rows.add(FixerDesk.row("mt_wait","wait:"+key+":"+auth,"Solicitar matasanos","Aviso anónimo a profesionales acreditados, hasta cinco minutos activos. Permanece en la sala. No autoriza ni cobra.","Solicitar",patient&&!busy&&ticket==null&&req==null));
+        if(own)rows.add(FixerDesk.row("mt_leave","leave:"+key,"Retirar solicitud","También revoca cualquier autorización propia. Sin cobro.","Retirar",true));
+        rows.add(FixerDesk.row("mt_request","request:"+key+":"+auth,"Autorizar tratamiento · "+MetroTriage.PRICE+" cr","Consentimiento independiente durante 30 segundos. Se cobra solo al completar la atención presencial.","Autorizar",patient&&!busy&&req==null&&(ticket==null||own)));
+        if(ownConsent)rows.add(FixerDesk.row("mt_cancel","cancel:"+auth,"Revocar consentimiento","Interrumpe atención sin coste. Conserva la solicitud de espera si existe.","Revocar",true));
+        var target=req==null?null:level.getServer().getPlayerList().getPlayer(req.patient());
+        rows.add(FixerDesk.row("mt_treat","treat:"+key+":"+auth,"Atender paciente autorizado","Cinco segundos junto al paciente. "+MetroTriage.MEDIC_PAY+" cr y cupo ordinario. No se puede tratar sin autorización vigente.","Atender",!busy&&target!=null&&together(p,target)&&injured(target)&&l.triageTreatable(id,target.getUUID())));
+        if(l.metroTriage.carrying(id))rows.add(FixerDesk.row("mt_deliver","freight:"+l.metroTriage.deadline(),"Entregar suministros","Confirma entrega del lote estéril previamente pesado.","Entregar",l.metroTriage.checked()&&l.workHours()&&l.metroTriage.open()&&present(p)&&l.activeTicks()<l.metroTriage.deadline()&&l.daily(id).can(false)&&l.canPayWorks(id,MetroTriage.FREIGHT_PAY)));
+        return java.util.List.copyOf(rows);
+    }
+    static void executeRow(ServerPlayer p,String id){
+        String action=switch(id){case "mt_wait"->"wait";case "mt_leave"->"leave";case "mt_request"->"request";case "mt_cancel"->"cancel";case "mt_treat"->"treat";case "mt_deliver"->"deliver";default->"status";};
+        execute(p,action);
+    }
     static void interact(ServerPlayer p,boolean desk,boolean confirm){
         var l=WorkshopLedger.get(p.serverLevel());var m=l.metroTriage;var id=p.getUUID();
-        if(!confirm){execute(p,"status");var req=requests.get(p.serverLevel());if(!desk&&req!=null&&req.valid(req.patient(),p.serverLevel().getGameTime())){var patient=p.serverLevel().getServer().getPlayerList().getPlayer(req.patient());if(patient!=null)msg(p,"Paciente solicitante: "+patient.getGameProfile().getName()+" · /district metro triage treat",true);}return;}
+        if(!confirm){if(desk||!FixerNet.openTriage(p))execute(p,"status");return;}
         if(desk){execute(p,!m.inspected()?"inspect":!m.open()?"install":"status");return;}
         if(m.carrying(id)){execute(p,"deliver");return;}
         var req=requests.get(p.serverLevel());execute(p,req!=null&&req.patient().equals(id)?"cancel":req!=null&&l.clinicalQualified(id,"arm_r1")?"treat":"request");
