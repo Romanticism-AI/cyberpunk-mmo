@@ -100,6 +100,7 @@ final class LinkMissionGuide {
         var customs=MetroCustoms.objective(ledger,player);if(customs!=null)result.add(customs);
         var walkway=MetroWalkway.objective(ledger,player);if(walkway!=null)result.add(walkway);
         var night=MetroNightExchange.objective(ledger,player);if(night!=null)result.add(night);
+        for(var zone:DangerZones.Zone.values()){var permit=MetroLicenses.objective(ledger,player,zone);if(permit!=null)result.add(permit); }
         var order=MetroPlayerOrders.objective(ledger,player);if(order!=null)result.add(0,order);
         // Optional, private navigation for holders of exact, still returnable goods.
         // Case-specific IDs prevent an old tracked route from attaching to a later theft.
