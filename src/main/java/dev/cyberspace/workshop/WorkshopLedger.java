@@ -1788,6 +1788,17 @@ final class WorkshopLedger extends SavedData {
         if(!metroEnabled||!story.frontierOpen()||!DistrictStory.eligible(this,id)||amount!=MetroCollective.DONATION||credits(id)<amount||!metroCollective.acceptDonation(amount))return false;
         balances.put(id,credits(id)-amount);receipt(id,LinkReceipts.Kind.WORKS_DONATION,amount,"Aporte voluntario de capital");setDirty();return true;
     }
+    /** An arrived worker eats prepaid ordinary stock first; special meals require employer reimbursement. */
+    boolean serveRegionalEmployee(MetroMeals.Break diner){
+        if(!metroEnabled||!workHours()||diner==null||metroMeals.due(diner.employee,activeTicks)!=diner)return false;
+        boolean observed=metroMeals.observe(diner,activeTicks);
+        int cost=metroMeals.stock(diner.route)>0?0:MetroMeals.specialty(diner.route).purchase;
+        if(cost>0&&(metroMeals.specialtyStock(diner.route)==0||budget-reservedDeliveryBudget()-supplyPay()*reservedContract()-160<cost||foodBudget>Integer.MAX_VALUE-cost-foodEscrow())){
+            if(observed)setDirty();return false;
+        }
+        if(!metroMeals.serve(diner,activeTicks)){if(observed)setDirty();return false;}
+        budget-=cost;foodBudget+=cost;setDirty();return true;
+    }
     boolean mealShipmentOffer(UUID id,MetroMeals.Route route){
         if(id==null||route==null||!metroEnabled||!welcomeEnabled(id)||!workHours()||!specialist(id,Profession.LOGISTICS)||!canAcceptJob(id,false)||deliveryLimit(id)<MetroMeals.PACK)return false;
         var shipment=metroMeals.shipment(route);
