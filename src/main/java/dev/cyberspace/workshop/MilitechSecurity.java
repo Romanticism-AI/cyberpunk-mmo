@@ -84,8 +84,14 @@ public final class MilitechSecurity {
             var suspect=l.players().stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()&&flagged(p.getUUID(),now)&&(DistrictFactions.publicSpace(p.position())||UrbanDistrict.gatePatrol(g.blockPosition())&&UrbanDistrict.gatePatrol(p.blockPosition())||metroPatrol(g.blockPosition(),slot)&&metroPatrol(p.blockPosition(),slot))&&p.distanceToSqr(g)<18*18).min(Comparator.comparingDouble(p->p.distanceToSqr(g))).orElse(null);
             BlockPos goal=(now+i*67)/400%2==0?post:end;String activity="Patrulla";
             if(suspect!=null){var pos=suspect.blockPosition();if(pos.getY()==65&&DistrictMap.walkable(l,pos)){goal=pos;activity="Vigilancia";}}
-            if(suspect==null&&w.metroEnabled())for(var site:MetroCrime.Site.values())if(POSTS.get(slot).equals(MetroIncidents.post(site))&&w.metroIncidents.active(site,now)){
-                var target=MetroIncidents.patrolTarget(site);if(l.isPositionEntityTicking(target)&&DistrictMap.walkable(l,target)){goal=(now/200)%2==0?post:target;activity="Inspección local";}break;
+            if(suspect==null&&w.metroEnabled())for(var site:MetroCrime.Site.values()){
+                var loss=w.metroIncidents.get(site);var seal=w.metroCustody.get(site);
+                boolean inspection=loss!=null&&loss.active(now)&&POSTS.get(slot).equals(MetroCustody.guardPost(site,loss.bonded()));
+                boolean custody=seal!=null&&w.metroCustody.active(site,seal.bonded(),now)&&POSTS.get(slot).equals(MetroCustody.guardPost(site,seal.bonded()));
+                if(!inspection&&!custody)continue;
+                boolean bonded=inspection?loss.bonded():seal.bonded();
+                var target=MetroCustody.target(site,bonded);
+                if(l.isPositionEntityTicking(target)&&DistrictMap.walkable(l,target)){goal=(now/200)%2==0?post:target;activity=inspection?"Inspección local":"Custodia reforzada";}break;
             }
             g.activity(activity);
             if(g.position().distanceToSqr(Vec3.atBottomCenterOf(goal))<1){MetroLocalRoutes.stop(g);continue;}
@@ -95,6 +101,7 @@ public final class MilitechSecurity {
         }
     }
     void pause(ServerLevel l){for(var id:guards)if(id!=null&&l.getEntity(id) instanceof MilitechGuard g)MetroLocalRoutes.stop(g);}
+    boolean assigned(UUID id,BlockPos post){int slot=POSTS.indexOf(post);return slot>=0&&id!=null&&id.equals(guards[slot]);}
     boolean owns(UUID id){return id!=null&&Arrays.asList(guards).contains(id);}
     CompoundTag save(){var t=new CompoundTag();for(int i=0;i<guards.length;i++)if(guards[i]!=null)t.putUUID("Guard"+i,guards[i]);var rows=new CompoundTag();incidents.forEach((id,x)->{var q=new CompoundTag();q.putInt("Count",x.count());q.putLong("Last",x.last());q.putLong("Until",x.until());rows.put(id.toString(),q);});t.put("Incidents",rows);return t;}
     void load(CompoundTag t,long now){for(int i=0;i<guards.length;i++)guards[i]=t.hasUUID("Guard"+i)?t.getUUID("Guard"+i):null;var identities=new HashSet<UUID>();for(var id:guards)if(id!=null&&!identities.add(id))throw new IllegalStateException("Duplicate security identity");incidents.clear();var rows=t.getCompound("Incidents");for(String key:rows.getAllKeys())try{var q=rows.getCompound(key);var x=new Incident(q.getInt("Count"),q.getLong("Last"),q.getLong("Until"));if(x.count()>=1&&x.count()<=3&&x.last()>=0&&x.last()<=now&&x.until()>=0&&x.until()<=now+ALERT)incidents.put(UUID.fromString(key),x);}catch(IllegalArgumentException ignored){}}
