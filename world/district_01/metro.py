@@ -155,7 +155,7 @@ UNDERPASS=(-208,-180,-32)
 EAST_UNDERPASS=(240,274,32)
 INFRA += [(x-32,z-32,k) for (x,z),k in zip(CAPITAL_DEPOTS,("capital_demolition","capital_corporate","capital_cargo"))]
 STREET_PARCELS=[(-256,-64,"smoke_passage"),(-128,-64,"shift_courts"),(320,320,"furnace_lane")]
-INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber"),(384,-192,"substation_09"),(-320,-128,"triage_ward"),(512,0,"bonded_store"),(-384,128,"player_market")]
+INFRA += STREET_PARCELS+[(-384,64,"market_basin"),(512,64,"customs_yard"),(64,-192,"regulation_gallery"),(-384,320,"sorting_chamber"),(384,-192,"substation_09"),(-320,-128,"triage_ward"),(512,0,"bonded_store"),(-384,128,"player_market"),(320,-256,"trauma_post")]
 STREETS=[(-224,-32,"Pasaje del Humo"),(-96,-32,"Patios de Turno"),(352,352,"Calle de los Hornos"),(-96,-96,"Patio de Ventilacion"),(544,96,"Patio de Aduana")]
 UTILITIES += [(x,z,"capital_depot") for x,z in CAPITAL_DEPOTS]+[(-160,164,"works_scale_west")]
 IMPORTS=[(480,104,"import_origin"),(-160,168,"import_scale_west"),(416,232,"import_scale_east"),(-288,340,"import_sumidero"),(32,424,"import_escorias"),(352,-100,"import_corporativo"),(480,48,"import_puerto")]
@@ -169,7 +169,7 @@ STAFF += [(-366,351,-363,351),(-368,110,-369,116)]
 STAFF += [(402,-161,407,-161)]
 STAFF += [(-300,-98,-295,-98)]
 STAFF += [(528,28,533,28),(550,29,554,29)]
-STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152)]
+STAFF += [(-111,-47,-108,-47),(-111,-42,-108,-42),(-241,-13,-246,-9),(-365,150,-371,152),(-341,150,-335,152),(339,-230,343,-230),(339,-239,343,-239)]
 WALKWAY_GATES=[[(x,z) for x in range(-115,-112)] for z in (-49,-44)]
 CUSTOMS_GATE=[(x,25) for x in range(526,529)]
 CUSTOMS_INTERIOR=[(528,15),(533,15)]
@@ -185,7 +185,38 @@ SERVICES += [(-94,-96,"court_admin"),(-288,-152,"clinic_desk"),(32,420,"waste_gu
 
 def infrastructure(x,z,kind):
     r=[]
-    if kind=="player_market":
+    if kind=="trauma_post":
+        # Corporate stabilization building: no residential overlap, separate reception and treatment bays.
+        # The south opening meets the plaza; an internal divider has a three-block passage.
+        r += [fill(328,64,-245,348,64,-225,"smooth_quartz"),
+              fill(328,65,-245,348,69,-245,"white_concrete"),
+              fill(328,65,-225,348,69,-225,"white_concrete"),
+              fill(328,65,-245,328,69,-225,"white_concrete"),
+              fill(348,65,-245,348,69,-225,"white_concrete"),
+              fill(328,70,-245,348,70,-225,"light_gray_concrete"),
+              fill(337,65,-225,339,68,-225,"air"),
+              fill(330,67,-225,335,68,-225,"red_stained_glass"),
+              fill(341,67,-225,346,68,-225,"red_stained_glass"),
+              fill(328,67,-242,328,68,-228,"cyan_stained_glass"),
+              fill(348,67,-242,348,68,-228,"cyan_stained_glass"),
+              fill(329,65,-235,336,68,-235,"white_concrete"),
+              fill(340,65,-235,347,68,-235,"white_concrete"),
+              fill(337,68,-235,339,68,-235,"white_concrete"),
+              fill(330,65,-242,333,65,-240,"smooth_quartz"),
+              fill(330,66,-242,333,66,-240,"white_carpet"),
+              fill(330,65,-232,333,65,-231,"smooth_stone"),
+              fill(345,65,-242,346,66,-240,"light_gray_concrete"),
+              fill(345,65,-232,346,66,-230,"white_concrete"),
+              fill(329,69,-245,347,69,-245,"red_concrete"),
+              fill(329,69,-225,347,69,-225,"red_concrete"),
+              setb(338,69,-240,"sea_lantern"),setb(338,69,-230,"sea_lantern"),
+              setb(338,65,-230,"lodestone"),setb(338,65,-239,"lodestone"),
+              sign(334,65,-224,["TRAUMA TEAM","PUESTO PRIVADO","65 CR","SIN RESCATE"]),
+              sign(335,65,-231,["NADIA","RECEPCION","LOTE SANITARIO",""]),
+              sign(335,65,-240,["KEIRA","ESTABILIZACION","BANCO CLINICO",""]),
+              fill(330,71,-225,346,71,-225,"red_concrete"),
+              fill(333,72,-225,343,72,-225,"white_concrete")]
+    elif kind=="player_market":
         # Two covered halls; the central cargo street stays open and the stock is server escrow, not a loot chest.
         for a,b in ((-379,-359),(-345,-325)):
             r += [fill(a,64,137,b,64,155,"polished_andesite"),
@@ -704,7 +735,7 @@ def make():
     put("connect",con)
     files["pack.mcmeta"]=json.dumps({"pack":{"pack_format":48,"description":"NEON DISTRICT V26 local incidents and restitution"}},indent=2)
     files["metro_layout.json"]=json.dumps({"bounds":[MIN_X,MAX_X,MIN_Z,MAX_Z],"area":1024*768,"tiles":TILES,
-        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
+        "spawn":[-160,65,-24],"sites":SITES,"nodes":NODES,"tier2":TIER2,"housing":list(homes()),"services":SERVICES,"freight":FREIGHT,"utilities":UTILITIES,"underpass":UNDERPASS,"east_underpass":EAST_UNDERPASS,"works_sections":WORK_SECTIONS,"capital_frames":CAPITAL_FRAMES,"capital_depots":CAPITAL_DEPOTS,"clinic_bench":[-288,-150],"trauma":{"desk":[338,-230],"bench":[338,-239],"staff":[[339,-230,343,-230],[339,-239,343,-239]]},"infrastructure":INFRA,"subzones":SUBZONES,"streets":STREETS,"staff":STAFF,"civil_routes":CIVIL_ROUTES,"player_market":{"desk":[-366,150],"pickup":[-342,150]},"night_exchange":{"desk":[-242,-13],"station":[-241,-13],"rest":[-246,-9]},"walkway":{"entry":[-114,-61],"exit":[-114,-19],"gates":WALKWAY_GATES,"stations":[[-112,-47],[-112,-42]]},"customs":{"desk":[527,28],"store":[527,15],"gate":CUSTOMS_GATE,"interior_staff":CUSTOMS_INTERIOR},"triage":{"desk":[-301,-98],"bench":[-301,-112],"gate":TRIAGE_GATE,"interior_staff":TRIAGE_INTERIOR},"substation":{"desk":[401,-161],"bench":[401,-175],"gate":SUBSTATION_GATE,"interior_staff":SUBSTATION_INTERIOR},"sorting":{"desk":[-367,351],"bench":[-367,334],"gate":SORTING_GATE,"interior_staff":SORTING_INTERIOR},"gallery":{"survey":[79,-166],"water":[79,-177],"gate":GALLERY_GATE,"interior_staff":GALLERY_INTERIOR_STAFF},"patrols":PATROLS,"barriers":BARRIERS,"events":EVENTS,"gates":GATES,"inner":INNER},indent=2,ensure_ascii=False)
     return files
 def verify_routes(files):
     from collections import deque
@@ -881,6 +912,10 @@ def verify_routes(files):
     for x,z,k in FREIGHT+UTILITIES:assert seen[idx(x,z+1)],("freight approach",k)
     for x,z in CAPITAL_FRAMES:assert seen[idx(x,z-1)],("finite structural frame approach",x,z)
     assert seen[idx(-288,-149)],"Bajo Puente clinic approach"
+    assert seen[idx(338,-229)] and seen[idx(338,-238)],"Trauma Team reception and ward connected to public streets"
+    trauma_route=distance(480,105,416,233)+distance(416,233,338,-229)
+    assert trauma_route>=500,("Corporate medical supply route",trauma_route)
+    print(f"METRO_TRAUMA_FREIGHT {trauma_route}")
     assert len(CAPITAL_FRAMES)==24 and len(set(CAPITAL_FRAMES))==24
     west_cargo=distance(-352,105,-160,161)+distance(-160,161,352,293)
     east_cargo=distance(480,41,416,225)+distance(416,225,352,293)
