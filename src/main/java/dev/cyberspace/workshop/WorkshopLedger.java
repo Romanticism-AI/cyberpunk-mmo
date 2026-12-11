@@ -1367,6 +1367,20 @@ final class WorkshopLedger extends SavedData {
     int substratePay(Container inv,int slots){return ResourceQuality.quote(inv,slots,WorkshopContent.RAT_DUNG.get(),1,3);}
     Trade substrateCheck(UUID id,Container inv,int slots){if(!agriculture.enabled()||!workHours()||inv==null||slots<1||slots>inv.getContainerSize())return Trade.INVALID;if(ingredients>=INGREDIENT_CAP)return Trade.FULL;if(InventoryOps.count(inv,slots,WorkshopContent.RAT_DUNG.get())<1)return Trade.NO_STOCK;int pay=substratePay(inv,slots);return foodBudget<pay||credits(id)>Integer.MAX_VALUE-pay?Trade.NO_FUNDS:Trade.SOLD;}
     Trade sellSubstrate(UUID id,Container inv,int slots){var check=substrateCheck(id,inv,slots);if(check!=Trade.SOLD)return check;int pay=substratePay(inv,slots);boolean original=ResourceQuality.harvestedUnits(inv,slots,WorkshopContent.RAT_DUNG.get(),1)>0;InventoryOps.take(inv,slots,WorkshopContent.RAT_DUNG.get(),1);inv.setChanged();ingredients++;foodBudget-=pay;balances.put(id,credits(id)+pay);if(original)awardSupplyTrade(id,1);receipt(id,LinkReceipts.Kind.FOOD_SELL,pay,"Sustrato T1 para biocultivo");setDirty();return Trade.SOLD;}
+    static final int CIVIC_SERUM_PAY=14;
+    int civicSerumSlot(UUID id,Container inv,int slots){
+        if(!playerMarketEligible(id)||!alchemistTrained(id)||inv==null||slots<1||slots>inv.getContainerSize()||!civicGarden.needsNutrient(this)||civicFertilizerKey()>=0||
+           !CivicProcurement.affordable(CIVIC_SERUM_PAY,foodBudget)||!canPayWorks(id,CIVIC_SERUM_PAY))return -1;
+        for(int i=0;i<DistrictInventory.usable(inv,slots);i++)if(MetroPlayerMarket.canonicalSerum(inv.getItem(i),9))return i;
+        return -1;
+    }
+    boolean supplyCivicSerum(UUID id,Container inv,int slots){
+        int slot=civicSerumSlot(id,inv,slots);if(slot<0)return false;
+        var remainder=inv.getItem(slot).copy();remainder.shrink(1);
+        civicGarden.receiveNutrient();inv.setItem(slot,remainder.isEmpty()?ItemStack.EMPTY:remainder);inv.setChanged();
+        foodBudget-=CIVIC_SERUM_PAY;balances.put(id,credits(id)+CIVIC_SERUM_PAY);
+        receipt(id,LinkReceipts.Kind.CIVIC_SERUM,CIVIC_SERUM_PAY,"Huerto vecinal · reserva de nutriente T2");setDirty();return true;
+    }
     int civicFertilizerKey(){int key=materialLots.civicKey(foodBudget);return key>=0&&merchantBudget<=Integer.MAX_VALUE-MaterialLots.price(key)?key:-1;}
     boolean purchaseCivicFertilizer(){
         if(!mapBound||!civicGarden.wantsFertilizer(this))return false;
