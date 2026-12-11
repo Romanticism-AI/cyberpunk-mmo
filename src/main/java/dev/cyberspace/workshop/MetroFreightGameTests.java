@@ -999,12 +999,31 @@ public final class MetroFreightGameTests {
         h.assertTrue(l.buyNeighborhoodWater(buyer,bag,9,west)==WorkshopLedger.Trade.BOUGHT&&bag.getItem(0).is(WorkshopContent.FILTERED_WATER.get())&&l.credits(buyer)==22&&l.housingFunds()==158&&l.metroNeighborhoodWater.stock(west)==1,"Real local sale, not central stock");
         var w=l.metroNeighborhoodWater;w.beginDay(0);var elo=MetroNeighborhoodWater.Visit.ELOISA;var nerea=MetroNeighborhoodWater.Visit.NEREA;
         h.assertTrue(!w.observe(elo,7599)&&w.observe(elo,7600)&&!w.observe(elo,7601)&&w.stock(west)==0&&w.served(west)==1,"Observed resident receives a real bottle once");
-        h.assertTrue(w.observe(nerea,10800)&&!w.observe(nerea,10801)&&w.shortage(west)==1&&w.shortage(court)==0,"No inferred shortage for an absent resident");
+        h.assertTrue(w.observe(nerea,10800)&&!w.observe(nerea,10801)&&w.shortage(west)==1&&w.shortage(court)==0&&w.residentStatus("TRIAGE_CIVIL",10801).contains("no quedaba agua")&&w.residentStatus("CIV_CLINIC",10801).contains("conseguí agua"),"No inferred shortage for an absent resident, dialogue reflects actual visit");
         l=reload(h,l);w=l.metroNeighborhoodWater;h.assertTrue(w.shortage(west)==1&&w.served(west)==1&&w.stock(court)==2,"Local inventory and observations persist");
         w.beginDay(1);h.assertTrue(w.previousShortage(west)==1&&w.previousServed(west)==1&&w.previousShortage(court)==0,"Observed daily history");
         h.assertTrue(!l.neighborhoodWaterOffer(a,west)&&l.budget()==budget&&l.foodBudget()==food+12,"Central reserve prevents unfunded replenishment; industrial money untouched");
         var state=new MetroNeighborhoodWater();state.beginDay(0);h.assertTrue(state.observe(elo,7600)&&state.shortage(west)==1&&state.prepare(west)&&state.pickup(west,a,7600)&&state.deliver(west,a,7601)&&state.observe(elo,7602)&&state.shortage(west)==0&&state.served(west)==1,"A late delivery can satisfy a waiting resident during the same visit");
         var expired=new MetroNeighborhoodWater();h.assertTrue(expired.prepare(west)&&expired.pickup(west,a,6000)&&expired.expire(6000+MetroNeighborhoodWater.CUSTODY)&&expired.pickup(west,b,6000+MetroNeighborhoodWater.CUSTODY),"Expired lot remains prepared and can be assigned again");
+        h.succeed();
+    }
+
+    @GameTest(template="lab_flat",timeoutTicks=100)
+    public static void metroFundedEmployeeMeals(GameTestHelper h){
+        var cook=UUID.randomUUID();var l=fixture(h,cook);
+        l.welcome.start(cook);l.welcome.complete(cook,WelcomeContract.Path.FOOD);l.welcome.claim(cook);l.welcome.chooseFocus(cook,WorkshopLedger.Profession.COOK);
+        var reg=h.getLevel().registryAccess();var route=MetroMeals.Route.CALDERAS;var bag=new SimpleContainer(9);bag.setItem(0,new ItemStack(WorkshopContent.RAT_SKEWER.get()));
+        h.assertTrue(l.sellRegionalSpecialty(cook,bag,9,0,route),"Cook is paid for real specialty shelf");
+        l.metroMeals.beginDay(0);int food=l.foodBudget(),pay=l.credits(cook);
+        var tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",8000);tag.putInt("Budget",160);l=WorkshopLedger.load(tag,reg);
+        var diner=MetroMeals.Break.TESS;
+        h.assertTrue(!l.serveRegionalEmployee(diner)&&l.metroMeals.specialtyStock(route)==1&&l.foodBudget()==food&&l.budget()==160,"Employer cannot spend protected industrial funds");
+        tag=l.save(new CompoundTag(),reg);tag.putInt("Budget",200);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.serveRegionalEmployee(diner)&&!l.serveRegionalEmployee(diner)&&l.metroMeals.specialtyStock(route)==0&&l.foodBudget()==food+9&&l.budget()==191&&l.credits(cook)==pay,"Exactly one specialty consumed and reimbursed at purchase cost");
+        h.assertTrue(l.metroMeals.restitute(route,1),"Fixture ordinary ration");
+        tag=l.save(new CompoundTag(),reg);tag.putLong("ActiveTicks",10600);l=WorkshopLedger.load(tag,reg);
+        h.assertTrue(l.serveRegionalEmployee(MetroMeals.Break.SIMON)&&l.metroMeals.stock(route)==0&&l.foodBudget()==food+9&&l.budget()==191,"Prepaid ordinary ration never charged twice");
+        l=reload(h,l);h.assertTrue(l.metroMeals.served(route)==2,"Employee service history persists");
         h.succeed();
     }
 }
