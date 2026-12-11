@@ -89,7 +89,7 @@ final class StarterGuide {
                         if(pay<=0)continue;
                         String material=site==MetroCrime.Site.CALDERAS?"raciones legítimas":(site==MetroCrime.Site.SUMIDERO?"CH":"EL")+" T"+(loss.bonded()?2:1)+" estándar originales";
                         result.add(new Opportunity(site==MetroCrime.Site.CALDERAS?WelcomeContract.Path.FOOD:WelcomeContract.Path.LOGISTICS,focus,
-                            "Reposición · "+MetroIncidents.label(site),"Control local: selecciona "+loss.remaining()+" "+material+" en la mano. Pago "+pay+" cr si el expediente sigue abierto; no reservado.",site.pos));
+                            "Reposición · "+MetroIncidents.label(site,loss),"Control local: selecciona "+loss.remaining()+" "+material+" en la mano. Pago "+pay+" cr si el expediente sigue abierto; no reservado.",MetroIncidents.control(site,loss)));
                         break;
                     }
                 }
