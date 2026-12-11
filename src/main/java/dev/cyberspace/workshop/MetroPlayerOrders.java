@@ -68,11 +68,12 @@ final class MetroPlayerOrders {
     static Order bestCraft(WorkshopLedger l,UUID id,Container inv,int slots){
         if(!l.playerMarketEligible(id)||inv==null||slots<1||slots>inv.getContainerSize())return null;
         return l.metroPlayerOrders.active(l.activeTicks()).stream()
-            .filter(o->o.count()==1&&!id.equals(o.buyer())&&MetroPlayerMarket.supplier(l,id,o.family())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee())
+            .filter(o->(o.count()==1||o.family()>=9&&o.family()<=10)&&!id.equals(o.buyer())&&MetroPlayerMarket.supplier(l,id,o.family())&&l.canPayWorks(id,o.proceeds())&&l.merchantBudget()<=Integer.MAX_VALUE-o.fee())
             .filter(o->switch(o.family()){
                 case 5->o.proceeds()>WorkshopLedger.PRIVATE_KIT_FEE&&l.privateKitPlan(id,inv,slots)!=null;
                 case 6->l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.RAT_SKEWER);
                 case 7->l.canPersonalFood(id,inv,slots,WorkshopLedger.PersonalFood.BAT_SKEWER);
+                case 8,9,10->l.agriculture.canFulfillSerumOrder(l,id,inv,slots,o.family(),o.count());
                 default->false;
             })
             .max(Comparator.comparingInt(Order::proceeds).thenComparingInt(o->-o.id())).orElse(null);
