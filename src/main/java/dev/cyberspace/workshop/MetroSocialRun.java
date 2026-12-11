@@ -53,6 +53,8 @@ final class MetroSocialRun {
     boolean waiting(UUID id){return waiting!=null&&waiting.id().equals(id);}
     UUID partner(UUID id){var t=team(id);return t==null?null:t.partner(id);}
     int teams(){return teams.size();}
+    boolean hasSessions(){return waiting!=null||!teams.isEmpty();}
+    java.util.Set<UUID> participants(){var ids=new java.util.HashSet<UUID>();if(waiting!=null)ids.add(waiting.id());for(var t:teams.values()){ids.add(t.west);ids.add(t.east);}return ids;}
     boolean canJoin(UUID id,long now){return id!=null&&registration(now)&&day==now/WorkshopLedger.DAY&&team(id)==null&&!waiting(id)&&teams.size()<MAX_TEAMS;}
     boolean join(UUID id,long now,Map<UUID,Vec3> present){
         if(!canJoin(id,now)||!near(present.get(id),START))return false;
