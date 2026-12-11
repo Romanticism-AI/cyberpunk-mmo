@@ -1959,7 +1959,7 @@ final class WorkshopLedger extends SavedData {
     boolean neighborhoodWaterDemand(MetroNeighborhoodWater.Route r){
         if(r==null||!metroEnabled||!agriculture.enabled())return false;
         var lot=metroNeighborhoodWater.shipment(r);if(lot!=null)return lot.owner()==null;
-        return metroNeighborhoodWater.needs(r)&&agriculture.drinkingStock()>=MetroNeighborhoodWater.CENTRAL_RESERVE+MetroNeighborhoodWater.PACK&&housingFunds>=MetroNeighborhoodWater.HOUSING_RESERVE+r.cost()&&foodBudget<=Integer.MAX_VALUE-MetroNeighborhoodWater.PACK*MetroNeighborhoodWater.WHOLESALE-foodEscrow();
+        return metroNeighborhoodWater.needs(r)&&agriculture.drinkingStock()>=MetroNeighborhoodWater.CENTRAL_RESERVE+MetroNeighborhoodWater.PACK&&housingFunds>=MetroNeighborhoodWater.reserve(this)+r.cost()&&foodBudget<=Integer.MAX_VALUE-MetroNeighborhoodWater.PACK*MetroNeighborhoodWater.WHOLESALE-foodEscrow();
     }
     boolean neighborhoodWaterOffer(UUID id,MetroNeighborhoodWater.Route r){
         return workHours()&&DistrictStory.eligible(this,id)&&specialist(id,Profession.LOGISTICS)&&canAcceptJob(id,false)&&deliveryLimit(id)>=MetroNeighborhoodWater.PACK&&canPayWorks(id,r==null?0:r.wage)&&neighborhoodWaterDemand(r);
