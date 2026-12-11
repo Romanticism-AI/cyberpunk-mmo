@@ -38,7 +38,7 @@ public final class ClinicService {
         var result=l.clinicalProductionCheck(p.getUUID(),part,p.getInventory(),36);
         if(result!=WorkshopLedger.Clinic.OK)return msg(p,"Fabricación C01: "+result,false);
         training.put(level,new Training(p.getUUID(),part,station(p,l),level.getGameTime(),0,true));
-        return msg(p,"Fabricación C01 iniciada. Permanece junto a Iris doce segundos; material y pago se liquidan al terminar.",true);
+        return msg(p,"Fabricación C01 iniciada. Permanece junto a Iris "+ClinicRecipe.find(part).ticks()/20+" segundos; material y pago se liquidan al terminar.",true);
     }
     static int cancelProduction(ServerPlayer p){
         if(!ownProduction(p))return msg(p,"No tienes fabricación propia.",false);
@@ -52,7 +52,7 @@ public final class ClinicService {
         }
         if(now<=t.lastTick())return;
         int elapsed=t.elapsed()+1;
-        int required=t.commercial()?240:120;
+        int required=t.commercial()?ClinicRecipe.find(t.part()).ticks():120;
         if(elapsed>=required){pause(level);var result=t.commercial()?l.completeClinicalProduction(t.player(),t.part(),p.getInventory(),36):l.completeClinicalPractice(t.player(),t.part(),p.getInventory(),36);msg(p,t.commercial()?"Fabricación C01: "+result:"Práctica clínica: "+result+" · módulos acreditados "+l.clinicalPractice(t.player())+"/2",result==WorkshopLedger.Clinic.OK);dev.cyberspace.cyberware.CyberwareNet.refresh(p);}
         else{training.put(level,new Training(t.player(),t.part(),t.station(),now,elapsed,t.commercial()));if(elapsed%10==0)p.displayClientMessage(Component.literal((t.commercial()?"Fabricación":"Formación")+" C01 · "+elapsed*100/required+"%"),true);}
     }
