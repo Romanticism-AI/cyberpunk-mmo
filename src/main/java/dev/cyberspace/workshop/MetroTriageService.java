@@ -10,7 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 /** One supervised treatment at a time; explicit revocable patient consent, no remote healing. */
 final class MetroTriageService {
     static final int CONSENT_TICKS=600,TREAT_TICKS=100,INSTALL_TICKS=500;
-    record Request(UUID patient,long expires){
+    record Request(UUID patient,long expires,UUID key){
+        Request(UUID patient,long expires){this(patient,expires,UUID.randomUUID());}
         boolean valid(UUID id,long now){return id!=null&&id.equals(patient)&&now>=expires-CONSENT_TICKS&&now<expires;}
     }
     private record Work(UUID operator,UUID patient,long last,int elapsed,float operatorHealth,float patientHealth){}
@@ -69,7 +70,7 @@ final class MetroTriageService {
         var ticket=l.triageWaiting.current(l.activeTicks());var req=requests.get(level);if(req!=null&&!req.valid(req.patient(),now))req=null;
         boolean busy=work.containsKey(level),own=ticket!=null&&ticket.patient().equals(id),ownConsent=req!=null&&req.patient().equals(id);
         boolean patient=present(p)&&injured(p)&&l.triagePatientEligible(id);
-        String key=ticket==null?"none":ticket.key().toString(),auth=req==null?"none":Long.toString(req.expires());
+        String key=ticket==null?"none":ticket.key().toString(),auth=req==null?"none":req.key().toString();
         var rows=new java.util.ArrayList<FixerNet.Row>();
         rows.add(FixerDesk.row("mt_info","info","Amal · Sala de Triaje",l.metroTriage.status()+" "+(ticket==null?"Sin solicitud de espera.":"Paciente en espera; no equivale a consentimiento."),"Consultar",false));
         rows.add(FixerDesk.row("mt_wait","wait:"+key+":"+auth,"Solicitar matasanos","Aviso anónimo a profesionales acreditados, hasta cinco minutos activos. Permanece en la sala. No autoriza ni cobra.","Solicitar",patient&&!busy&&ticket==null&&req==null));
