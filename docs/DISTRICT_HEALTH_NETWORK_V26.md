@@ -1,0 +1,33 @@
+# V26 — Trauma Team y red clínica sostenible
+
+## 1. Establecimiento corporativo y mapa
+Nuevo puesto privado en el Cordón Corporativo, parcela (320,-256). Huella 21 x 21 bloques (328..348, -245..-225), suelo de cuarzo, vidrio rojo/cian, cubierta, recepción, separación interna con paso de tres bloques, zona de atención y equipamiento clínico decorativo. Entrada al sur sin cierre artificial de calles. Nadia atiende la recepción (338,65,-230), Keira el banco (338,65,-239). Ambas tienen estaciones y puntos de descanso diferenciados, usan el sistema canónico de NPC y horarios laborales ya existente. Se incorporan a directorio y atlas; el registro metropolitano sube de 57 a 59 identidades. No se simulan AV, ambulancias, ni se atribuye curación a las camas decorativas. La geometría está en el generador principal, no en instrucciones de construcción manual. El verificador de rutas confirmó una distancia transitable de 732 bloques Puerto Seco -> báscula este -> recepción, y acceso desde calles a los dos terminales y estaciones.
+
+## 2. Cadena sanitaria de Trauma Team
+Caja corporativa inicial única 220 cr; sin subvención diaria. Reserva operativa 60 cr. No comparte caja, inventario ni suministros con Triaje, C01, Fundición o alimentos. Comienza sin paquetes listos. Con capacidad para cuatro unidades y fondos para importación y dos preparaciones, ofrece consignación de cuatro paquetes. Coste total al preparar = 40 cr a proveedor abstracto + 32 cr de salario reservado. Ciro entrega el manifiesto a repartidor especializado en turno laboral; debe pesar en báscula este y entregar con Nadia. Si vuelve al origen o vence el plazo de dos días activos, se conserva el mismo lote; se borra el pesaje y se puede reasignar sin pagar dos veces. Incompatible con otras reservas ordinarias. Un lote en custodia al mismo tiempo.
+
+Tras entrega, el lote incrementa paquetes pendientes de preparación, no los disponibles para tratamiento. Un matasanos acreditado C01 prepara dos paquetes en diez segundos con Keira; 12 cr desde caja corporativa y un cupo ordinario. Stock conjunto de pendientes/listos/lote reservado <=6. Los cuatro suministros requieren dos trabajos de preparación; no se crean unidades por consultar o iniciar una tarea.
+
+Atención corporativa: 65 cr, cura hasta 6 puntos de salud a un jugador vivo con al menos 4 puntos de lesión; una vez por día activo, cinco segundos de banco y un paquete listo consumido. El jugador acepta expresamente el precio; el cobro solo ocurre al completar. Procedimientos exclusivos, interrumpidos sin pago ni consumo si pierde presencia, turno, stock, saldo, continuidad, salud o cancela. No requiere matasanos jugador en la estabilización, pero sí en la preparación previa. Se diferencia del Triaje comunitario (28 cr y hasta 8 puntos, matasanos presente y consentimiento separado). No incluye seguro, rescate remoto, evacuación, combate, reanimación de muertos ni implantes exclusivos de Trauma Team. No se inventan pacientes NPC para ganar dinero.
+
+La cuenta corporativa recibe íntegramente las tarifas de pacientes. Un ciclo de cuatro paquetes cuesta 72 + 24 = 96 cr, sin otros costes indirectos simulados; cuatro tratamientos ingresarían 260 cr, pero solo si hay demanda real. El excedente queda en caja, no se paga al jugador ni a la red municipal. El precio alto protege la utilidad de la medicina comunitaria; requiere ajuste en alfa. Avisos públicos de necesidad de carga/preparación, guía profesional condicionada a elegibilidad y carteles de existencias actualizados. Los avisos no incluyen identidades ni salud de pacientes.
+
+## 3. C01: fabricación recurrente y catálogo
+Iris ofrece trabajos de producción en la clínica de Bajo Puente. Clic en la recepción/NPC abre producción; clic en la mesa clínica mantiene Body Link y las operaciones del paciente. Los trabajos requieren banco libre y presencia física junto a Iris, se pagan desde la caja C01 con una reserva de 20 cr, no de una fuente externa. Cada pieza incrementa su SKU compartido hasta stock 2. Se consume un cupo ordinario, se otorga experiencia profesional acorde al tier y se conserva recibo. No se entrega el implante al fabricante. Se revalida inventario y condiciones al finalizar; salir, cerrar turno o cancelar interrumpe sin coste. Durante fabricación o práctica se bloquean cirugías del banco ocupado. La formación inicial conserva su regla de desmontaje sin consumo cuando stock lleno, pero rechaza materiales sustraídos. Las recetas recurrentes requieren materiales limpios estándar de los tiers exactos, evitando consumir materiales premium o superiores involuntariamente.
+
+| Pieza | CH | EL | Pago | Tiempo |
+|---|---|---|---:|---:|
+| arm_r1, leg_r1, eye_scrap, hands_civil | 2 T1 | 1 T1 | 48 | 12 s |
+| arm_r2 | 2 T1 | 1 T2 | 70 | 20 s |
+| leg_r2 | 2 T1 | 1 T2 | 68 | 20 s |
+| hands_scrap | 2 T1 | 1 T2 | 57 | 20 s |
+| os_deck | 2 T1 | 1 T2 | 74 | 20 s |
+| skeleton_mil | 1 T1 + 1 T2 | 1 T2 | 88 | 20 s |
+| os_scrap | 1 T1 + 1 T2 | 1 T2 | 86 | 20 s |
+| os_mil | 2 T2 | 1 T3 | 136 | 20 s |
+| circulatory_chem | 2 T1 | 1 T3 | 104 | 20 s |
+
+Cuatro básicas requieren acreditación de dos prácticas. Ocho avanzadas requieren además R4 y CLINIC_PRECISION con prerrequisitos. os_scrap/os_mil/circulatory_chem requieren afiliación del fabricante al emisor, afinidad >=60, sin alerta ni contrato de combate. Las restricciones de compra/instalación del paciente siguen vigentes. skeleton_mil conserva su condición de pieza de catálogo C01 no restringida por afiliación. No se amplía el catálogo de implantes ni se alteran sus efectos. Las tarifas de fabricación no superan el ingreso neto del precio actual con comisión máxima del 30%, comprobado por GameTest. Los costes de materiales de referencia no garantizan margen según mercado o disponibilidad; son decisiones provisionales.
+
+## 4. QA y límites
+GameTests: importación corporativa, devolución y pesaje, preparación, cobro, separación de tesorerías, caducidad, menú y límite diario; producción básica financiada por compra real, stock y rechazo de material ilícito; producción avanzada, talento real, tier y afiliación; ampliación del censo. La verificación geométrica, generación, compilación y pruebas Python del incremento corporativo pasaron. La primera prueba de compilación nueva se corrigió; el GameTest del censo esperaba aún 57 identidades, se ajustó para 59 y verifica estaciones de Nadia/Keira. El último commit requiere validación integral propia. No se ha probado el aspecto en cliente, interacción con dos jugadores reales, latencia bajo población, balance en sesiones prolongadas o crash-atomicidad entre guardados. Se mantiene la rama work/metropolitan-district-v26 y main intacta.
