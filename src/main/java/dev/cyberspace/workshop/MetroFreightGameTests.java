@@ -730,6 +730,12 @@ public final class MetroFreightGameTests {
         l=reload(h,l);var lab=new SimpleContainer(9);
         h.assertTrue(l.claimPlayerOrder(chemist,lab,9)&&ItemStack.matches(lab.getItem(0),guano),"Exact harvested nutrient survives transport and reload");
         lab.setItem(1,new ItemStack(WorkshopContent.FILTERED_WATER.get()));lab.setItem(2,new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE,3));
+        h.assertTrue(l.postPlayerOrder(farmer,9,1,1,3,48)&&MetroPlayerOrders.bestCraft(l,chemist,lab,9)!=null&&MetroPlayerOrders.bestSupply(l,chemist,lab,9)==null,"Funded three-dose demand finds real batch preparation");
+        h.assertTrue(StarterGuide.ordinary(l,chemist,lab,9).stream().anyMatch(o->o.title().startsWith("Fabricar para pedido")&&o.target().equals(AgricultureService.LAB))&&ItemStack.matches(lab.getItem(0),guano)&&lab.getItem(2).getCount()==3,"Preview routes to real lab without spending ingredients");
+        h.assertTrue(l.cancelPlayerOrder(farmer)&&MetroPlayerOrders.bestCraft(l,chemist,lab,9)==null,"Canceled order clears preview");
+        var stolen=guano.copy();var mark=stolen.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();mark.putBoolean("NdStolen",true);stolen.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(mark));
+        lab.setItem(0,stolen);h.assertTrue(l.agriculture.serumBatch(l,chemist,lab,9,0)==DistrictAgriculture.Result.NO_INPUT&&ItemStack.matches(lab.getItem(0),stolen),"Stolen nutrient cannot be laundered into legal serum");
+        lab.setItem(0,guano.copy());
         h.assertTrue(l.agriculture.serumBatch(l,chemist,lab,9,0)==DistrictAgriculture.Result.OK,"Actual U02 recipe produces serum");
         int slot=-1;for(int k=0;k<9;k++)if(lab.getItem(k).is(WorkshopContent.GROWTH_SERUM.get()))slot=k;
         h.assertTrue(slot>=0&&lab.getItem(slot).getCount()==4&&MetroPlayerMarket.canonicalSerum(lab.getItem(slot),9),"Four genuine tier-two doses");
