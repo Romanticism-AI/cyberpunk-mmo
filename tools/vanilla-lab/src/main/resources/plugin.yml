@@ -1,0 +1,13 @@
+name: NDVanillaLab
+version: '0.1.0'
+main: dev.cyberspace.lab.VanillaLab
+api-version: '1.21'
+description: Isolated vanilla client presentation and interaction fixture
+commands:
+  ndlab:
+    description: Disposable laboratory administration
+    usage: /ndlab setup | status
+    permission: ndlab.admin
+permissions:
+  ndlab.admin:
+    default: op

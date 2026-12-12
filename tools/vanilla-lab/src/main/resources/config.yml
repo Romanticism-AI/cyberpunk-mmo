@@ -1,0 +1,5 @@
+# Opt in only on a dedicated disposable Paper server.
+enabled: false
+world: nd_vanilla_lab
+pack-url: ''
+pack-sha1: ''
