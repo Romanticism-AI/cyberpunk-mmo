@@ -148,7 +148,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 Map.of("welcome",1,"scrap",scrap-2,"xp",RulesBridge.welcomeXp(xp)),Map.of("market_scrap",stock),Map.of("market_scrap",stock+2)))
                 msg(p,"Favor registrado. Reclamación de mochila pendiente de migración.");
         }catch(IOException ex){msg(p,"No se guardó la operación");}
-        Bukkit.getScheduler().runTask(this,p::closeInventory);
+        Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getWhoClicked().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void damage(EntityDamageByEntityEvent e){if(e.getEntity().getWorld()==world)e.setCancelled(true);}
