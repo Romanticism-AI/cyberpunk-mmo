@@ -31,70 +31,70 @@ fill 161 64 8 162 64 215 minecraft:polished_andesite replace minecraft:deepslate
 fill 150 64 8 151 64 215 minecraft:polished_andesite replace minecraft:deepslate_tiles
 fill 0 64 10 127 64 11 minecraft:polished_andesite replace minecraft:deepslate_tiles
 fill 0 64 21 127 64 22 minecraft:polished_andesite replace minecraft:deepslate_tiles
-setblock -47 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 24 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 24 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 36 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 36 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 48 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 48 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 60 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 60 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 72 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 72 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 84 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 84 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 96 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 96 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 108 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 108 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 120 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 120 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 132 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 132 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 156 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 156 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 168 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 168 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 180 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 180 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 192 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 192 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -47 64 204 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 156 64 204 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -40 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -28 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -16 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock -4 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 8 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 8 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 20 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 20 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 32 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 32 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 44 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 44 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 56 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 56 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 68 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 68 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 80 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 80 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 92 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 92 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 104 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 104 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 116 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 116 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 128 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 140 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 152 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 164 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 176 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
-setblock 188 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 12 -47 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 12 156 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 24 -47 64 24 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 24 156 64 24 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 36 -47 64 36 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 36 156 64 36 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 48 -47 64 48 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 48 156 64 48 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 60 -47 64 60 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 60 156 64 60 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 72 -47 64 72 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 72 156 64 72 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 84 -47 64 84 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 84 156 64 84 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 96 -47 64 96 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 96 156 64 96 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 108 -47 64 108 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 108 156 64 108 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 120 -47 64 120 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 120 156 64 120 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 132 -47 64 132 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 132 156 64 132 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 144 -47 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 144 156 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 156 -47 64 156 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 156 156 64 156 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 168 -47 64 168 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 168 156 64 168 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 180 -47 64 180 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 180 156 64 180 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 192 -47 64 192 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 192 156 64 192 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -47 64 204 -47 64 204 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 156 64 204 156 64 204 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -40 64 144 -40 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -28 64 144 -28 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -16 64 144 -16 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill -4 64 144 -4 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 8 64 144 8 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 8 64 16 8 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 20 64 144 20 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 20 64 16 20 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 32 64 144 32 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 32 64 16 32 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 44 64 144 44 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 44 64 16 44 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 56 64 144 56 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 56 64 16 56 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 68 64 144 68 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 68 64 16 68 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 80 64 144 80 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 80 64 16 80 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 92 64 144 92 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 92 64 16 92 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 104 64 144 104 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 104 64 16 104 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 116 64 144 116 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 116 64 16 116 64 16 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 128 64 144 128 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 140 64 144 140 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 152 64 144 152 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 164 64 144 164 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 176 64 144 176 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 188 64 144 188 64 144 minecraft:yellow_concrete replace minecraft:gray_concrete
 # Canal west: water on a stable bed, capped retaining walls, no falling terrain.
 fill -61 62 4 -54 62 219 minecraft:deepslate_bricks keep
 fill -61 63 4 -61 65 219 minecraft:deepslate_bricks replace
@@ -976,17 +976,17 @@ fill 170 65 177 179 67 180 minecraft:green_terracotta keep
 fill 134 65 189 143 67 192 minecraft:yellow_terracotta keep
 setblock 164 65 140 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"ADUANA ESTE"}','{"text":"CARGA"}','{"text":"CONTROL LOCAL"}','{"text":""}']}} keep
 # Public landmarks used by Java validation and future service contracts. Clear approaches are not overwritten.
-setblock -30 64 96 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock -47 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 48 64 16 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 48 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 48 64 184 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 156 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 156 64 116 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 182 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock -49 64 96 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 48 64 8 minecraft:polished_andesite replace minecraft:gray_concrete
-setblock 48 64 215 minecraft:polished_andesite replace minecraft:gray_concrete
+fill -30 64 96 -30 64 96 minecraft:polished_andesite replace minecraft:gray_concrete
+fill -47 64 144 -47 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 48 64 16 48 64 16 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 48 64 144 48 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 48 64 184 48 64 184 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 156 64 144 156 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 156 64 116 156 64 116 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 182 64 144 182 64 144 minecraft:polished_andesite replace minecraft:gray_concrete
+fill -49 64 96 -49 64 96 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 48 64 8 48 64 8 minecraft:polished_andesite replace minecraft:gray_concrete
+fill 48 64 215 48 64 215 minecraft:polished_andesite replace minecraft:gray_concrete
 fill -42 65 112 -42 69 112 minecraft:polished_blackstone keep
 setblock -42 69 113 minecraft:sea_lantern keep
 fill -42 65 160 -42 69 160 minecraft:polished_blackstone keep

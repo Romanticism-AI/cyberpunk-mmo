@@ -1,6 +1,6 @@
 """Guard authored floating geometry against falling block regressions.
 
-This deliberately forbids new gravity-block placements in all three constructors.
+This deliberately forbids new gravity-block placements in all constructors.
 It is a conservative authoring rule for the void-world map, not a Minecraft
 physics simulator. Native GameTests and the dedicated reboot remain required.
 """
@@ -27,6 +27,11 @@ def falling_placements(lines):
             offset = 7 if tokens[0] == "fill" else 4
             if len(tokens) <= offset:
                 raise ValueError(f"invalid placement command on line {number}")
+            # Java 1.21.1 setblock has no replace filter; use one-cell fill.
+            # Only match the direct block argument form, not sign NBT text.
+            if tokens[0] == "setblock" and re.fullmatch(
+                    r"setblock\s+\S+\s+\S+\s+\S+\s+\S+\s+replace\s+\S+", line.strip()):
+                raise ValueError(f"setblock replace filter is invalid on line {number}; use fill")
             block = re.split(r"[\[{]", tokens[offset], maxsplit=1)[0]
             if not block.startswith("minecraft:"):
                 raise ValueError(f"non-vanilla placement on line {number}: {block}")
@@ -56,6 +61,14 @@ class FloatingGeometryTests(unittest.TestCase):
             "setblock 4 65 8 minecraft:red_concrete_powder keep",
             "fill 0 0 0 1 1 1 minecraft:stone replace minecraft:sand",
         ]), (4, [(1, "minecraft:gravel"), (3, "minecraft:red_concrete_powder")]))
+
+    def test_filtered_single_block_placement(self):
+        with self.assertRaisesRegex(ValueError, "setblock replace filter"):
+            falling_placements(["setblock -47 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete"])
+        self.assertEqual(falling_placements([
+            "fill -47 64 12 -47 64 12 minecraft:yellow_concrete replace minecraft:gray_concrete",
+            "setblock -47 64 12 minecraft:yellow_concrete replace",
+        ]), (2, []))
 
     def test_state_and_comments(self):
         self.assertEqual(falling_placements([
