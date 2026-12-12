@@ -5,7 +5,7 @@ Decision: one target, not a dual-runtime product. No NeoForge/TaCZ/FramedBlocks 
 | Java pure rules | staged directly from existing manifest, no duplicate XP curves |
 | Map | source datapack reused, four constructors, original layout and boundaries; no native runtime certification yet |
 | Residents | atomic single-file authoritative snapshot and UUID isolation; not full ledger parity |
-| Recovery | T1 scrap interaction at authored positions, shared persistent cooldown, original yield formula; virtual nine-unit cap is temporary, not nine inventory slots |
+| Recovery | T1 scrap interaction at six authored raw-iron positions, component markers verified but extraction disabled until migrated, shared persistent cooldown, original yield formula; virtual nine-unit cap is temporary, not nine inventory slots |
 | Mara | first favor only, consumes two CH into finite market, original 55 XP rule; full welcome sequence, backpack and quota not implemented |
 | District Link | private directory, balance, level and progress via native inventory; incomplete |
 | Cyberware | original catalog visible; purchase, installation and attribute effects not yet migrated |

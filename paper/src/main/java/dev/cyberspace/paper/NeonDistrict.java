@@ -27,7 +27,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private boolean bound,active;
     private final Set<UUID> ready=new HashSet<>();
     // Exact authored geometry locations: original T1 nodes + V6 ring.
-    private static final int[][] NODES={{74,65,114},{74,65,118},{-36,65,96},{-15,65,143},{37,65,183},{143,65,143},{42,65,176},{166,65,116}};
+    private static final int[][] NODES={{74,65,114},{74,65,118},{-36,65,96},{-15,65,143},{37,65,183},{143,65,143}};
+    private static final int[][] COMPONENT_NODES={{78,65,114},{42,65,176},{166,65,116}};
     private static final int[][] LANDMARKS={{-30,65,96},{48,65,16},{48,65,184},{156,65,144}};
     private static final int[] MARA={48,65,70};
     private static final int[] MARKET={42,65,75};
@@ -64,7 +65,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!active)return false;
         if(!loaded(new int[]{48,65,69})||block(new int[]{48,65,69}).getType()!=Material.LODESTONE)return false;
         for(int[] p:LANDMARKS)if(!loaded(p)||!block(p).isEmpty()||!block(new int[]{p[0],p[1]-1,p[2]}).getType().isSolid())return false;
-        for(int[] p:NODES)if(!loaded(p)||block(p).isEmpty())return false;
+        for(int[] p:NODES)if(!loaded(p)||block(p).getType()!=Material.RAW_IRON_BLOCK)return false;
+        for(int[] p:COMPONENT_NODES)if(!loaded(p)||block(p).getType()!=Material.REDSTONE_BLOCK)return false;
         bound=true;return true;
     }
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
@@ -120,7 +122,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(Arrays.equals(pos,MARKET)){open(p,"market");return;}
         if(Arrays.equals(pos,CLINIC)){open(p,"clinic");return;}
         if(Arrays.equals(pos,new int[]{48,65,69})||Arrays.equals(pos,MARA)){open(p,"mara");return;}
+        for(int[] component:COMPONENT_NODES)if(Arrays.equals(pos,component)){msg(p,"Componentes: extracción pendiente de migración");return;}
         for(int i=0;i<NODES.length;i++)if(Arrays.equals(pos,NODES[i])){
+            if(b.getType()!=Material.RAW_IRON_BLOCK)return;
             UUID id=p.getUniqueId();int xp=store.get(id,"xp");
             try{
                 int amount=RulesBridge.recoveryYield(java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
@@ -148,6 +152,6 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getWhoClicked().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void damage(EntityDamageByEntityEvent e){if(e.getEntity().getWorld()==world)e.setCancelled(true);}
-    @EventHandler public void breakBlock(BlockBreakEvent e){if(e.getBlock().getWorld()==world&&!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);}
+    @EventHandler public void breakBlock(BlockBreakEvent e){if(e.getBlock().getWorld()==world){if(!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);else bound=false;}}
     @EventHandler public void placeBlock(BlockPlaceEvent e){if(e.getBlock().getWorld()==world&&!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);}
 }
