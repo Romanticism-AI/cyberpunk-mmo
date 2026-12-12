@@ -105,7 +105,7 @@ public final class VanillaLab extends JavaPlugin implements Listener {
     }
     private int empty(Player p){for(int i=0;i<36;i++){ItemStack s=p.getInventory().getItem(i);if(s==null || s.getType().isAir())return i;}return -1;}
     private boolean near(Player p,Entity e){return admitted(p) && e!=null && e.isValid() && e.getWorld()==world &&
-        p.getLocation().distanceSquared(e.getLocation())<=25;}
+        p.getLocation().distanceSquared(e.getLocation())<=25 && p.hasLineOfSight(e);}
     private void message(Player p,String text){p.sendActionBar(Component.text(text));}
     private void clearFixtures(){
         live=false;
@@ -154,7 +154,7 @@ public final class VanillaLab extends JavaPlugin implements Listener {
     }
     private void spawnCreature(){
         creature=world.spawn(creatureHome,Slime.class,e->{e.setSize(2);e.setAI(false);e.setInvisible(true);e.setSilent(true);
-            e.setCollidable(false);e.setHealth(e.getMaxHealth());tag(e,"creature");});
+            e.setCollidable(false);e.setRemoveWhenFarAway(false);e.setGravity(false);e.setHealth(e.getMaxHealth());tag(e,"creature");});
         model=display(creatureHome.clone().add(0,.55,0),LabRules.Item.CREATURE,"creature_visual",1.5f);
     }
     private void animate(){
@@ -192,9 +192,11 @@ public final class VanillaLab extends JavaPlugin implements Listener {
                 }else message(p,"Recurso ya recuperado o inventario lleno");
             }
             case "vendor","clinic" -> open(p,target,r);
+            case "creature" -> pulse(p,p.getInventory().getItemInMainHand());
             default -> {}
         }
     }
+    @EventHandler public void interactAt(PlayerInteractAtEntityEvent e){interactEntity(e);}
     private static final class Quote implements InventoryHolder {
         final UUID player, npc;final int stage;final String role;final long expiry;
         Inventory inventory;boolean consumed;
@@ -249,12 +251,15 @@ public final class VanillaLab extends JavaPlugin implements Listener {
         Player p=e.getPlayer();ItemStack held=e.getItem();
         if(!isLab(held))return;
         e.setCancelled(true);
+        pulse(p,held);
+    }
+    private void pulse(Player p,ItemStack held){
         if(!admitted(p)||stage(p)!=4||!owned(held,LabRules.Item.PULSE,p)||creature==null||!creature.isValid())return;
         long now=System.nanoTime(),last=lastPulse.getOrDefault(p.getUniqueId(),now-1_000_000_000L);
         if(now-last<650_000_000L)return;
         lastPulse.put(p.getUniqueId(),now);
         RayTraceResult hit=world.rayTrace(p.getEyeLocation(),p.getEyeLocation().getDirection(),8,
-            FluidCollisionMode.NEVER,true,0.0,target->target==creature);
+            FluidCollisionMode.NEVER,false,0.0,target->target==creature);
         p.swingMainHand();
         if(hit==null || hit.getHitEntity()!=creature){message(p,"Pulso sin objetivo");return;}
         if(creature.getHealth()>2){creature.setHealth(creature.getHealth()-2);message(p,"Constructo dañado");return;}

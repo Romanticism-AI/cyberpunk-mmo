@@ -1,0 +1,42 @@
+name: ND vanilla laboratory QA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nd-vanilla-lab
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[nd-vanilla-qa]')) && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/vanilla-lab
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validate independent rules and deterministic pack
+        run: |
+          python3 -m unittest -v test_pack.py
+          mkdir -p target/rules
+          javac -d target/rules src/main/java/dev/cyberspace/lab/LabRules.java src/test/java/dev/cyberspace/lab/LabRulesTest.java
+          java -cp target/rules dev.cyberspace.lab.LabRulesTest
+          python3 build_pack.py target/nd-vanilla-pack.zip
+      - name: Compile Paper API adapter
+        run: |
+          mvn -B -ntp clean package
+          test -s target/nd-vanilla-lab-0.1.0.jar
+          jar tf target/nd-vanilla-lab-0.1.0.jar | grep -Fx plugin.yml
+          jar tf target/nd-vanilla-lab-0.1.0.jar | grep -Fx dev/cyberspace/lab/VanillaLab.class
+          echo ND_VANILLA_PAPER_BUILD_PASS
+      - name: Rebuild pack after Maven clean
+        run: python3 build_pack.py target/nd-vanilla-pack.zip
