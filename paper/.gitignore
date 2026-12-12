@@ -1,0 +1,6 @@
+/target/
+/server/
+/__pycache__/
+/src/main/java/dev/cyberspace/core/
+/src/main/java/dev/cyberspace/cyberware/
+/src/main/java/dev/cyberspace/workshop/

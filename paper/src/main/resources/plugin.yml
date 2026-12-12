@@ -1,0 +1,15 @@
+name: NeonDistrict
+version: '0.2.0'
+main: dev.cyberspace.paper.NeonDistrict
+api-version: '1.21'
+description: Canonical vanilla-client MMO migration
+commands:
+  district:
+    description: District Link and migration status
+    usage: /district link | status | bind
+  cyberware:
+    description: Cyberware profile
+    usage: /cyberware
+permissions:
+  district.admin:
+    default: op

@@ -1,0 +1,5 @@
+# This is a migration build, not a public production server.
+enabled: false
+world: nd_paper
+pack-url: ''
+pack-sha1: ''
