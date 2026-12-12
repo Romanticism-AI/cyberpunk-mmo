@@ -26,6 +26,17 @@ public final class ResidentStore {
         for(var e:worldNext.entrySet())put(copy,"world."+e.getKey(),e.getValue());
         save(copy);return true;
     }
+    public synchronized boolean transactTimed(UUID id,Map<String,Integer> expected,Map<String,Integer> next,
+            Map<String,Integer> worldExpected,Map<String,Integer> worldNext,String clock,long before,long after) throws IOException {
+        if(before<0||after<before||timestamp(clock)!=before)return false;
+        for(var e:expected.entrySet())if(get(id,e.getKey())!=e.getValue())return false;
+        for(var e:worldExpected.entrySet())if(global(e.getKey())!=e.getValue())return false;
+        Properties copy=new Properties();copy.putAll(state);
+        for(var e:next.entrySet())put(copy,id+"."+e.getKey(),e.getValue());
+        for(var e:worldNext.entrySet())put(copy,"world."+e.getKey(),e.getValue());
+        copy.setProperty("world."+clock,Long.toString(after));
+        save(copy);return true;
+    }
     public synchronized boolean recover(UUID id,String node,long now,long cooldown,int amount,int capacity,int xp) throws IOException{
         if(amount<=0||capacity<=0||xp<0||now<0||cooldown<=0)throw new IllegalArgumentException();
         if(now<timestamp("node."+node)||get(id,"scrap")>capacity-amount)return false;
