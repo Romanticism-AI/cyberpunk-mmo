@@ -9,7 +9,7 @@ import java.util.*;
 public final class ResidentEconomy {
     public enum Career {
         RECOVERY("Recolector",true), LOGISTICS("Repartidor",true), TRADER("Comerciante",true),
-        COOK("Cocinero",false), MECHANIC("Mecánico",false), CHEMIST("Alquimista",false), RIPPERDOC("Matasanos",false);
+        COOK("Cocinero",false), MECHANIC("Mecánico",true), CHEMIST("Alquimista",false), RIPPERDOC("Matasanos",false);
         public final String label; public final boolean enabled;
         Career(String label,boolean enabled){this.label=label;this.enabled=enabled;}
     }
@@ -42,6 +42,11 @@ public final class ResidentEconomy {
                     Map.of("workshop_version",1,"workshop_scrap",4,"workshop_budget",600)))
                     throw new IOException("Workshop initialization conflict");
             }
+            if(store.global("industry_version")==0){
+                if(!store.transact(SYSTEM,Map.of(),Map.of(),Map.of("industry_version",0),
+                    Map.of("industry_version",1,"workshop_component",2,"market_kits",2)))
+                    throw new IOException("Industry initialization conflict");
+            }
             if(store.global("economy_version")!=1)throw new IOException("Unknown economy version");
         }
     }
@@ -70,7 +75,7 @@ public final class ResidentEconomy {
     public boolean favor(UUID p,int today)throws IOException{
         synchronized(store){
             int n=count(p,Material.SCRAP,false),s=stock(Material.SCRAP);
-            if(delivery(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
+            if(delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             return store.transact(p,Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary),
                 Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1),
@@ -140,7 +145,7 @@ public final class ResidentEconomy {
     public record Procurement(Material material,int quantity,int total,int stock,int day,int cash,int held,int credits){}
     public Procurement procurement(UUID p,Material m,int realDay,int districtDay){
         synchronized(store){
-            if(delivery(p)!=null||career(p)!=Career.TRADER||remaining(p,realDay)==0||districtDay<0)return null;
+            if(delivery(p)!=null||mechanic(p)!=null||career(p)!=Career.TRADER||remaining(p,realDay)==0||districtDay<0)return null;
             int last=store.global("procure_"+m.key);
             if(last>districtDay)return null; // stored day + 1, so zero means never settled
             int stock=stock(m),qty=Math.min(m.electronic?2:3,(m.electronic?4:8)-stock);
@@ -199,9 +204,9 @@ public final class ResidentEconomy {
     }
     public int deliveryOffer(UUID p,int day){
         synchronized(store){
-            if(delivery(p)!=null||remaining(p,day)==0)return 0;
+            if(delivery(p)!=null||mechanic(p)!=null||remaining(p,day)==0)return 0;
             int cap=career(p)==Career.LOGISTICS?(rank(p)>=5?6:rank(p)>=3?5:4):2;
-            int n=Math.max(0,Math.min(cap,Math.min(stock(Material.SCRAP),8-workshopStock()-store.global("cargo_reserved"))));
+            int n=Math.max(0,Math.min(cap,Math.min(stock(Material.SCRAP),8-workshopStock()-store.global("cargo_reserved")-2*store.global("mechanic_reserved"))));
             while(n>0&&workshopCash()<20+11*n)n--;
             return n;
         }
@@ -257,17 +262,96 @@ public final class ResidentEconomy {
         for(UUID p:store.accountsWith("cargo_phase")){
             Delivery d=delivery(p);if(d!=null&&tick>=d.deadline)cancelDelivery(p,d);
         }
+        for(UUID p:store.accountsWith("mechanic_phase")){Mechanic m=mechanic(p);if(m!=null&&tick>=m.deadline)cancelMechanic(p,m);}
     }
+    public int workshopComponents(){return store.global("workshop_component");}
+    public int workshopKits(){return store.global("workshop_kits");}
+    public int marketKits(){return store.global("market_kits");}
+    public record Mechanic(int serial,int ready,int deadline){}
+    public Mechanic mechanic(UUID p){
+        return store.get(p,"mechanic_phase")==0?null:new Mechanic(store.get(p,"mechanic_serial"),store.get(p,"mechanic_ready"),store.get(p,"mechanic_due"));
+    }
+    public boolean mechanicOffer(UUID p,int day,int tick){
+        synchronized(store){
+            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&delivery(p)==null&&mechanic(p)==null&&
+                (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
+                store.global("mechanic_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
+                workshopStock()>=2&&workshopComponents()>=1&&workshopKits()<6&&workshopCash()>=14;
+        }
+    }
+    public boolean reserveMechanic(UUID p,int day,int tick)throws IOException{
+        synchronized(store){
+            if(!mechanicOffer(p,day,tick))return false;
+            int serial=store.get(p,"mechanic_serial"),s=workshopStock(),el=workshopComponents(),cash=workshopCash();
+            if(serial==Integer.MAX_VALUE)return false;
+            return store.transact(p,Map.of("mechanic_phase",0,"mechanic_serial",serial),
+                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+80,"mechanic_due",tick+24000),
+                Map.of("mechanic_reserved",0,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
+                Map.of("mechanic_reserved",1,"workshop_scrap",s-2,"workshop_component",el-1,"workshop_budget",cash-14));
+        }
+    }
+    public boolean completeMechanic(UUID p,Mechanic expected,int day,int tick)throws IOException{
+        synchronized(store){
+            Mechanic job=mechanic(p);
+            if(job==null||!job.equals(expected)||tick<job.ready||tick>=job.deadline||remaining(p,day)==0)return false;
+            int kits=workshopKits(),balance=credits(p);
+            if(kits>=6||balance>Integer.MAX_VALUE-14||store.global("mechanic_reserved")!=1)return false;
+            int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
+            Map<String,Integer> prev=new HashMap<>(Map.of("mechanic_phase",1,"mechanic_serial",job.serial,"credits",balance,"xp",xp(p),"quota_day",old,"ordinary",ordinary));
+            Map<String,Integer> next=new HashMap<>(Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"credits",balance+14,"xp",PaperDomainAccess.jobXp(xp(p),65,1),"quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1));
+            if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
+            if(career(p)==Career.MECHANIC)addProfession(p,day,60,prev,next);
+            return store.transact(p,prev,next,Map.of("mechanic_reserved",1,"workshop_kits",kits,"mechanic_day",store.global("mechanic_day")),
+                Map.of("mechanic_reserved",0,"workshop_kits",kits+1,"mechanic_day",tick/24000+1));
+        }
+    }
+    public boolean cancelMechanic(UUID p,Mechanic expected)throws IOException{
+        synchronized(store){
+            Mechanic job=mechanic(p);
+            if(job==null||!job.equals(expected))return false;
+            int s=workshopStock(),el=workshopComponents(),cash=workshopCash();
+            if(s>10||el>5||cash>Integer.MAX_VALUE-14||store.global("mechanic_reserved")!=1)throw new IOException("Mechanic escrow invalid");
+            return store.transact(p,Map.of("mechanic_phase",1,"mechanic_serial",job.serial),Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0),
+                Map.of("mechanic_reserved",1,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
+                Map.of("mechanic_reserved",0,"workshop_scrap",s+2,"workshop_component",el+1,"workshop_budget",cash+14));
+        }
+    }
+    public boolean sellWorkshopComponent(UUID p,int expectedStock,int expectedCash,int expectedHolding)throws IOException{
+        synchronized(store){
+            int el=workshopComponents(),cash=workshopCash(),holding=count(p,Material.COMPONENT,false),balance=credits(p);
+            if(el!=expectedStock||cash!=expectedCash||holding!=expectedHolding||el>=2||holding<1||cash<18||balance>Integer.MAX_VALUE-18)return false;
+            return store.transact(p,Map.of("component",holding,"credits",balance),Map.of("component",holding-1,"credits",balance+18),
+                Map.of("workshop_component",el,"workshop_budget",cash),Map.of("workshop_component",el+1,"workshop_budget",cash-18));
+        }
+    }
+    // Transitional abstract transfer: moves conserved output and real cash; never fabricates kits.
+    public boolean distributeKit(int districtDay)throws IOException{
+        synchronized(store){
+            if(districtDay<0||store.global("kit_transfer_day")>districtDay)return false;
+            int kits=workshopKits(),market=marketKits(),cash=treasury(),funds=store.global("workshop_service_funds");
+            if(kits==0||market>=10||cash<32||funds>Integer.MAX_VALUE-32)return false;
+            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("workshop_kits",kits,"market_kits",market,"market_budget",cash,"workshop_service_funds",funds,"kit_transfer_day",store.global("kit_transfer_day")),
+                Map.of("workshop_kits",kits-1,"market_kits",market+1,"market_budget",cash-32,"workshop_service_funds",funds+32,"kit_transfer_day",districtDay+1));
+        }
+    }
+    public boolean nightDue(int day){return store.global("export_day")<=day;}
+    public boolean transferDue(int day){return store.global("kit_transfer_day")<=day&&workshopKits()>0&&marketKits()<10&&treasury()>=32;}
     /** Bounded external commerce: only actual inventory is exported, never free cash. */
     public boolean export(int districtDay)throws IOException{
         synchronized(store){
             if(districtDay<0||districtDay==Integer.MAX_VALUE||store.global("export_day")>districtDay)return false;
-            int cash=treasury(),s=stock(Material.SCRAP),e=stock(Material.COMPONENT);
-            int n=Math.min(4,Math.max(0,e-2)),m=Math.min(8,Math.min(Math.max(0,s-4),(120-n*18)/6));
-            int value=n*18+m*6;
-            if(value<=0||cash>Integer.MAX_VALUE-value)return false;
-            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("market_budget",cash,"market_scrap",s,"market_component",e,"export_day",store.global("export_day")),
-                Map.of("market_budget",cash+value,"market_scrap",s-m,"market_component",e-n,"export_day",districtDay+1));
+            int cash=treasury(),s=stock(Material.SCRAP),e=stock(Material.COMPONENT),kits=marketKits(),work=workshopCash();
+            int allowance=Math.min(120,Integer.MAX_VALUE-cash);
+            int k=Math.min(4,Math.min(Math.max(0,kits-1),allowance/32));
+            int n=Math.min(4,Math.min(Math.max(0,e-2),(allowance-k*32)/18));
+            int m=Math.min(8,Math.min(Math.max(0,s-4),(allowance-k*32-n*18)/6));
+            int value=k*32+n*18+m*6;
+            // Canonical bounded outside allocation. Preserve room for pending escrow refunds.
+            int escrow=0;for(UUID p:store.accountsWith("cargo_phase")){Delivery d=delivery(p);if(d!=null)escrow+=20+11*d.quantity;}
+            escrow+=14*store.global("mechanic_reserved");
+            int topup=Math.min(120,Math.max(0,600-work-escrow));
+            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("market_budget",cash,"market_scrap",s,"market_component",e,"market_kits",kits,"workshop_budget",work,"export_day",store.global("export_day")),
+                Map.of("market_budget",cash+value,"market_scrap",s-m,"market_component",e-n,"market_kits",kits-k,"workshop_budget",work+topup,"export_day",districtDay+1));
         }
     }
 }
