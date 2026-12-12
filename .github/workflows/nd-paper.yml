@@ -31,5 +31,6 @@ jobs:
           mvn -B -ntp package
           java -cp target/classes:target/test-classes dev.cyberspace.paper.ResidentStoreTest
           java -cp target/classes:target/test-classes dev.cyberspace.paper.ResidentEconomyTest
+          java -cp target/classes:target/test-classes dev.cyberspace.paper.LogisticsTest
           test -s target/neon-district-paper-0.2.0.jar
           echo ND_PAPER_BUILD_PASS

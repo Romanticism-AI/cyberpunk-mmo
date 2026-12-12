@@ -17,6 +17,13 @@ public final class ResidentStore {
     public synchronized int get(UUID id,String field){return value(state,id+"."+field);}
     public synchronized int global(String field){return value(state,"world."+field);}
     public synchronized long timestamp(String field){return Long.parseLong(state.getProperty("world."+field,"0"));}
+    public synchronized Set<UUID> accountsWith(String field){
+        Set<UUID> ids=new HashSet<>();
+        String suffix="."+field;
+        for(String key:state.stringPropertyNames())if(key.endsWith(suffix)&&!key.startsWith("world.")&&value(state,key)>0)
+            ids.add(UUID.fromString(key.substring(0,key.length()-suffix.length())));
+        return Set.copyOf(ids);
+    }
     private static int value(Properties p,String k){int v=Integer.parseInt(p.getProperty(k,"0"));if(v<0)throw new IllegalStateException("Invalid negative ledger value");return v;}
     public synchronized boolean transact(UUID id,Map<String,Integer> expected,Map<String,Integer> next,Map<String,Integer> worldExpected,Map<String,Integer> worldNext) throws IOException {
         for(var e:expected.entrySet())if(get(id,e.getKey())!=e.getValue())return false;

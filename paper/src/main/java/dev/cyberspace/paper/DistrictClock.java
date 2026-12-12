@@ -7,6 +7,7 @@ public final class DistrictClock {
     private final ResidentStore store;
     private int tick;
     public DistrictClock(ResidentStore store){this.store=store;tick=store.global("active_tick");}
+    public int tick(){return tick;}
     public int day(){return tick/24000;}
     public int hour(){return (tick%24000)*24/24000;}
     public boolean workHours(){return hour()>=6&&hour()<18;}
