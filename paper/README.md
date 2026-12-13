@@ -35,3 +35,5 @@ Advanced extraction: `/district recovery` shows tools and stock. Taro's advanced
 U01 now supports native bats and collectable guano/carcasses; Q03 has hostile silverfish placeholders for mutant rats, authorized territory only. Use Taro's advanced bench to craft scoop (N6/R2) or sampler (N15/R3). Physical collection takes time and killer priority expires after 20 seconds. Models and live client QA pending.
 
 Biological commerce: Ivo buys bat bodies/meat and processes premium skewers; Q01 purchases rare mutant samples with bounded research exports. U02 lab uses guano and graded condensed substrate for T2/T3 nutrient batches; exposed beet plots accept advanced serum or raw guano. Mature abandoned plots become public after one active district day. No custom mutant model or live route certification.
+
+Nela offers separate T2 and T3 graded trade pages; purchased material remains retail but is valid for advanced industrial recipes. U02 buys graded filter medium only after collective calibration and actual demand. Housing stash supports all resource pages.

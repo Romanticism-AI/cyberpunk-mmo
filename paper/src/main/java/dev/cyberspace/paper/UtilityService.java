@@ -58,12 +58,36 @@ public final class UtilityService{
             return s.transact(p,prev,next,Map.of(),Map.of());
         }
     }
+    public record MediaQuote(UUID player,int grade,boolean retail,int held,int cash,int balance,int demand){}
+    public MediaQuote mediaQuote(UUID p,int grade,boolean retail){
+        synchronized(s){
+            // The collective calibration must be installed before routine replacement begins.
+            if(s.global("story_stage")<DistrictCampaign.Stage.PACT.ordinal()||grade<1||grade>3)return null;
+            String key="substrate_t3_g"+grade+(retail?"_retail":"");
+            int held=s.get(p,key),cash=s.global("utility_cash"),balance=e.credits(p),demand=s.global("filter_demand");
+            int pay=PaperDomainAccess.filterPrice(grade);
+            if(held<1||balance>Integer.MAX_VALUE-pay||!PaperDomainAccess.filterMayBuy(s.global("filter_charges"),demand,cash,grade))return null;
+            return new MediaQuote(p,grade,retail,held,cash,balance,demand);
+        }
+    }
+    public boolean supplyMedia(UUID p,MediaQuote q,int day)throws IOException{
+        synchronized(s){
+            if(q==null||day<0||!q.equals(mediaQuote(p,q.grade,q.retail)))return false;
+            String key="substrate_t3_g"+q.grade+(q.retail?"_retail":"");
+            int pay=PaperDomainAccess.filterPrice(q.grade);
+            Map<String,Integer> prev=new HashMap<>(Map.of(key,q.held,"credits",q.balance)),next=new HashMap<>(Map.of(key,q.held-1,"credits",q.balance+pay));
+            if(!q.retail&&e.career(p)==ResidentEconomy.Career.TRADER)e.addProfessionTier(p,day,30,3,prev,next);
+            return s.transact(p,prev,next,Map.of("utility_cash",q.cash,"filter_charges",0,"filter_demand",q.demand),
+                Map.of("utility_cash",q.cash-pay,"filter_charges",PaperDomainAccess.filterCharges(q.grade),"filter_demand",0));
+        }
+    }
     public boolean serumBatch(UUID p,int tier,int grade,int day)throws IOException{
         synchronized(s){
             if(tier<2||tier>3||grade<1||grade>3||tier==2&&grade!=1||day<0||e.career(p)!=ResidentEconomy.Career.CHEMIST||
                 !PaperDomainAccess.serumQualified(tier,grade,RulesBridge.level(e.xp(p)),e.rank(p),training(p)==3))return false;
             int doses=PaperDomainAccess.serumDoses(tier,grade),water=PaperDomainAccess.serumWater(tier),bottles=doses-water;
             String input=tier==2?"guano_clean":"substrate_t3_g"+grade;
+            if(tier==3&&s.get(p,input+"_retail")>0)input+="_retail";
             Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
             if(!e.extraExchange(p,Map.of(input,-1,"clean_water",-water,"bottle",-bottles,"serum_t"+tier,doses),before,after))return false;
             e.addProfessionTier(p,day,tier==2?48:96,tier,before,after);

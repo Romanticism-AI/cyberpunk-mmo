@@ -28,6 +28,10 @@ public final class PaperDomainAccess {
     public static int dungLife(){return FaunaCycle.DUNG_LIFE;}
     public static int ratCap(){return FaunaCycle.cap(1);}
     public static int ratPrice(){return ResourceAccess.carcassValue(1);}
+    public static int resourceBid(int family,int tier,int grade){return DistrictBalance.resourceValue(family,tier,grade);}
+    public static int filterPrice(int grade){return FilterMedia.price(grade);}
+    public static int filterCharges(int grade){return FilterMedia.charges(grade);}
+    public static boolean filterMayBuy(int charges,int demand,int funds,int grade){return FilterMedia.mayBuy(charges,demand,funds,grade);}
     public static int filterFee(int charges){return FilterMedia.fee(charges);}
     public static int filterDemand(int charges,int demand){return FilterMedia.nextDemand(charges,demand);}
     public static int produceGrade(int rank,boolean nutrient,int roll){return produceGrade(rank,nutrient?1:0,roll);}

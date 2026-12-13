@@ -51,7 +51,7 @@ public final class AdvancedRecovery {
         return List.copyOf(keys);
     }
     public static String label(String key){
-        for(Deposit d:Deposit.values())for(int grade=1;grade<=3;grade++)if(d.item(grade).equals(key))return d.label+" · "+(grade==1?"Estándar":grade==2?"Seleccionado":"Superior");
+        for(Deposit d:Deposit.values())for(int grade=1;grade<=3;grade++)if(d.item(grade).equals(key)||AdvancedMarket.retail(d,grade).equals(key))return (key.endsWith("_retail")?"Comprado · ":"Original · ")+d.label+" · "+(grade==1?"Estándar":grade==2?"Seleccionado":"Superior");
         return key;
     }
     public int stock(Deposit d){return s.global(d.pool());}
@@ -61,12 +61,12 @@ public final class AdvancedRecovery {
     private boolean eligible(UUID p,int tier){return e.career(p)==ResidentEconomy.Career.RECOVERY&&e.rank(p)>=tier&&PaperDomainAccess.level(e.xp(p))>=(tier==2?6:15);}
     private List<String> keys(String family){
         List<String> result=new ArrayList<>(List.of(family+"_retail",family));
-        for(int tier=2;tier<=3;tier++)for(int grade=1;grade<=3;grade++)result.add(family+"_t"+tier+"_g"+grade);
+        for(int tier=2;tier<=3;tier++)for(int grade=1;grade<=3;grade++){String k=family+"_t"+tier+"_g"+grade;result.add(k+"_retail");result.add(k);}
         return result;
     }
     private boolean inputs(UUID p,String family,int total,int advanced,int selected,Map<String,Integer> before,Map<String,Integer> after){
         List<String> keys=keys(family);int[] tier=new int[keys.size()],grade=tier.clone(),stock=tier.clone();
-        for(int i=0;i<keys.size();i++){tier[i]=i<2?1:2+(i-2)/3;grade[i]=i<2?1:1+(i-2)%3;stock[i]=s.get(p,keys.get(i));}
+        for(int i=0;i<keys.size();i++){tier[i]=i<2?1:2+(i-2)/6;grade[i]=i<2?1:1+((i-2)/2)%3;stock[i]=s.get(p,keys.get(i));}
         int[] taken=PaperDomainAccess.industrialPlan(tier,grade,stock,total,advanced,selected);
         if(taken==null)return false;
         for(int i=0;i<keys.size();i++)if(taken[i]>0){before.put(keys.get(i),stock[i]);after.put(keys.get(i),stock[i]-taken[i]);}
