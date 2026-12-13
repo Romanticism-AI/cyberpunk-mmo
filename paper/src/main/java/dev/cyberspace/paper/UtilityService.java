@@ -58,32 +58,50 @@ public final class UtilityService{
             return s.transact(p,prev,next,Map.of(),Map.of());
         }
     }
-    private String plotKey(int i,String suffix){if(i<0||i>1)throw new IllegalArgumentException("Exposed plot");return "plot_"+i+"_"+suffix;}
-    public record Plot(int serial,int ready,int grade){}
-    public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")));}
-    public boolean owns(UUID p,int i,Plot plot){return plot!=null&&s.get(p,plotKey(i,"owner"))==plot.serial;}
-    public boolean plant(UUID p,int i,int tick,boolean serum,int roll)throws IOException{
+    public boolean serumBatch(UUID p,int tier,int grade,int day)throws IOException{
         synchronized(s){
-            if(plot(i)!=null||tick<0||tick>Integer.MAX_VALUE-4800||roll<0||roll>=100)return false;
+            if(tier<2||tier>3||grade<1||grade>3||tier==2&&grade!=1||day<0||e.career(p)!=ResidentEconomy.Career.CHEMIST||
+                !PaperDomainAccess.serumQualified(tier,grade,RulesBridge.level(e.xp(p)),e.rank(p),training(p)==3))return false;
+            int doses=PaperDomainAccess.serumDoses(tier,grade),water=PaperDomainAccess.serumWater(tier),bottles=doses-water;
+            String input=tier==2?"guano_clean":"substrate_t3_g"+grade;
+            Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
+            if(!e.extraExchange(p,Map.of(input,-1,"clean_water",-water,"bottle",-bottles,"serum_t"+tier,doses),before,after))return false;
+            e.addProfessionTier(p,day,tier==2?48:96,tier,before,after);
+            DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.CHEMIST,before,after);
+            return s.transact(p,before,after,Map.of(),Map.of());
+        }
+    }
+    private String plotKey(int i,String suffix){if(i<0||i>1)throw new IllegalArgumentException("Exposed plot");return "plot_"+i+"_"+suffix;}
+    public record Plot(int serial,int ready,int grade,int yield){}
+    public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")),Math.max(3,s.global(plotKey(i,"yield"))));}
+    public boolean owns(UUID p,int i,Plot plot){return plot!=null&&s.get(p,plotKey(i,"owner"))==plot.serial;}
+    public boolean plant(UUID p,int i,int tick,boolean serum,int roll)throws IOException{return plant(p,i,tick,serum?1:0,roll);}
+    public boolean plant(UUID p,int i,int tick,int nutrient,int roll)throws IOException{
+        synchronized(s){
+            if(plot(i)!=null||tick<0||tick>Integer.MAX_VALUE-4800||roll<0||roll>=100||nutrient<0||nutrient>5)return false;
+            int tier=nutrient==4?1:nutrient==5?2:nutrient;
+            if(tier>=2&&RulesBridge.level(e.xp(p))<(tier==2?6:15))return false;
             int serial=s.global(plotKey(i,"serial"));if(serial==Integer.MAX_VALUE)return false;
             Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
-            Map<String,Integer> delta=new HashMap<>(Map.of("seed",-1,"clean_water",-1,"bottle",serum?2:1));
-            if(serum)delta.put("serum",-1);
+            Map<String,Integer> delta=new HashMap<>(Map.of("seed",-1,"clean_water",-1,"bottle",nutrient>=1&&nutrient<=3?2:1));
+            if(nutrient!=0)delta.put(switch(nutrient){case 1->"serum";case 2,3->"serum_t"+nutrient;case 4->"guano_dirty";case 5->"guano_clean";default->throw new IllegalArgumentException();},-1);
             if(!e.extraExchange(p,delta,prev,next))return false;
             int rank=training(p)==3&&e.career(p)==ResidentEconomy.Career.CHEMIST?e.rank(p):1;
-            int grade=PaperDomainAccess.produceGrade(rank,serum,roll);
+            int grade=PaperDomainAccess.produceGrade(rank,tier,roll);
+            int growth=PaperDomainAccess.cropGrowth(tier),yield=3+PaperDomainAccess.cropBonus(tier);
             next.put(plotKey(i,"owner"),serial+1);
             return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),0,plotKey(i,"serial"),serial),
-                Map.of(plotKey(i,"ready"),tick+4800,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade));
+                Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield));
         }
     }
     public boolean harvest(UUID p,int i,Plot expected,int tick,int day)throws IOException{
         synchronized(s){
-            Plot actual=plot(i);if(actual==null||!actual.equals(expected)||!owns(p,i,actual)||tick<actual.ready)return false;
-            Map<String,Integer> prev=new HashMap<>(Map.of(plotKey(i,"owner"),actual.serial)),next=new HashMap<>(Map.of(plotKey(i,"owner"),0));
-            if(!e.extraExchange(p,Map.of("seed",1,"beet"+actual.grade,3),prev,next))return false;
-            e.addPractice(p,day,2,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfession(p,day,24,prev,next);
-            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0));
+            Plot actual=plot(i);boolean owner=owns(p,i,actual);
+            if(actual==null||!actual.equals(expected)||tick<actual.ready||!owner&&(long)tick<actual.ready+24000L)return false;
+            Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();if(owner){prev.put(plotKey(i,"owner"),actual.serial);next.put(plotKey(i,"owner"),0);}
+            if(!e.extraExchange(p,Map.of("seed",1,"beet"+actual.grade,actual.yield),prev,next))return false;
+            if(owner){e.addPractice(p,day,2,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfession(p,day,24,prev,next);}
+            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0,plotKey(i,"yield"),0));
         }
     }
     public record Fresh(int grade,int held,int cash,int credits,int raw,int meals){}

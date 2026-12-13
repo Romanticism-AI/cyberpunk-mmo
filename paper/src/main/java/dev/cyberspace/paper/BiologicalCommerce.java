@@ -8,7 +8,7 @@ public final class BiologicalCommerce {
         MEAT("Vender carne de murciélago",24,true,"bat_meat","bat_raw"),
         BUTCHER("Despiece profesional",0,true,"bat_body",""),
         MEAL("Consumir brocheta de murciélago",42,true,"","bat_meals"),
-        MUTANT("Vender muestra mutante",60,false,"mutant_meat","chemical_raw");
+        MUTANT("Vender muestra mutante",60,false,"mutant_meat","mutant_samples");
         public final String label,held,stock;public final int price;public final boolean food;
         Deal(String label,int price,boolean food,String held,String stock){this.label=label;this.price=price;this.food=food;this.held=held;this.stock=stock;}
     }
@@ -29,7 +29,7 @@ public final class BiologicalCommerce {
                 if(stock<1||balance<d.price||hunger>=20||cash>Integer.MAX_VALUE-d.price-4*s.global("kitchen_reserved"))return null;
             }else{
                 if(held<1||cash<d.price||balance>Integer.MAX_VALUE-d.price)return null;
-                if(d.food?batStock()>=4:stock>=12||Factions.score(s,p,Factions.Side.QUIMIOBARONES)<30||s.global("story_stage")!=4)return null;
+                if(d.food?batStock()>=4:stock>=2||Factions.score(s,p,Factions.Side.QUIMIOBARONES)<30||s.global("story_stage")!=4)return null;
             }
             return new Quote(p,d,held,stock,cash,balance,hunger);
         }
@@ -59,6 +59,17 @@ public final class BiologicalCommerce {
                 }
             }
             return s.transact(p,before,after,wb,wa);
+        }
+    }
+    /** Samples are not interchangeable with cheap chemical raw input. One external
+     * research order/day settles actual samples, preserving a modest margin. */
+    public boolean exportSamples(int day)throws IOException{
+        synchronized(s){
+            int marker=s.global("sample_export_day"),stock=s.global("mutant_samples"),cash=s.global("chemical_cash");
+            if(day<0||marker>day)return false;
+            int n=stock>0&&cash<=Integer.MAX_VALUE-72-3*s.global("chemical_reserved")?1:0;
+            return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("sample_export_day",marker,"mutant_samples",stock,"chemical_cash",cash),
+                Map.of("sample_export_day",day+1,"mutant_samples",stock-n,"chemical_cash",cash+72*n));
         }
     }
     public boolean process(int tick)throws IOException{

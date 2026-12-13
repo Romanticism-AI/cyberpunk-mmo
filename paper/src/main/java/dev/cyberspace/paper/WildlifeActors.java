@@ -61,7 +61,7 @@ final class WildlifeActors {
         if(slot.type==BAT)ground=floor(ground,BAT);
         if(ground==null||!safe(ground,slot.type,true))return false;
         Wildlife.Animal old=wild.animal(slot.type,slot.id);
-        int hp=wild.strike(p,slot.type,slot.id,old.generation(),Math.max(1,(int)Math.round(damage*2)),tick,cell(ground));
+        int hp=wild.strike(p.getUniqueId(),slot.type,slot.id,old.generation(),Math.max(1,(int)Math.round(damage*2)),tick,cell(ground));
         if(hp<0)return false;
         if(hp==0){remove(slot);p.sendActionBar(Component.text("Cadáver recuperable · prioridad 20 s"));}
         else{a.setHealth(hp/2.0);a.setNoDamageTicks(10);}

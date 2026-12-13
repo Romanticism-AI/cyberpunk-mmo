@@ -13,8 +13,9 @@ public final class BiologicalCommerceTest{
   check(b.process(6000)&&!b.process(6001)&&b.process(6100)&&b.process(6200)&&b.meals()==2);
   check(b.settle(p,b.quote(p,MEAL),6300,20)&&s.get(p,"hunger")==17&&b.meals()==1);
   check(b.quote(p,MUTANT)==null&&s.transact(p,Map.of(),Map.of("quimiobarones_affinity",131),Map.of(),Map.of("story_stage",4,"story_route",1)));
-  check(b.settle(p,b.quote(p,MUTANT),6300,20)&&s.global("chemical_raw")==5&&f.score(p,Factions.Side.QUIMIOBARONES)==32);
+  check(b.settle(p,b.quote(p,MUTANT),6300,20)&&s.global("chemical_raw")==4&&s.global("mutant_samples")==1&&f.score(p,Factions.Side.QUIMIOBARONES)==32);
   check(e.credits(p)==158&&s.get(p,"mutant_meat")==0);
+  int cash=s.global("chemical_cash");check(b.exportSamples(0)&&!b.exportSamples(0)&&s.global("mutant_samples")==0&&s.global("chemical_cash")==cash+72);
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_BIO_COMMERCE_PASS checks="+checks);
  }
 }

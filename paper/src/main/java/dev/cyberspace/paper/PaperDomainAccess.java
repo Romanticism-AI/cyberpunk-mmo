@@ -30,10 +30,16 @@ public final class PaperDomainAccess {
     public static int ratPrice(){return ResourceAccess.carcassValue(1);}
     public static int filterFee(int charges){return FilterMedia.fee(charges);}
     public static int filterDemand(int charges,int demand){return FilterMedia.nextDemand(charges,demand);}
-    public static int produceGrade(int rank,boolean nutrient,int roll){
-        int n=Math.max(0,roll-FertilizerBalance.qualityBoost(nutrient?1:0)),bonus=Math.max(0,rank-1)*5;
+    public static int produceGrade(int rank,boolean nutrient,int roll){return produceGrade(rank,nutrient?1:0,roll);}
+    public static int produceGrade(int rank,int nutrient,int roll){
+        int n=Math.max(0,roll-FertilizerBalance.qualityBoost(nutrient)),bonus=Math.max(0,rank-1)*5;
         return n<Math.min(30,2+bonus/3)?3:n<Math.min(80,15+bonus)?2:1;
     }
+    public static int serumDoses(int tier,int grade){return SerumBatch.doses(tier,grade);}
+    public static int serumWater(int tier){return SerumBatch.water(tier);}
+    public static boolean serumQualified(int tier,int grade,int level,int rank,boolean trained){return SerumBatch.qualified(tier,grade,level,rank,trained);}
+    public static int cropGrowth(int tier){return FertilizerBalance.growth(4800,4800,tier);}
+    public static int cropBonus(int tier){return FertilizerBalance.extraYield(tier);}
     public static int freshBid(int grade){return FreshProduceBalance.bid(grade);}
     public static int housingEntry(int debt){return DistrictBalance.reentry(debt);}
     public static int housingRenewal(){return DistrictBalance.RENT;}
