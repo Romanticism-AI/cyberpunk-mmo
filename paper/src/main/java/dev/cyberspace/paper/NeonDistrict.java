@@ -231,6 +231,29 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         Entity target=aim(p,w);if(!huntTarget(p,target,w.range)){neuralLocks.remove(id);return;}
         neuralLocks.put(id,NeuralLock.observe(neuralLocks.get(id),target.getUniqueId(),clock.tick()));
     }
+    private boolean combatHud(Player p){
+        UUID id=p.getUniqueId();var w=equipment.equipped(id);
+        if(w==null||!wildlifeActors.allowed(p)||recovery.containsKey(id)||advancedJobs.containsKey(id)||wildlifeActors.busy(id)||p.getOpenInventory().getType()!=org.bukkit.event.inventory.InventoryType.CRAFTING)return false;
+        int tick=clock.tick();String status="";
+        if(equipment.reloading(id))status=" · RECARGA";
+        else if(w.pulseCharge()&&equipment.chargeReady(id)!=0){
+            int due=equipment.chargeReady(id);status=tick<due?" · CARGANDO":tick<due+60L?" · PULSO LISTO":" · CARGA VENCIDA";
+        }else if(w.neuralLink()){
+            NeuralLock lock=neuralLocks.get(id);
+            status=" · RAM "+equipment.ram(id,tick)+"/4 · "+(!equipment.smartHardware(id)?"SIN HARDWARE":lock==null?"SIN OBJETIVO":lock.ready(lock.target(),tick)?"FIJADO":"ADQUIRIENDO");
+        }
+        msg(p,w.label+" · E "+equipment.effort(id,tick)+"/100"+(w.melee()?"":" · "+equipment.magazine(id)+"/"+w.capacity)+status);
+        return true;
+    }
+    @EventHandler public void combatControl(PlayerSwapHandItemsEvent e){
+        Player p=e.getPlayer();
+        if(!admitted(p)||!wildlifeActors.allowed(p))return;
+        var w=equipment.equipped(p.getUniqueId());
+        if(w==null||w.melee()||!p.getInventory().getItemInMainHand().getType().isAir()||!p.getInventory().getItemInOffHand().getType().isAir())return;
+        e.setCancelled(true);
+        if(recovery.containsKey(p.getUniqueId())||advancedJobs.containsKey(p.getUniqueId())||wildlifeActors.busy(p.getUniqueId()))return;
+        combatCommand(p,p.isSneaking()?"reload":"fire");
+    }
     private boolean combatCommand(Player p,String action){
         UUID id=p.getUniqueId();
         if(!admitted(p)||!p.getInventory().getItemInMainHand().getType().isAir())return true;
@@ -420,7 +443,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("gear")){
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
             int i=10;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label,equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":"Encargar a Taro"));q.gearOffers.put(i++,w);}
-            q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","POWER: impacto directo · TECH: cargar y activar","SMART: objetivo visible + hardware + RAM","Sin PvP ni ataques a civiles"));
+            q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
         }else if(kind.equals("bag")){
             int i=10;for(var m:ResidentEconomy.Material.values()){
                 q.inventory.setItem(i++,icon(m.electronic?Material.REDSTONE:Material.RAW_IRON,m.label,
@@ -738,7 +761,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(survivalTicks>=20){survivalTicks=0;for(Player p:world.getPlayers())if(admitted(p)){
                 UUID id=p.getUniqueId();if(equipment.reloading(id)&&clock.tick()>=equipment.ready(id)){clock.flush();equipment.finishReload(id,clock.tick());}int[] batch=needsBatch.computeIfAbsent(id,k->new int[2]);batch[0]++;if(p.isSprinting())batch[1]++;
                 if(batch[0]>=10)flushNeeds(id);if(!bound)return;applyNeeds(p);
-                if(clock.tick()%200==0&&!recovery.containsKey(id))msg(p,"SED "+canteen.needs(id).thirst()+"/20 · HAMBRE "+canteen.needs(id).hunger()+"/20");
+                if(!combatHud(p)&&clock.tick()%200==0&&!recovery.containsKey(id)&&!advancedJobs.containsKey(id)&&!wildlifeActors.busy(id))msg(p,"SED "+canteen.needs(id).thirst()+"/20 · HAMBRE "+canteen.needs(id).hunger()+"/20");
             }}
             for(UUID id:List.copyOf(advancedJobs.keySet())){
                 var job=advancedJobs.get(id);var d=job.deposit;Player p=Bukkit.getPlayer(id);
