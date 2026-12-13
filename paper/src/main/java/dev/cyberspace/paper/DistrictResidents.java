@@ -73,8 +73,8 @@ final class DistrictResidents {
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
             if(v==null){
-                Point pos=last.getOrDefault(role,plan.destination());
-                if(!safe(pos)||!near(at(pos),players,56))pos=plan.destination();
+                Point pos=last.getOrDefault(role,role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:plan.destination());
+                if(role!=Role.ROOK||!economy.rookCargo())if(!safe(pos)||!near(at(pos),players,56))pos=plan.destination();
                 if(!safe(pos)||!near(at(pos),players,56))continue;
                 v=spawn(role,pos);actors.put(role,v);
             }

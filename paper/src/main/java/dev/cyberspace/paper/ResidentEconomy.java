@@ -270,7 +270,7 @@ public final class ResidentEconomy {
             Delivery d=delivery(p);
             if(d==null||!d.equals(expected)||d.phase!=2||tick>=d.deadline||remaining(p,day)==0)return false;
             int n=d.quantity,stock=workshopStock(),reserved=store.global("cargo_reserved"),merchant=treasury(),credits=credits(p),wage=20+5*n;
-            if(stock+n>12||reserved<n||merchant>Integer.MAX_VALUE-6*n||credits>Integer.MAX_VALUE-wage)return false;
+            if(stock+n+2*store.global("mechanic_reserved")>12||reserved<n||merchant>Integer.MAX_VALUE-6*n-(rookCargo()?32:0)||credits>Integer.MAX_VALUE-wage)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             Map<String,Integer> prev=new HashMap<>(Map.of("cargo_phase",2,"cargo_serial",d.serial,"credits",credits,"quota_day",old,"ordinary",ordinary,"xp",xp(p)));
             Map<String,Integer> next=new HashMap<>(Map.of("cargo_phase",0,"cargo_qty",0,"cargo_due",0,"credits",credits+wage,
