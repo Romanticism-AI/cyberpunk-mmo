@@ -110,6 +110,6 @@ public final class DistrictCampaign {
         return null;
     }
     public boolean permitted(UUID p,Zone zone){
-        return stage()==Stage.OPEN&&zone!=null&&Factions.score(s,p,zone.side)>=30;
+        return stage()==Stage.OPEN&&zone!=null&&(Factions.score(s,p,zone.side)>=30||RulesBridge.level(e.xp(p))>=15&&s.get(p,"mara_merits")>=12);
     }
 }

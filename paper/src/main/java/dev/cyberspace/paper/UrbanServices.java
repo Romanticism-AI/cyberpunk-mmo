@@ -30,13 +30,14 @@ public final class UrbanServices{
     public String status(Kind k,int tick){
         if(tick<0)return "Reloj no disponible";
         if(s.global(marker(k))>tick/24000)return "Liquidado hoy";
+        if(s.global(PriorityContracts.Kind.valueOf(k.name()).prefix()+"reserved")!=0)return "Prioridad de Mara reservada";
         if(!k.regular(tick)&&!emergency(k))return "Fuera de turno";
         return !demand(k)?"Sin demanda o presupuesto":emergency(k)?"Alerta de escasez":"Turno activo";
     }
     public record Offer(UUID resident,Kind kind,int districtDay,int pay){}
     public Offer quote(UUID p,Kind k,int tick,int today){
         synchronized(s){
-            if(tick<0||today<0||s.global(marker(k))>tick/24000||!k.regular(tick)&&!emergency(k)||!demand(k)||
+            if(tick<0||today<0||s.global(PriorityContracts.Kind.valueOf(k.name()).prefix()+"reserved")!=0||s.global(marker(k))>tick/24000||!k.regular(tick)&&!emergency(k)||!demand(k)||
                 e.intro(p)==ResidentEconomy.NEW||!e.ordinaryAvailable(p,today)||e.credits(p)>Integer.MAX_VALUE-k.pay)return null;
             boolean inputs=switch(k){
                 case WATER->s.get(p,"clean_water")>=2;

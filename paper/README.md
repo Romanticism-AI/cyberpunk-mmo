@@ -37,3 +37,5 @@ U01 now supports native bats and collectable guano/carcasses; Q03 has hostile si
 Biological commerce: Ivo buys bat bodies/meat and processes premium skewers; Q01 purchases rare mutant samples with bounded research exports. U02 lab uses guano and graded condensed substrate for T2/T3 nutrient batches; exposed beet plots accept advanced serum or raw guano. Mature abandoned plots become public after one active district day. No custom mutant model or live route certification.
 
 Nela offers separate T2 and T3 graded trade pages; purchased material remains retail but is valid for advanced industrial recipes. U02 buys graded filter medium only after collective calibration and actual demand. Housing stash supports all resource pages.
+
+Mara now offers conditional emergency supply dispatches after a sustained critical deficit. One independent extraordinary job/real UTC day, delivery at corresponding urban terminal, one merit per actual settlement; N15 + 12 merits after collective pact allows frontier entry without faction alliance. Demand may disappear before delivery; cancel/expiry costs no quota. No combat contract system yet.
