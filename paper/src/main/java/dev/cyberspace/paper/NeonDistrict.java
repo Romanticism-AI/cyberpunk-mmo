@@ -274,7 +274,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private void release(UUID p){Recovery r=recovery.remove(p);if(r!=null)reserved.remove(r.node.id,p);}
     private void flushNeeds(UUID id){
         int[] batch=needsBatch.remove(id);
-        if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
+        if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);}catch(IOException ex){needsBatch.put(id,batch);bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
     }
     private void applyNeeds(Player p){
         var state=canteen.needs(p.getUniqueId());
@@ -297,7 +297,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             survivalTicks+=10;
             if(survivalTicks>=20){survivalTicks=0;for(Player p:world.getPlayers())if(admitted(p)){
                 UUID id=p.getUniqueId();int[] batch=needsBatch.computeIfAbsent(id,k->new int[2]);batch[0]++;if(p.isSprinting())batch[1]++;
-                if(batch[0]>=10)flushNeeds(id);applyNeeds(p);
+                if(batch[0]>=10)flushNeeds(id);if(!bound)return;applyNeeds(p);
                 if(clock.tick()%200==0&&!recovery.containsKey(id))msg(p,"SED "+canteen.needs(id).thirst()+"/20 · HAMBRE "+canteen.needs(id).hunger()+"/20");
             }}
             for(UUID id:List.copyOf(recovery.keySet())){
@@ -352,7 +352,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else if(q.kind.equals("workshop")&&slot==22&&q.mechanic!=null){clock.flush();success=economy.cancelMechanic(id,q.mechanic);}
             else if(q.kind.equals("workshop")&&slot==31)success=economy.sellWorkshopComponent(id,q.workEl,q.workCash,q.heldEl);
             else if(q.kind.equals("food")){
-                if(q.meals.containsKey(slot)){flushNeeds(id);clock.flush();success=canteen.consume(id,q.meals.get(slot),clock.day());if(success)applyNeeds(p);}
+                if(q.meals.containsKey(slot)){flushNeeds(id);if(!bound)return;clock.flush();success=canteen.consume(id,q.meals.get(slot),clock.day());if(success)applyNeeds(p);}
                 else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):canteen.finish(id,q.kitchen,day(),clock.tick());}
                 else if(slot==31&&q.kitchen!=null)success=canteen.cancel(id,q.kitchen);
             }else if(q.kind.equals("clinic")){

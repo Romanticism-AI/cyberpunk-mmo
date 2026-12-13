@@ -43,7 +43,7 @@ public final class Canteen {
     public Quote quote(UUID p,Purchase type,int day){
         synchronized(s){
             Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock();
-            if(type==null||day<0)return null;
+            if(type==null||day<0||day==Integer.MAX_VALUE)return null;
             if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5))return null;
             if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7))return null;
             if(type==Purchase.RELIEF&&(n.thirst==20&&n.hunger==20||r<1||w<1||balance>=12||PaperDomainAccess.level(e.xp(p))>4||s.get(p,"relief_day")>day))return null;
