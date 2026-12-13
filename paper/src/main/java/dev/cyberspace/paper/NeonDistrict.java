@@ -768,7 +768,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }
             if(kind.equals("clinic")){
                 q.clinicalTraining=clinic.training(id);
-                q.inventory.setItem(22,icon(Material.BOOK,"Matasanos · acreditación",Integer.bitCount(q.clinicalTraining)+"/2","Paciente: /cyberware consent <matasanos> <implante>",IDs en cada ficha · sustitución atómica"));
+                q.inventory.setItem(22,icon(Material.BOOK,"Matasanos · acreditación",Integer.bitCount(q.clinicalTraining)+"/2","Paciente: /cyberware consent <matasanos> <implante>","IDs en cada ficha · sustitución atómica"));
                 if(economy.career(id)==Career.RIPPERDOC){
                     int j=24;for(String partId:List.of("arm_r1","eye_scrap")){
                         q.inventory.setItem(j,icon(Material.CRAFTING_TABLE,"Práctica "+partId,"2 CH originales + 1 EL original","Stock "+clinic.stock(partId)));
