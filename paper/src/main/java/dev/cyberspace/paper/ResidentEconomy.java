@@ -318,7 +318,7 @@ public final class ResidentEconomy {
             int serial=store.get(p,"mechanic_serial"),s=workshopStock(),el=workshopComponents(),cash=workshopCash();
             if(serial==Integer.MAX_VALUE)return false;
             return store.transact(p,Map.of("mechanic_phase",0,"mechanic_serial",serial),
-                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+80,"mechanic_due",tick+24000),
+                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+new ResidentTalents(store,this).fabrication(p,80),"mechanic_due",tick+24000),
                 Map.of("mechanic_reserved",0,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
                 Map.of("mechanic_reserved",1,"workshop_scrap",s-2,"workshop_component",el-1,"workshop_budget",cash-14));
         }

@@ -41,6 +41,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private Factions factions;
     private ChemicalWorks chemistry;
     private StreetEquipment equipment;
+    private ResidentTalents talents;
+    private record Focus(Location anchor,int since){}
+    private final Map<UUID,Focus> focusStates=new HashMap<>();
     private EquipmentExchange equipmentExchange;
     private final Map<UUID,NeuralLock> neuralLocks=new HashMap<>();
     private AdvancedRecovery advanced;
@@ -84,7 +87,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);talents=new ResidentTalents(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -216,6 +219,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(c.getName().equals("cyberware")){return cyberCommand(p,args);}
         if(args.length>0&&Set.of("gearoffer","gearaccept","gearrevoke").contains(args[0]))return exchangeCommand(p,args);
         if(args.length==1&&Set.of("fire","reload","effort").contains(args[0]))return combatCommand(p,args[0]);
+        if(args.length==1&&args[0].equals("talents")){open(p,"talents");return true;}
+        if(args.length==1&&Set.of("signal","reboot").contains(args[0]))return neuralCommand(p,args[0]);
         if(args.length==1&&args[0].equals("gear")){open(p,"gear");return true;}
         if(args.length==1&&args[0].equals("recovery")){open(p,"advanced");return true;}
         open(p,args.length==1&&args[0].equals("bag")?"bag":"link");return true;
@@ -246,6 +251,33 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_EXCHANGE_HALTED");}
         return true;
     }
+    private boolean neuralCommand(Player p,String action){
+        UUID id=p.getUniqueId();
+        try{
+            clock.flush();if(action.equals("reboot")){boolean ok=equipment.reboot(id,clock.tick());if(ok)clinic.revokeParticipant(id);msg(p,ok?"Recarga implantada reducida":"Reinicio no disponible");return true;}
+            if(!equipment.signal(id,clock.tick())){msg(p,"Sondeo: requiere Interfaz neural, cyberdeck y RAM");return true;}
+            int found=0;double range=talents.has(id,ResidentTalents.Talent.NETWORK_MAPPING)?20:16;
+            for(Node node:NODES)if(signalNode(p,node.pos,range,node.marker)&&economy.due(node.id)<=System.currentTimeMillis()){p.spawnParticle(Particle.END_ROD,location(node.pos).add(0,.6,0),8,.15,.15,.15,.01);found++;}
+            for(var d:AdvancedRecovery.Deposit.values())if((d.zone==null||campaign.permitted(id,d.zone))&&advanced.stock(d)>0&&advanced.due(d)<=System.currentTimeMillis()&&signalNode(p,d.pos(),range,advancedMarker(d))){p.spawnParticle(Particle.END_ROD,location(d.pos()).add(0,.6,0),8,.15,.15,.15,.01);found++;}
+            msg(p,"Sondeo · "+found+" depósitos visibles · RAM "+equipment.ram(id,clock.tick())+"/"+equipment.ramMax(id));
+        }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_NEURAL_HALTED");}return true;
+    }
+    private boolean signalNode(Player p,int[] pos,double range,Material marker){
+        if(!loaded(pos)||block(pos).getType()!=marker)return false;
+        Location origin=p.getEyeLocation(),dest=location(pos).add(0,.5,0);var delta=dest.toVector().subtract(origin.toVector());double distance=delta.length();
+        if(distance<=.01||distance>range)return false;
+        var hit=world.rayTraceBlocks(origin,delta.normalize(),distance+.01,FluidCollisionMode.NEVER,true);
+        return hit==null||hit.getHitBlock()!=null&&hit.getHitBlock().equals(block(pos));
+    }
+    private boolean focused(Player p){
+        UUID id=p.getUniqueId();Focus focus=focusStates.get(id);
+        return focus!=null&&focus.anchor.getWorld()==p.getWorld()&&focus.anchor.distanceSquared(p.getLocation())<=.01&&talents.has(id,ResidentTalents.Talent.COMPOSURE)&&clock.tick()-focus.since>=(talents.has(id,ResidentTalents.Talent.CONTROLLED_BREATH)?20:40);
+    }
+    private void trackFocus(Player p){
+        UUID id=p.getUniqueId();Location l=p.getLocation();Focus old=focusStates.get(id);
+        if(!combatArea(p)||!talents.has(id,ResidentTalents.Talent.COMPOSURE)||!p.isOnGround()||p.isSprinting()){focusStates.remove(id);return;}
+        if(old==null||old.anchor.getWorld()!=l.getWorld()||old.anchor.distanceSquared(l)>.01)focusStates.put(id,new Focus(l,clock.tick()));
+    }
     private Entity aim(Player p,dev.cyberspace.core.CombatRules.Weapon w){
         var origin=p.getEyeLocation();var hit=world.rayTrace(origin,origin.getDirection(),w.range,FluidCollisionMode.NEVER,true,.1,entity->entity instanceof org.bukkit.entity.LivingEntity&&entity!=p);
         return hit==null?null:hit.getHitEntity();
@@ -274,9 +306,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             int due=equipment.chargeReady(id);status=tick<due?" · CARGANDO":tick<due+60L?" · PULSO LISTO":" · CARGA VENCIDA";
         }else if(w.neuralLink()){
             NeuralLock lock=neuralLocks.get(id);
-            status=" · RAM "+equipment.ram(id,tick)+"/4 · "+(!equipment.smartHardware(id)?"SIN HARDWARE":lock==null?"SIN OBJETIVO":lock.ready(lock.target(),tick)?"FIJADO":"ADQUIRIENDO");
+            status=" · RAM "+equipment.ram(id,tick)+"/"+equipment.ramMax(id)+" · "+(!equipment.smartHardware(id)?"SIN HARDWARE":lock==null?"SIN OBJETIVO":lock.ready(lock.target(),tick,equipment.trainedLock(id))?"FIJADO":"ADQUIRIENDO");
         }
-        msg(p,w.label+" · E "+equipment.effort(id,tick)+"/100"+(w.melee()?"":" · "+equipment.magazine(id)+"/"+w.capacity)+status);
+        msg(p,w.label+" · E "+equipment.effort(id,tick)+"/100"+(w.melee()?"":" · "+equipment.magazine(id)+"/"+w.capacity)+status+(focused(p)?" · CONCENTRADO":""));
         return true;
     }
     @EventHandler public void combatControl(PlayerSwapHandItemsEvent e){
@@ -303,17 +335,17 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             equipment.finishReload(id,tick);
             if(w.pulseCharge()){
                 int due=equipment.chargeReady(id);
-                if(due==0||tick>=due+60L){msg(p,equipment.charge(id,tick)?"TECH · cargando; vuelve a activar tras "+w.charge+" ticks":"TECH · sin carga o esfuerzo");return true;}
+                if(due==0||tick>=due+60L){msg(p,equipment.charge(id,tick)?"TECH · cargando; vuelve a activar tras "+equipment.chargeTicks(id,w)+" ticks":"TECH · sin carga o esfuerzo");return true;}
                 if(tick<due){msg(p,"TECH · cargando");return true;}
             }
             Entity target=aim(p,w);boolean locked=false;
             if(w.neuralLink()){
                 NeuralLock lock=neuralLocks.get(id);
-                locked=equipment.smartHardware(id)&&huntTarget(p,target,w.range)&&lock!=null&&lock.ready(target.getUniqueId(),tick);
+                locked=equipment.smartHardware(id)&&huntTarget(p,target,w.range)&&lock!=null&&lock.ready(target.getUniqueId(),tick,equipment.trainedLock(id));
                 if(!locked){msg(p,"SMART · requiere cyberdeck, manos y mantener objetivo visible");return true;}
             }
             double distance=target==null?w.range+1:p.getEyeLocation().distance(target.getLocation().add(0,.3,0));
-            var attack=equipment.attack(id,true,distance,tick,locked);
+            var attack=equipment.attack(id,true,distance,tick,locked,focused(p));
             if(attack==null){msg(p,"Sin esfuerzo, cargas, RAM o ritmo disponible");return true;}
             release(id);p.swingMainHand();
             if(w.neuralLink()&&target!=null){
@@ -324,7 +356,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                     try{clock.flush();applyHunt(p,actual,attack.damage(),w.range,clock.tick());}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COMBAT_HALTED");}
                 },dev.cyberspace.core.TechnologyRules.GUIDED_DELAY);
             }else applyHunt(p,target,attack.damage(),w.range,tick);
-            msg(p,w.label+" · "+attack.magazine()+"/"+w.capacity+" · esfuerzo "+attack.effort()+(w.neuralLink()?" · RAM "+equipment.ram(id,tick)+"/4":""));
+            msg(p,w.label+" · "+attack.magazine()+"/"+w.capacity+" · esfuerzo "+attack.effort()+(w.neuralLink()?" · RAM "+equipment.ram(id,tick)+"/"+equipment.ramMax(id)+"":""));
         }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COMBAT_HALTED");}
         return true;
     }
@@ -398,6 +430,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,UtilityService.MediaQuote> mediaQuotes=new HashMap<>();
         final Map<Integer,PriorityContracts.Offer> priorityQuotes=new HashMap<>();PriorityContracts.Order priorityOrder;
         final Map<Integer,Factions.Mediation> mediations=new HashMap<>();
+        final Map<Integer,ResidentTalents.Attribute> attributes=new HashMap<>();final Map<Integer,ResidentTalents.Talent> perks=new HashMap<>();
         TerritorialContracts.Incident interventionOffer;TerritorialContracts.Contract interventionOrder;
         StreetEquipment.Order gearOrder;final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
         DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
@@ -425,6 +458,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id)));
             q.inventory.setItem(43,icon(Material.LADDER,"U01 · Alcantarillas","Entrada 90 / 121","Caza y sustrato T1"));
             int home=housing.home(id);
+            q.inventory.setItem(36,icon(Material.BOOK,"Atributos y talentos","Atributos disponibles "+talents.attributePoints(id),"Talentos disponibles "+talents.perkPoints(id)));
             q.inventory.setItem(35,icon(Material.IRON_SWORD,"Equipo y esfuerzo","/district gear","Esfuerzo "+equipment.effort(id,clock.tick())+"/100"));
             q.inventory.setItem(34,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Campaña compartida · 3 oficios distintos"));
             q.inventory.setItem(46,icon(Material.SHIELD,"Facciones", "Militech "+factions.standing(id,Factions.Side.MILITECH)+" · "+security.affinity(id),"Chatarreros "+factions.score(id,Factions.Side.CHATARREROS),"Quimiobarones "+factions.score(id,Factions.Side.QUIMIOBARONES),"Afiliación: "+(factions.member(id)==null?"Ninguna":factions.member(id).label)));
@@ -465,6 +499,19 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             int j=27;for(var d:AdvancedRecovery.Deposit.values())q.inventory.setItem(j++,icon(advancedMarker(d),d.label,
                 "Stock "+advanced.stock(d)+"/"+d.cap,"Ubicación "+d.x+", "+d.y+", "+d.z,
                 "Estándar "+store.get(id,d.item(1))+" · Selecto "+store.get(id,d.item(2))+" · Superior "+store.get(id,d.item(3))));
+        }else if(kind.equals("talents")||kind.startsWith("talents:")){
+            q.inventory.setItem(4,icon(Material.BOOK,"Especialización RPG","Nivel "+talents.level(id),"Atributos "+talents.attributePoints(id)+" · talentos "+talents.perkPoints(id),"Elecciones persistentes"));
+            if(kind.equals("talents")){
+                int slot=11;for(var a:ResidentTalents.Attribute.values()){q.inventory.setItem(slot,icon(Material.BOOK,a.label+" · "+talents.attribute(id,a)+"/20","Abrir rama"));q.attributes.put(slot,a);slot++;}
+            }else{
+                var attr=ResidentTalents.Attribute.valueOf(kind.substring(8));
+                q.attributes.put(13,attr);q.inventory.setItem(13,icon(Material.EMERALD,attr.label+" · "+talents.attribute(id,attr)+"/20","Aumentar por 1 punto de atributo"));
+                int slot=19;for(var t:ResidentTalents.Talent.values())if(t.attribute==attr){
+                    var status=talents.check(id,t);q.perks.put(slot,t);q.inventory.setItem(slot++,icon(status==ResidentTalents.Result.OWNED?Material.ENCHANTED_BOOK:status==ResidentTalents.Result.OK?Material.BOOK:Material.BARRIER,t.label,t.description,"Atributo "+t.rank+" · coste "+t.cost(),t.prerequisite==null?"Sin requisito previo":"Requiere "+t.prerequisite.label,status.name()));
+                }
+                if(attr==ResidentTalents.Attribute.INTELLIGENCE)q.inventory.setItem(45,icon(Material.REDSTONE,"Funciones neurales","/district signal · /district reboot","RAM "+equipment.ram(id,clock.tick())+"/"+equipment.ramMax(id)));
+            }
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
         }else if(kind.equals("techworkshop")){
             q.gearOrder=equipment.order(id);
             q.inventory.setItem(4,icon(Material.CRAFTING_TABLE,"Taro · catálogo tecnológico","Trabajos registrados "+economy.completedJobs(id),"Nivel 6/12 · 3/6 trabajos o mecánico cualificado"));
@@ -756,6 +803,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         UUID id=p.getUniqueId();String key="advanced."+d.name();
         if(recovery.containsKey(id)||advancedJobs.containsKey(id)||wildlifeActors.busy(id)||reserved.containsKey(key)||!p.getInventory().getItemInMainHand().getType().isAir()||!advanced.canHarvest(id,d,System.currentTimeMillis())){msg(p,"Requiere depósito disponible, nivel/rango, herramienta exacta y permiso territorial");return;}
         int duration=Math.max((d.ticks+1)/2,(int)Math.ceil(d.ticks*(100-d.tool.tier*10)/100.0/(1+clinic.profile(id).stat(Cyberware.Stat.WORK_SPEED))));
+        duration=talents.extraction(id,duration,d.family.equals("component"));
         reserved.put(key,id);advancedJobs.put(id,new AdvancedJob(d,world.getGameTime()+duration,p.getInventory().getHeldItemSlot()));msg(p,"Extrayendo "+d.label);
     }
     private void begin(Player p,Node n){
@@ -768,10 +816,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(n.material.electronic&&!tool){msg(p,"Necesitas una llave de desmontaje equipada. Taro: 37 / 107");return;}
         int duration=tool?(n.duration*90+99)/100:n.duration;
         duration=Math.max((n.duration+1)/2,(int)Math.ceil(duration/(1+clinic.profile(id).stat(Cyberware.Stat.WORK_SPEED))));
+        duration=talents.extraction(id,duration,n.material.electronic);
         reserved.put(n.id,id);recovery.put(id,new Recovery(n,world.getGameTime()+duration,p.getInventory().getHeldItemSlot(),tool));
         msg(p,"Recuperando "+n.material.label+"…");
     }
-    private void release(UUID p){neuralLocks.remove(p);if(wildlifeActors!=null)wildlifeActors.release(p);Recovery r=recovery.remove(p);if(r!=null)reserved.remove(r.node.id,p);AdvancedJob a=advancedJobs.remove(p);if(a!=null)reserved.remove("advanced."+a.deposit.name(),p);}
+    private void release(UUID p){focusStates.remove(p);neuralLocks.remove(p);if(wildlifeActors!=null)wildlifeActors.release(p);Recovery r=recovery.remove(p);if(r!=null)reserved.remove(r.node.id,p);AdvancedJob a=advancedJobs.remove(p);if(a!=null)reserved.remove("advanced."+a.deposit.name(),p);}
     private void flushNeeds(UUID id){
         int[] batch=needsBatch.remove(id);
         if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);}catch(IOException ex){needsBatch.put(id,batch);bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
@@ -780,11 +829,12 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         var state=canteen.needs(p.getUniqueId());
         p.setFoodLevel(state.hunger());p.setSaturation(0);
         if(state.thirst()<=3)p.setSprinting(false);
-        double speed=clinic.profile(p.getUniqueId()).stat(Cyberware.Stat.MOVE_SPEED);
+        UUID id=p.getUniqueId();var cargo=economy.delivery(id);
+        double speed=clinic.profile(id).stat(Cyberware.Stat.MOVE_SPEED)+talents.mobility(id,cargo!=null&&cargo.phase()==2,p.isSprinting());
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
     }
     private void tick(){
-        if(!active||!bound){neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
+        if(!active||!bound){focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!securityReturn(p))territorialReturn(p);
             if(!bound)return;
@@ -792,10 +842,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             equipmentExchange.expire(clock.tick(),id->workshopPresence(Bukkit.getPlayer(id)));
             housingTicks+=10;if(housingTicks>=100){housingTicks=0;housingSweep();}
             var present=world.getPlayers().stream().filter(this::admitted).toList();
-            if(present.isEmpty()){neuralLocks.clear();residents.close();sewerActors.close();wildlifeActors.close();interventionActors.close();}
+            if(present.isEmpty()){focusStates.clear();neuralLocks.clear();residents.close();sewerActors.close();wildlifeActors.close();interventionActors.close();}
             if(!present.isEmpty()){
                 clock.advance(10);
-                for(Player player:present)trackNeural(player);
+                for(Player player:present){trackNeural(player);trackFocus(player);}
+                focusStates.keySet().removeIf(id->present.stream().noneMatch(player->player.getUniqueId().equals(id)));
                 neuralLocks.keySet().removeIf(id->present.stream().noneMatch(player->player.getUniqueId().equals(id)));
                 if(clock.tick()%20==0)residents.tick(clock,present);
                 if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());canteen.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
@@ -844,6 +895,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!(e.getView().getTopInventory().getHolder() instanceof Page q)||!admitted(p)||!q.player.equals(p.getUniqueId())||
            q.spent||System.nanoTime()>q.expiry||e.getClick()!=ClickType.LEFT)return;
         int slot=e.getRawSlot();UUID id=p.getUniqueId();
+        if(q.kind.equals("link")&&slot==36){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"talents");});return;}
+        if(q.kind.equals("talents")||q.kind.startsWith("talents:")){
+            q.spent=true;String dest=q.kind;
+            try{if(slot==49)dest=q.kind.equals("talents")?"link":"talents";
+                else if(q.kind.equals("talents")&&q.attributes.containsKey(slot))dest="talents:"+q.attributes.get(slot).name();
+                else if(q.attributes.containsKey(slot)||q.perks.containsKey(slot)){release(id);var result=q.attributes.containsKey(slot)?talents.raise(id,q.attributes.get(slot)):talents.unlock(id,q.perks.get(slot));msg(p,result==ResidentTalents.Result.OK?"Especialización registrada":result.name());}
+            }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_TALENT_HALTED");}
+            String target=dest;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,target);});return;
+        }
         if(q.kind.equals("link")&&slot==35){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"gear");});return;}
         if(q.kind.equals("bag")&&slot==23){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"advanced");});return;}
         if(q.kind.equals("advanced")||q.kind.equals("advancedworkshop")){
@@ -1020,7 +1080,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     @EventHandler public void drop(PlayerDropItemEvent e){if(e.getPlayer().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void damage(EntityDamageByEntityEvent e){
         if(e.getEntity().getWorld()!=world)return;
-        if(e.getEntity() instanceof Player victim&&admitted(victim)&&wildlifeActors!=null&&(wildlifeActors.hostile(e.getDamager(),victim)||interventionActors.hostile(e.getDamager(),victim,clock.tick()))){e.setDamage(3);release(victim.getUniqueId());return;}
+        if(e.getEntity() instanceof Player victim&&admitted(victim)&&wildlifeActors!=null&&(wildlifeActors.hostile(e.getDamager(),victim)||interventionActors.hostile(e.getDamager(),victim,clock.tick()))){double damage=3;if(focused(victim))damage*=talents.has(victim.getUniqueId(),ResidentTalents.Talent.RECOVERY_NERVE)?.85:.9;
+            e.setDamage(damage);release(victim.getUniqueId());return;}
         e.setCancelled(true);
         if(!active||!bound||sewerActors==null||!(e.getDamager() instanceof Player p)||!(sewerActors.tagged(e.getEntity())||wildlifeActors.tagged(e.getEntity())||interventionActors.tagged(e.getEntity())))return;
         try{
@@ -1031,7 +1092,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }
         catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_SEWER_HALTED");}
     }
-    @EventHandler public void environmentDamage(EntityDamageEvent e){if((sewerActors!=null&&sewerActors.tagged(e.getEntity()))||(residents!=null&&residents.tagged(e.getEntity()))||(wildlifeActors!=null&&wildlifeActors.tagged(e.getEntity()))||(interventionActors!=null&&interventionActors.tagged(e.getEntity())))e.setCancelled(true);}
+    @EventHandler public void environmentDamage(EntityDamageEvent e){
+        if(e.getEntity() instanceof Player p&&admitted(p)&&e.getCause()==EntityDamageEvent.DamageCause.FALL){UUID id=p.getUniqueId();var cargo=economy.delivery(id);var profile=clinic.profile(id);double safe=profile.stat(Cyberware.Stat.SAFE_FALL)+(cargo!=null&&cargo.phase()==2&&talents.has(id,ResidentTalents.Talent.CARGO_BALANCE)?2:0);e.setDamage(Math.max(0,e.getDamage()-safe)*(1-Math.min(.5,profile.stat(Cyberware.Stat.FALL_REDUCTION))));}
+        if((sewerActors!=null&&sewerActors.tagged(e.getEntity()))||(residents!=null&&residents.tagged(e.getEntity()))||(wildlifeActors!=null&&wildlifeActors.tagged(e.getEntity()))||(interventionActors!=null&&interventionActors.tagged(e.getEntity())))e.setCancelled(true);}
     @EventHandler public void interventionTarget(EntityTargetLivingEntityEvent e){if(interventionActors!=null&&interventionActors.tagged(e.getEntity())&&e.getTarget()!=null&&(!(e.getTarget() instanceof Player p)||!admitted(p)||!interventionActors.allowed(p,clock.tick())||!interventions.mayFight(p.getUniqueId(),clock.tick())))e.setCancelled(true);}
     @EventHandler public void interventionDeath(PlayerDeathEvent e){UUID id=e.getEntity().getUniqueId();if(interventions==null||interventions.contract(id)==null)return;try{clock.flush();interventions.cancel(id,interventions.contract(id),clock.tick(),true);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_INTERVENTION_HALTED");}release(id);}
     @EventHandler public void actorInteract(PlayerInteractEntityEvent e){

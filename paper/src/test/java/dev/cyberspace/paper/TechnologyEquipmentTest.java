@@ -16,11 +16,12 @@ public final class TechnologyEquipmentTest{
   check(g.magazine(p)==4&&g.attack(p,true,4,6522,true)==null);
   check(s.transact(doc,Map.of(),Map.of("intro",3,"xp",50000,"profession_xp",3000,"clinical_training",3,"scrap",2,"scrap_t2_g1",2,"component_t2_g1",2),Map.of(),Map.of())&&e.choose(doc,ResidentEconomy.Career.RIPPERDOC));
   check(c.supply(doc,"hands_civil",0)&&c.supply(doc,"os_deck",0)&&e.credits(doc)==128&&s.global("clinic_cash")==172);
-  check(c.operate(p,c.quote(p,"hands_civil",false,6600),6600)&&c.operate(p,c.quote(p,"os_deck",false,6600),6600)&&g.smartHardware(p));
+  check(c.operate(p,c.quote(p,"hands_civil",false,6600),6600)&&c.operate(p,c.quote(p,"os_deck",false,6600),6600)&&!g.smartHardware(p));
+  ResidentTalents talents=new ResidentTalents(s,e);check(talents.raise(p,ResidentTalents.Attribute.INTELLIGENCE)==ResidentTalents.Result.OK&&talents.unlock(p,ResidentTalents.Talent.SIGNAL_READER)==ResidentTalents.Result.OK&&talents.unlock(p,ResidentTalents.Talent.SMART_LINK)==ResidentTalents.Result.OK&&g.smartHardware(p));
   var lock=NeuralLock.observe(null,target,6600);check(!lock.ready(target,6600));lock=NeuralLock.observe(lock,target,6610);lock=NeuralLock.observe(lock,target,6620);check(lock.ready(target,6620)&&!lock.ready(UUID.randomUUID(),6620)&&!lock.ready(target,6631));
   check(g.attack(p,true,4,6620)==null&&g.attack(p,true,4,6620,true)!=null&&g.ram(p,6620)==3&&g.magazine(p)==3);
   check(g.equip(p,TECH,6642)&&g.magazine(p)==2&&g.equip(p,SMART,6652)&&g.magazine(p)==3);
-  ResidentStore ss=new ResidentStore(file);StreetEquipment gg=new StreetEquipment(ss,new ResidentEconomy(ss));check(gg.smartHardware(p)&&gg.magazine(p)==3&&gg.ram(p,6720)==4);
+  ResidentStore ss=new ResidentStore(file);StreetEquipment gg=new StreetEquipment(ss,new ResidentEconomy(ss));check(gg.smartHardware(p)&&gg.magazine(p)==3&&gg.ram(p,6720)==3&&gg.ram(p,6820)==4);
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_TECHNOLOGY_PASS checks="+checks);
  }
 }
