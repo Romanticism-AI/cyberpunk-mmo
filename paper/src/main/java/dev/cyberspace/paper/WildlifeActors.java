@@ -33,7 +33,7 @@ final class WildlifeActors {
     private Location at(int[] p){return new Location(world,p[0]+.5,p[1],p[2]+.5);}
     private boolean loaded(Location p){return world.isChunkLoaded(p.getBlockX()>>4,p.getBlockZ()>>4);}
     private boolean safe(Location p,Wildlife.Species t,boolean floor){
-        return loaded(p)&&habitat(p,t)&&p.getBlock().isEmpty()&&p.clone().add(0,1,0).getBlock().isEmpty()&&(!floor||p.clone().subtract(0,1,0).getBlock().getType().isSolid());
+        return loaded(p)&&habitat(p,t)&&p.getBlock().isEmpty()&&(floor?p.clone().add(0,1,0).getBlock().isEmpty()&&p.clone().subtract(0,1,0).getBlock().getType().isSolid():p.clone().subtract(0,1,0).getBlock().isEmpty());
     }
     private int cell(Location l){return 1+(l.getBlockX()-70)*256+(l.getBlockZ()-110)*16+(l.getBlockY()-48);}
     private Location location(int cell){int n=cell-1;return new Location(world,70+n/256+.5,48+n%16,110+(n%256)/16+.5);}

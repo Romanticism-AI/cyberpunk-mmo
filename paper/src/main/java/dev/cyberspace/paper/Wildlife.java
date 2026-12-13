@@ -70,7 +70,7 @@ public final class Wildlife {
     public boolean expire(Species t,int i,boolean guano,int tick)throws IOException{
         synchronized(s){
             String kind=guano?"guano":"corpse";Pile p=pile(t,i,kind);
-            return p!=null&&tick>=p.expiry&&s.transact(SYSTEM,Map.of(),Map.of(),Map.of(k(t,i,kind+"_cell"),p.cell,k(t,i,kind+"_serial"),p.serial),Map.of(k(t,i,kind+"_cell"),0,k(t,i,kind+"_expiry"),0),Map.of());
+            return p!=null&&tick>=p.expiry&&s.transact(SYSTEM,Map.of(),Map.of(),Map.of(k(t,i,kind+"_cell"),p.cell,k(t,i,kind+"_serial"),p.serial),Map.of(k(t,i,kind+"_cell"),0,k(t,i,kind+"_expiry"),0));
         }
     }
     public boolean specialist(UUID p,AdvancedRecovery.Tool tool){
