@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3");
+    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge","weapon_baton","weapon_cutter","weapon_sidearm");
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -96,7 +96,7 @@ public final class ResidentEconomy {
     public boolean favor(UUID p,int today)throws IOException{
         synchronized(store){
             int n=count(p,Material.SCRAP,false),s=stock(Material.SCRAP);
-            if(kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
+            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             return store.transact(p,Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary),
                 Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1),
@@ -166,7 +166,7 @@ public final class ResidentEconomy {
     public record Procurement(Material material,int quantity,int total,int stock,int day,int cash,int held,int credits){}
     public Procurement procurement(UUID p,Material m,int realDay,int districtDay){
         synchronized(store){
-            if(kitchen(p)||delivery(p)!=null||mechanic(p)!=null||career(p)!=Career.TRADER||remaining(p,realDay)==0||districtDay<0)return null;
+            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||career(p)!=Career.TRADER||remaining(p,realDay)==0||districtDay<0)return null;
             int last=store.global("procure_"+m.key);
             if(last>districtDay)return null; // stored day + 1, so zero means never settled
             int stock=stock(m),qty=Math.min(m.electronic?2:3,(m.electronic?4:8)-stock);
@@ -217,7 +217,8 @@ public final class ResidentEconomy {
         }
     }
     public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0;}
-    public boolean ordinaryAvailable(UUID p,int day){return !kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
+    public boolean chemicalBusy(UUID p){return store.get(p,"chemical_phase")!=0;}
+    public boolean ordinaryAvailable(UUID p,int day){return !chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}
     public int workshopCash(){return store.global("workshop_budget");}
     public record Delivery(int phase,int quantity,int deadline,int serial){}
@@ -227,7 +228,7 @@ public final class ResidentEconomy {
     }
     public int deliveryOffer(UUID p,int day){
         synchronized(store){
-            if(kitchen(p)||delivery(p)!=null||mechanic(p)!=null||remaining(p,day)==0)return 0;
+            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||remaining(p,day)==0)return 0;
             int cap=career(p)==Career.LOGISTICS?(rank(p)>=5?6:rank(p)>=3?5:4):2;
             int n=Math.max(0,Math.min(cap,Math.min(stock(Material.SCRAP),8-workshopStock()-store.global("cargo_reserved")-2*store.global("mechanic_reserved"))));
             while(n>0&&workshopCash()<20+11*n)n--;
@@ -296,7 +297,7 @@ public final class ResidentEconomy {
     }
     public boolean mechanicOffer(UUID p,int day,int tick){
         synchronized(store){
-            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
+            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
                 (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
                 store.global("mechanic_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
                 workshopStock()>=2&&workshopComponents()>=1&&workshopKits()+(rookCargo()?1:0)<6&&workshopCash()>=14;

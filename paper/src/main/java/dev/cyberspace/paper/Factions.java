@@ -48,7 +48,8 @@ public final class Factions {
         SCRAP_LOT(Side.CHATARREROS,"Vender lote original","scrap","salvage_raw",3,21,false),
         ELECTRONICS(Side.CHATARREROS,"Comprar electrónica","component_retail","salvage_el",1,24,true),
         CASING(Side.QUIMIOBARONES,"Entregar carcasa","scrap","chemical_casings",2,14,false),
-        BOARD(Side.QUIMIOBARONES,"Entregar controlador","component","chemical_boards",1,18,false);
+        BOARD(Side.QUIMIOBARONES,"Entregar controlador","component","chemical_boards",1,18,false),
+        EFFORT(Side.QUIMIOBARONES,"Comprar celda de esfuerzo","effort_cell","chemical_cells",1,12,true);
         public final Side side;public final String label,held,stock;public final int quantity,pay;public final boolean buy;
         Deal(Side side,String label,String held,String stock,int qty,int pay,boolean buy){this.side=side;this.label=label;this.held=held;this.stock=stock;quantity=qty;this.pay=pay;this.buy=buy;}
     }
@@ -62,7 +63,7 @@ public final class Factions {
             if(tick<0||d==null||!hours(d.side,tick)||e.intro(p)==ResidentEconomy.NEW||score(p,d.side)<=-12)return null;
             int held=s.get(p,d.held),stock=stock(d),cash=funds(d.side),balance=e.credits(p);
             if(d.buy){
-                if(stock<d.quantity||balance<d.pay||cash>Integer.MAX_VALUE-d.pay||held>Integer.MAX_VALUE-d.quantity||e.used(p)-e.slots(held)+e.slots(held+d.quantity)>e.capacity(p))return null;
+                if(stock<d.quantity||balance<d.pay||cash>Integer.MAX_VALUE-d.pay-(d.side==Side.QUIMIOBARONES?3*s.global("chemical_reserved"):0)||held>Integer.MAX_VALUE-d.quantity||e.used(p)-e.slots(held)+e.slots(held+d.quantity)>e.capacity(p))return null;
             }else if(held<d.quantity||cash<d.pay||balance>Integer.MAX_VALUE-d.pay||stock+(d.side==Side.CHATARREROS?d.quantity:1)>(d.side==Side.CHATARREROS?12:4))return null;
             return new Quote(p,d,held,stock,cash,balance,tick/24000);
         }
@@ -81,6 +82,15 @@ public final class Factions {
                 award(s,p,d.side,gain,q.day,before,after);
             }
             return s.transact(p,before,after,Map.of(d.stock,q.stock,cash(d.side),q.cash),Map.of(d.stock,q.stock-sign*(d.side==Side.CHATARREROS?d.quantity:1),cash(d.side),q.cash+sign*d.pay));
+        }
+    }
+    /** Bounded external buyer for actual recovered electronics, retaining one for residents. */
+    public boolean exportSalvage(int day)throws IOException{
+        synchronized(s){
+            int marker=s.global("salvage_export_day"),el=s.global("salvage_el"),cash=funds(Side.CHATARREROS);
+            if(day<0||marker>day)return false;
+            int n=Math.min(Math.min(2,Math.max(0,el-1)),(Integer.MAX_VALUE-cash)/24);
+            return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("salvage_export_day",marker,"salvage_el",el,"salvage_cash",cash),Map.of("salvage_export_day",day+1,"salvage_el",el-n,"salvage_cash",cash+24*n));
         }
     }
     public boolean processSalvage(int tick)throws IOException{
