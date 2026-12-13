@@ -6,19 +6,24 @@ public final class PaperDomainAccess {
     public static int bid(boolean component){return DistrictBalance.resourceValue(component?1:0,1,1);}
     public static int rank(int xp){return DistrictBalance.professionRank(xp);}
     public static int yieldT1(boolean component,int rank,int power,int roll){return ResourceYield.roll(component?ResourceYield.Family.COMPONENT:ResourceYield.Family.SCRAP,1,rank,power,false,roll);}
-    public static int[] practice(int xp,int prior,int nominal){
+    public static int[] practice(int xp,int prior,int nominal){return practiceTier(xp,prior,nominal,1);}
+    public static int[] practiceTier(int xp,int prior,int nominal,int tier){
         int level=DistrictBalance.level(xp);
-        int gain=Math.min(DistrictBalance.adjusted(nominal,DistrictBalance.tier(level),1),Math.max(0,DistrictBalance.practiceCap(level)-prior));
+        int gain=Math.min(DistrictBalance.adjusted(nominal,DistrictBalance.tier(level),tier),Math.max(0,DistrictBalance.practiceCap(level)-prior));
         gain=Math.min(gain,DistrictBalance.threshold(DistrictBalance.MAX_LEVEL)-xp);
         return new int[]{xp+gain,prior+gain};
     }
-    public static int[] professional(int xp,int earned,int day,int today,int amount){
-        var p=new ProfessionalProgress(xp,earned,day).earn(DistrictBalance.adjusted(amount,DistrictBalance.professionTier(DistrictBalance.professionRank(xp)),1),today);
+    public static int[] professional(int xp,int earned,int day,int today,int amount){return professionalTier(xp,earned,day,today,amount,1);}
+    public static int[] professionalTier(int xp,int earned,int day,int today,int amount,int tier){
+        var p=new ProfessionalProgress(xp,earned,day).earn(DistrictBalance.adjusted(amount,DistrictBalance.professionTier(DistrictBalance.professionRank(xp)),tier),today);
         return new int[]{p.xp(),p.earnedToday(),(int)p.day()};
     }
     public static int jobXp(int xp,int nominal,int tier){
         return Math.min(DistrictBalance.threshold(DistrictBalance.MAX_LEVEL),xp+DistrictBalance.adjusted(nominal,DistrictBalance.tier(DistrictBalance.level(xp)),tier));
     }
+    public static int[] industrialPlan(int[] tier,int[] grade,int[] stock,int total,int advanced,int selected){return IndustrialInputs.plan(tier,grade,stock,new IndustrialInputs.Need(total,advanced,selected));}
+    public static int yieldTier(int family,int tier,int rank,int power,int roll){return ResourceYield.roll(ResourceYield.Family.values()[family],tier,rank,power,false,roll);}
+    public static int recoveryGrade(int rank,int power,int roll){int bonus=15+Math.max(0,rank-1)*5,r=Math.max(0,roll-5*(power-1));return r<Math.min(30,2+bonus/3)?3:r<Math.min(80,15+bonus)?2:1;}
     public static int dungDelay(int roll){return FaunaCycle.delay(1,roll);}
     public static int dungLife(){return FaunaCycle.DUNG_LIFE;}
     public static int ratCap(){return FaunaCycle.cap(1);}

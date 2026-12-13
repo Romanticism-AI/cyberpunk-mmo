@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge");
+    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge"),AdvancedRecovery.resourceKeys().stream()).toList();
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -64,7 +64,7 @@ public final class ResidentEconomy {
     int slots(int n){return n/STACK+(n%STACK==0?0:1);}
     public int used(UUID p){
         int total=store.get(p,"wrench_owned")>0?1:0;for(Material m:Material.values())total+=slots(count(p,m,false))+slots(count(p,m,true));
-        for(String key:EXTRA)total+=slots(store.get(p,key));for(var w:StreetEquipment.AVAILABLE)total+=slots(store.get(p,StreetEquipment.key(w)));return total;
+        for(String key:EXTRA)total+=slots(store.get(p,key));for(var w:StreetEquipment.AVAILABLE)total+=slots(store.get(p,StreetEquipment.key(w)));for(var tool:AdvancedRecovery.Tool.values())total+=slots(store.get(p,tool.key()));return total;
     }
     private boolean fits(UUID p,Material m,boolean bought,int add){
         int before=count(p,m,bought);return before<=Integer.MAX_VALUE-add&&used(p)-slots(before)+slots(before+add)<=capacity(p);
@@ -82,9 +82,10 @@ public final class ResidentEconomy {
     boolean fitsExtra(UUID p,String key,int amount){
         int before=store.get(p,key);return amount>0&&before<=Integer.MAX_VALUE-amount&&used(p)-slots(before)+slots(before+amount)<=capacity(p);
     }
-    void addPractice(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){
+    void addPractice(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){addPracticeTier(p,today,nominal,1,prev,next);}
+    void addPracticeTier(UUID p,int today,int nominal,int tier,Map<String,Integer> prev,Map<String,Integer> next){
         int xp=xp(p),pd=store.get(p,"practice_day"),prior=store.get(p,"practice");
-        int[] v=PaperDomainAccess.practice(xp,today>pd?0:prior,nominal);
+        int[] v=PaperDomainAccess.practiceTier(xp,today>pd?0:prior,nominal,tier);
         prev.put("xp",xp);prev.put("practice_day",pd);prev.put("practice",prior);
         next.put("xp",v[0]);next.put("practice_day",Math.max(today,pd));next.put("practice",v[1]);
     }
@@ -133,9 +134,10 @@ public final class ResidentEconomy {
                 Math.addExact(now,m.electronic?180_000L:90_000L))?qty:0;
         }
     }
-    void addProfession(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){
+    void addProfession(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){addProfessionTier(p,today,nominal,1,prev,next);}
+    void addProfessionTier(UUID p,int today,int nominal,int tier,Map<String,Integer> prev,Map<String,Integer> next){
         int xp=professionalXp(p),earned=store.get(p,"profession_today"),day=store.get(p,"profession_day");
-        int[] progress=PaperDomainAccess.professional(xp,earned,day,today,nominal);
+        int[] progress=PaperDomainAccess.professionalTier(xp,earned,day,today,nominal,tier);
         prev.put("profession_xp",xp);prev.put("profession_today",earned);prev.put("profession_day",day);
         next.put("profession_xp",progress[0]);next.put("profession_today",progress[1]);next.put("profession_day",progress[2]);
     }
@@ -391,8 +393,12 @@ public final class ResidentEconomy {
             int escrow=0;for(UUID p:store.accountsWith("cargo_phase")){Delivery d=delivery(p);if(d!=null)escrow+=20+11*d.quantity;}
             escrow+=14*store.global("mechanic_reserved");
             int topup=Math.min(120,Math.max(0,600-work-escrow));
-            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("market_budget",cash,"market_scrap",s,"market_component",e,"market_kits",kits,"workshop_budget",work,"export_day",store.global("export_day")),
-                Map.of("market_budget",cash+value,"market_scrap",s-m,"market_component",e-n,"market_kits",kits-k,"workshop_budget",work+topup,"export_day",districtDay+1));
+            Map<String,Integer> wb=new HashMap<>(Map.of("market_budget",cash,"market_scrap",s,"market_component",e,"market_kits",kits,"workshop_budget",work,"export_day",store.global("export_day"))),
+                wa=new HashMap<>(Map.of("market_budget",cash+value,"market_scrap",s-m,"market_component",e-n,"market_kits",kits-k,"workshop_budget",work+topup,"export_day",districtDay+1));
+            AdvancedRecovery.residue(store,false,k,wb,wa);
+            int residue=store.global("electronic_residue")+n;wb.put("electronic_residue",store.global("electronic_residue"));wa.put("electronic_residue",residue%4);
+            AdvancedRecovery.residue(store,true,residue/4,wb,wa);
+            return store.transact(SYSTEM,Map.of(),Map.of(),wb,wa);
         }
     }
 }

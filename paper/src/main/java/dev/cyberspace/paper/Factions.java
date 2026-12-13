@@ -98,8 +98,10 @@ public final class Factions {
             if(tick<0||!hours(Side.CHATARREROS,tick))return false;
             int raw=s.global("salvage_raw"),el=s.global("salvage_el"),day=tick/24000+1,marker=s.global("salvage_day"),count=marker==day?s.global("salvage_processed"):0,due=s.global("salvage_due");
             if(tick<due||tick>Integer.MAX_VALUE-100||marker>day||raw<3||el>=4||count>=2)return false;
-            return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("salvage_raw",raw,"salvage_el",el,"salvage_day",marker,"salvage_processed",s.global("salvage_processed"),"salvage_due",due),
-                Map.of("salvage_raw",raw-3,"salvage_el",el+1,"salvage_day",day,"salvage_processed",count+1,"salvage_due",tick+100));
+            Map<String,Integer> wb=new HashMap<>(Map.of("salvage_raw",raw,"salvage_el",el,"salvage_day",marker,"salvage_processed",s.global("salvage_processed"),"salvage_due",due)),
+                wa=new HashMap<>(Map.of("salvage_raw",raw-3,"salvage_el",el+1,"salvage_day",day,"salvage_processed",count+1,"salvage_due",tick+100));
+            AdvancedRecovery.residue(s,false,1,wb,wa);
+            return s.transact(new UUID(0,0),Map.of(),Map.of(),wb,wa);
         }
     }
 }

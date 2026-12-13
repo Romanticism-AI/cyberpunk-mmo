@@ -42,6 +42,7 @@ public final class ChemicalWorks {
         int charges=calibration(),boards=s.global("chemical_boards"),casings=s.global("chemical_casings");
         before.putAll(Map.of("chemical_raw",raw(),"chemical_cells",stock(),"chemical_calibration",charges,"chemical_boards",boards,"chemical_casings",casings,"chemical_day",s.global("chemical_day"),"chemical_prepared",s.global("chemical_prepared")));
         after.putAll(Map.of("chemical_raw",raw()-2,"chemical_cells",stock()+1,"chemical_calibration",charges==0?11:charges-1,"chemical_boards",boards-(charges==0?1:0),"chemical_casings",casings-(charges==0?1:0),"chemical_day",tick/24000+1,"chemical_prepared",prepared(tick)+1));
+        if(charges==0)AdvancedRecovery.residue(s,false,1,before,after);
     }
     public boolean finish(UUID p,Job expected,int tick,int today)throws IOException{
         synchronized(s){
