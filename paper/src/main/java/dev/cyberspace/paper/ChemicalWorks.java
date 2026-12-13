@@ -19,7 +19,7 @@ public final class ChemicalWorks {
     private boolean hours(int tick){return tick>=0&&tick%24000>=6000&&tick%24000<12000;}
     private int prepared(int tick){return s.global("chemical_day")==tick/24000+1?s.global("chemical_prepared"):0;}
     private boolean inputs(int tick,int limit){
-        return raw()>=2&&stock()<6&&prepared(tick)<limit&&s.global("chemical_day")<=tick/24000+1&&
+        return raw()>=2&&stock()+TerritorialContracts.goodsReserved(s,Factions.Side.QUIMIOBARONES)<6&&prepared(tick)<limit&&s.global("chemical_day")<=tick/24000+1&&
             (calibration()>0||s.global("chemical_boards")>0&&s.global("chemical_casings")>0);
     }
     public record Job(int serial,int ready,int due){}
@@ -82,7 +82,7 @@ public final class ChemicalWorks {
             int marker=s.global("chemical_import_day");if(day<0||marker>day)return false;
             int cash=s.global("chemical_cash"),raw=raw(),cells=stock(),reserved=s.global("chemical_reserved");
             // Bounded external demand for genuine finished products; no subsidy or free raw refill.
-            int sold=Math.min(Math.min(2,Math.max(0,cells-1)),Math.max(0,Integer.MAX_VALUE-cash-3*reserved)/12);
+            int sold=Math.min(Math.min(2,Math.max(0,cells-1)),Math.max(0,Integer.MAX_VALUE-cash-3*reserved-TerritorialContracts.cashHeadroom(s,Factions.Side.QUIMIOBARONES))/12);
             int budget=cash+12*sold,n=Math.min(Math.max(0,4-raw),budget/3);
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("chemical_import_day",marker,"chemical_cash",cash,"chemical_raw",raw,"chemical_cells",cells),
                 Map.of("chemical_import_day",day+1,"chemical_cash",budget-3*n,"chemical_raw",raw+n,"chemical_cells",cells-sold));

@@ -486,9 +486,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("interventions")){
             var incident=interventions.incident();q.interventionOrder=interventions.contract(id);q.interventionOffer=interventions.quote(id,clock.tick(),day());
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Mara · intervenciones", "Victorias "+interventions.wins(id),"N6 · reputación local +12 · pacto colectivo"));
-            if(q.interventionOrder!=null){var c=q.interventionOrder;q.inventory.setItem(13,icon(Material.COMPASS,"Intervención en curso",c.sponsor().side.label,"Calle central · "+c.sponsor().x+" / "+c.sponsor().z,"Plazo "+Math.max(0,(c.deadline()-clock.tick()+19)/20)+" s activos","18 cr · +1 mérito"));q.inventory.setItem(22,icon(Material.BARRIER,"Retirarse","Devuelve reserva al patrocinador"));}
-            else if(incident!=null){var a=incident.sponsor();q.inventory.setItem(13,icon(q.interventionOffer==null?Material.BARRIER:Material.PAPER,"Intervenir a favor de "+a.side.label,"Disputa de suministro · "+a.x+" / "+a.z,"18 cr · +1 mérito · un cupo extraordinario","Solo el agente designado; civiles protegidos"));}
-            else q.inventory.setItem(13,icon(Material.BARRIER,"Sin disputa publicada","Turno industrial 12–16 · stock y presupuesto reales"));
+            if(q.interventionOrder!=null){var c=q.interventionOrder;q.inventory.setItem(13,icon(Material.COMPASS,"Intervención en curso",c.sponsor().side.label,"Calle central · "+c.sponsor().x+" / "+c.sponsor().z,"Lote reservado: "+c.sponsor().cargo(),"Plazo "+Math.max(0,(c.deadline()-clock.tick()+19)/20)+" s activos","18 cr · +1 mérito"));q.inventory.setItem(22,icon(Material.BARRIER,"Retirarse","Devuelve reserva al patrocinador"));}
+            else if(incident!=null){var a=incident.sponsor();q.inventory.setItem(13,icon(q.interventionOffer==null?Material.BARRIER:Material.PAPER,"Intervenir a favor de "+a.side.label,"Disputa de suministro · "+a.x+" / "+a.z,"Lote: "+a.cargo(),"18 cr · +1 mérito · un cupo extraordinario","Solo el agente designado; civiles protegidos"));}
+            else q.inventory.setItem(13,icon(Material.BARRIER,"Sin disputa publicada","Turno industrial 12–16 · excedente y presupuesto reales"));
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Mara"));
         }else if(kind.equals("priorities")){
             q.priorityOrder=priorities.order(id);

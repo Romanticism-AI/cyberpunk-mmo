@@ -67,7 +67,7 @@ public final class BiologicalCommerce {
         synchronized(s){
             int marker=s.global("sample_export_day"),stock=s.global("mutant_samples"),cash=s.global("chemical_cash");
             if(day<0||marker>day)return false;
-            int n=stock>0&&cash<=Integer.MAX_VALUE-72-3*s.global("chemical_reserved")?1:0;
+            int n=stock>0&&cash<=Integer.MAX_VALUE-72-3*s.global("chemical_reserved")-TerritorialContracts.cashHeadroom(s,Factions.Side.QUIMIOBARONES)?1:0;
             return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("sample_export_day",marker,"mutant_samples",stock,"chemical_cash",cash),
                 Map.of("sample_export_day",day+1,"mutant_samples",stock-n,"chemical_cash",cash+72*n));
         }

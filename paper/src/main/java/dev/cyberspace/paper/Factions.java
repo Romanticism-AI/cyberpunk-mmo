@@ -63,7 +63,7 @@ public final class Factions {
             if(tick<0||d==null||!hours(d.side,tick)||e.intro(p)==ResidentEconomy.NEW||score(p,d.side)<=-12)return null;
             int held=s.get(p,d.held),stock=stock(d),cash=funds(d.side),balance=e.credits(p);
             if(d.buy){
-                if(stock<d.quantity||balance<d.pay||cash>Integer.MAX_VALUE-d.pay-(d.side==Side.QUIMIOBARONES?3*s.global("chemical_reserved"):0)||held>Integer.MAX_VALUE-d.quantity||e.used(p)-e.slots(held)+e.slots(held+d.quantity)>e.capacity(p))return null;
+                if(stock<d.quantity||balance<d.pay||cash>Integer.MAX_VALUE-d.pay-(d.side==Side.QUIMIOBARONES?3*s.global("chemical_reserved"):0)-TerritorialContracts.cashHeadroom(s,d.side)||held>Integer.MAX_VALUE-d.quantity||e.used(p)-e.slots(held)+e.slots(held+d.quantity)>e.capacity(p))return null;
             }else if(held<d.quantity||cash<d.pay||balance>Integer.MAX_VALUE-d.pay||stock+(d.side==Side.CHATARREROS?d.quantity:1)>(d.side==Side.CHATARREROS?12:4))return null;
             return new Quote(p,d,held,stock,cash,balance,tick/24000);
         }
@@ -89,7 +89,7 @@ public final class Factions {
         synchronized(s){
             int marker=s.global("salvage_export_day"),el=s.global("salvage_el"),cash=funds(Side.CHATARREROS);
             if(day<0||marker>day)return false;
-            int n=Math.min(Math.min(2,Math.max(0,el-1)),(Integer.MAX_VALUE-cash)/24);
+            int n=Math.min(Math.min(2,Math.max(0,el-1)),Math.max(0,Integer.MAX_VALUE-cash-TerritorialContracts.cashHeadroom(s,Side.CHATARREROS))/24);
             return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("salvage_export_day",marker,"salvage_el",el,"salvage_cash",cash),Map.of("salvage_export_day",day+1,"salvage_el",el-n,"salvage_cash",cash+24*n));
         }
     }
@@ -97,7 +97,7 @@ public final class Factions {
         synchronized(s){
             if(tick<0||!hours(Side.CHATARREROS,tick))return false;
             int raw=s.global("salvage_raw"),el=s.global("salvage_el"),day=tick/24000+1,marker=s.global("salvage_day"),count=marker==day?s.global("salvage_processed"):0,due=s.global("salvage_due");
-            if(tick<due||tick>Integer.MAX_VALUE-100||marker>day||raw<3||el>=4||count>=2)return false;
+            if(tick<due||tick>Integer.MAX_VALUE-100||marker>day||raw<3||el+TerritorialContracts.goodsReserved(s,Side.CHATARREROS)>=4||count>=2)return false;
             Map<String,Integer> wb=new HashMap<>(Map.of("salvage_raw",raw,"salvage_el",el,"salvage_day",marker,"salvage_processed",s.global("salvage_processed"),"salvage_due",due)),
                 wa=new HashMap<>(Map.of("salvage_raw",raw-3,"salvage_el",el+1,"salvage_day",day,"salvage_processed",count+1,"salvage_due",tick+100));
             AdvancedRecovery.residue(s,false,1,wb,wa);
