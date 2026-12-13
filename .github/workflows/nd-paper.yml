@@ -21,28 +21,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: paper/pom.xml
       - name: Preserve original pure policy tests
         run: python3 tools/run_core_tests.py
       - name: Stage portable rules and world
         run: python3 paper/prepare.py
-      - name: Compile Paper runtime and execute ledger regression
+      - name: Test ledger and campaign without external dependencies
+        run: python3 paper/test_domain.py
+      - name: Compile Paper runtime
         working-directory: paper
         run: |
-          mvn -B -ntp package
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.ResidentStoreTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.ResidentEconomyTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.LogisticsTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.IndustryTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.SurvivalClinicTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.SewerFoodTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.UtilityServiceTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.ClinicalCoopTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.HousingTest
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if mvn -B -ntp package 2>&1 | tee target/maven.log; then break; fi
+            if ! grep -Eq 'status code: (429|502|503|504)|Read timed out|Connection reset' target/maven.log || [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 10))
+          done
           test -s target/neon-district-paper-0.2.0.jar
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.ResidentRoutineTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.UrbanServicesTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.FactionsTest
-          java -cp target/classes:target/test-classes dev.cyberspace.paper.DistrictCampaignTest
           echo ND_PAPER_BUILD_PASS
       - name: Build source-pinned native resource pack
         working-directory: paper
