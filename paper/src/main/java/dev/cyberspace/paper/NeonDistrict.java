@@ -134,6 +134,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!loaded(WATER)||block(WATER).getType()!=Material.WATER_CAULDRON||!loaded(FILTER)||block(FILTER).getType()!=Material.BLAST_FURNACE||!loaded(LAB)||block(LAB).getType()!=Material.BREWING_STAND)return false;
         for(int[] p:PLOTS)if(!loaded(p)||block(p).getType()!=Material.COMPOSTER)return false;
         for(var z:DistrictCampaign.Zone.values())if(!walkable(z.exit()))return false;
+        for(var sponsor:TerritorialContracts.Sponsor.values())if(!walkable(new int[]{sponsor.x,sponsor.y,sponsor.z}))return false;
         if(!loaded(new int[]{114,65,93})||block(new int[]{114,65,93}).getType()!=Material.RAW_IRON_BLOCK||
            !loaded(new int[]{121,65,105})||block(new int[]{121,65,105}).getType()!=Material.REDSTONE_BLOCK||
            !loaded(new int[]{75,50,113})||block(new int[]{75,50,113}).getType()!=Material.BROWN_MUSHROOM_BLOCK)return false;
@@ -173,7 +174,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         int[] target=zone.exit();if(!walkable(target))target=new int[]{48,65,96};
         release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());p.closeInventory();
         if(!walkable(target)||!p.teleport(new Location(world,target[0]+.5,target[1],target[2]+.5,l.getYaw(),l.getPitch()))){p.kick(Component.text("Retorno territorial no disponible"));return true;}
-        p.setFallDistance(0);msg(p,"Acceso restringido · pacto colectivo + N15/12 méritos de Mara o alianza con "+zone.side.label);return true;
+        p.setFallDistance(0);msg(p,"Acceso restringido · "+campaign.denial(p.getUniqueId(),zone));return true;
     }
     private boolean homeReady(Housing.Unit unit){
         int[] bed=unit.bed().coords(),head={bed[0],bed[1],bed[2]-1},storage=unit.storage().coords(),door=unit.entrance().coords();
@@ -396,6 +397,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,AdvancedMarket.Quote> advancedQuotes=new HashMap<>();
         final Map<Integer,UtilityService.MediaQuote> mediaQuotes=new HashMap<>();
         final Map<Integer,PriorityContracts.Offer> priorityQuotes=new HashMap<>();PriorityContracts.Order priorityOrder;
+        final Map<Integer,Factions.Mediation> mediations=new HashMap<>();
         TerritorialContracts.Incident interventionOffer;TerritorialContracts.Contract interventionOrder;
         StreetEquipment.Order gearOrder;final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
         DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
@@ -496,6 +498,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(23,icon(Material.IRON_PICKAXE,"Herramientas y recursos T2–T3","Abrir /district recovery"));
             q.inventory.setItem(22,icon(q.toolOwned?Material.IRON_PICKAXE:Material.BARRIER,"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
         }else if(kind.equals("mara")){
+            q.inventory.setItem(42,icon(Material.PAPER,"Mediación y restitución","Reparar hostilidad sin borrar historial"));
             q.inventory.setItem(41,icon(Material.IRON_SWORD,"Intervenciones territoriales","Victorias "+interventions.wins(id),"Cupo extraordinario compartido"));
             q.inventory.setItem(40,icon(Material.COMPASS,"Red de emergencia",priorities.merits(id)+"/12 encargos extraordinarios",priorities.order(id)==null?"Consultar escasez":"Encargo reservado"));
             switch(stage){
@@ -512,6 +515,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 }
                 default -> {}
             }
+        }else if(kind.equals("mediations")){
+            q.inventory.setItem(4,icon(Material.PAPER,"Mara · mediación","Solo hostilidad (-12 o inferior)","Sin XP ni mérito · máximo una por facción/día activo"));
+            int i=19;for(var side:Factions.Side.values()){
+                var quote=factions.mediationQuote(id,side,clock.day());
+                q.inventory.setItem(i,icon(quote==null?Material.BARRIER:Material.PAPER,side.label+" · "+factions.score(id,side),"Restitución: 12 cr + 2 CH originales + 1 EL original","+6 reputación sujeto a límite diario","No puede mediar durante intervención o afiliación rival"));
+                if(quote!=null)q.mediations.put(i,quote);i++;
+            }q.inventory.setItem(49,icon(Material.PAPER,"Volver a Mara"));
         }else if(kind.equals("interventions")){
             var incident=interventions.incident();q.interventionOrder=interventions.contract(id);q.interventionOffer=interventions.quote(id,clock.tick(),day());
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Mara · intervenciones", "Victorias "+interventions.wins(id),"N6 · reputación local +12 · pacto colectivo"));
@@ -895,6 +905,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }
         if((q.kind.equals("food")&&slot==38||q.kind.equals("chemical")&&slot==23)&&clock.workHours()&&residents.accessible(p,q.kind)){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("food")?"biofood":"biochemical");});return;
+        }
+        if(q.kind.equals("mara")&&slot==42&&clock.workHours()&&residents.accessible(p,"mara")){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"mediations");});return;
+        }
+        if(q.kind.equals("mediations")){
+            if(!clock.workHours()||!residents.accessible(p,"mara"))return;
+            q.spent=true;release(id);
+            if(slot!=49)try{clock.flush();boolean ok=factions.mediate(id,q.mediations.get(slot),clock.day());msg(p,ok?"Restitución registrada":"Sin requisitos o límite diario");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_MEDIATION_HALTED");}
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?"mara":q.kind);});return;
         }
         if(q.kind.equals("mara")&&slot==41&&clock.workHours()&&residents.accessible(p,"mara")){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"interventions");});return;

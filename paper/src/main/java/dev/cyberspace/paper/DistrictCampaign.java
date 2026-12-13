@@ -109,7 +109,16 @@ public final class DistrictCampaign {
         if(x>=70&&x<92&&y>=48&&y<57&&z>=110&&z<125)return Zone.DEEP;
         return null;
     }
-    public boolean permitted(UUID p,Zone zone){
-        return stage()==Stage.OPEN&&zone!=null&&(Factions.score(s,p,zone.side)>=30||RulesBridge.level(e.xp(p))>=15&&s.get(p,"mara_merits")>=12);
+    public String denial(UUID p,Zone zone){
+        if(stage()!=Stage.OPEN||zone==null)return "Falta pacto colectivo";
+        int side=Factions.score(s,p,zone.side),intervention=s.get(p,"intervention_side");
+        if(intervention>0&&intervention<=TerritorialContracts.Sponsor.values().length&&TerritorialContracts.Sponsor.values()[intervention-1].side!=zone.side)
+            return "Intervención vigente contra la organización local";
+        if(side<=-12)return "Hostilidad local · consulta mediación con Mara";
+        if(side>=30)return null;
+        int last=s.get(p,"militech_last");
+        if(zone==Zone.YARD&&(Factions.score(s,p,Factions.Side.MILITECH)<=-12||last>0&&(long)s.global("active_tick")-(last-1L)<1200))return "Control de Militech · acceso independiente suspendido";
+        return RulesBridge.level(e.xp(p))>=15&&s.get(p,"mara_merits")>=12?null:"Requiere N15/12 méritos o alianza local";
     }
+    public boolean permitted(UUID p,Zone zone){return denial(p,zone)==null;}
 }

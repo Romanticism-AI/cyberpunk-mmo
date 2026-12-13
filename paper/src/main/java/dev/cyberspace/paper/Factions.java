@@ -43,6 +43,36 @@ public final class Factions {
     public boolean leave(UUID p,Side side,int tick)throws IOException{
         synchronized(s){return tick>=0&&side!=null&&member(p)==side&&s.get(p,"intervention_side")==0&&s.transact(p,Map.of("faction_member",side.ordinal()+1),Map.of("faction_member",0,"faction_rejoin",tick/24000+2),Map.of(),Map.of());}
     }
+    public static final int MEDIATION_FEE=12;
+    public record Mediation(UUID player,Side side,int score,int day,int credits,int scrap,int electronics,int cash){}
+    private String mediationCash(Side side){return side==Side.MILITECH?"workshop_budget":cash(side);}
+    public Mediation mediationQuote(UUID p,Side side,int day){
+        synchronized(s){
+            if(side==null||day<0||day==Integer.MAX_VALUE||e.intro(p)!=ResidentEconomy.CLAIMED||score(p,side)>-12||
+                s.get(p,"mediation_"+side.key())>day||s.get(p,"intervention_side")!=0||s.get(p,"priority_kind")!=0)return null;
+            Side affiliation=member(p);
+            if(affiliation!=null&&affiliation!=side)return null;
+            int balance=e.credits(p),ch=s.get(p,"scrap"),el=s.get(p,"component"),cash=s.global(mediationCash(side));
+            int headroom=side==Side.QUIMIOBARONES?3*s.global("chemical_reserved"):0;
+            if(balance<MEDIATION_FEE||ch<2||el<1||cash>Integer.MAX_VALUE-MEDIATION_FEE-headroom-TerritorialContracts.cashHeadroom(s,side))return null;
+            Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
+            award(s,p,side,6,day,prev,next);
+            if(!next.containsKey(scoreKey(side)))return null;
+            return new Mediation(p,side,score(p,side),day,balance,ch,el,cash);
+        }
+    }
+    /** Restitution consumes actual repair inputs and the fee; no job credit, XP,
+     * combat blueprint or automatic reset of historical infractions. */
+    public boolean mediate(UUID p,Mediation expected,int day)throws IOException{
+        synchronized(s){
+            if(expected==null||!expected.equals(mediationQuote(p,expected.side,day)))return false;
+            String marker="mediation_"+expected.side.key(),cash=mediationCash(expected.side);
+            Map<String,Integer> before=new HashMap<>(Map.of(marker,s.get(p,marker),"credits",expected.credits,"scrap",expected.scrap,"component",expected.electronics)),
+                after=new HashMap<>(Map.of(marker,day+1,"credits",expected.credits-MEDIATION_FEE,"scrap",expected.scrap-2,"component",expected.electronics-1));
+            award(s,p,expected.side,6,day,before,after);
+            return s.transact(p,before,after,Map.of(cash,expected.cash),Map.of(cash,expected.cash+MEDIATION_FEE));
+        }
+    }
     public enum Deal {
         SCRAP(Side.CHATARREROS,"Vender chatarra original","scrap","salvage_raw",1,7,false),
         SCRAP_LOT(Side.CHATARREROS,"Vender lote original","scrap","salvage_raw",3,21,false),
