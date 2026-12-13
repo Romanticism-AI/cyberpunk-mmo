@@ -59,12 +59,13 @@ final class DistrictResidents {
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
             v.setPersistent(false);v.setRemoveWhenFarAway(false);v.setAdult();v.setAgeLock(true);
             v.setCanPickupItems(false);v.setSilent(true);v.setCollidable(false);v.setInvulnerable(true);
-            v.setRecipes(List.of());v.setProfession(Villager.Profession.NONE);
+            v.setRecipes(List.of());v.setProfession(role.guard()?Villager.Profession.ARMORER:Villager.Profession.NONE);
             v.customName(Component.text(role.label));v.setCustomNameVisible(true);
             Bukkit.getMobGoals().removeAllGoals(v);
         });
     }
-    void tick(int tick,List<Player> players)throws IOException{
+    void tick(DistrictClock clock,List<Player> players)throws IOException{
+        int tick=clock.tick();
         if(players.isEmpty()){close();return;}
         int day=tick/24000;
         for(Role role:Role.values()){
@@ -83,9 +84,9 @@ final class DistrictResidents {
                 v.customName(Component.text(role.label+" · "+plan.activity()));
                 if(role==Role.ROOK){
                     if(economy.rookCargo()){
-                        if(plan.destination().equals(ROOK_MARKET)&&staffed(Role.NELA))economy.deliverRookKit(day);
-                        else if(plan.destination().equals(ROOK_WORKSHOP))economy.returnRookKit();
-                    }else if(plan.destination().equals(ROOK_WORKSHOP)&&tick%24000>=12000&&tick%24000<18000&&staffed(Role.TARO))economy.reserveRookKit(day);
+                        if(plan.destination().equals(ROOK_MARKET)&&staffed(Role.NELA)){clock.flush();economy.deliverRookKit(day);}
+                        else if(plan.destination().equals(ROOK_WORKSHOP)){clock.flush();economy.returnRookKit();}
+                    }else if(plan.destination().equals(ROOK_WORKSHOP)&&tick%24000>=12000&&tick%24000<18000&&staffed(Role.TARO)&&economy.transferDue(day)){clock.flush();economy.reserveRookKit(day);}
                 }
                 continue;
             }

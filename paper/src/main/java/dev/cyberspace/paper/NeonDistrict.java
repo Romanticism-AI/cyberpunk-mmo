@@ -495,7 +495,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
     }
     private void tick(){
-        if(!active||!bound)return;
+        if(!active||!bound){if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())securityReturn(p);
             if(!bound)return;
@@ -505,7 +505,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(present.isEmpty()){residents.close();sewerActors.close();}
             if(!present.isEmpty()){
                 clock.advance(10);
-                if(clock.tick()%20==0){if(economy.rookCargo()||economy.transferDue(clock.day()))clock.flush();residents.tick(clock.tick(),present);}
+                if(clock.tick()%20==0)residents.tick(clock,present);
                 if(clock.tick()%100==0){economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
                 if(clock.tick()%20==0)sewerActors.tick(clock.tick(),this::admitted);
                 if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
@@ -637,7 +637,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!admitted(e.getPlayer())||e.getHand()!=EquipmentSlot.HAND)return;
             var role=residents.role(e.getRightClicked());
             if(role==null)return;
-            if(role.page.isEmpty()||!residents.accessible(e.getPlayer(),role.page))msg(e.getPlayer(),role.label+" · "+residents.activity(role));
+            if(role.guard())msg(e.getPlayer(),role.label+" · Acceso cerrado · "+security.standing(e.getPlayer().getUniqueId())+" · "+security.infringements(e.getPlayer().getUniqueId())+" infracciones");
+            else if(role.page.isEmpty()||!residents.accessible(e.getPlayer(),role.page))msg(e.getPlayer(),role.label+" · "+residents.activity(role));
             else service(e.getPlayer(),role.page);
             return;
         }

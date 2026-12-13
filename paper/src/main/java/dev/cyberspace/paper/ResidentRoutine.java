@@ -19,9 +19,14 @@ public final class ResidentRoutine {
         INES("Inés","",8,70,50,14,70,56),
         RUI("Rui","",23,70,50,17,70,56),
         NIKA("Nika","",38,70,50,44,70,56),
-        DANTE("Dante","",53,70,50,47,70,56);
+        DANTE("Dante","",53,70,50,47,70,56),
+        GUARD_NORTH("Militech · Control Norte","",48,65,8,48,65,8),
+        GUARD_SOUTH("Militech · Control Sur","",48,65,215,48,65,215),
+        GUARD_EAST("Militech · Control Este","",182,65,144,182,65,144),
+        GUARD_WEST("Militech · Control Oeste","",-49,65,96,-49,65,96);
         public final String label,page;
         public final Point home,work;
+        public boolean guard(){return name().startsWith("GUARD_");}
         Role(String label,String page,int hx,int hy,int hz,int wx,int wy,int wz){
             this.label=label;this.page=page;home=new Point(hx,hy,hz);work=new Point(wx,wy,wz);
         }
@@ -34,6 +39,7 @@ public final class ResidentRoutine {
         if(tick<0)throw new IllegalArgumentException("clock");
         int t=tick%24000;
         boolean shift=t>=6000&&t<18000;
+        if(r.guard())return new Plan(r.work,"Control de perímetro · acceso cerrado",false);
         if(r==Role.ROOK&&cargo)return new Plan(shift?ROOK_MARKET:ROOK_WORKSHOP,shift?"Entregar kit reservado":"Devolver mercancía",false);
         if(!shift)return new Plan(r.home,"Descanso",false);
         if(r==Role.ROOK)return new Plan(ROOK_WORKSHOP,demand?"Recoger kit":"Esperar carga",false);

@@ -23,3 +23,5 @@ Build the actual Paper resource pack with `python build_pack.py` from paper/. Th
 Resident actors spawn only near admitted players and use native pathfinding; talk to Mara, Nela, Ivo, Taro, Vera or C01 in person. Service markers require staff present too. Rook transports one reserved workshop kit in the afternoon. Vera now serves at 15,65,81. Models remain native villagers; no visual or live route certification.
 
 Urban terminal events at 50,65,16 (water), 50,65,184 (industry), -28,65,96 (food) use existing budgets and stock. Bind additionally checks original four perimeter gates; survival resident return and Militech infraction record enabled. Link shows available turns and standing. No complete faction or guard combat yet.
+
+Four Militech checkpoint attendants are now included in the native roster (18 identities total). They are noncombat placeholders, stationed at the original gate controls. Physical restrictions remain in force. No custom character models yet.

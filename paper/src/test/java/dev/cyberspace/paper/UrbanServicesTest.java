@@ -26,7 +26,10 @@ public final class UrbanServicesTest{
         check(security.record(a,20400)&&security.standing(a).equals("Hostil")&&security.infringements(a)==3);
         ResidentStore ss=new ResidentStore(file);DistrictSecurity sec=new DistrictSecurity(ss);
         check(sec.affinity(a)==-12&&sec.affinity(b)==0&&!sec.record(a,20401));
-        check(new UrbanServices(ss,new ResidentEconomy(ss)).status(WATER,6000).equals("Liquidado hoy"));
+        ResidentEconomy ee=new ResidentEconomy(ss);Canteen cc=new Canteen(ss,ee);
+        check(new UrbanServices(ss,ee).status(WATER,6000).equals("Liquidado hoy"));
+        check(ss.transact(a,Map.of(),Map.of(),Map.of(),Map.of("drinking",10,"food_cash",100,"protein",4)));
+        check(cc.restock(1)&&cc.waterStock()==10&&cc.cash()==100);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_URBAN_PASS checks="+checks);
     }
 }

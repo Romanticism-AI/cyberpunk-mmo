@@ -131,8 +131,8 @@ public final class Canteen {
             int marker=s.global("food_import_day");if(day<0||marker>day)return false;
             int cash=cash(),water=waterStock(),protein=protein(),reserved=s.global("kitchen_reserved");
             int budget=cash+Math.min(30,Math.max(0,100-cash-4*reserved));
-            int w=Math.min(4,Math.min(8-water,budget/3));budget-=3*w;
-            int raw=Math.min(Math.max(0,4-protein-s.global("rat_pantry")-s.global("raw_meat")),Math.min(24-protein-2*reserved,budget/2));budget-=2*raw;
+            int w=Math.min(4,Math.min(Math.max(0,8-water),budget/3));budget-=3*w;
+            int raw=Math.min(Math.max(0,4-protein-s.global("rat_pantry")-s.global("raw_meat")),Math.min(Math.max(0,24-protein-2*reserved),budget/2));budget-=2*raw;
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("food_import_day",marker,"food_cash",cash,"drinking",water,"protein",protein),
                 Map.of("food_import_day",day+1,"food_cash",budget,"drinking",water+w,"protein",protein+raw));
         }
