@@ -29,6 +29,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private Canteen canteen;
     private Clinic clinic;
     private SewerFood sewer;
+    private UtilityService utility;
     private SewerActors sewerActors;
     private final Map<UUID,int[]> needsBatch=new HashMap<>();
     private int survivalTicks;
@@ -48,7 +49,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private final Map<UUID,Recovery> recovery=new HashMap<>();
     private final Map<String,UUID> reserved=new HashMap<>();
     private static final int[][] LANDMARKS={{-30,65,96},{48,65,16},{48,65,184},{156,65,144}};
-    private static final int[] MARA={48,65,69},MARKET={42,65,75},CLINIC={40,65,84},FOOD={54,65,75},WORKSHOP={37,66,107};
+    private static final int[] MARA={48,65,69},MARKET={42,65,75},CLINIC={40,65,84},FOOD={54,65,75},WORKSHOP={37,66,107},WATER={72,58,119},FILTER={74,58,121},LAB={76,58,119};
+    private static final int[][] PLOTS={{86,58,116},{88,58,116}};
     @Override public void onEnable(){
         saveDefaultConfig();
         if(!getConfig().getBoolean("enabled")){getLogger().info("ND_PAPER_DISABLED");return;}
@@ -59,7 +61,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);sewer=new SewerFood(store,economy);sewerActors=new SewerActors(this,world,sewer);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -101,6 +103,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         for(int[] p:LANDMARKS)if(!loaded(p)||!block(p).isEmpty()||!block(new int[]{p[0],p[1]-1,p[2]}).getType().isSolid())return false;
         for(Node n:NODES)if(!loaded(n.pos)||block(n.pos).getType()!=n.marker)return false;
         if(!loaded(new int[]{90,65,121})||!loaded(new int[]{90,58,121})||block(new int[]{90,65,121}).getType()!=Material.LADDER||block(new int[]{90,58,121}).getType()!=Material.LADDER)return false;
+        if(!loaded(WATER)||block(WATER).getType()!=Material.WATER_CAULDRON||!loaded(FILTER)||block(FILTER).getType()!=Material.BLAST_FURNACE||!loaded(LAB)||block(LAB).getType()!=Material.BREWING_STAND)return false;
+        for(int[] p:PLOTS)if(!loaded(p)||block(p).getType()!=Material.COMPOSTER)return false;
         bound=true;return true;
     }
     private int day(){return (int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);}
@@ -130,7 +134,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
         final Map<Integer,Clinic.Quote> implants=new HashMap<>();
         final Map<Integer,String> fabrication=new HashMap<>();
-        Canteen.Kitchen kitchen;boolean kitchenOffer;SewerFood.Sale ratSale;
+        Canteen.Kitchen kitchen;boolean kitchenOffer;SewerFood.Sale ratSale;int kitStock,kitBalance,filterFee,plotIndex=-1;UtilityService.Plot plot;
+        final Map<Integer,UtilityService.Fresh> freshSales=new HashMap<>();
         Page(UUID p,String kind){player=p;this.kind=kind;}
         @Override public Inventory getInventory(){return inventory;}
     }
@@ -149,6 +154,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             Career career=economy.career(id);
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id)));
             q.inventory.setItem(43,icon(Material.LADDER,"U01 · Alcantarillas","Entrada 90 / 121","Caza y sustrato T1"));
+            q.inventory.setItem(44,icon(Material.BREWING_STAND,"U02 · Agua y cultivo","Filtro 74 / 121 · Laboratorio 76 / 119","Prácticas químicas "+Integer.bitCount(utility.training(id))+"/2"));
             q.inventory.setItem(42,icon(Material.COOKED_BEEF,"Comedor · Ivo","54 / 75","Hambre "+canteen.needs(id).hunger()+"/20 · Sed "+canteen.needs(id).thirst()+"/20"));
             q.inventory.setItem(41,icon(Material.CRAFTING_TABLE,"Mecánica",q.mechanic==null?"Consultar en Taro: 37 / 107":"Orden activa en Taro"));
             q.inventory.setItem(40,icon(Material.PAPER,"Logística",q.cargo==null?"Consultar en Nela: 42 / 75":q.cargo.phase()==1?"Recoger en Nela: 42 / 75":"Entregar a Taro: 37 / 107",q.cargo==null?"Sin reserva":"Lote: "+q.cargo.quantity()));
@@ -160,6 +166,12 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(4,icon(Material.CHEST,"Espacios",economy.used(id)+"/"+economy.capacity(id),"Registro virtual del servidor; no es un cofre vanilla"));
             q.inventory.setItem(14,icon(Material.RABBIT,"Cuerpos de rata",Integer.toString(sewer.count(id,"rat_body"))));
             q.inventory.setItem(15,icon(Material.BROWN_DYE,"Heces de rata · T1",Integer.toString(sewer.count(id,"rat_dung"))));
+            q.inventory.setItem(24,icon(Material.GLASS_BOTTLE,"Botellas vacías",Integer.toString(utility.count(id,"bottle"))));
+            q.inventory.setItem(25,icon(Material.POTION,"Agua estancada · beber",Integer.toString(utility.count(id,"raw_water")),"65% malestar · 25% veneno"));
+            q.inventory.setItem(26,icon(Material.POTION,"Agua tratada · beber",Integer.toString(utility.count(id,"clean_water")),"+8 sed"));
+            q.inventory.setItem(30,icon(Material.BEETROOT_SEEDS,"Semillas de remolacha",Integer.toString(utility.count(id,"seed"))));
+            q.inventory.setItem(31,icon(Material.HONEY_BOTTLE,"Suero de crecimiento T1",Integer.toString(utility.count(id,"serum"))));
+            q.inventory.setItem(32,icon(Material.BEETROOT,"Remolachas limpias","Estándar "+utility.count(id,"beet1"),"Seleccionadas "+utility.count(id,"beet2"),"Superiores "+utility.count(id,"beet3")));
             q.inventory.setItem(22,icon(q.toolOwned?Material.IRON_PICKAXE:Material.BARRIER,"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
         }else if(kind.equals("mara")){
             switch(stage){
@@ -225,14 +237,31 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             for(var type:Canteen.Purchase.values()){
                 var quote=canteen.quote(id,type,clock.day());
                 q.inventory.setItem(i,icon(type==Canteen.Purchase.RATION?Material.COOKED_BEEF:type==Canteen.Purchase.WATER?Material.POTION:Material.BREAD,
-                    switch(type){case RATION->"Comer perrito sintético · 5 cr";case WATER->"Beber agua potable · 7 cr";case RELIEF->"Asistencia básica · 0 cr";},quote==null?"Requisitos no satisfechos":"Consumir en el comedor"));
+                    switch(type){case RATION->"Comer perrito sintético · 5 cr";case WATER->"Beber agua potable · 7 cr";case RELIEF->"Asistencia básica · 0 cr";case FRESH->"Plato fresco · 27 cr";},quote==null?"Requisitos no satisfechos":"Consumir en el comedor"));
                 if(quote!=null)q.meals.put(i,quote);i++;
             }
+            q.kitStock=utility.packs();q.kitBalance=economy.credits(id);
+            q.inventory.setItem(24,icon(Material.BEETROOT_SEEDS,"Kit básico de remolacha · 2 cr","Botella + semilla","Existencias "+q.kitStock));
+            for(int grade=1;grade<=3;grade++){var offer=utility.quote(id,grade);q.inventory.setItem(33+grade,icon(offer==null?Material.BARRIER:Material.BEETROOT,"Vender 3 remolachas · calidad "+grade,"Pago "+(3*(3+grade))+" cr"));if(offer!=null)q.freshSales.put(33+grade,offer);}
             q.ratSale=sewer.quote(id);
             q.inventory.setItem(23,icon(q.ratSale==null?Material.BARRIER:Material.RABBIT,"Vender cuerpo de rata · 4 cr","Despensa "+sewer.pantry()+" · carne cruda "+sewer.raw()));
             q.kitchenOffer=canteen.offer(id,day(),clock.tick());
             q.inventory.setItem(30,icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario"));
             if(q.kitchen!=null)q.inventory.setItem(31,icon(Material.BARRIER,"Cancelar pedido"));
+        }else if(kind.equals("water")){
+            q.inventory.setItem(13,icon(Material.GLASS_BOTTLE,"Recoger agua estancada","1 botella vacía","Extracciones restantes "+utility.left(clock.day())+"/32"));
+        }else if(kind.equals("filter")){
+            q.filterFee=utility.fee();
+            q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable"));
+        }else if(kind.equals("lab")){
+            q.inventory.setItem(13,icon(Material.BREWING_STAND,"Formular suero T1","1 agua potable + 1 heces","Alquimista con práctica de filtración"));
+            q.inventory.setItem(22,icon(Material.BOOK,"Formación",Integer.bitCount(utility.training(id))+"/2"));
+        }else if(kind.startsWith("plot")){
+            q.plotIndex=Integer.parseInt(kind.substring(4));q.plot=utility.plot(q.plotIndex);
+            if(q.plot==null){
+                q.inventory.setItem(13,icon(Material.BEETROOT_SEEDS,"Sembrar remolacha","1 semilla + 1 agua tratada","4 minutos activos"));
+                q.inventory.setItem(14,icon(Material.HONEY_BOTTLE,"Sembrar con suero T1","Mejora de calidad · consume un suero"));
+            }else q.inventory.setItem(13,icon(Material.BEETROOT,"Cosechar",utility.owns(id,q.plotIndex,q.plot)?"Tu parcela":"Parcela ocupada","Restan "+Math.max(0,(q.plot.ready()-clock.tick()+19)/20)+" s"));
         }else if(kind.equals("clinic")||kind.equals("profile")){
             var profile=clinic.profile(id);
             q.inventory.setItem(4,icon(Material.AMETHYST_SHARD,"Capacidad cyberware",profile.used()+"/"+Cyberware.CAPACITY,"Instalados "+profile.installed().size()));
@@ -264,6 +293,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(Arrays.equals(pos,MARKET)){open(p,"market");return;}
         if(Arrays.equals(pos,CLINIC)&&b.getType()==Material.SMITHING_TABLE){open(p,"clinic");return;}
         if(Arrays.equals(pos,FOOD)&&b.getType()==Material.HAY_BLOCK){open(p,"food");return;}
+        if(Arrays.equals(pos,WATER)&&b.getType()==Material.WATER_CAULDRON){open(p,"water");return;}
+        if(Arrays.equals(pos,FILTER)&&b.getType()==Material.BLAST_FURNACE){open(p,"filter");return;}
+        if(Arrays.equals(pos,LAB)&&b.getType()==Material.BREWING_STAND){open(p,"lab");return;}
+        for(int i=0;i<PLOTS.length;i++)if(Arrays.equals(pos,PLOTS[i])&&b.getType()==Material.COMPOSTER){open(p,"plot"+i);return;}
         if(Arrays.equals(pos,WORKSHOP)&&b.getType()==Material.OAK_SIGN){open(p,"workshop");return;}
         if(Arrays.equals(pos,MARA)){open(p,"mara");return;}
         for(Node n:NODES)if(Arrays.equals(pos,n.pos)&&b.getType()==n.marker){begin(p,n);return;}
@@ -298,9 +331,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         try{
             if(world.getPlayers().stream().anyMatch(this::admitted)){
                 clock.advance(10);
-                if(clock.tick()%100==0){economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours())sewer.process(clock.tick());}
+                if(clock.tick()%100==0){economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
                 if(clock.tick()%20==0)sewerActors.tick(clock.tick(),this::admitted);
                 if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
+                if(clock.hour()>=20&&utility.restockDue(clock.day())){clock.flush();utility.restock(clock.day());}
                 // Night exports use the same bounded treasury and actual stock, once per active district day.
                 if(clock.hour()>=20&&economy.nightDue(clock.day())){clock.flush();economy.export(clock.day());}
                 if(clock.hour()>=12&&clock.hour()<18&&economy.transferDue(clock.day())){clock.flush();economy.distributeKit(clock.day());}
@@ -337,8 +371,23 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             try{if(q.toolDur==economy.wrenchDurability(id))economy.toggleWrench(id);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"bag");});return;
         }
-        if(!(q.kind.equals("mara")&&visible(p,MARA)||q.kind.equals("market")&&visible(p,MARKET)||q.kind.equals("workshop")&&visible(p,WORKSHOP)||q.kind.equals("food")&&visible(p,FOOD)||q.kind.equals("clinic")&&visible(p,CLINIC)))return;
-        if(!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
+        if(q.kind.equals("bag")&&(slot==25||slot==26)){
+            q.spent=true;flushNeeds(id);if(!bound)return;
+            try{
+                var rng=java.util.concurrent.ThreadLocalRandom.current();
+                var result=canteen.drinkBottle(id,slot==25,rng.nextInt(100),rng.nextInt(100));
+                if(result.consumed()){
+                    applyNeeds(p);
+                    if(result.sick())p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA,200,0));
+                    if(result.poison())p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.POISON,120,0));
+                }
+                msg(p,result.consumed()?"Agua consumida":"Sin agua o hidratación completa");
+            }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"bag");});return;
+        }
+        boolean utilityPage=q.kind.equals("water")&&visible(p,WATER)||q.kind.equals("filter")&&visible(p,FILTER)||q.kind.equals("lab")&&visible(p,LAB)||q.plotIndex>=0&&visible(p,PLOTS[q.plotIndex]);
+        if(!(utilityPage||q.kind.equals("mara")&&visible(p,MARA)||q.kind.equals("market")&&visible(p,MARKET)||q.kind.equals("workshop")&&visible(p,WORKSHOP)||q.kind.equals("food")&&visible(p,FOOD)||q.kind.equals("clinic")&&visible(p,CLINIC)))return;
+        if(!utilityPage&&!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
         boolean success=false;
         try{
             if(q.kind.equals("mara")){
@@ -367,6 +416,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):canteen.finish(id,q.kitchen,day(),clock.tick());}
                 else if(slot==31&&q.kitchen!=null)success=canteen.cancel(id,q.kitchen);
                 else if(slot==23)success=sewer.sell(id,q.ratSale);
+                else if(slot==24)success=utility.buyKit(id,q.kitStock,q.kitBalance);
+                else if(q.freshSales.containsKey(slot))success=utility.sellFresh(id,q.freshSales.get(slot));
+            }else if(utilityPage){
+                clock.flush();
+                if(q.kind.equals("water")&&slot==13)success=utility.draw(id,clock.day());
+                else if(q.kind.equals("filter")&&slot==13)success=utility.filter(id,q.filterFee);
+                else if(q.kind.equals("lab")&&slot==13)success=utility.serum(id,day());
+                else if(q.plotIndex>=0&&(slot==13||slot==14))success=q.plot==null?utility.plant(id,q.plotIndex,clock.tick(),slot==14,java.util.concurrent.ThreadLocalRandom.current().nextInt(100)):slot==13&&utility.harvest(id,q.plotIndex,q.plot,clock.tick(),day());
             }else if(q.kind.equals("clinic")){
                 if(q.implants.containsKey(slot)){release(id);success=clinic.operate(id,q.implants.get(slot));if(success)applyNeeds(p);}
                 else if(p.hasPermission("district.admin")&&q.fabrication.containsKey(slot)){String[] offer=q.fabrication.get(slot).split(":");success=clinic.fabricate(offer[0],Integer.parseInt(offer[1]),q.workCash,q.workEl);}

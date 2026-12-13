@@ -38,33 +38,49 @@ public final class Canteen {
             if(!s.transact(p,expected(p,old),fields(next),Map.of(),Map.of()))throw new IOException("Needs conflict");
         }
     }
-    public enum Purchase{RATION,WATER,RELIEF}
-    public record Quote(Purchase type,int credits,int cash,int rations,int water,Needs needs,int day){}
+    public enum Purchase{RATION,WATER,RELIEF,FRESH}
+    public record Quote(Purchase type,int credits,int cash,int rations,int water,int fresh,Needs needs,int day){}
     public Quote quote(UUID p,Purchase type,int day){
         synchronized(s){
-            Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock();
+            Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock(),fresh=s.global("fresh_meal");
             if(type==null||day<0||day==Integer.MAX_VALUE)return null;
             if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5))return null;
             if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7))return null;
             if(type==Purchase.RELIEF&&(n.thirst==20&&n.hunger==20||r<1||w<1||balance>=12||PaperDomainAccess.level(e.xp(p))>4||s.get(p,"relief_day")>day))return null;
-            return new Quote(type,balance,cash,r,w,n,day);
+            if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27))return null;
+            return new Quote(type,balance,cash,r,w,fresh,n,day);
         }
     }
     public boolean consume(UUID p,Quote q,int day)throws IOException{
         synchronized(s){
             if(q==null)return false;
             Quote current=quote(p,q.type,day);
-            if(current==null||q.credits!=current.credits||q.cash!=current.cash||q.rations!=current.rations||q.water!=current.water||q.day!=current.day||
+            if(current==null||q.credits!=current.credits||q.cash!=current.cash||q.rations!=current.rations||q.water!=current.water||q.fresh!=current.fresh||q.day!=current.day||
                 q.needs.thirst!=current.needs.thirst||q.needs.hunger!=current.needs.hunger)return false;
             Needs n=current.needs;
-            int cost=q.type==Purchase.RATION?5:q.type==Purchase.WATER?7:0;
-            boolean food=q.type!=Purchase.WATER,drink=q.type!=Purchase.RATION;
-            Needs next=new Needs(drink?Math.min(20,n.thirst+(q.type==Purchase.RELIEF?6:8)):n.thirst,food?Math.min(20,n.hunger+2):n.hunger,drink?0:n.exertion,food?0:n.foodTime);
+            int cost=switch(q.type){case RATION->5;case WATER->7;case RELIEF->0;case FRESH->27;};
+            boolean food=q.type!=Purchase.WATER,drink=q.type==Purchase.WATER||q.type==Purchase.RELIEF;
+            boolean fresh=q.type==Purchase.FRESH;
+            Needs next=new Needs(drink?Math.min(20,n.thirst+(q.type==Purchase.RELIEF?6:8)):n.thirst,food?Math.min(20,n.hunger+(fresh?8:2)):n.hunger,drink?0:n.exertion,food?0:n.foodTime);
             Map<String,Integer> prev=new HashMap<>(expected(p,n)),after=new HashMap<>(fields(next));
             prev.put("credits",q.credits);after.put("credits",q.credits-cost);
             if(q.type==Purchase.RELIEF){prev.put("relief_day",s.get(p,"relief_day"));after.put("relief_day",day+1);}
-            return s.transact(p,prev,after,Map.of("food_cash",q.cash,"rations",q.rations,"drinking",q.water),
-                Map.of("food_cash",q.cash+cost,"rations",q.rations-(food?1:0),"drinking",q.water-(drink?1:0)));
+            return s.transact(p,prev,after,Map.of("food_cash",q.cash,"rations",q.rations,"drinking",q.water,"fresh_meal",q.fresh),
+                Map.of("food_cash",q.cash+cost,"rations",q.rations-(food&&!fresh?1:0),"drinking",q.water-(drink?1:0),"fresh_meal",q.fresh-(fresh?1:0)));
+        }
+    }
+    /** Bottle exchange and survival state commit together, no native item cloning. */
+    public record Drink(boolean consumed,boolean sick,boolean poison){}
+    public Drink drinkBottle(UUID p,boolean dirty,int illnessRoll,int poisonRoll)throws IOException{
+        if(illnessRoll<0||illnessRoll>=100||poisonRoll<0||poisonRoll>=100)throw new IllegalArgumentException();
+        synchronized(s){
+            Needs n=needs(p);if(n.thirst==20)return new Drink(false,false,false);
+            Map<String,Integer> prev=new HashMap<>(expected(p,n)),next=new HashMap<>();
+            if(!e.extraExchange(p,Map.of(dirty?"raw_water":"clean_water",-1,"bottle",1),prev,next))return new Drink(false,false,false);
+            boolean sick=dirty&&illnessRoll<65,poison=dirty&&poisonRoll<25;
+            next.putAll(fields(new Needs(Math.max(0,Math.min(20,n.thirst+(dirty?(sick?-1:3):8))),Math.max(0,n.hunger-(sick?2:0)),0,n.foodTime)));
+            boolean done=s.transact(p,prev,next,Map.of(),Map.of());
+            return new Drink(done,done&&sick,done&&poison);
         }
     }
     public record Kitchen(int serial,int ready,int due){}

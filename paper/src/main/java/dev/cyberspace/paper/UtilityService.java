@@ -1,0 +1,120 @@
+package dev.cyberspace.paper;
+import java.io.IOException;
+import java.util.*;
+import dev.cyberspace.workshop.PaperDomainAccess;
+
+/** U02 local utilities, finite inputs and two exposed clean-beet plots. */
+public final class UtilityService{
+    private static final UUID SYSTEM=new UUID(0,0);
+    private final ResidentStore s;private final ResidentEconomy e;
+    public UtilityService(ResidentStore s,ResidentEconomy e)throws IOException{
+        this.s=s;this.e=e;
+        if(s.global("utility_version")==0&&!s.transact(SYSTEM,Map.of(),Map.of(),Map.of("utility_version",0),Map.of("utility_version",1,"cultivation_packs",4)))throw new IOException("Utility initialization");
+        if(s.global("utility_version")!=1)throw new IOException("Utility schema");
+    }
+    public int count(UUID p,String key){return s.get(p,key);}
+    public int training(UUID p){return s.get(p,"chemistry_training");}
+    public int fee(){return PaperDomainAccess.filterFee(s.global("filter_charges"));}
+    public int packs(){return s.global("cultivation_packs");}
+    public int left(int day){return Math.max(0,32-(s.global("draw_day")==day+1?s.global("draw_count"):0));}
+    public int freshRaw(){return s.global("fresh_raw");}
+    public int freshMeal(){return s.global("fresh_meal");}
+    public boolean buyKit(UUID p,int stock,int balance)throws IOException{
+        synchronized(s){
+            int funds=s.global("food_cash");
+            if(stock!=packs()||balance!=e.credits(p)||stock<1||balance<2||funds>Integer.MAX_VALUE-2)return false;
+            Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-2));
+            if(!e.extraExchange(p,Map.of("bottle",1,"seed",1),prev,next))return false;
+            return s.transact(p,prev,next,Map.of("cultivation_packs",stock,"food_cash",funds),Map.of("cultivation_packs",stock-1,"food_cash",funds+2));
+        }
+    }
+    public boolean draw(UUID p,int day)throws IOException{
+        synchronized(s){
+            int marker=s.global("draw_day"),used=s.global("draw_count");
+            if(day<0||day==Integer.MAX_VALUE||marker>day+1||left(day)==0)return false;
+            Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
+            if(!e.extraExchange(p,Map.of("bottle",-1,"raw_water",1),prev,next))return false;
+            return s.transact(p,prev,next,Map.of("draw_day",marker,"draw_count",used),Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1));
+        }
+    }
+    public boolean filter(UUID p,int expectedFee)throws IOException{
+        synchronized(s){
+            int cost=fee(),cash=s.global("utility_cash"),balance=e.credits(p),charges=s.global("filter_charges"),demand=s.global("filter_demand");
+            if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost)return false;
+            Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-cost));
+            if(!e.extraExchange(p,Map.of("raw_water",-1,"clean_water",1),prev,next))return false;
+            if(e.career(p)==ResidentEconomy.Career.CHEMIST){int t=training(p);prev.put("chemistry_training",t);next.put("chemistry_training",t|1);}
+            return s.transact(p,prev,next,Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand),
+                Map.of("utility_cash",cash+cost,"filter_charges",Math.max(0,charges-1),"filter_demand",PaperDomainAccess.filterDemand(charges,demand)));
+        }
+    }
+    public boolean serum(UUID p,int day)throws IOException{
+        synchronized(s){
+            int training=training(p);
+            if(e.career(p)!=ResidentEconomy.Career.CHEMIST||(training&1)==0)return false;
+            Map<String,Integer> prev=new HashMap<>(Map.of("chemistry_training",training)),next=new HashMap<>(Map.of("chemistry_training",3));
+            if(!e.extraExchange(p,Map.of("clean_water",-1,"rat_dung",-1,"serum",1),prev,next))return false;
+            e.addProfession(p,day,16,prev,next);
+            return s.transact(p,prev,next,Map.of(),Map.of());
+        }
+    }
+    private String plotKey(int i,String suffix){if(i<0||i>1)throw new IllegalArgumentException("Exposed plot");return "plot_"+i+"_"+suffix;}
+    public record Plot(int serial,int ready,int grade){}
+    public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")));}
+    public boolean owns(UUID p,int i,Plot plot){return plot!=null&&s.get(p,plotKey(i,"owner"))==plot.serial;}
+    public boolean plant(UUID p,int i,int tick,boolean serum,int roll)throws IOException{
+        synchronized(s){
+            if(plot(i)!=null||tick<0||tick>Integer.MAX_VALUE-4800||roll<0||roll>=100)return false;
+            int serial=s.global(plotKey(i,"serial"));if(serial==Integer.MAX_VALUE)return false;
+            Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
+            Map<String,Integer> delta=new HashMap<>(Map.of("seed",-1,"clean_water",-1,"bottle",serum?2:1));
+            if(serum)delta.put("serum",-1);
+            if(!e.extraExchange(p,delta,prev,next))return false;
+            int rank=training(p)==3&&e.career(p)==ResidentEconomy.Career.CHEMIST?e.rank(p):1;
+            int grade=PaperDomainAccess.produceGrade(rank,serum,roll);
+            next.put(plotKey(i,"owner"),serial+1);
+            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),0,plotKey(i,"serial"),serial),
+                Map.of(plotKey(i,"ready"),tick+4800,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade));
+        }
+    }
+    public boolean harvest(UUID p,int i,Plot expected,int tick,int day)throws IOException{
+        synchronized(s){
+            Plot actual=plot(i);if(actual==null||!actual.equals(expected)||!owns(p,i,actual)||tick<actual.ready)return false;
+            Map<String,Integer> prev=new HashMap<>(Map.of(plotKey(i,"owner"),actual.serial)),next=new HashMap<>(Map.of(plotKey(i,"owner"),0));
+            if(!e.extraExchange(p,Map.of("seed",1,"beet"+actual.grade,3),prev,next))return false;
+            e.addPractice(p,day,2,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfession(p,day,24,prev,next);
+            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0));
+        }
+    }
+    public record Fresh(int grade,int held,int cash,int credits,int raw,int meals){}
+    public Fresh quote(UUID p,int grade){
+        if(grade<1||grade>3)return null;
+        int held=count(p,"beet"+grade),cash=s.global("food_cash"),balance=e.credits(p),raw=freshRaw(),meals=freshMeal(),cost=3*PaperDomainAccess.freshBid(grade);
+        if(held<3||s.global("rations")<12||raw+meals>=2||cash-cost<30||balance>Integer.MAX_VALUE-cost)return null;
+        return new Fresh(grade,held,cash,balance,raw,meals);
+    }
+    public boolean sellFresh(UUID p,Fresh q)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(quote(p,q.grade)))return false;
+            String key="beet"+q.grade;int cost=3*PaperDomainAccess.freshBid(q.grade);
+            return s.transact(p,Map.of(key,q.held,"credits",q.credits),Map.of(key,q.held-3,"credits",q.credits+cost),
+                Map.of("food_cash",q.cash,"fresh_raw",q.raw,"fresh_meal",q.meals),Map.of("food_cash",q.cash-cost,"fresh_raw",q.raw+1));
+        }
+    }
+    public boolean prepareFresh(int tick)throws IOException{
+        synchronized(s){
+            int raw=freshRaw(),meals=freshMeal(),phase=tick/6000,marker=s.global("fresh_phase");
+            if(raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||marker>phase)return false;
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("fresh_raw",raw,"fresh_meal",meals,"fresh_phase",marker),Map.of("fresh_raw",raw-1,"fresh_meal",meals+1,"fresh_phase",phase+1));
+        }
+    }
+    public boolean restock(int day)throws IOException{
+        synchronized(s){
+            int marker=s.global("pack_import_day");if(day<0||marker>day)return false;
+            int stock=packs(),cash=s.global("food_cash"),n=Math.min(2,Math.min(6-stock,Math.max(0,cash-30)));
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("pack_import_day",marker,"cultivation_packs",stock,"food_cash",cash),
+                Map.of("pack_import_day",day+1,"cultivation_packs",stock+n,"food_cash",cash-n));
+        }
+    }
+    public boolean restockDue(int day){return s.global("pack_import_day")<=day;}
+}

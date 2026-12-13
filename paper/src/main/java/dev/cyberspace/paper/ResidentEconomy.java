@@ -9,7 +9,7 @@ import java.util.*;
 public final class ResidentEconomy {
     public enum Career {
         RECOVERY("Recolector",true), LOGISTICS("Repartidor",true), TRADER("Comerciante",true),
-        COOK("Cocinero",true), MECHANIC("Mecánico",true), CHEMIST("Alquimista",false), RIPPERDOC("Matasanos",false);
+        COOK("Cocinero",true), MECHANIC("Mecánico",true), CHEMIST("Alquimista",true), RIPPERDOC("Matasanos",false);
         public final String label; public final boolean enabled;
         Career(String label,boolean enabled){this.label=label;this.enabled=enabled;}
     }
@@ -25,6 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
+    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3");
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -63,10 +64,20 @@ public final class ResidentEconomy {
     int slots(int n){return n/STACK+(n%STACK==0?0:1);}
     public int used(UUID p){
         int total=store.get(p,"wrench_owned")>0?1:0;for(Material m:Material.values())total+=slots(count(p,m,false))+slots(count(p,m,true));
-        for(String key:List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet"))total+=slots(store.get(p,key));return total;
+        for(String key:EXTRA)total+=slots(store.get(p,key));return total;
     }
     private boolean fits(UUID p,Material m,boolean bought,int add){
         int before=count(p,m,bought);return before<=Integer.MAX_VALUE-add&&used(p)-slots(before)+slots(before+add)<=capacity(p);
+    }
+    boolean extraExchange(UUID p,Map<String,Integer> delta,Map<String,Integer> prev,Map<String,Integer> next){
+        int occupied=used(p);
+        for(var row:delta.entrySet()){
+            String key=row.getKey();if(!EXTRA.contains(key))throw new IllegalArgumentException("Inventory key");
+            int before=store.get(p,key);long after=(long)before+row.getValue();
+            if(after<0||after>Integer.MAX_VALUE)return false;
+            occupied+=slots((int)after)-slots(before);prev.put(key,before);next.put(key,(int)after);
+        }
+        return occupied<=capacity(p);
     }
     boolean fitsExtra(UUID p,String key,int amount){
         int before=store.get(p,key);return amount>0&&before<=Integer.MAX_VALUE-amount&&used(p)-slots(before)+slots(before+amount)<=capacity(p);

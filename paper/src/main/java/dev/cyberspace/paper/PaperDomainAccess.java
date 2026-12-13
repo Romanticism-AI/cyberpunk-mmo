@@ -23,5 +23,12 @@ public final class PaperDomainAccess {
     public static int dungLife(){return FaunaCycle.DUNG_LIFE;}
     public static int ratCap(){return FaunaCycle.cap(1);}
     public static int ratPrice(){return ResourceAccess.carcassValue(1);}
+    public static int filterFee(int charges){return FilterMedia.fee(charges);}
+    public static int filterDemand(int charges,int demand){return FilterMedia.nextDemand(charges,demand);}
+    public static int produceGrade(int rank,boolean nutrient,int roll){
+        int n=Math.max(0,roll-FertilizerBalance.qualityBoost(nutrient?1:0)),bonus=Math.max(0,rank-1)*5;
+        return n<Math.min(30,2+bonus/3)?3:n<Math.min(80,15+bonus)?2:1;
+    }
+    public static int freshBid(int grade){return FreshProduceBalance.bid(grade);}
     public static int welcomeXp(int xp){return Math.min(DistrictBalance.threshold(DistrictBalance.MAX_LEVEL),xp+DistrictBalance.adjusted(55,DistrictBalance.tier(DistrictBalance.level(xp)),1));}
 }

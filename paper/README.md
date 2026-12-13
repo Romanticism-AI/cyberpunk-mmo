@@ -11,3 +11,5 @@ Civil cycle update: /district bag lists the authoritative virtual inventory. Ser
 Taro W01 is at 37,66,107; his sign opens repair, transport delivery, component supply and mechanic work orders. The market is 42,65,75. Cargo and workshop orders are exclusive ordinary jobs with persistent escrow. No full production parity or public playtest yet.
 
 Ivo's hay-block counter at 54,65,75 serves food/water, aid and cooking orders. /cyberware is read-only; C01 smithing table at 40,65,84 offers supported passive implants when stock exists. Admin may fabricate test stock from workshop materials. Resource quantities remain virtual. Live client validation required.
+
+U01 ladder 90,65,121 binds fauna; bodies can be sold to Ivo, dynamic dung gathered with empty hand. U02 cauldron/filter/lab and two exposed composter plots are bound to utilities; buy a basic kit from Ivo, draw/filter water, use bag to drink, or plant and harvest beets. Alquimista is now enabled, Matasanos still gated. No public release.
