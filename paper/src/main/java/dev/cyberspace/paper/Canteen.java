@@ -95,8 +95,8 @@ public final class Canteen {
                 prev.put("profession_xp",px);prev.put("profession_today",earned);prev.put("profession_day",pd);
                 next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
             }
-            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done")),
-                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1));
+            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste")),
+                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1)));
         }
     }
     public boolean cancel(UUID p,Kitchen j)throws IOException{
@@ -116,7 +116,7 @@ public final class Canteen {
             int cash=cash(),water=waterStock(),protein=protein(),reserved=s.global("kitchen_reserved");
             int budget=cash+Math.min(30,Math.max(0,100-cash-4*reserved));
             int w=Math.min(4,Math.min(8-water,budget/3));budget-=3*w;
-            int raw=Math.min(4,Math.min(24-protein-2*reserved,budget/2));budget-=2*raw;
+            int raw=Math.min(Math.max(0,4-protein-s.global("rat_pantry")-s.global("raw_meat")),Math.min(24-protein-2*reserved,budget/2));budget-=2*raw;
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("food_import_day",marker,"food_cash",cash,"drinking",water,"protein",protein),
                 Map.of("food_import_day",day+1,"food_cash",budget,"drinking",water+w,"protein",protein+raw));
         }

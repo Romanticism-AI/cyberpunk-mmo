@@ -21,10 +21,10 @@ public final class SurvivalClinicTest{
         check(cc.job(p).equals(job)&&cc.finish(p,job,20,6100)&&!cc.finish(p,job,20,6101));
         check(ee.intro(p)==2&&ee.credits(p)==4&&ee.remaining(p,20)==2&&cc.rations()==20);
         check(ee.claim(p)&&ee.choose(p,ResidentEconomy.Career.COOK));
-        check(cc.restock(1)&&!cc.restock(1)&&cc.waterStock()==6&&cc.protein()==6);
+        check(cc.restock(1)&&!cc.restock(1)&&cc.waterStock()==6&&cc.protein()==4);
         cc.advance(b,60,60);check(cc.consume(b,cc.quote(b,Canteen.Purchase.RELIEF,1),1));
         cc.advance(b,60,60);check(cc.consume(b,cc.quote(b,Canteen.Purchase.RELIEF,2),2));
-        check(cc.reserve(p,21,12000));var j2=cc.job(p);check(cc.cancel(p,j2)&&!cc.cancel(p,j2)&&cc.protein()==6);
+        check(cc.reserve(p,21,12000));var j2=cc.job(p);check(cc.cancel(p,j2)&&!cc.cancel(p,j2)&&cc.protein()==4);
         check(cl.fabricate("arm_r1",0,4,2)&&!cl.fabricate("arm_r1",0,4,2)&&cl.stock("arm_r1")==1);
         check(cl.quote(p,"arm_r1",false)==null);
         check(loaded.transact(p,Map.of("credits",4),Map.of("credits",250),Map.of(),Map.of()));

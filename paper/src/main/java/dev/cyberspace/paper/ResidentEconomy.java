@@ -60,12 +60,22 @@ public final class ResidentEconomy {
     public int stock(Material m){return store.global(m.market());}
     public int treasury(){return store.global("market_budget");}
     public int capacity(UUID p){return intro(p)==CLAIMED?18:9;}
-    private int slots(int n){return n/STACK+(n%STACK==0?0:1);}
+    int slots(int n){return n/STACK+(n%STACK==0?0:1);}
     public int used(UUID p){
-        int total=store.get(p,"wrench_owned")>0?1:0;for(Material m:Material.values())total+=slots(count(p,m,false))+slots(count(p,m,true));return total;
+        int total=store.get(p,"wrench_owned")>0?1:0;for(Material m:Material.values())total+=slots(count(p,m,false))+slots(count(p,m,true));
+        for(String key:List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet"))total+=slots(store.get(p,key));return total;
     }
     private boolean fits(UUID p,Material m,boolean bought,int add){
         int before=count(p,m,bought);return before<=Integer.MAX_VALUE-add&&used(p)-slots(before)+slots(before+add)<=capacity(p);
+    }
+    boolean fitsExtra(UUID p,String key,int amount){
+        int before=store.get(p,key);return amount>0&&before<=Integer.MAX_VALUE-amount&&used(p)-slots(before)+slots(before+amount)<=capacity(p);
+    }
+    void addPractice(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){
+        int xp=xp(p),pd=store.get(p,"practice_day"),prior=store.get(p,"practice");
+        int[] v=PaperDomainAccess.practice(xp,today>pd?0:prior,nominal);
+        prev.put("xp",xp);prev.put("practice_day",pd);prev.put("practice",prior);
+        next.put("xp",v[0]);next.put("practice_day",Math.max(today,pd));next.put("practice",v[1]);
     }
     public int remaining(UUID p,int today){return Math.max(0,3-(today>store.get(p,"quota_day")?0:store.get(p,"ordinary")));}
     private int day(UUID p,int today){return Math.max(today,store.get(p,"quota_day"));}
@@ -112,7 +122,7 @@ public final class ResidentEconomy {
                 Math.addExact(now,m.electronic?180_000L:90_000L))?qty:0;
         }
     }
-    private void addProfession(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){
+    void addProfession(UUID p,int today,int nominal,Map<String,Integer> prev,Map<String,Integer> next){
         int xp=professionalXp(p),earned=store.get(p,"profession_today"),day=store.get(p,"profession_day");
         int[] progress=PaperDomainAccess.professional(xp,earned,day,today,nominal);
         prev.put("profession_xp",xp);prev.put("profession_today",earned);prev.put("profession_day",day);

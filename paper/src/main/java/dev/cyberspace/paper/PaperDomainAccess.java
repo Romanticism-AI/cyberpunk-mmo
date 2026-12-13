@@ -19,5 +19,9 @@ public final class PaperDomainAccess {
     public static int jobXp(int xp,int nominal,int tier){
         return Math.min(DistrictBalance.threshold(DistrictBalance.MAX_LEVEL),xp+DistrictBalance.adjusted(nominal,DistrictBalance.tier(DistrictBalance.level(xp)),tier));
     }
+    public static int dungDelay(int roll){return FaunaCycle.delay(1,roll);}
+    public static int dungLife(){return FaunaCycle.DUNG_LIFE;}
+    public static int ratCap(){return FaunaCycle.cap(1);}
+    public static int ratPrice(){return ResourceAccess.carcassValue(1);}
     public static int welcomeXp(int xp){return Math.min(DistrictBalance.threshold(DistrictBalance.MAX_LEVEL),xp+DistrictBalance.adjusted(55,DistrictBalance.tier(DistrictBalance.level(xp)),1));}
 }
