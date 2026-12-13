@@ -9,7 +9,7 @@ import java.util.*;
 public final class ResidentEconomy {
     public enum Career {
         RECOVERY("Recolector",true), LOGISTICS("Repartidor",true), TRADER("Comerciante",true),
-        COOK("Cocinero",true), MECHANIC("Mecánico",true), CHEMIST("Alquimista",true), RIPPERDOC("Matasanos",false);
+        COOK("Cocinero",true), MECHANIC("Mecánico",true), CHEMIST("Alquimista",true), RIPPERDOC("Matasanos",true);
         public final String label; public final boolean enabled;
         Career(String label,boolean enabled){this.label=label;this.enabled=enabled;}
     }

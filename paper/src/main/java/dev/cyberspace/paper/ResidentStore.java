@@ -33,6 +33,19 @@ public final class ResidentStore {
         for(var e:worldNext.entrySet())put(copy,"world."+e.getKey(),e.getValue());
         save(copy);return true;
     }
+    /** One durable commit for two distinct residents and shared stock. */
+    public synchronized boolean transactPair(UUID a,Map<String,Integer> aExpected,Map<String,Integer> aNext,
+            UUID b,Map<String,Integer> bExpected,Map<String,Integer> bNext,Map<String,Integer> worldExpected,Map<String,Integer> worldNext)throws IOException{
+        if(a.equals(b))return false;
+        for(var row:aExpected.entrySet())if(get(a,row.getKey())!=row.getValue())return false;
+        for(var row:bExpected.entrySet())if(get(b,row.getKey())!=row.getValue())return false;
+        for(var row:worldExpected.entrySet())if(global(row.getKey())!=row.getValue())return false;
+        Properties copy=new Properties();copy.putAll(state);
+        for(var row:aNext.entrySet())put(copy,a+"."+row.getKey(),row.getValue());
+        for(var row:bNext.entrySet())put(copy,b+"."+row.getKey(),row.getValue());
+        for(var row:worldNext.entrySet())put(copy,"world."+row.getKey(),row.getValue());
+        save(copy);return true;
+    }
     public synchronized boolean transactTimed(UUID id,Map<String,Integer> expected,Map<String,Integer> next,
             Map<String,Integer> worldExpected,Map<String,Integer> worldNext,String clock,long before,long after) throws IOException {
         if(before<0||after<before||timestamp(clock)!=before)return false;

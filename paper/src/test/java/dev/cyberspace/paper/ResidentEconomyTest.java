@@ -19,7 +19,7 @@ public final class ResidentEconomyTest {
         check(e.favor(a,20)&&!e.favor(a,20));
         check(e.intro(a)==2&&e.count(a,SCRAP,false)==held-2&&e.stock(SCRAP)==8&&e.credits(a)==0&&e.remaining(a,20)==2);
         check(e.claim(a)&&!e.claim(a)&&e.capacity(a)==18&&e.capacity(b)==9);
-        check(!e.choose(a,RIPPERDOC)&&e.choose(a,RECOVERY)&&!e.choose(a,TRADER));
+        check(!e.choose(a,null)&&e.choose(a,RECOVERY)&&!e.choose(a,TRADER)&&!e.choose(a,RIPPERDOC));
         check(e.recover(a,COMPONENT,"el",2000,0,20)==0);
         check(e.recover(a,SCRAP,"wrenchA",2000,0,20)>=2&&e.craftWrench(a)&&!e.craftWrench(a));
         check(e.recover(a,COMPONENT,"el",2000,0,20)>=1&&e.wrenchDurability(a)==79);

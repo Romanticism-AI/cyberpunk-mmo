@@ -13,3 +13,5 @@ Taro W01 is at 37,66,107; his sign opens repair, transport delivery, component s
 Ivo's hay-block counter at 54,65,75 serves food/water, aid and cooking orders. /cyberware is read-only; C01 smithing table at 40,65,84 offers supported passive implants when stock exists. Admin may fabricate test stock from workshop materials. Resource quantities remain virtual. Live client validation required.
 
 U01 ladder 90,65,121 binds fauna; bodies can be sold to Ivo, dynamic dung gathered with empty hand. U02 cauldron/filter/lab and two exposed composter plots are bound to utilities; buy a basic kit from Ivo, draw/filter water, use bag to drink, or plant and harvest beets. Alquimista is now enabled, Matasanos still gated. No public release.
+
+All seven careers now have an initial implementation. Matasanos: complete two clinic practices, donate supported implants, treat a second present resident with /cyberware consent <doctor> <part> and /cyberware treat <patient> <token>. /cyberware revoke invalidates authorization. /cyberware scan uses installed eye_scrap. No live-client certification.

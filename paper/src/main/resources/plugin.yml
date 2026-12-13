@@ -9,7 +9,7 @@ commands:
     usage: /district link | status | bind
   cyberware:
     description: Cyberware profile
-    usage: /cyberware
+    usage: /cyberware [scan|consent|treat|revoke]
 permissions:
   district.admin:
     default: op
