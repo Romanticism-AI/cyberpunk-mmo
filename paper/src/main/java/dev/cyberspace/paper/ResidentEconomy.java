@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge","weapon_baton","weapon_cutter","weapon_sidearm");
+    static final List<String> EXTRA=List.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge");
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -64,7 +64,7 @@ public final class ResidentEconomy {
     int slots(int n){return n/STACK+(n%STACK==0?0:1);}
     public int used(UUID p){
         int total=store.get(p,"wrench_owned")>0?1:0;for(Material m:Material.values())total+=slots(count(p,m,false))+slots(count(p,m,true));
-        for(String key:EXTRA)total+=slots(store.get(p,key));return total;
+        for(String key:EXTRA)total+=slots(store.get(p,key));for(var w:StreetEquipment.AVAILABLE)total+=slots(store.get(p,StreetEquipment.key(w)));return total;
     }
     private boolean fits(UUID p,Material m,boolean bought,int add){
         int before=count(p,m,bought);return before<=Integer.MAX_VALUE-add&&used(p)-slots(before)+slots(before+add)<=capacity(p);
@@ -299,7 +299,7 @@ public final class ResidentEconomy {
         synchronized(store){
             return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
                 (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
-                store.global("mechanic_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
+                store.global("mechanic_reserved")==0&&store.global("gear_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
                 workshopStock()>=2&&workshopComponents()>=1&&workshopKits()+(rookCargo()?1:0)<6&&workshopCash()>=14;
         }
     }

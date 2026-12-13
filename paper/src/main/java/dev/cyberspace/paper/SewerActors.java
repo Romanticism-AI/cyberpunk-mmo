@@ -74,9 +74,14 @@ final class SewerActors {
         }
     }
     /** Return true for a managed entity (including stale entities): caller cancels vanilla drops/combat. */
-    boolean hit(Player p,Entity target,double damage,int tick,int day,Predicate<Player> admitted)throws IOException{
+    boolean target(Player p,Entity target,double range){
+        if(!(target instanceof Rabbit r)||!tagged(r)||!r.isValid()||p.getWorld()!=w||!habitat(p.getLocation())||!habitat(r.getLocation())||p.getEyeLocation().distanceSquared(r.getLocation().add(0,.3,0))>range*range||!p.hasLineOfSight(r))return false;
+        int slot=r.getPersistentDataContainer().getOrDefault(key,PersistentDataType.INTEGER,-1);
+        return rats.get(slot)==r&&generations.containsKey(slot);
+    }
+    boolean hit(Player p,Entity target,double damage,double range,int tick,int day,Predicate<Player> admitted)throws IOException{
         if(!tagged(target))return false;
-        if(!(target instanceof Rabbit r)||!admitted.test(p)||!near(p,r)||!Double.isFinite(damage)||damage<=0)return true;
+        if(!(target instanceof Rabbit r)||!admitted.test(p)||!target(p,r,range)||!Double.isFinite(damage)||damage<=0)return true;
         int slot=r.getPersistentDataContainer().getOrDefault(key,PersistentDataType.INTEGER,-1);
         if(rats.get(slot)!=r||!generations.containsKey(slot))return true;
         if(r.getNoDamageTicks()>0)return true;
