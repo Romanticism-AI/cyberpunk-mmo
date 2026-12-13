@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 public final class Clinic {
     private final ResidentStore s;
     private final ResidentEconomy e;
-    public static final List<String> AVAILABLE=List.of("arm_r1","leg_r1","eye_scrap");
+    public static final List<String> AVAILABLE=List.of("arm_r1","leg_r1","eye_scrap","hands_civil","os_deck");
     private final Map<UUID,Consent> consents=new HashMap<>();
     public Clinic(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     private String key(Cyberware.Slot slot){return "implant_"+slot.name();}
@@ -72,9 +72,20 @@ public final class Clinic {
             return s.transact(p,prev,next,Map.of(stockKey(id),stock),Map.of(stockKey(id),Math.min(2,stock+1)));
         }
     }
+    public boolean neuralPart(String id){return "hands_civil".equals(id)||"os_deck".equals(id);}
+    public int procurementPay(String id){return "hands_civil".equals(id)?48:"os_deck".equals(id)?80:0;}
+    private boolean supplyNeural(UUID p,String id,int expectedStock)throws IOException{
+        int stock=stock(id),cash=s.global("clinic_cash"),pay=procurementPay(id),balance=e.credits(p),rank="os_deck".equals(id)?3:2;
+        if(!qualified(p)||e.rank(p)<rank||RulesBridge.level(e.xp(p))<(rank==3?12:6)||stock!=expectedStock||stock>=2||cash<pay||balance>Integer.MAX_VALUE-pay)return false;
+        Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
+        if(!IndustrialMaterials.take(s,p,"scrap",2,rank==3?2:0,0,before,after)||!IndustrialMaterials.take(s,p,"component",1,1,0,before,after))return false;
+        before.put("credits",balance);after.put("credits",balance+pay);
+        return s.transact(p,before,after,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-pay));
+    }
     /** Qualified clinicians donate additional original materials; no repeat practice XP. */
     public boolean supply(UUID p,String id,int expectedStock)throws IOException{
         synchronized(s){
+            if(neuralPart(id))return supplyNeural(p,id,expectedStock);
             int stock=stock(id),ch=e.count(p,ResidentEconomy.Material.SCRAP,false),el=e.count(p,ResidentEconomy.Material.COMPONENT,false);
             if(!qualified(p)||!AVAILABLE.contains(id)||stock!=expectedStock||stock>=2||ch<2||el<1)return false;
             return s.transact(p,Map.of("scrap",ch,"component",el),Map.of("scrap",ch-2,"component",el-1),Map.of(stockKey(id),stock),Map.of(stockKey(id),stock+1));
@@ -121,7 +132,7 @@ public final class Clinic {
     }
     public boolean fabricate(String id,int expectedStock,int expectedScrap,int expectedEl)throws IOException{
         synchronized(s){
-            if(!AVAILABLE.contains(id)||stock(id)!=expectedStock||expectedStock>=2||e.workshopStock()!=expectedScrap||e.workshopComponents()!=expectedEl||expectedScrap<2||expectedEl<1)return false;
+            if(neuralPart(id)||!AVAILABLE.contains(id)||stock(id)!=expectedStock||expectedStock>=2||e.workshopStock()!=expectedScrap||e.workshopComponents()!=expectedEl||expectedScrap<2||expectedEl<1)return false;
             return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of(stockKey(id),expectedStock,"workshop_scrap",expectedScrap,"workshop_component",expectedEl),
                 Map.of(stockKey(id),expectedStock+1,"workshop_scrap",expectedScrap-2,"workshop_component",expectedEl-1));
         }

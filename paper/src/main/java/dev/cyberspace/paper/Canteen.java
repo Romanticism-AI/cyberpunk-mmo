@@ -104,6 +104,7 @@ public final class Canteen {
             int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rations();
             Map<String,Integer> prev=new HashMap<>(Map.of("kitchen_phase",1,"kitchen_serial",j.serial,"credits",balance,"xp",xp,"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0,"credits",balance+4,"xp",PaperDomainAccess.jobXp(xp,55,1),"quota_day",Math.max(old,day),"ordinary",(day>old?0:ordinary)+1));
+            e.recordJob(p,prev,next);
             if(e.intro(p)==ResidentEconomy.ACTIVE){prev.put("intro",1);next.put("intro",2);}
             if(e.career(p)==ResidentEconomy.Career.COOK){
                 int px=e.professionalXp(p),earned=s.get(p,"profession_today"),pd=s.get(p,"profession_day");

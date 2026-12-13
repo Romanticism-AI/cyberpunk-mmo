@@ -39,3 +39,5 @@ Biological commerce: Ivo buys bat bodies/meat and processes premium skewers; Q01
 Nela offers separate T2 and T3 graded trade pages; purchased material remains retail but is valid for advanced industrial recipes. U02 buys graded filter medium only after collective calibration and actual demand. Housing stash supports all resource pages.
 
 Mara now offers conditional emergency supply dispatches after a sustained critical deficit. One independent extraordinary job/real UTC day, delivery at corresponding urban terminal, one merit per actual settlement; N15 + 12 merits after collective pact allows frontier entry without faction alliance. Demand may disappear before delivery; cancel/expiry costs no quota. No combat contract system yet.
+
+Taro's technology catalogue offers seven additional T2/T3 models with actual job-count gates and advanced material requirements. `/district fire` starts TECH charge then resolves on a second activation; SMART requires hands + cyberdeck, sustained visible target lock and RAM. Native hunting only; no player/civilian damage, no phase panels. Clinical neural parts require a qualified ripperdoc and real materials/treasury.

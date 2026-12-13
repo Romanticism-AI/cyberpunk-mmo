@@ -65,6 +65,7 @@ public final class UrbanServices{
             if(k==Kind.FOOD&&e.career(p)==ResidentEconomy.Career.COOK||k!=Kind.FOOD&&e.career(p)==ResidentEconomy.Career.LOGISTICS)
                 e.addProfession(p,today,k==Kind.INDUSTRY?48:32,prev,next);
             DistrictCampaign.proof(s,e,p,k==Kind.FOOD?ResidentEconomy.Career.COOK:ResidentEconomy.Career.LOGISTICS,prev,next);
+            e.recordJob(p,prev,next);
             Factions.award(s,p,Factions.Side.MILITECH,3,q.districtDay,prev,next);
             return s.transact(p,prev,next,worldBefore,worldAfter);
         }

@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
+    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge","pulse_cell","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -89,6 +89,10 @@ public final class ResidentEconomy {
         prev.put("xp",xp);prev.put("practice_day",pd);prev.put("practice",prior);
         next.put("xp",v[0]);next.put("practice_day",Math.max(today,pd));next.put("practice",v[1]);
     }
+    public int completedJobs(UUID p){return store.get(p,"completed_jobs");}
+    void recordJob(UUID p,Map<String,Integer> prev,Map<String,Integer> next){
+        int n=completedJobs(p);prev.put("completed_jobs",n);next.put("completed_jobs",Math.min(10000,n+1));
+    }
     public int remaining(UUID p,int today){return Math.max(0,3-(today>store.get(p,"quota_day")?0:store.get(p,"ordinary")));}
     private int day(UUID p,int today){return Math.max(today,store.get(p,"quota_day"));}
     public boolean start(UUID p)throws IOException{
@@ -99,8 +103,9 @@ public final class ResidentEconomy {
             int n=count(p,Material.SCRAP,false),s=stock(Material.SCRAP);
             if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
-            return store.transact(p,Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary),
-                Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1),
+            Map<String,Integer> prev=new HashMap<>(Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary)),next=new HashMap<>(Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1));
+            recordJob(p,prev,next);
+            return store.transact(p,prev,next,
                 Map.of("market_scrap",s),Map.of("market_scrap",s+2));
         }
     }
@@ -183,6 +188,7 @@ public final class ResidentEconomy {
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             Map<String,Integer> prev=new HashMap<>(Map.of(q.material.key,q.held,"credits",q.credits,"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of(q.material.key,q.held-q.quantity,"credits",q.credits+q.total,"quota_day",day(p,realDay),"ordinary",(realDay>old?0:ordinary)+1));
+            recordJob(p,prev,next);
             addProfession(p,realDay,Math.min(120,q.quantity*12),prev,next);DistrictCampaign.proof(store,this,p,Career.TRADER,prev,next);
             prev.put("xp",xp(p));next.put("xp",PaperDomainAccess.jobXp(xp(p),45+5*q.quantity,1));
             String marker="procure_"+q.material.key;
@@ -279,6 +285,7 @@ public final class ResidentEconomy {
             Map<String,Integer> next=new HashMap<>(Map.of("cargo_phase",0,"cargo_qty",0,"cargo_due",0,"credits",credits+wage,
                 "quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1,"xp",PaperDomainAccess.jobXp(xp(p),n>=4?110:60,n>=4?2:1)));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
+            recordJob(p,prev,next);
             if(career(p)==Career.LOGISTICS){addProfession(p,day,Math.min(120,20*n),prev,next);DistrictCampaign.proof(store,this,p,Career.LOGISTICS,prev,next);}
             return store.transact(p,prev,next,Map.of("workshop_scrap",stock,"cargo_reserved",reserved,"market_budget",merchant),
                 Map.of("workshop_scrap",stock+n,"cargo_reserved",reserved-n,"market_budget",merchant+6*n));
@@ -326,6 +333,7 @@ public final class ResidentEconomy {
             Map<String,Integer> prev=new HashMap<>(Map.of("mechanic_phase",1,"mechanic_serial",job.serial,"credits",balance,"xp",xp(p),"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"credits",balance+14,"xp",PaperDomainAccess.jobXp(xp(p),65,1),"quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
+            recordJob(p,prev,next);
             if(career(p)==Career.MECHANIC){addProfession(p,day,60,prev,next);DistrictCampaign.proof(store,this,p,Career.MECHANIC,prev,next);}
             return store.transact(p,prev,next,Map.of("mechanic_reserved",1,"workshop_kits",kits,"mechanic_day",store.global("mechanic_day")),
                 Map.of("mechanic_reserved",0,"workshop_kits",kits+1,"mechanic_day",tick/24000+1));

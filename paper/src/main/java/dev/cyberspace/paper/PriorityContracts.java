@@ -95,6 +95,7 @@ public final class PriorityContracts {
                 case FOOD -> {if(!consume(p,"rat_body",4,prev,next))return false;stock("rat_pantry",4,wb,wa);}
             }
             if(e.career(p)==ResidentEconomy.Career.LOGISTICS)e.addProfessionTier(p,day,80,2,prev,next);
+            e.recordJob(p,prev,next);
             Factions.award(s,p,Factions.Side.MILITECH,6,tick/24000,prev,next);
             return s.transact(p,prev,next,wb,wa);
         }

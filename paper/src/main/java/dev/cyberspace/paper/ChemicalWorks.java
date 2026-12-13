@@ -51,6 +51,7 @@ public final class ChemicalWorks {
                 e.remaining(p,today)==0||s.global("chemical_reserved")!=1||!inputs(tick,3)||balance>Integer.MAX_VALUE-3)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("chemical_phase",1,"chemical_serial",j.serial,"credits",balance,"quota_day",old,"ordinary",ordinary,"xp",xp));
             Map<String,Integer> next=new HashMap<>(Map.of("chemical_phase",0,"chemical_ready",0,"chemical_due",0,"credits",balance+3,"quota_day",Math.max(old,today),"ordinary",(today>old?0:ordinary)+1,"xp",PaperDomainAccess.jobXp(xp,75,1)));
+            e.recordJob(p,prev,next);
             e.addProfession(p,today,40,prev,next);Factions.award(s,p,Factions.Side.QUIMIOBARONES,6,tick/24000,prev,next);
             DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.CHEMIST,prev,next);
             Map<String,Integer> wb=new HashMap<>(Map.of("chemical_reserved",1,"chemical_job_day",s.global("chemical_job_day"))),wa=new HashMap<>(Map.of("chemical_reserved",0,"chemical_job_day",tick/24000+1));
