@@ -110,6 +110,7 @@ public final class Canteen {
                 int[] v=PaperDomainAccess.professional(px,earned,pd,day,36);
                 prev.put("profession_xp",px);prev.put("profession_today",earned);prev.put("profession_day",pd);
                 next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
+                DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.COOK,prev,next);
             }
             return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste")),
                 Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1)));

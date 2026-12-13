@@ -54,7 +54,7 @@ public final class UtilityService{
             if(e.career(p)!=ResidentEconomy.Career.CHEMIST||(training&1)==0)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("chemistry_training",training)),next=new HashMap<>(Map.of("chemistry_training",3));
             if(!e.extraExchange(p,Map.of("clean_water",-1,"rat_dung",-1,"serum",1),prev,next))return false;
-            e.addProfession(p,day,16,prev,next);
+            e.addProfession(p,day,16,prev,next);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.CHEMIST,prev,next);
             return s.transact(p,prev,next,Map.of(),Map.of());
         }
     }

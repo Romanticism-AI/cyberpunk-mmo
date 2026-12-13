@@ -38,6 +38,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private UrbanServices urban;
     private DistrictSecurity security;
     private Factions factions;
+    private DistrictCampaign campaign;
     private final Map<UUID,int[]> needsBatch=new HashMap<>();
     private int survivalTicks;
     private UUID packId;
@@ -68,7 +69,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);campaign=new DistrictCampaign(store,economy);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -115,6 +116,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!loaded(new int[]{90,65,121})||!loaded(new int[]{90,58,121})||block(new int[]{90,65,121}).getType()!=Material.LADDER||block(new int[]{90,58,121}).getType()!=Material.LADDER)return false;
         if(!loaded(WATER)||block(WATER).getType()!=Material.WATER_CAULDRON||!loaded(FILTER)||block(FILTER).getType()!=Material.BLAST_FURNACE||!loaded(LAB)||block(LAB).getType()!=Material.BREWING_STAND)return false;
         for(int[] p:PLOTS)if(!loaded(p)||block(p).getType()!=Material.COMPOSTER)return false;
+        for(var z:DistrictCampaign.Zone.values())if(!walkable(z.exit()))return false;
+        for(int[] p:new int[][]{{114,65,93},{121,65,105},{75,50,113}})if(!loaded(p))return false;
         for(var k:UrbanServices.Kind.values())if(!loaded(k.pos())||block(k.pos()).getType()!=Material.LODESTONE)return false;
         for(var gate:DistrictSecurity.Gate.values())if(!loaded(gate.bars())||block(gate.bars()).getType()!=Material.IRON_BARS||!walkable(gate.interior()))return false;
         builtHomes.clear();
@@ -142,6 +145,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.setFallDistance(0);
         msg(p,crossing?"MILITECH · Cruce no autorizado. Retorno al control.":"Red del distrito · Retorno de seguridad.");
         return true;
+    }
+    private boolean territorialReturn(Player p){
+        if(!admitted(p))return false;
+        Location l=p.getLocation();var zone=DistrictCampaign.zone(l.getX(),l.getY(),l.getZ());
+        if(zone==null||campaign.permitted(p.getUniqueId(),zone))return false;
+        int[] target=zone.exit();if(!walkable(target))target=new int[]{48,65,96};
+        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());p.closeInventory();
+        if(!walkable(target)||!p.teleport(new Location(world,target[0]+.5,target[1],target[2]+.5,l.getYaw(),l.getPitch()))){p.kick(Component.text("Retorno territorial no disponible"));return true;}
+        p.setFallDistance(0);msg(p,"Acceso restringido · requiere pacto colectivo y alianza con "+zone.side.label);return true;
     }
     private boolean homeReady(Housing.Unit unit){
         int[] bed=unit.bed().coords(),head={bed[0],bed[1],bed[2]-1},storage=unit.storage().coords(),door=unit.entrance().coords();
@@ -246,7 +258,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
         final Map<Integer,Clinic.Quote> implants=new HashMap<>();
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;
-        Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
+        DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
         final Map<Integer,String> clinicalPractice=new HashMap<>(),clinicalSupply=new HashMap<>();int clinicalTraining;
@@ -271,6 +283,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id)));
             q.inventory.setItem(43,icon(Material.LADDER,"U01 · Alcantarillas","Entrada 90 / 121","Caza y sustrato T1"));
             int home=housing.home(id);
+            q.inventory.setItem(34,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Campaña compartida · 3 oficios distintos"));
             q.inventory.setItem(46,icon(Material.SHIELD,"Facciones", "Militech "+factions.standing(id,Factions.Side.MILITECH)+" · "+security.affinity(id),"Chatarreros "+factions.score(id,Factions.Side.CHATARREROS),"Quimiobarones "+factions.score(id,Factions.Side.QUIMIOBARONES),"Afiliación: "+(factions.member(id)==null?"Ninguna":factions.member(id).label)));
             int es=47;for(var k:UrbanServices.Kind.values())q.inventory.setItem(es++,icon(Material.PAPER,k.label,k.area+" · "+k.x+" / "+k.z,urban.status(k,clock.tick()),k.input+" · "+k.pay+" cr"));
             q.inventory.setItem(45,icon(Material.CYAN_BED,"Vivienda · Vera",home==0?"Sin unidad":Housing.unit(home).label(),"Recepción 15 / 81","Renta cada 15 días reales"));
@@ -459,6 +472,18 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 }
             }
         }
+        q.storyStage=campaign.stage();
+        if(kind.equals("market")||kind.equals("workshop")||kind.equals("filter")||kind.equals("mara")){
+            q.inventory.setItem(50,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress()));
+            if(q.storyStage==DistrictCampaign.Stage.SURVEY&&!kind.equals("mara"))q.inventory.setItem(51,icon(Material.PAPER,"Registrar informe"));
+            if(q.storyStage==DistrictCampaign.Stage.NETWORK&&kind.equals("mara"))q.inventory.setItem(51,icon(Material.BOOK,"Registrar servicio profesional realizado"));
+            if(q.storyStage==DistrictCampaign.Stage.RELAY){
+                if(kind.equals("market")){q.inventory.setItem(51,icon(Material.CHEST,"Depositar lote · 2 CH + 1 EL originales"));q.inventory.setItem(52,icon(Material.PAPER,"Recoger custodia del lote"));}
+                if(kind.equals("workshop"))q.inventory.setItem(51,icon(Material.CHEST,"Entregar lote de calibración"));
+                if(kind.equals("filter"))q.inventory.setItem(51,icon(Material.REDSTONE,"Instalar reserva de calibración"));
+            }
+            if(q.storyStage==DistrictCampaign.Stage.PACT&&kind.equals("mara")){q.inventory.setItem(51,icon(Material.PAPER,"Votar pacto vecinal"));q.inventory.setItem(52,icon(Material.PAPER,"Votar custodia comercial"));}
+        }
         p.openInventory(q.inventory);
     }
     @EventHandler public void interact(PlayerInteractEvent e){
@@ -509,7 +534,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private void tick(){
         if(!active||!bound){if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();return;}
         try{
-            for(Player p:Bukkit.getOnlinePlayers())securityReturn(p);
+            for(Player p:Bukkit.getOnlinePlayers())if(!securityReturn(p))territorialReturn(p);
             if(!bound)return;
             clinic.expire(clock.tick(),id->clinicalPresence(Bukkit.getPlayer(id)));
             housingTicks+=10;if(housingTicks>=100){housingTicks=0;housingSweep();}
@@ -518,7 +543,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!present.isEmpty()){
                 clock.advance(10);
                 if(clock.tick()%20==0)residents.tick(clock,present);
-                if(clock.tick()%100==0){if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
+                if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
                 if(clock.tick()%20==0)sewerActors.tick(clock.tick(),this::admitted);
                 if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
                 if(clock.hour()>=20&&utility.restockDue(clock.day())){clock.flush();utility.restock(clock.day());}
@@ -585,7 +610,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!utilityPage&&!eventPage&&!factionPage&&!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
         boolean success=false;
         try{
-            if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());}
+            if((slot==51||slot==52)&&q.storyStage==campaign.stage()&&Set.of("market","workshop","filter","mara").contains(q.kind)){
+                clock.flush();success=switch(q.storyStage){
+                    case SURVEY->slot==51&&!q.kind.equals("mara")&&campaign.report(id,q.kind.equals("market")?DistrictCampaign.Site.MARKET:q.kind.equals("workshop")?DistrictCampaign.Site.WORKSHOP:DistrictCampaign.Site.FILTER);
+                    case NETWORK->slot==51&&q.kind.equals("mara")&&campaign.registerWork(id);
+                    case RELAY->q.kind.equals("market")?(slot==51?campaign.deposit(id):campaign.pickup(id,clock.tick())):slot==51&&(q.kind.equals("workshop")?campaign.deliver(id,clock.tick()):q.kind.equals("filter")&&campaign.calibrate(id));
+                    case PACT->q.kind.equals("mara")&&campaign.vote(id,slot==51?DistrictCampaign.Route.CIVIC:DistrictCampaign.Route.COMMERCIAL);
+                    case OPEN->false;
+                };
+            }else if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());}
             else if(eventPage&&slot==13){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
             else if(q.kind.equals("housing")){
                 if(q.leases.containsKey(slot)){var offer=q.leases.get(slot);success=builtHomes.contains(offer.unit())&&homeReady(Housing.unit(offer.unit()))&&housing.rent(id,offer,Housing.now());}

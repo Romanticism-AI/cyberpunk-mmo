@@ -101,7 +101,7 @@ public final class Clinic {
             int fee=q.cost/5,balance=e.credits(operator);
             if(balance>Integer.MAX_VALUE-fee)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance+fee));
-            e.addProfession(operator,day,48,prev,next);e.addPractice(operator,day,5,prev,next);
+            e.addProfession(operator,day,48,prev,next);e.addPractice(operator,day,5,prev,next);DistrictCampaign.proof(s,e,operator,ResidentEconomy.Career.RIPPERDOC,prev,next);
             boolean ok=s.transactPair(patient,patientBefore(q),patientAfter(q),operator,prev,next,stockBefore(q),stockAfter(q,fee));
             if(ok)revokeParticipant(patient);
             return ok;
