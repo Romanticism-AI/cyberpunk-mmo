@@ -10,7 +10,9 @@ public final class AdvancedRecovery {
         HAMMER("Martillo de precisión",2,3,1,0,0,0,140),
         DRILL("Cizalla hidráulica",3,20,10,4,3,0,220),
         CIRCUIT("Extractor de circuitos",3,12,14,2,5,1,140),
-        CORER("Barrena de sustrato sellada",3,16,10,3,3,0,120);
+        CORER("Barrena de sustrato sellada",3,16,10,3,3,0,120),
+        SCOOP("Espátula de guano",2,2,1,0,0,0,100),
+        SAMPLER("Muestreador biológico sellado",3,10,9,2,3,0,80);
         public final String label;public final int tier,ch,el,advancedCH,advancedEL,selectedEL,durability;
         Tool(String label,int tier,int ch,int el,int advancedCH,int advancedEL,int selectedEL,int durability){
             this.label=label;this.tier=tier;this.ch=ch;this.el=el;this.advancedCH=advancedCH;this.advancedEL=advancedEL;this.selectedEL=selectedEL;this.durability=durability;

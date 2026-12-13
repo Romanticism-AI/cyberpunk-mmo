@@ -35,7 +35,7 @@ public final class SewerFood {
     }
     public boolean hunt(UUID p,int slot,int generation,int tick,int day)throws IOException{
         synchronized(s){
-            if(generation<=0||generation!=generation(slot)||tick<respawn(slot)||tick<0||tick>Integer.MAX_VALUE-1200||!e.fitsExtra(p,"rat_body",1))return false;
+            if(generation<=0||generation==Integer.MAX_VALUE||generation!=generation(slot)||tick<respawn(slot)||tick<0||tick>Integer.MAX_VALUE-1200||!e.fitsExtra(p,"rat_body",1))return false;
             int held=count(p,"rat_body");
             Map<String,Integer> prev=new HashMap<>(Map.of("rat_body",held)),next=new HashMap<>(Map.of("rat_body",held+1));
             e.addPractice(p,day,2,prev,next);
