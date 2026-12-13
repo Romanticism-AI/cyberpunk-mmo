@@ -1,0 +1,45 @@
+package dev.cyberspace.paper;
+
+import java.util.*;
+
+/** Original district coordinates; pure schedules independent of Bukkit. */
+public final class ResidentRoutine {
+    public record Point(int x,int y,int z){}
+    public enum Role {
+        MARA("Mara","mara",11,65,71,48,65,70),
+        NELA("Nela","market",19,65,73,42,65,76),
+        IVO("Ivo","food",23,65,73,54,65,76),
+        TARO("Taro","workshop",15,65,73,43,65,111),
+        VERA("Vera","housing",19,65,71,15,65,81),
+        CLINIC("C01 · Matasanos","clinic",41,65,86,40,65,83),
+        SIMA("Sima","",7,65,73,78,65,113),
+        LIO("Lio","",7,65,71,74,65,113),
+        ROOK("Rook","",11,65,73,48,65,109),
+        ADA("Ada","",23,65,71,45,65,111),
+        INES("Inés","",8,70,50,14,70,56),
+        RUI("Rui","",23,70,50,17,70,56),
+        NIKA("Nika","",38,70,50,44,70,56),
+        DANTE("Dante","",53,70,50,47,70,56);
+        public final String label,page;
+        public final Point home,work;
+        Role(String label,String page,int hx,int hy,int hz,int wx,int wy,int wz){
+            this.label=label;this.page=page;home=new Point(hx,hy,hz);work=new Point(wx,wy,wz);
+        }
+    }
+    public static final Point ROOK_MARKET=new Point(43,65,77),ROOK_WORKSHOP=new Point(48,65,109);
+    public record Plan(Point destination,String activity,boolean service){}
+    private ResidentRoutine(){}
+    public static Role service(String page){return Arrays.stream(Role.values()).filter(r->!r.page.isEmpty()&&r.page.equals(page)).findFirst().orElse(null);}
+    public static Plan plan(Role r,int tick,boolean cargo,boolean demand){
+        if(tick<0)throw new IllegalArgumentException("clock");
+        int t=tick%24000;
+        boolean shift=t>=6000&&t<18000;
+        if(r==Role.ROOK&&cargo)return new Plan(shift?ROOK_MARKET:ROOK_WORKSHOP,shift?"Entregar kit reservado":"Devolver mercancía",false);
+        if(!shift)return new Plan(r.home,"Descanso",false);
+        if(r==Role.ROOK)return new Plan(ROOK_WORKSHOP,demand?"Recoger kit":"Esperar carga",false);
+        if(r==Role.ADA)return new Plan(t<12000?r.work:new Point(50,65,109),t<12000?"Revisar insumos":"Preparar despachos",false);
+        if(r.ordinal()>=Role.INES.ordinal())return new Plan(r.work,"Zona común",false);
+        if(r==Role.LIO||r==Role.SIMA)return new Plan(r.work,"Inspeccionar recuperación",false);
+        return new Plan(r.work,switch(r){case MARA->"Encargos";case NELA->"Comercio";case IVO->"Comedor";case TARO->"Taller";case VERA->"Recepción";case CLINIC->"Clínica";default->"Turno";},true);
+    }
+}

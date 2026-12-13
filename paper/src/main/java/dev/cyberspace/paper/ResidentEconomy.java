@@ -144,7 +144,7 @@ public final class ResidentEconomy {
         synchronized(store){
             if(m==null||(quantity!=1&&quantity!=3)||buy&&!retail)return null;
             int stock=stock(m),cash=treasury(),held=count(p,m,retail),credits=credits(p),total=quantity*(buy?m.ask():m.bid());
-            if(buy?(stock<quantity||credits<total||cash>Integer.MAX_VALUE-total||!fits(p,m,true,quantity)):
+            if(buy?(stock<quantity||credits<total||cash>Integer.MAX_VALUE-total-(rookCargo()?32:0)||!fits(p,m,true,quantity)):
                 (held<quantity||stock+(m==Material.SCRAP?store.global("cargo_reserved"):0)>m.limit-quantity||cash<total||credits>Integer.MAX_VALUE-total))return null;
             return new Quote(m,buy,retail,quantity,total,stock,cash,held,credits);
         }
@@ -299,7 +299,7 @@ public final class ResidentEconomy {
             return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
                 (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
                 store.global("mechanic_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
-                workshopStock()>=2&&workshopComponents()>=1&&workshopKits()<6&&workshopCash()>=14;
+                workshopStock()>=2&&workshopComponents()>=1&&workshopKits()+(rookCargo()?1:0)<6&&workshopCash()>=14;
         }
     }
     public boolean reserveMechanic(UUID p,int day,int tick)throws IOException{
@@ -318,7 +318,7 @@ public final class ResidentEconomy {
             Mechanic job=mechanic(p);
             if(job==null||!job.equals(expected)||tick<job.ready||tick>=job.deadline||remaining(p,day)==0)return false;
             int kits=workshopKits(),balance=credits(p);
-            if(kits>=6||balance>Integer.MAX_VALUE-14||store.global("mechanic_reserved")!=1)return false;
+            if(kits+(rookCargo()?1:0)>=6||balance>Integer.MAX_VALUE-14||store.global("mechanic_reserved")!=1)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             Map<String,Integer> prev=new HashMap<>(Map.of("mechanic_phase",1,"mechanic_serial",job.serial,"credits",balance,"xp",xp(p),"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"credits",balance+14,"xp",PaperDomainAccess.jobXp(xp(p),65,1),"quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1));
@@ -348,23 +348,40 @@ public final class ResidentEconomy {
         }
     }
     // Transitional abstract transfer: moves conserved output and real cash; never fabricates kits.
-    public boolean distributeKit(int districtDay)throws IOException{
+    public boolean rookCargo(){return store.global("rook_kit")==1;}
+    public boolean reserveRookKit(int day)throws IOException{
         synchronized(store){
-            if(districtDay<0||store.global("kit_transfer_day")>districtDay)return false;
-            int kits=workshopKits(),market=marketKits(),cash=treasury(),funds=store.global("workshop_service_funds");
-            if(kits==0||market>=10||cash<32||funds>Integer.MAX_VALUE-32)return false;
-            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("workshop_kits",kits,"market_kits",market,"market_budget",cash,"workshop_service_funds",funds,"kit_transfer_day",store.global("kit_transfer_day")),
-                Map.of("workshop_kits",kits-1,"market_kits",market+1,"market_budget",cash-32,"workshop_service_funds",funds+32,"kit_transfer_day",districtDay+1));
+            if(rookCargo()||!transferDue(day)||day<0||day==Integer.MAX_VALUE)return false;
+            int kits=workshopKits(),cash=treasury();
+            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("rook_kit",0,"workshop_kits",kits,"market_budget",cash,"rook_day",store.global("rook_day")),
+                Map.of("rook_kit",1,"workshop_kits",kits-1,"market_budget",cash-32,"rook_day",day+1));
+        }
+    }
+    public boolean deliverRookKit(int day)throws IOException{
+        synchronized(store){
+            int market=marketKits(),funds=store.global("workshop_service_funds");
+            if(!rookCargo()||day<0||day==Integer.MAX_VALUE||market>=10||funds>Integer.MAX_VALUE-32)return false;
+            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("rook_kit",1,"market_kits",market,"workshop_service_funds",funds,"kit_transfer_day",store.global("kit_transfer_day"),"rook_day",store.global("rook_day")),
+                Map.of("rook_kit",0,"market_kits",market+1,"workshop_service_funds",funds+32,"kit_transfer_day",day+1,"rook_day",0));
+        }
+    }
+    public boolean returnRookKit()throws IOException{
+        synchronized(store){
+            int kits=workshopKits(),cash=treasury();
+            if(!rookCargo())return false;
+            if(kits>=6||cash>Integer.MAX_VALUE-32)throw new IOException("Rook escrow invalid");
+            return store.transact(SYSTEM,Map.of(),Map.of(),Map.of("rook_kit",1,"workshop_kits",kits,"market_budget",cash,"rook_day",store.global("rook_day")),
+                Map.of("rook_kit",0,"workshop_kits",kits+1,"market_budget",cash+32,"rook_day",0));
         }
     }
     public boolean nightDue(int day){return store.global("export_day")<=day;}
-    public boolean transferDue(int day){return store.global("kit_transfer_day")<=day&&workshopKits()>0&&marketKits()<10&&treasury()>=32;}
+    public boolean transferDue(int day){return !rookCargo()&&store.global("kit_transfer_day")<=day&&workshopKits()>0&&marketKits()<10&&treasury()>=32;}
     /** Bounded external commerce: only actual inventory is exported, never free cash. */
     public boolean export(int districtDay)throws IOException{
         synchronized(store){
             if(districtDay<0||districtDay==Integer.MAX_VALUE||store.global("export_day")>districtDay)return false;
             int cash=treasury(),s=stock(Material.SCRAP),e=stock(Material.COMPONENT),kits=marketKits(),work=workshopCash();
-            int allowance=Math.min(120,Integer.MAX_VALUE-cash);
+            int allowance=Math.min(120,Math.max(0,Integer.MAX_VALUE-cash-(rookCargo()?32:0)));
             int k=Math.min(4,Math.min(Math.max(0,kits-1),allowance/32));
             int n=Math.min(4,Math.min(Math.max(0,e-2),(allowance-k*32)/18));
             int m=Math.min(8,Math.min(Math.max(0,s-4),(allowance-k*32-n*18)/6));

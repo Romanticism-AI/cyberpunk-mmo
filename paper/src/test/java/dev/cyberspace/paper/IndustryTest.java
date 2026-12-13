@@ -19,7 +19,7 @@ public final class IndustryTest {
         check(loaded.mechanic(a).equals(job)&&loaded.completeMechanic(a,job,20,6080)&&!loaded.completeMechanic(a,job,20,6081));
         check(loaded.workshopKits()==1&&loaded.credits(a)==14&&loaded.intro(a)==2&&loaded.remaining(a,20)==2);
         check(loaded.claim(a)&&loaded.choose(a,MECHANIC)&&!loaded.mechanicOffer(a,20,6081));
-        check(loaded.distributeKit(0)&&!loaded.distributeKit(0)&&loaded.marketKits()==3&&loaded.workshopKits()==0&&loaded.treasury()==368);
+        check(loaded.reserveRookKit(0)&&!loaded.reserveRookKit(0)&&loaded.rookCargo()&&loaded.deliverRookKit(0)&&!loaded.deliverRookKit(0)&&loaded.marketKits()==3&&loaded.workshopKits()==0&&loaded.treasury()==368);
         check(loaded.export(0)&&!loaded.export(0)&&loaded.marketKits()==1&&loaded.workshopCash()==600);
         check(loaded.reserveMechanic(a,20,30000));var next=loaded.mechanic(a);
         check(loaded.completeMechanic(a,next,20,30080)&&loaded.professionalXp(a)>0);
