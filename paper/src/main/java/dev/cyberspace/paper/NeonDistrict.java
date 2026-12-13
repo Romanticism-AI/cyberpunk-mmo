@@ -41,6 +41,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private Factions factions;
     private ChemicalWorks chemistry;
     private StreetEquipment equipment;
+    private EquipmentExchange equipmentExchange;
     private final Map<UUID,NeuralLock> neuralLocks=new HashMap<>();
     private AdvancedRecovery advanced;
     private AdvancedMarket advancedMarket;
@@ -83,7 +84,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -94,6 +95,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     @Override public void onDisable(){
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();
         if(residents!=null)residents.close();
+        if(equipmentExchange!=null)equipmentExchange.clear();
         if(clock!=null)try{clock.flush();}catch(IOException e){getLogger().severe("Clock flush failed");}
         for(UUID id:List.copyOf(needsBatch.keySet()))flushNeeds(id);
         for(Player p:world==null?List.<Player>of():world.getPlayers())p.setWalkSpeed(.2f);
@@ -101,7 +103,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     private void request(Player p){ready.remove(p.getUniqueId());p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);}
     @EventHandler public void join(PlayerJoinEvent e){request(e.getPlayer());}
-    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);release(id);clinic.revokeParticipant(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
+    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
     @EventHandler public void pack(PlayerResourcePackStatusEvent e){
         if(!packId.equals(e.getID()))return;
         if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)ready.add(e.getPlayer().getUniqueId());else{ready.remove(e.getPlayer().getUniqueId());release(e.getPlayer().getUniqueId());clinic.revokeParticipant(e.getPlayer().getUniqueId());}
@@ -211,10 +213,37 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }
         if(!(s instanceof Player p)||!admitted(p))return true;
         if(c.getName().equals("cyberware")){return cyberCommand(p,args);}
+        if(args.length>0&&Set.of("gearoffer","gearaccept","gearrevoke").contains(args[0]))return exchangeCommand(p,args);
         if(args.length==1&&Set.of("fire","reload","effort").contains(args[0]))return combatCommand(p,args[0]);
         if(args.length==1&&args[0].equals("gear")){open(p,"gear");return true;}
         if(args.length==1&&args[0].equals("recovery")){open(p,"advanced");return true;}
         open(p,args.length==1&&args[0].equals("bag")?"bag":"link");return true;
+    }
+    private boolean workshopPresence(Player p){return admitted(p)&&clock.workHours()&&residents.accessible(p,"workshop");}
+    private boolean exchangeCommand(Player p,String[] args){
+        UUID id=p.getUniqueId();
+        if(args[0].equals("gearrevoke")){equipmentExchange.revoke(id);msg(p,"Oferta revocada");return true;}
+        if(!workshopPresence(p)){msg(p,"Intercambio únicamente ante Taro durante el turno");return true;}
+        try{
+            clock.flush();
+            if(args[0].equals("gearoffer")&&args.length==4){
+                Player buyer=Bukkit.getPlayerExact(args[1]);var w=dev.cyberspace.core.CombatRules.Weapon.parse(args[2]);int price=Integer.parseInt(args[3]);
+                if(!workshopPresence(buyer)){msg(p,"Comprador no presente en taller");return true;}
+                var o=equipmentExchange.offer(id,buyer.getUniqueId(),w,price,clock.tick());
+                if(o==null){msg(p,"Equipo no transferible, saldo, nivel o espacio insuficiente");return true;}
+                buyer.sendMessage(Component.text("Oferta de "+p.getName()+": "+w.label+" · "+price+" cr. Aceptar dentro de 30 s activos: /district gearaccept "+p.getName()+" "+o.token()));
+                msg(p,"Oferta enviada. Espera consentimiento del comprador.");return true;
+            }
+            if(args[0].equals("gearaccept")&&args.length==3){
+                Player seller=Bukkit.getPlayerExact(args[1]);
+                if(!workshopPresence(seller)){msg(p,"Vendedor no presente");return true;}
+                boolean ok=equipmentExchange.accept(id,seller.getUniqueId(),UUID.fromString(args[2]),clock.tick());
+                msg(p,ok?"Intercambio registrado":"Oferta vencida o modificada");if(ok)msg(seller,"Equipo entregado y pago recibido");return true;
+            }
+            p.sendMessage(Component.text("/district gearoffer <jugador> <id> <precio> | gearaccept <vendedor> <token> | gearrevoke"));
+        }catch(IllegalArgumentException ex){msg(p,"Precio o identificador inválido");}
+        catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_EXCHANGE_HALTED");}
+        return true;
     }
     private Entity aim(Player p,dev.cyberspace.core.CombatRules.Weapon w){
         var origin=p.getEyeLocation();var hit=world.rayTrace(origin,origin.getDirection(),w.range,FluidCollisionMode.NEVER,true,.1,entity->entity instanceof org.bukkit.entity.LivingEntity&&entity!=p);
@@ -440,15 +469,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             int i=10;for(var w:StreetEquipment.AVAILABLE.subList(3,StreetEquipment.AVAILABLE.size())){
                 var tier=dev.cyberspace.core.WeaponProgression.base(w);
                 q.gearOffers.put(i,w);q.inventory.setItem(i++,icon(equipment.canOrder(id,w,clock.tick())?Material.IRON_SWORD:Material.BARRIER,w.label+" · "+w.technology()+" T"+tier.number,
-                    dev.cyberspace.core.WeaponProgression.fabricationScrap(w)+" CH + "+dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)+" EL","Dentro de receta: "+equipment.advancedCH(w)+" CH T2+ / "+equipment.advancedEL(w)+" EL T2+ / "+equipment.selectedEL(w)+" EL selecto","N"+tier.level+" · "+equipment.fee(id,w)+" cr"));
+                    dev.cyberspace.core.WeaponProgression.fabricationScrap(w)+" CH + "+dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)+" EL","Dentro de receta: "+equipment.advancedCH(w)+" CH T2+ / "+equipment.advancedEL(w)+" EL T2+ / "+equipment.selectedEL(w)+" EL selecto","N"+tier.level+" · "+equipment.fee(id,w)+" cr",!equipment.blueprint(id,w)?"Plano bloqueado · reputación de intervención y familiaridad":w.sponsor()!=null||tier.number>=4?"Fabricación exclusiva de mecánicos":"Encargo o fabricación"));
             }
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 4 celdas de pulso","1 CH + 2 EL"));
             if(q.gearOrder!=null){q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Completar "+q.gearOrder.weapon().label));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo"));}
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Taro"));
         }else if(kind.equals("gear")){
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
-            int i=10;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label,equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":"Encargar a Taro"));q.gearOffers.put(i++,w);}
-            q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
+            int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label,equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id));q.gearOffers.put(i++,w);}
+            q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(25,icon(Material.REDSTONE,"Descargar equipo","Devuelve las cargas a la mochila"));q.inventory.setItem(32,icon(Material.PAPER,"Comercio entre residentes","Ante Taro, equipo descargado y desequipado","/district gearoffer jugador id precio","/district gearaccept vendedor token"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
         }else if(kind.equals("bag")){
             int i=10;for(var m:ResidentEconomy.Material.values()){
                 q.inventory.setItem(i++,icon(m.electronic?Material.REDSTONE:Material.RAW_IRON,m.label,
@@ -545,7 +574,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             for(int i=0;i<3;i++){var w=StreetEquipment.AVAILABLE.get(i);int slot=34+i;
                 q.inventory.setItem(slot,icon(equipment.canOrder(id,w,clock.tick())?Material.IRON_SWORD:Material.BARRIER,w.label,w.scrap+" CH + "+w.electronics+" EL",equipment.fee(id,w)+" cr · encargo de banco"));q.gearOffers.put(slot,w);}
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 6 cargas cinéticas","2 CH + 1 EL"));
-            q.inventory.setItem(43,icon(Material.IRON_SWORD,"Catálogo tecnológico","Equipos T2–T3"));
+            q.inventory.setItem(43,icon(Material.IRON_SWORD,"Catálogo tecnológico","Equipos T2–T4 y planos exclusivos"));
             if(q.gearOrder!=null){q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Completar "+q.gearOrder.weapon().label));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo de equipo"));}
             q.inventory.setItem(31,icon(q.workEl<2&&q.heldEl>0&&q.workCash>=18?Material.REDSTONE:Material.BARRIER,"Abastecer componente original","18 cr desde caja del taller","Solo déficit real"));
         }else if(kind.equals("food")){
@@ -745,11 +774,12 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
     }
     private void tick(){
-        if(!active||!bound){neuralLocks.clear();if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
+        if(!active||!bound){neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!securityReturn(p))territorialReturn(p);
             if(!bound)return;
             clinic.expire(clock.tick(),id->clinicalPresence(Bukkit.getPlayer(id)));
+            equipmentExchange.expire(clock.tick(),id->workshopPresence(Bukkit.getPlayer(id)));
             housingTicks+=10;if(housingTicks>=100){housingTicks=0;housingSweep();}
             var present=world.getPlayers().stream().filter(this::admitted).toList();
             if(present.isEmpty()){neuralLocks.clear();residents.close();sewerActors.close();wildlifeActors.close();interventionActors.close();}
@@ -816,7 +846,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("gear")){
             q.spent=true;
             try{clock.flush();boolean ok=false;if(q.gearOffers.containsKey(slot))ok=equipment.equip(id,q.gearOffers.get(slot),clock.tick());
-                else if(slot==22)ok=equipment.equip(id,null,clock.tick());else if(slot==23)ok=equipment.useCell(id,clock.tick());else if(slot==24)ok=equipment.finishReload(id,clock.tick())||equipment.startReload(id,clock.tick());
+                else if(slot==22)ok=equipment.equip(id,null,clock.tick());else if(slot==23)ok=equipment.useCell(id,clock.tick());else if(slot==24)ok=equipment.finishReload(id,clock.tick())||equipment.startReload(id,clock.tick());else if(slot==25)ok=equipment.unload(id,clock.tick());
                 if(ok)release(id);msg(p,ok?"Equipo actualizado":"Acción no disponible");
             }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COMBAT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"gear");});return;

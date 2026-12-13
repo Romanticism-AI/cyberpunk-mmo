@@ -10,7 +10,7 @@ import java.util.*;
 /** Fictional game equipment. No vanilla item is authority; ownership, chamber,
  * stamina, cooldowns and commissioning all persist in the resident snapshot. */
 public final class StreetEquipment {
-    public static final List<Weapon> AVAILABLE=List.of(Weapon.BATON,Weapon.CUTTER,Weapon.SIDEARM,Weapon.COMPACT,Weapon.MONO,Weapon.REPEATER,Weapon.SCATTER,Weapon.TECH,Weapon.SMART,Weapon.SHOCK);
+    public static final List<Weapon> AVAILABLE=List.of(Weapon.BATON,Weapon.CUTTER,Weapon.SIDEARM,Weapon.COMPACT,Weapon.MONO,Weapon.REPEATER,Weapon.SCATTER,Weapon.TECH,Weapon.SMART,Weapon.SHOCK,Weapon.INDUSTRIAL_RAM,Weapon.ION_DRIVER,Weapon.PRECISION);
     private final ResidentStore s;private final ResidentEconomy e;
     public StreetEquipment(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     static String key(Weapon w){return "weapon_"+w.id;}
@@ -77,15 +77,37 @@ public final class StreetEquipment {
         before.putAll(materialBefore);after.putAll(materialAfter);return true;
     }
     public int advancedCH(Weapon w){return (WeaponProgression.base(w).number-1)*2;}
-    public int advancedEL(Weapon w){int t=WeaponProgression.base(w).number;return t==1?0:t==2?1:3;}
-    public int selectedEL(Weapon w){return w.energy==CombatRules.Energy.CELL?1:0;}
+    public int advancedEL(Weapon w){int t=WeaponProgression.base(w).number;return t==1?0:t==2?1:t==3?3:5;}
+    public int selectedEL(Weapon w){return w.energy==CombatRules.Energy.CELL?(WeaponProgression.base(w).number>=4?2:1):0;}
     private boolean weaponPlan(UUID p,Weapon w,Map<String,Integer> before,Map<String,Integer> after){
         return plan(p,WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),key(w),1,advancedCH(w),advancedEL(w),selectedEL(w),before,after);
     }
+    public boolean blueprint(UUID p,Weapon w){
+        if(w.sponsor()==null)return true;
+        var sponsor=w.sponsor()==dev.cyberspace.core.Rules.Role.A?TerritorialContracts.Sponsor.SALVAGE:TerritorialContracts.Sponsor.CHEMICAL;
+        int encoded=s.get(p,"intervention_rep_"+sponsor.name()),rep=encoded==0?0:encoded-101,t=WeaponProgression.base(w).number;
+        return rep>=(t>=4?8:2)&&s.get(p,"mastery_"+w.family.name())>=(t>=4?3:1)&&s.get(p,"faction_member")!=sponsor.rival().side.ordinal()+1;
+    }
     private boolean eligible(UUID p,Weapon w){
-        int level=PaperDomainAccess.level(e.xp(p));
-        return e.career(p)==ResidentEconomy.Career.MECHANIC&&WeaponProgression.mayFabricate(w,level,e.rank(p),true)||
-            WeaponProgression.mayCommission(w,level,true,e.completedJobs(p));
+        int level=PaperDomainAccess.level(e.xp(p));boolean known=blueprint(p,w);
+        return e.career(p)==ResidentEconomy.Career.MECHANIC&&WeaponProgression.mayFabricate(w,level,e.rank(p),known)||
+            WeaponProgression.mayCommission(w,level,known,e.completedJobs(p));
+    }
+    public boolean mayReceive(UUID p,Weapon w){
+        if(w==null||!AVAILABLE.contains(w)||e.intro(p)!=ResidentEconomy.CLAIMED||!WeaponProgression.mayUse(w,WeaponProgression.base(w).number,PaperDomainAccess.level(e.xp(p))))return false;
+        if(w.sponsor()==null)return true;
+        var sponsor=w.sponsor()==dev.cyberspace.core.Rules.Role.A?TerritorialContracts.Sponsor.SALVAGE:TerritorialContracts.Sponsor.CHEMICAL;
+        return Factions.score(s,p,sponsor.side)>=12&&s.get(p,"faction_member")!=sponsor.rival().side.ordinal()+1;
+    }
+    public int storedMagazine(UUID p,Weapon w){return w==null||w.melee()?0:s.get(p,magazineKey(w));}
+    public boolean unload(UUID p,int tick)throws IOException{
+        synchronized(s){
+            Weapon w=equipped(p);int mag=magazine(p);
+            if(w==null||w.melee()||mag<=0||!canAct(p,tick)||tick>Integer.MAX_VALUE-10)return false;
+            String key=ammoKey(w);int held=s.get(p,key);
+            if(held>Integer.MAX_VALUE-mag||!e.fitsExtra(p,key,mag))return false;
+            return s.transact(p,Map.of(magazineKey(w),mag,key,held),Map.of(magazineKey(w),0,key,held+mag,"tech_charge_ready",0,"combat_ready",tick+10),Map.of(),Map.of());
+        }
     }
     public boolean canOrder(UUID p,Weapon w,int tick){
         if(!AVAILABLE.contains(w)||owns(p,w)||tick<0||tick>Integer.MAX_VALUE-2400||e.intro(p)!=ResidentEconomy.CLAIMED||
