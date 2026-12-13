@@ -9,3 +9,6 @@ No mod dependency is required for licensed art; never import upstream executable
 | https://github.com/vectorwing/FarmersDelight | Existing food/tool icon sources | MIT; pinned in assets/public-food-artwork.json, retain full original copyright/license |
 | https://github.com/TheScepticBlock/pointblank_cyberpunk_pack | Cyberpunk 2077 weapons | REJECT: All Rights Reserved, no permission |
 Do not convert arbitrary mesh as if Minecraft Java supported it directly. Block/item JSON has cuboid and rotation constraints. Bedrock skeletal animations require server-controlled display bones. No asset is marked shipped until exact bytes, source revision/hash, attribution, license, and visual QA exist.
+
+## First native external models
+The pinned Farmer's Delight cutting board and cooking pot Java cuboid model JSON, five corresponding textures, and MIT license are imported by paper/build_pack.py. Exact revision/blob hashes in food-models.json; no upstream code, no raw model assets checked into the public repository, no pack publishing. Adaptation retains cuboids and UVs, rewrites namespace, removes editor metadata/cullface, and uses paper IDs 720001/720002 in Ivo's native menus. Client rendering is not yet verified; this is not rat or cyberpunk arsenal art.

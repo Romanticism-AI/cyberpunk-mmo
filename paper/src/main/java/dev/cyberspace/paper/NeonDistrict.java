@@ -327,9 +327,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(24,icon(Material.BEETROOT_SEEDS,"Kit básico de remolacha · 2 cr","Botella + semilla","Existencias "+q.kitStock));
             for(int grade=1;grade<=3;grade++){var offer=utility.quote(id,grade);q.inventory.setItem(33+grade,icon(offer==null?Material.BARRIER:Material.BEETROOT,"Vender 3 remolachas · calidad "+grade,"Pago "+(3*(3+grade))+" cr"));if(offer!=null)q.freshSales.put(33+grade,offer);}
             q.ratSale=sewer.quote(id);
-            q.inventory.setItem(23,icon(q.ratSale==null?Material.BARRIER:Material.RABBIT,"Vender cuerpo de rata · 4 cr","Despensa "+sewer.pantry()+" · carne cruda "+sewer.raw()));
+            var ratIcon=icon(q.ratSale==null?Material.BARRIER:Material.RABBIT,"Vender cuerpo de rata · 4 cr","Despensa "+sewer.pantry()+" · carne cruda "+sewer.raw());
+            q.inventory.setItem(23,q.ratSale==null?ratIcon:DistrictArt.apply(ratIcon,DistrictArt.CUTTING_BOARD));
             q.kitchenOffer=canteen.offer(id,day(),clock.tick());
-            q.inventory.setItem(30,icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario"));
+            var kitchenIcon=icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario");
+            q.inventory.setItem(30,q.kitchen!=null||q.kitchenOffer?DistrictArt.apply(kitchenIcon,DistrictArt.COOKING_POT):kitchenIcon);
             if(q.kitchen!=null)q.inventory.setItem(31,icon(Material.BARRIER,"Cancelar pedido"));
         }else if(kind.equals("water")){
             q.inventory.setItem(13,icon(Material.GLASS_BOTTLE,"Recoger agua estancada","1 botella vacía","Extracciones restantes "+utility.left(clock.day())+"/32"));

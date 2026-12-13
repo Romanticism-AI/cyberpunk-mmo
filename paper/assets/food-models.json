@@ -1,0 +1,27 @@
+{
+  "repository": "vectorwing/FarmersDelight",
+  "revision": "dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259",
+  "license": {
+    "path": "LICENSE",
+    "sha": "3bd0b0b06942d1e3069b31a5e5de6a1c8b765ea9"
+  },
+  "models": [
+    {
+      "name": "cutting_board",
+      "id": 720001,
+      "sha": "7210a2494d9856a9e25c9905dd6e2b45bd1d241d"
+    },
+    {
+      "name": "cooking_pot",
+      "id": 720002,
+      "sha": "d1a8d58198c09b46c8a6622ef6063aa005f70c71"
+    }
+  ],
+  "textures": {
+    "cutting_board": "368be10ecd25a35c0f4c5245d7844bdeded5f185",
+    "cooking_pot_top": "d911e18a8831bde546f35e9c0095b9c2391191ba",
+    "cooking_pot_side": "64fec9a134caffdcff25b72dc1dfcfb85e5ac5ab",
+    "cooking_pot_parts": "884b7a959b2bf9cc19fcfb81de03fcebe5e391a7",
+    "cooking_pot_bottom": "2facbc768809a1b9a98cad980d21c45fe1d2e4e2"
+  }
+}
