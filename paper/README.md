@@ -15,3 +15,5 @@ Ivo's hay-block counter at 54,65,75 serves food/water, aid and cooking orders. /
 U01 ladder 90,65,121 binds fauna; bodies can be sold to Ivo, dynamic dung gathered with empty hand. U02 cauldron/filter/lab and two exposed composter plots are bound to utilities; buy a basic kit from Ivo, draw/filter water, use bag to drink, or plant and harvest beets. Alquimista is now enabled, Matasanos still gated. No public release.
 
 All seven careers now have an initial implementation. Matasanos: complete two clinic practices, donate supported implants, treat a second present resident with /cyberware consent <doctor> <part> and /cyberware treat <patient> <token>. /cyberware revoke invalidates authorization. /cyberware scan uses installed eye_scrap. No live-client certification.
+
+Vera's provisional reception is the lodestone at 30,65,60. Bind with all 16 authored unit chunks loaded to enumerate housing. Rent or renew at reception during work hours; use assigned barrel to open private 27-slot stash. No native items stored in barrels. Expired leases preserve account custody. No actual client validation.

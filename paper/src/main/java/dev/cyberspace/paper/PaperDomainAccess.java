@@ -30,5 +30,7 @@ public final class PaperDomainAccess {
         return n<Math.min(30,2+bonus/3)?3:n<Math.min(80,15+bonus)?2:1;
     }
     public static int freshBid(int grade){return FreshProduceBalance.bid(grade);}
+    public static int housingEntry(int debt){return DistrictBalance.reentry(debt);}
+    public static int housingRenewal(){return DistrictBalance.RENT;}
     public static int welcomeXp(int xp){return Math.min(DistrictBalance.threshold(DistrictBalance.MAX_LEVEL),xp+DistrictBalance.adjusted(55,DistrictBalance.tier(DistrictBalance.level(xp)),1));}
 }
