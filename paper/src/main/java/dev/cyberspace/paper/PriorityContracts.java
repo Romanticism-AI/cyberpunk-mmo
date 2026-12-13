@@ -44,7 +44,7 @@ public final class PriorityContracts {
     public Offer quote(UUID p,Kind k,int tick,int day){
         synchronized(s){
             if(k==null||tick<0||tick>Integer.MAX_VALUE-DURATION||remaining(p,day)==0||e.intro(p)!=ResidentEconomy.CLAIMED||
-                order(p)!=null||!critical(k)||!funded(k)||since(k)==0||waitTicks(k,tick)>0||reserved(k)!=0||s.global(k.prefix()+"done")>tick/24000)return null;
+                order(p)!=null||s.get(p,"intervention_side")!=0||!critical(k)||!funded(k)||since(k)==0||waitTicks(k,tick)>0||reserved(k)!=0||s.global(k.prefix()+"done")>tick/24000)return null;
             return new Offer(k,since(k),tick/24000);
         }
     }

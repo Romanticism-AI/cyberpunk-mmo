@@ -34,14 +34,14 @@ public final class Factions {
     }
     public boolean canJoin(UUID p,Side side,int tick){
         int last=s.get(p,"militech_last");
-        return tick>=0&&side!=null&&e.intro(p)==ResidentEconomy.CLAIMED&&PaperDomainAccess.level(e.xp(p))>=8&&member(p)==null&&score(p,side)>=60&&
+        return tick>=0&&side!=null&&e.intro(p)==ResidentEconomy.CLAIMED&&PaperDomainAccess.level(e.xp(p))>=8&&member(p)==null&&s.get(p,"intervention_side")==0&&score(p,side)>=60&&
             tick/24000>=s.get(p,"faction_rejoin")&&(side!=Side.MILITECH||last==0||(long)tick-(last-1L)>=1200);
     }
     public boolean join(UUID p,Side side,int tick)throws IOException{
         synchronized(s){return canJoin(p,side,tick)&&s.transact(p,Map.of("faction_member",0),Map.of("faction_member",side.ordinal()+1),Map.of(),Map.of());}
     }
     public boolean leave(UUID p,Side side,int tick)throws IOException{
-        synchronized(s){return tick>=0&&side!=null&&member(p)==side&&s.transact(p,Map.of("faction_member",side.ordinal()+1),Map.of("faction_member",0,"faction_rejoin",tick/24000+2),Map.of(),Map.of());}
+        synchronized(s){return tick>=0&&side!=null&&member(p)==side&&s.get(p,"intervention_side")==0&&s.transact(p,Map.of("faction_member",side.ordinal()+1),Map.of("faction_member",0,"faction_rejoin",tick/24000+2),Map.of(),Map.of());}
     }
     public enum Deal {
         SCRAP(Side.CHATARREROS,"Vender chatarra original","scrap","salvage_raw",1,7,false),
