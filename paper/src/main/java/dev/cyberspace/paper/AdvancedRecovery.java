@@ -59,21 +59,8 @@ public final class AdvancedRecovery {
     public boolean owns(UUID p,Tool t){return s.get(p,t.key())==1;}
     public Tool equipped(UUID p){int n=s.get(p,"advanced_equipped");return n>0&&n<=Tool.values().length?Tool.values()[n-1]:null;}
     private boolean eligible(UUID p,int tier){return e.career(p)==ResidentEconomy.Career.RECOVERY&&e.rank(p)>=tier&&PaperDomainAccess.level(e.xp(p))>=(tier==2?6:15);}
-    private List<String> keys(String family){
-        List<String> result=new ArrayList<>(List.of(family+"_retail",family));
-        for(int tier=2;tier<=3;tier++)for(int grade=1;grade<=3;grade++){String k=family+"_t"+tier+"_g"+grade;result.add(k+"_retail");result.add(k);}
-        return result;
-    }
-    private boolean inputs(UUID p,String family,int total,int advanced,int selected,Map<String,Integer> before,Map<String,Integer> after){
-        List<String> keys=keys(family);int[] tier=new int[keys.size()],grade=tier.clone(),stock=tier.clone();
-        for(int i=0;i<keys.size();i++){tier[i]=i<2?1:2+(i-2)/6;grade[i]=i<2?1:1+((i-2)/2)%3;stock[i]=s.get(p,keys.get(i));}
-        int[] taken=PaperDomainAccess.industrialPlan(tier,grade,stock,total,advanced,selected);
-        if(taken==null)return false;
-        for(int i=0;i<keys.size();i++)if(taken[i]>0){before.put(keys.get(i),stock[i]);after.put(keys.get(i),stock[i]-taken[i]);}
-        return true;
-    }
     private boolean materialPlan(UUID p,int ch,int el,int advCH,int advEL,int selected,boolean addTool,Map<String,Integer> before,Map<String,Integer> after){
-        if(!inputs(p,"scrap",ch,advCH,0,before,after)||!inputs(p,"component",el,advEL,selected,before,after))return false;
+        if(!IndustrialMaterials.take(s,p,"scrap",ch,advCH,0,before,after)||!IndustrialMaterials.take(s,p,"component",el,advEL,selected,before,after))return false;
         int slots=e.used(p)+(addTool?1:0);
         for(String k:before.keySet())slots+=e.slots(after.get(k))-e.slots(before.get(k));
         return slots<=e.capacity(p);

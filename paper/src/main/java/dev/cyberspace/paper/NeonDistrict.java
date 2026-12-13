@@ -708,14 +708,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
     }
     private void tick(){
-        if(!active||!bound){if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();return;}
+        if(!active||!bound){neuralLocks.clear();if(residents!=null)residents.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!securityReturn(p))territorialReturn(p);
             if(!bound)return;
             clinic.expire(clock.tick(),id->clinicalPresence(Bukkit.getPlayer(id)));
             housingTicks+=10;if(housingTicks>=100){housingTicks=0;housingSweep();}
             var present=world.getPlayers().stream().filter(this::admitted).toList();
-            if(present.isEmpty()){residents.close();sewerActors.close();wildlifeActors.close();}
+            if(present.isEmpty()){neuralLocks.clear();residents.close();sewerActors.close();wildlifeActors.close();}
             if(!present.isEmpty()){
                 clock.advance(10);
                 for(Player player:present)trackNeural(player);

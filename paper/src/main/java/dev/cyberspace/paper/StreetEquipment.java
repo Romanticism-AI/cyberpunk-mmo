@@ -69,10 +69,12 @@ public final class StreetEquipment {
     }
     public int fee(UUID p,Weapon w){return e.career(p)==ResidentEconomy.Career.MECHANIC&&WeaponProgression.mayFabricate(w,PaperDomainAccess.level(e.xp(p)),e.rank(p),true)?0:WeaponProgression.commissionFee(w);}
     private boolean plan(UUID p,int ch,int el,String output,int amount,int advancedCH,int advancedEL,int selected,Map<String,Integer> before,Map<String,Integer> after){
-        if(!IndustrialMaterials.take(s,p,"scrap",ch,advancedCH,0,before,after)||!IndustrialMaterials.take(s,p,"component",el,advancedEL,selected,before,after))return false;
+        Map<String,Integer> materialBefore=new HashMap<>(),materialAfter=new HashMap<>();
+        if(!IndustrialMaterials.take(s,p,"scrap",ch,advancedCH,0,materialBefore,materialAfter)||!IndustrialMaterials.take(s,p,"component",el,advancedEL,selected,materialBefore,materialAfter))return false;
         int have=s.get(p,output);if(have>Integer.MAX_VALUE-amount)return false;
-        before.put(output,have);after.put(output,have+amount);
-        return IndustrialMaterials.fits(e,p,before,after);
+        materialBefore.put(output,have);materialAfter.put(output,have+amount);
+        if(!IndustrialMaterials.fits(e,p,materialBefore,materialAfter))return false;
+        before.putAll(materialBefore);after.putAll(materialAfter);return true;
     }
     public int advancedCH(Weapon w){return (WeaponProgression.base(w).number-1)*2;}
     public int advancedEL(Weapon w){int t=WeaponProgression.base(w).number;return t==1?0:t==2?1:3;}
