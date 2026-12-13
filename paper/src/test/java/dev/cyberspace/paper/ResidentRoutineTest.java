@@ -12,7 +12,7 @@ public final class ResidentRoutineTest{
             check(plan(r,6000,false,false).service()==!r.page.isEmpty());
             check(!plan(r,18000,false,false).service());
         }
-        check(Role.values().length==18&&service("mara")==Role.MARA&&service("")==null);
+        check(Role.values().length==26&&service("mara")==Role.MARA&&service("")==null);
         check(plan(Role.GUARD_NORTH,23000,false,false).destination().equals(Role.GUARD_NORTH.work)&&!plan(Role.GUARD_NORTH,23000,false,false).service());
         check(plan(Role.ROOK,12000,true,false).destination().equals(ROOK_MARKET));
         check(plan(Role.ROOK,18000,true,false).destination().equals(ROOK_WORKSHOP));

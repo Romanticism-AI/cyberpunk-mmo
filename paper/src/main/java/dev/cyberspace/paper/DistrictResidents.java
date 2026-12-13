@@ -36,6 +36,9 @@ final class DistrictResidents {
     boolean staffed(Role role){
         Plan p=plans.get(role);return p!=null&&p.service()&&arrived(role,p.destination());
     }
+    boolean nearby(Player p,Role role){
+        Villager v=actors.get(role);return p!=null&&p.getWorld()==world&&v!=null&&v.isValid()&&p.getEyeLocation().distanceSquared(v.getLocation().add(0,1,0))<=25&&p.hasLineOfSight(v);
+    }
     boolean accessible(Player p,String page){
         Role role=ResidentRoutine.service(page);if(role==null||p==null||p.getWorld()!=world||!staffed(role))return false;
         Villager v=actors.get(role);
@@ -59,7 +62,7 @@ final class DistrictResidents {
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
             v.setPersistent(false);v.setRemoveWhenFarAway(false);v.setAdult();v.setAgeLock(true);
             v.setCanPickupItems(false);v.setSilent(true);v.setCollidable(false);v.setInvulnerable(true);
-            v.setRecipes(List.of());v.setProfession(role.guard()?Villager.Profession.ARMORER:Villager.Profession.NONE);
+            v.setRecipes(List.of());v.setProfession(role.guard()||role.faction()?Villager.Profession.ARMORER:Villager.Profession.NONE);
             v.customName(Component.text(role.label));v.setCustomNameVisible(true);
             Bukkit.getMobGoals().removeAllGoals(v);
         });

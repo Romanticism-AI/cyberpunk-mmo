@@ -1,0 +1,95 @@
+package dev.cyberspace.paper;
+import java.io.IOException;
+import java.util.*;
+import dev.cyberspace.workshop.PaperDomainAccess;
+
+/** Independent reputation, one allegiance, finite faction exchanges. All gains
+ * accompany actual settled transactions, never chat or mere proximity. */
+public final class Factions {
+    public enum Side {
+        MILITECH("Militech"),CHATARREROS("Chatarreros"),QUIMIOBARONES("Quimiobarones");
+        public final String label;Side(String label){this.label=label;}
+        String key(){return name().toLowerCase(Locale.ROOT);}
+    }
+    private final ResidentStore s;private final ResidentEconomy e;
+    public Factions(ResidentStore s,ResidentEconomy e)throws IOException{
+        this.s=s;this.e=e;
+        if(s.global("faction_version")==0&&!s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("faction_version",0),Map.of("faction_version",1,"salvage_cash",60,"chemical_cash",240)))throw new IOException("Faction initialization");
+        if(s.global("faction_version")!=1)throw new IOException("Faction schema");
+    }
+    static String scoreKey(Side side){return side.key()+"_affinity";}
+    static int score(ResidentStore s,UUID p,Side side){int n=s.get(p,scoreKey(side));return n==0?0:n-101;}
+    public int score(UUID p,Side side){return score(s,p,side);}
+    public Side member(UUID p){int n=s.get(p,"faction_member");return n==0?null:Side.values()[n-1];}
+    public String standing(UUID p,Side side){int n=score(p,side);return n<=-12?"Hostil":member(p)==side&&n>=30?"Miembro":n>=30?"Aliado":n>=12?"Conocido":"Neutral";}
+    static void award(ResidentStore s,UUID p,Side side,int points,int day,Map<String,Integer> before,Map<String,Integer> after){
+        if(day<0||points<=0||points>12)throw new IllegalArgumentException();
+        String sk=scoreKey(side),dk=side.key()+"_gain_day",ek=side.key()+"_earned";
+        int marker=s.get(p,dk),earned=s.get(p,ek),score=score(s,p,side);
+        if(marker>day+1)return;
+        int prior=marker==day+1?earned:0,gain=Math.min(points,Math.min(12-prior,100-score));
+        if(gain<=0)return;
+        before.put(sk,s.get(p,sk));before.put(dk,marker);before.put(ek,earned);
+        after.put(sk,score+gain+101);after.put(dk,day+1);after.put(ek,prior+gain);
+    }
+    public boolean canJoin(UUID p,Side side,int tick){
+        int last=s.get(p,"militech_last");
+        return tick>=0&&side!=null&&e.intro(p)==ResidentEconomy.CLAIMED&&PaperDomainAccess.level(e.xp(p))>=8&&member(p)==null&&score(p,side)>=60&&
+            tick/24000>=s.get(p,"faction_rejoin")&&(side!=Side.MILITECH||last==0||(long)tick-(last-1L)>=1200);
+    }
+    public boolean join(UUID p,Side side,int tick)throws IOException{
+        synchronized(s){return canJoin(p,side,tick)&&s.transact(p,Map.of("faction_member",0),Map.of("faction_member",side.ordinal()+1),Map.of(),Map.of());}
+    }
+    public boolean leave(UUID p,Side side,int tick)throws IOException{
+        synchronized(s){return tick>=0&&side!=null&&member(p)==side&&s.transact(p,Map.of("faction_member",side.ordinal()+1),Map.of("faction_member",0,"faction_rejoin",tick/24000+2),Map.of(),Map.of());}
+    }
+    public enum Deal {
+        SCRAP(Side.CHATARREROS,"Vender chatarra original","scrap","salvage_raw",1,7,false),
+        SCRAP_LOT(Side.CHATARREROS,"Vender lote original","scrap","salvage_raw",3,21,false),
+        ELECTRONICS(Side.CHATARREROS,"Comprar electrónica","component_retail","salvage_el",1,24,true),
+        CASING(Side.QUIMIOBARONES,"Entregar carcasa","scrap","chemical_casings",2,14,false),
+        BOARD(Side.QUIMIOBARONES,"Entregar controlador","component","chemical_boards",1,18,false);
+        public final Side side;public final String label,held,stock;public final int quantity,pay;public final boolean buy;
+        Deal(Side side,String label,String held,String stock,int qty,int pay,boolean buy){this.side=side;this.label=label;this.held=held;this.stock=stock;quantity=qty;this.pay=pay;this.buy=buy;}
+    }
+    private String cash(Side side){return side==Side.CHATARREROS?"salvage_cash":"chemical_cash";}
+    public int funds(Side side){return s.global(cash(side));}
+    public int stock(Deal d){return s.global(d.stock);}
+    private boolean hours(Side side,int tick){int t=tick%24000;return side==Side.CHATARREROS?t>=12000&&t<18000:t>=6000&&t<12000;}
+    public record Quote(UUID player,Deal deal,int held,int stock,int cash,int credits,int day){}
+    public Quote quote(UUID p,Deal d,int tick){
+        synchronized(s){
+            if(tick<0||d==null||!hours(d.side,tick)||e.intro(p)==ResidentEconomy.NEW||score(p,d.side)<=-12)return null;
+            int held=s.get(p,d.held),stock=stock(d),cash=funds(d.side),balance=e.credits(p);
+            if(d.buy){
+                if(stock<d.quantity||balance<d.pay||cash>Integer.MAX_VALUE-d.pay||held>Integer.MAX_VALUE-d.quantity||e.used(p)-e.slots(held)+e.slots(held+d.quantity)>e.capacity(p))return null;
+            }else if(held<d.quantity||cash<d.pay||balance>Integer.MAX_VALUE-d.pay||stock+(d.side==Side.CHATARREROS?d.quantity:1)>(d.side==Side.CHATARREROS?12:4))return null;
+            return new Quote(p,d,held,stock,cash,balance,tick/24000);
+        }
+    }
+    public boolean settle(UUID p,Quote q,int tick,int today)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(quote(p,q.deal,tick)))return false;
+            Deal d=q.deal;int sign=d.buy?1:-1;
+            Map<String,Integer> before=new HashMap<>(Map.of(d.held,q.held,"credits",q.credits)),after=new HashMap<>(Map.of(d.held,q.held+sign*d.quantity,"credits",q.credits-sign*d.pay));
+            if(!d.buy){
+                int gain=d.side==Side.CHATARREROS?d.quantity*2:2;
+                if(d.side==Side.QUIMIOBARONES&&e.career(p)==ResidentEconomy.Career.CHEMIST){
+                    int bit=d==Deal.BOARD?1:2,t=s.get(p,"chemical_favors");
+                    if((t&bit)==0){before.put("chemical_favors",t);after.put("chemical_favors",t|bit);gain=6;e.addPractice(p,today,15,before,after);}
+                }
+                award(s,p,d.side,gain,q.day,before,after);
+            }
+            return s.transact(p,before,after,Map.of(d.stock,q.stock,cash(d.side),q.cash),Map.of(d.stock,q.stock-sign*(d.side==Side.CHATARREROS?d.quantity:1),cash(d.side),q.cash+sign*d.pay));
+        }
+    }
+    public boolean processSalvage(int tick)throws IOException{
+        synchronized(s){
+            if(tick<0||!hours(Side.CHATARREROS,tick))return false;
+            int raw=s.global("salvage_raw"),el=s.global("salvage_el"),day=tick/24000+1,marker=s.global("salvage_day"),count=marker==day?s.global("salvage_processed"):0,due=s.global("salvage_due");
+            if(tick<due||tick>Integer.MAX_VALUE-100||marker>day||raw<3||el>=4||count>=2)return false;
+            return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("salvage_raw",raw,"salvage_el",el,"salvage_day",marker,"salvage_processed",s.global("salvage_processed"),"salvage_due",due),
+                Map.of("salvage_raw",raw-3,"salvage_el",el+1,"salvage_day",day,"salvage_processed",count+1,"salvage_due",tick+100));
+        }
+    }
+}

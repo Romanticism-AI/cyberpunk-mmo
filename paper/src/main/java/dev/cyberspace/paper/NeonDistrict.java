@@ -37,6 +37,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private DistrictResidents residents;
     private UrbanServices urban;
     private DistrictSecurity security;
+    private Factions factions;
     private final Map<UUID,int[]> needsBatch=new HashMap<>();
     private int survivalTicks;
     private UUID packId;
@@ -67,7 +68,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -245,6 +246,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
         final Map<Integer,Clinic.Quote> implants=new HashMap<>();
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;
+        Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
         final Map<Integer,String> clinicalPractice=new HashMap<>(),clinicalSupply=new HashMap<>();int clinicalTraining;
@@ -269,7 +271,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id)));
             q.inventory.setItem(43,icon(Material.LADDER,"U01 · Alcantarillas","Entrada 90 / 121","Caza y sustrato T1"));
             int home=housing.home(id);
-            q.inventory.setItem(46,icon(Material.SHIELD,"Militech · Controles",security.standing(id)+" · "+security.affinity(id),"Infracciones "+security.infringements(id)));
+            q.inventory.setItem(46,icon(Material.SHIELD,"Facciones", "Militech "+factions.standing(id,Factions.Side.MILITECH)+" · "+security.affinity(id),"Chatarreros "+factions.score(id,Factions.Side.CHATARREROS),"Quimiobarones "+factions.score(id,Factions.Side.QUIMIOBARONES),"Afiliación: "+(factions.member(id)==null?"Ninguna":factions.member(id).label)));
             int es=47;for(var k:UrbanServices.Kind.values())q.inventory.setItem(es++,icon(Material.PAPER,k.label,k.area+" · "+k.x+" / "+k.z,urban.status(k,clock.tick()),k.input+" · "+k.pay+" cr"));
             q.inventory.setItem(45,icon(Material.CYAN_BED,"Vivienda · Vera",home==0?"Sin unidad":Housing.unit(home).label(),"Recepción 15 / 81","Renta cada 15 días reales"));
             q.inventory.setItem(44,icon(Material.BREWING_STAND,"U02 · Agua y cultivo","Filtro 74 / 121 · Laboratorio 76 / 119","Prácticas químicas "+Integer.bitCount(utility.training(id))+"/2"));
@@ -382,6 +384,16 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(13,icon(Material.BEETROOT_SEEDS,"Sembrar remolacha","1 semilla + 1 agua tratada","4 minutos activos"));
                 q.inventory.setItem(14,icon(Material.HONEY_BOTTLE,"Sembrar con suero T1","Mejora de calidad · consume un suero"));
             }else q.inventory.setItem(13,icon(Material.BEETROOT,"Cosechar",utility.owns(id,q.plotIndex,q.plot)?"Tu parcela":"Parcela ocupada","Restan "+Math.max(0,(q.plot.ready()-clock.tick()+19)/20)+" s"));
+        }else if(kind.equals("salvage")||kind.equals("chemical")||kind.startsWith("guard:")){
+            q.side=kind.equals("salvage")?Factions.Side.CHATARREROS:kind.equals("chemical")?Factions.Side.QUIMIOBARONES:Factions.Side.MILITECH;
+            q.recruiter=q.side==Factions.Side.MILITECH?ResidentRoutine.Role.valueOf(kind.substring(6)):ResidentRoutine.service(kind);
+            q.inventory.setItem(4,icon(Material.SHIELD,q.side.label,factions.standing(id,q.side)+" · "+factions.score(id,q.side), "Afiliación N8 + 60 puntos · una organización"));
+            q.inventory.setItem(31,icon(factions.canJoin(id,q.side,clock.tick())?Material.EMERALD:Material.BARRIER,"Afiliarse"));
+            q.inventory.setItem(32,icon(Material.PAPER,"Abandonar organización","Espera de 2 días activos"));
+            int i=10;for(var deal:Factions.Deal.values())if(deal.side==q.side){
+                var quote=factions.quote(id,deal,clock.tick());q.inventory.setItem(i,icon(quote==null?Material.BARRIER:Material.IRON_INGOT,deal.label,deal.quantity+" unidades · "+deal.pay+" cr","Stock "+factions.stock(deal)+" · caja "+factions.funds(q.side)));
+                if(quote!=null)q.factionQuotes.put(i,quote);i++;
+            }
         }else if(kind.startsWith("event:")){
             q.eventKind=UrbanServices.Kind.valueOf(kind.substring(6));var k=q.eventKind;
             q.eventOffer=urban.quote(id,k,clock.tick(),day());
@@ -506,7 +518,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!present.isEmpty()){
                 clock.advance(10);
                 if(clock.tick()%20==0)residents.tick(clock,present);
-                if(clock.tick()%100==0){economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
+                if(clock.tick()%100==0){if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());canteen.expire(clock.tick());if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){sewer.process(clock.tick());utility.prepareFresh(clock.tick());}}
                 if(clock.tick()%20==0)sewerActors.tick(clock.tick(),this::admitted);
                 if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
                 if(clock.hour()>=20&&utility.restockDue(clock.day())){clock.flush();utility.restock(clock.day());}
@@ -568,11 +580,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }
         boolean utilityPage=q.kind.equals("water")&&visible(p,WATER)||q.kind.equals("filter")&&visible(p,FILTER)||q.kind.equals("lab")&&visible(p,LAB)||q.plotIndex>=0&&visible(p,PLOTS[q.plotIndex]);
         boolean eventPage=q.eventKind!=null&&visible(p,q.eventKind.pos())&&block(q.eventKind.pos()).getType()==Material.LODESTONE;
-        if(!(utilityPage||eventPage||residents.accessible(p,q.kind)))return;
-        if(!utilityPage&&!eventPage&&!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
+        boolean factionPage=q.side!=null&&q.recruiter!=null&&(q.recruiter.guard()?residents.nearby(p,q.recruiter):residents.accessible(p,q.kind));
+        if(!(utilityPage||eventPage||factionPage||residents.accessible(p,q.kind)))return;
+        if(!utilityPage&&!eventPage&&!factionPage&&!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
         boolean success=false;
         try{
-            if(eventPage&&slot==13){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
+            if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());}
+            else if(eventPage&&slot==13){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
             else if(q.kind.equals("housing")){
                 if(q.leases.containsKey(slot)){var offer=q.leases.get(slot);success=builtHomes.contains(offer.unit())&&homeReady(Housing.unit(offer.unit()))&&housing.rent(id,offer,Housing.now());}
                 else if(slot==31)success=housing.renew(id,q.leaseDue,Housing.now());
@@ -637,7 +651,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!admitted(e.getPlayer())||e.getHand()!=EquipmentSlot.HAND)return;
             var role=residents.role(e.getRightClicked());
             if(role==null)return;
-            if(role.guard())msg(e.getPlayer(),role.label+" · Acceso cerrado · "+security.standing(e.getPlayer().getUniqueId())+" · "+security.infringements(e.getPlayer().getUniqueId())+" infracciones");
+            if(role.guard()&&residents.nearby(e.getPlayer(),role))open(e.getPlayer(),"guard:"+role.name());
             else if(role.page.isEmpty()||!residents.accessible(e.getPlayer(),role.page))msg(e.getPlayer(),role.label+" · "+residents.activity(role));
             else service(e.getPlayer(),role.page);
             return;

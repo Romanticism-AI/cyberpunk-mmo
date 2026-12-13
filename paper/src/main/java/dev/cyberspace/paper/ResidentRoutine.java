@@ -23,9 +23,18 @@ public final class ResidentRoutine {
         GUARD_NORTH("Militech · Control Norte","",48,65,8,48,65,8),
         GUARD_SOUTH("Militech · Control Sur","",48,65,215,48,65,215),
         GUARD_EAST("Militech · Control Este","",182,65,144,182,65,144),
-        GUARD_WEST("Militech · Control Oeste","",-49,65,96,-49,65,96);
+        GUARD_WEST("Militech · Control Oeste","",-49,65,96,-49,65,96),
+        BRONCE("Baltasar «Bronce» Kade","salvage",69,65,74,82,65,109),
+        DRAZIC("Mikael Drazic","",74,65,74,77,65,88),
+        COBRE("Yara «Cobre» Sokol","",79,65,74,80,65,96),
+        TIZA("Tessa «Tiza» Volkov","",84,65,74,79,65,88),
+        SELENE("Dra. Selene Voss","chemical",7,65,112,24,65,117),
+        MORROW("Silas Morrow","",12,65,112,17,65,103),
+        AGUJA("Nadia «Aguja» Krail","",17,65,112,15,65,96),
+        VELO("Elias «Velo» Korr","",22,65,112,19,65,103);
         public final String label,page;
         public final Point home,work;
+        public boolean faction(){return ordinal()>=BRONCE.ordinal();}
         public boolean guard(){return name().startsWith("GUARD_");}
         Role(String label,String page,int hx,int hy,int hz,int wx,int wy,int wz){
             this.label=label;this.page=page;home=new Point(hx,hy,hz);work=new Point(wx,wy,wz);
@@ -44,6 +53,7 @@ public final class ResidentRoutine {
         if(!shift)return new Plan(r.home,"Descanso",false);
         if(r==Role.ROOK)return new Plan(ROOK_WORKSHOP,demand?"Recoger kit":"Esperar carga",false);
         if(r==Role.ADA)return new Plan(t<12000?r.work:new Point(50,65,109),t<12000?"Revisar insumos":"Preparar despachos",false);
+        if(r.faction())return new Plan(r.work,r==Role.BRONCE?"Fundición":r==Role.SELENE?"Laboratorio":"Vigilar territorio",!r.page.isEmpty());
         if(r.ordinal()>=Role.INES.ordinal())return new Plan(r.work,"Zona común",false);
         if(r==Role.LIO||r==Role.SIMA)return new Plan(r.work,"Inspeccionar recuperación",false);
         return new Plan(r.work,switch(r){case MARA->"Encargos";case NELA->"Comercio";case IVO->"Comedor";case TARO->"Taller";case VERA->"Recepción";case CLINIC->"Clínica";default->"Turno";},true);
