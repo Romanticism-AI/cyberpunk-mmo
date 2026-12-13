@@ -22,10 +22,11 @@ public final class UrbanServicesTest{
         check(u.quote(a,WATER,30000,20)==null);
         check(DistrictSecurity.horizontal(-64,0)&&!DistrictSecurity.horizontal(192,223)&&!DistrictSecurity.outside(48,58,121));
         check(DistrictSecurity.crossing(193,65,144)&&DistrictSecurity.nearest(193,144)==DistrictSecurity.Gate.EAST&&!DistrictSecurity.crossing(48,40,100));
-        check(security.affinity(a)==0&&security.record(a,18000)&&!security.record(a,19199)&&security.record(a,19200)&&security.affinity(a)==-8);
-        check(security.record(a,20400)&&security.standing(a).equals("Hostil")&&security.infringements(a)==3);
+        check(security.affinity(a)==9&&security.record(a,18000)&&!security.record(a,19199)&&security.record(a,19200)&&security.affinity(a)==1);
+        check(security.record(a,20400)&&security.affinity(a)==-3&&security.infringements(a)==3);
+        check(security.record(a,21600)&&security.record(a,22800)&&security.record(a,24000)&&security.standing(a).equals("Hostil")&&security.infringements(a)==6);
         ResidentStore ss=new ResidentStore(file);DistrictSecurity sec=new DistrictSecurity(ss);
-        check(sec.affinity(a)==-12&&sec.affinity(b)==0&&!sec.record(a,20401));
+        check(sec.affinity(a)==-15&&sec.affinity(b)==0&&!sec.record(a,24001));
         ResidentEconomy ee=new ResidentEconomy(ss);Canteen cc=new Canteen(ss,ee);
         check(new UrbanServices(ss,ee).status(WATER,6000).equals("Liquidado hoy"));
         check(ss.transact(a,Map.of(),Map.of(),Map.of(),Map.of("drinking",10,"food_cash",100,"protein",4)));

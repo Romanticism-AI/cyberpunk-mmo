@@ -25,3 +25,5 @@ Resident actors spawn only near admitted players and use native pathfinding; tal
 Urban terminal events at 50,65,16 (water), 50,65,184 (industry), -28,65,96 (food) use existing budgets and stock. Bind additionally checks original four perimeter gates; survival resident return and Militech infraction record enabled. Link shows available turns and standing. No complete faction or guard combat yet.
 
 Four Militech checkpoint attendants are now included in the native roster (18 identities total). They are noncombat placeholders, stationed at the original gate controls. Physical restrictions remain in force. No custom character models yet.
+
+Faction exchanges: Bronce at S02, Selene at Q01, Militech at four controls. Independent affinity and single affiliation; affiliation requires N8 and 60 reputation. Shared Folio 17 campaign: three distinct careers report at Nela/Taro/U02, register real services at Mara, relay 2 CH+1 EL through Nela/Taro/filter, then vote at Mara. S03/Q03 require completed pact and +30 respective reputation. Frontier markers must exist at bind. T3 and merit alternative not implemented yet.

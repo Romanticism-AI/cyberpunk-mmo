@@ -11,8 +11,14 @@ public final class DistrictCampaignTest{
   check(e.choose(a,RECOVERY)&&e.choose(b,LOGISTICS)&&e.choose(c,CHEMIST)&&e.choose(d,RECOVERY));
   check(story.report(a,MARKET)&&!story.report(a,WORKSHOP)&&!story.report(d,WORKSHOP)&&story.report(b,WORKSHOP)&&story.report(c,FILTER));
   check(story.stage()==DistrictCampaign.Stage.NETWORK&&!story.registerWork(a));
-  // The proof maps are written by the production settlement methods; simulate three successful settlements.
-  for(UUID p:List.of(a,b,c,d)){Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();DistrictCampaign.proof(s,e,p,e.career(p),before,after);check(!after.isEmpty()&&s.transact(p,before,after,Map.of(),Map.of()));}
+  // Use real settled operations instead of synthetic proof flags.
+  new Canteen(s,e);UtilityService utility=new UtilityService(s,e);UrbanServices urban=new UrbanServices(s,e);
+  check(e.recover(a,ResidentEconomy.Material.SCRAP,"story_a",1000,0,20)>0);
+  check(e.recover(d,ResidentEconomy.Material.SCRAP,"story_d",1000,0,20)>0);
+  check(s.transact(b,Map.of(),Map.of("clean_water",2),Map.of(),Map.of()));
+  check(urban.settle(b,urban.quote(b,UrbanServices.Kind.WATER,6000,20),6000,20));
+  check(s.transact(c,Map.of(),Map.of("chemistry_training",1,"clean_water",1,"rat_dung",1),Map.of(),Map.of()));
+  check(utility.serum(c,20));
   check(story.registerWork(a)&&!story.registerWork(d)&&story.registerWork(b)&&story.registerWork(c)&&story.stage()==DistrictCampaign.Stage.RELAY);
   check(s.transact(a,Map.of(),Map.of("scrap",2,"component",1),Map.of(),Map.of()));
   check(story.deposit(a)&&!story.deposit(a)&&!story.pickup(d,10000)&&story.pickup(b,10000));

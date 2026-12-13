@@ -117,7 +117,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!loaded(WATER)||block(WATER).getType()!=Material.WATER_CAULDRON||!loaded(FILTER)||block(FILTER).getType()!=Material.BLAST_FURNACE||!loaded(LAB)||block(LAB).getType()!=Material.BREWING_STAND)return false;
         for(int[] p:PLOTS)if(!loaded(p)||block(p).getType()!=Material.COMPOSTER)return false;
         for(var z:DistrictCampaign.Zone.values())if(!walkable(z.exit()))return false;
-        for(int[] p:new int[][]{{114,65,93},{121,65,105},{75,50,113}})if(!loaded(p))return false;
+        if(!loaded(new int[]{114,65,93})||block(new int[]{114,65,93}).getType()!=Material.RAW_IRON_BLOCK||
+           !loaded(new int[]{121,65,105})||block(new int[]{121,65,105}).getType()!=Material.REDSTONE_BLOCK||
+           !loaded(new int[]{75,50,113})||block(new int[]{75,50,113}).getType()!=Material.BROWN_MUSHROOM_BLOCK)return false;
         for(var k:UrbanServices.Kind.values())if(!loaded(k.pos())||block(k.pos()).getType()!=Material.LODESTONE)return false;
         for(var gate:DistrictSecurity.Gate.values())if(!loaded(gate.bars())||block(gate.bars()).getType()!=Material.IRON_BARS||!walkable(gate.interior()))return false;
         builtHomes.clear();
