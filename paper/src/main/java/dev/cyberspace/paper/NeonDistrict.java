@@ -42,6 +42,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private ChemicalWorks chemistry;
     private StreetEquipment equipment;
     private ResidentTalents talents;
+    private ClinicalSpecialization clinicalSpecialization;
     private record Focus(Location anchor,int since){}
     private final Map<UUID,Focus> focusStates=new HashMap<>();
     private EquipmentExchange equipmentExchange;
@@ -87,7 +88,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);talents=new ResidentTalents(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);talents=new ResidentTalents(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -361,11 +362,36 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         return true;
     }
     private boolean clinicalPresence(Player p){return admitted(p)&&clock.workHours()&&residents.accessible(p,"clinic");}
+    private boolean implantPulse(Player p,String partId)throws IOException{
+        UUID id=p.getUniqueId();var part=Cyberware.find(partId).orElse(null);
+        if(part==null||!Clinic.advancedPart(partId)||!clinic.profile(id).installed().containsValue(partId))return false;
+        var job=recovery.get(id);var advancedJob=advancedJobs.get(id);long now=world.getGameTime();
+        switch(part.ability()){
+            case WORK_BURST -> {
+                if(job==null&&advancedJob==null||job!=null&&job.deadline-now<=20||advancedJob!=null&&advancedJob.deadline-now<=20)return false;
+            }
+            case KICKSTART -> {if(!p.isOnGround()||p.isInsideVehicle()||p.isFlying()||p.getLocation().add(0,2,0).getBlock().getType().isSolid())return false;}
+            case BRACE,RUSH -> {}
+            default -> {return false;}
+        }
+        flushNeeds(id);if(!bound)return false;clock.flush();
+        if(!clinic.pulse(id,partId,clock.tick()))return false;
+        switch(part.ability()){
+            case WORK_BURST -> {
+                if(job!=null)recovery.put(id,new Recovery(job.node,Math.max(now+20,job.deadline-10),job.heldSlot,job.tool));
+                else advancedJobs.put(id,new AdvancedJob(advancedJob.deposit,Math.max(now+20,advancedJob.deadline-10),advancedJob.slot));
+            }
+            case KICKSTART -> {var v=p.getVelocity();v.setY(.5);p.setVelocity(v);}
+            default -> {}
+        }
+        applyNeeds(p);return true;
+    }
     private boolean cyberCommand(Player p,String[] args){
         UUID id=p.getUniqueId();
         if(args.length==0){open(p,"profile");return true;}
         if(args.length==1&&args[0].equals("revoke")){clinic.revoke(id);msg(p,"Consentimiento revocado");return true;}
         try{
+            if(args.length==2&&args[0].equals("pulse")){msg(p,implantPulse(p,args[1])?"Pulso implantado activado":"Implante, contexto, energía o recarga insuficiente");return true;}
             if(args.length==1&&args[0].equals("scan")){
                 clock.flush();
                 if(!clinic.activateScan(id,clock.tick())){msg(p,"Óptica no instalada o en recarga");return true;}
@@ -402,7 +428,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 return true;
             }
         }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CLINIC_HALTED");return true;}
-        msg(p,"/cyberware | scan | consent <matasanos> <implante> | treat <paciente> <token> | revoke");return true;
+        msg(p,"/cyberware | scan | pulse <implante> | consent <matasanos> <implante> | treat <paciente> <token> | revoke");return true;
     }
     private void service(Player p,String page){
         if(residents.accessible(p,page))open(p,page);
@@ -436,6 +462,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
+        final Map<Integer,ClinicalSpecialization.Node> clinicalPerks=new HashMap<>();
         final Map<Integer,String> clinicalPractice=new HashMap<>(),clinicalSupply=new HashMap<>();int clinicalTraining;
         Canteen.Kitchen kitchen;boolean kitchenOffer;SewerFood.Sale ratSale;int kitStock,kitBalance,filterFee,plotIndex=-1;UtilityService.Plot plot;
         final Map<Integer,UtilityService.Fresh> freshSales=new HashMap<>();
@@ -736,20 +763,22 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var part=Cyberware.find(partId).orElseThrow();
                 boolean installed=profile.installed().containsValue(partId);
                 var quote=clinic.quote(id,partId,installed,clock.tick());
-                q.inventory.setItem(i,icon(Material.AMETHYST_SHARD,part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),kind.equals("profile")?(partId.equals("eye_scrap")&&installed?"/cyberware scan":"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":"Instalar ")+quote.cost()+" cr"));
-                if(quote!=null&&kind.equals("clinic"))q.implants.put(i,quote);i++;
+                q.inventory.setItem(i,icon(Material.AMETHYST_SHARD,part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),"ID "+partId,kind.equals("profile")?(installed&&partId.equals("eye_scrap")?"/cyberware scan":installed&&Clinic.advancedPart(partId)&&part.ability()!=Cyberware.Ability.NONE?"/cyberware pulse "+partId:"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":quote.replace()?"Sustituir ":"Instalar ")+quote.cost()+" cr",Clinic.advancedPart(partId)&&!installed?"Requiere consentimiento a matasanos R4 especializado":""));
+                if(quote!=null&&kind.equals("clinic")&&(!Clinic.advancedPart(partId)||installed))q.implants.put(i,quote);i++;
             }
             if(kind.equals("clinic")){
                 q.clinicalTraining=clinic.training(id);
-                q.inventory.setItem(22,icon(Material.BOOK,"Matasanos · acreditación",Integer.bitCount(q.clinicalTraining)+"/2","Paciente: /cyberware consent <matasanos> <implante>","IDs: arm_r1, leg_r1, eye_scrap, hands_civil, os_deck"));
+                q.inventory.setItem(22,icon(Material.BOOK,"Matasanos · acreditación",Integer.bitCount(q.clinicalTraining)+"/2","Paciente: /cyberware consent <matasanos> <implante>",IDs en cada ficha · sustitución atómica"));
                 if(economy.career(id)==Career.RIPPERDOC){
                     int j=24;for(String partId:List.of("arm_r1","eye_scrap")){
                         q.inventory.setItem(j,icon(Material.CRAFTING_TABLE,"Práctica "+partId,"2 CH originales + 1 EL original","Stock "+clinic.stock(partId)));
                         q.clinicalPractice.put(j,partId+":"+clinic.stock(partId));j++;
                     }
                     if(clinic.qualified(id)){
+                        int ps=26;for(var perk:ClinicalSpecialization.Node.values()){q.clinicalPerks.put(ps,perk);q.inventory.setItem(ps++,icon(clinicalSpecialization.has(id,perk)?Material.ENCHANTED_BOOK:clinicalSpecialization.canUnlock(id,perk)?Material.BOOK:Material.BARRIER,perk.label,perk.description,"R"+perk.rank+" · puntos "+clinicalSpecialization.points(id)));}
                         int k=36;for(String partId:Clinic.AVAILABLE){
-                            q.inventory.setItem(k,icon(Material.CRAFTING_TABLE,"Abastecer "+partId,clinic.neuralPart(partId)?(partId.equals("os_deck")?"2 CH T2+ + 1 EL T2+ · N12/R3":"2 CH + 1 EL T2+ · N6/R2"):"2 CH + 1 EL originales",clinic.neuralPart(partId)?clinic.procurementPay(partId)+" cr de caja clínica":"Donación","Sin XP adicional · stock "+clinic.stock(partId)+"/2"));
+                            var recipe=clinic.advancedRecipe(partId);
+                            q.inventory.setItem(k,icon(Material.CRAFTING_TABLE,"Abastecer "+partId,recipe!=null?"2 CH + 1 EL · T2+ "+recipe.advancedCH()+" CH / "+recipe.advancedEL()+" EL · R4 precisión":clinic.neuralPart(partId)?(partId.equals("os_deck")?"2 CH T2+ + 1 EL T2+ · N12/R3":"2 CH + 1 EL T2+ · N6/R2"):"2 CH + 1 EL originales",recipe!=null?recipe.pay()+" cr de caja clínica":clinic.neuralPart(partId)?clinic.procurementPay(partId)+" cr de caja clínica":"Donación","Sin XP adicional · stock "+clinic.stock(partId)+"/2"));
                             q.clinicalSupply.put(k,partId+":"+clinic.stock(partId));k++;
                         }
                     }
@@ -757,7 +786,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }
             if(kind.equals("clinic")&&p.hasPermission("district.admin")){
                 q.workEl=economy.workshopComponents();q.workCash=economy.workshopStock();
-                int j=30;for(String partId:Clinic.AVAILABLE){if(clinic.neuralPart(partId))continue;
+                int j=30;for(String partId:Clinic.AVAILABLE){if(clinic.neuralPart(partId)||Clinic.advancedPart(partId))continue;
                     q.inventory.setItem(j,icon(Material.CRAFTING_TABLE,"Preparar "+Cyberware.find(partId).orElseThrow().label(),"2 CH + 1 EL del taller","Stock "+clinic.stock(partId)+"/2"));
                     // stock captured separately from player-facing text
                     q.fabrication.put(j,partId+":"+clinic.stock(partId));j++;
@@ -830,7 +859,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.setFoodLevel(state.hunger());p.setSaturation(0);
         if(state.thirst()<=3)p.setSprinting(false);
         UUID id=p.getUniqueId();var cargo=economy.delivery(id);
-        double speed=clinic.profile(id).stat(Cyberware.Stat.MOVE_SPEED)+talents.mobility(id,cargo!=null&&cargo.phase()==2,p.isSprinting());
+        double speed=clinic.profile(id).stat(Cyberware.Stat.MOVE_SPEED)+talents.mobility(id,cargo!=null&&cargo.phase()==2,p.isSprinting())+(clinic.active(id,Cyberware.Ability.RUSH,clock.tick())?.20:0);
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
     }
     private void tick(){
@@ -1067,6 +1096,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else if(q.kind.equals("clinic")){
                 if(q.implants.containsKey(slot)){release(id);clock.flush();success=clinic.operate(id,q.implants.get(slot),clock.tick());if(success)applyNeeds(p);}
                 else if(q.clinicalPractice.containsKey(slot)){String[] offer=q.clinicalPractice.get(slot).split(":");success=clinic.practice(id,offer[0],q.clinicalTraining,Integer.parseInt(offer[1]),day());}
+                else if(q.clinicalPerks.containsKey(slot))success=clinicalSpecialization.unlock(id,q.clinicalPerks.get(slot));
                 else if(q.clinicalSupply.containsKey(slot)){String[] offer=q.clinicalSupply.get(slot).split(":");success=clinic.supply(id,offer[0],Integer.parseInt(offer[1]));}
                 else if(p.hasPermission("district.admin")&&q.fabrication.containsKey(slot)){String[] offer=q.fabrication.get(slot).split(":");success=clinic.fabricate(offer[0],Integer.parseInt(offer[1]),q.workCash,q.workEl);}
             }
@@ -1081,6 +1111,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     @EventHandler public void damage(EntityDamageByEntityEvent e){
         if(e.getEntity().getWorld()!=world)return;
         if(e.getEntity() instanceof Player victim&&admitted(victim)&&wildlifeActors!=null&&(wildlifeActors.hostile(e.getDamager(),victim)||interventionActors.hostile(e.getDamager(),victim,clock.tick()))){double damage=3;if(focused(victim))damage*=talents.has(victim.getUniqueId(),ResidentTalents.Talent.RECOVERY_NERVE)?.85:.9;
+            var profile=clinic.profile(victim.getUniqueId());damage*=1-Math.min(.3,profile.stat(Cyberware.Stat.ARMOR)*.04);
+            if(clinic.active(victim.getUniqueId(),Cyberware.Ability.BRACE,clock.tick()))damage*=.8;
             e.setDamage(damage);release(victim.getUniqueId());return;}
         e.setCancelled(true);
         if(!active||!bound||sewerActors==null||!(e.getDamager() instanceof Player p)||!(sewerActors.tagged(e.getEntity())||wildlifeActors.tagged(e.getEntity())||interventionActors.tagged(e.getEntity())))return;

@@ -49,3 +49,5 @@ Specialized mechanics unlock faction blueprints through real interventions and f
 Territorial hostility and active opposing intervention now override merit permits. Mara offers actual restitution (12 cr + 2 original CH + 1 original EL, +6 capped goodwill) for hostile residents, without XP or history reset. Authored incident station cells checked at package time and server bind.
 
 `/district talents` opens five attributes and 28 effective talents with separate point budgets. SMART now requires Enlace inteligente plus cyberdeck and hands; `/district signal` and `/district reboot` spend RAM with proper unlocked prerequisites. Only implemented effects are selectable; no respec yet.
+
+Clinic now supports all 12 original clinical parts. Advanced treatment requires a second accredited R4 ripperdoc with clinical precision, patient consent, actual stock and original profession/faction eligibility. Replacement is atomic. `/cyberware pulse <id>` activates installed advanced ability in valid context and uses shared persistent cooldown and hunger. Clinical professional perks available at C01.

@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 public final class Clinic {
     private final ResidentStore s;
     private final ResidentEconomy e;
-    public static final List<String> AVAILABLE=List.of("arm_r1","leg_r1","eye_scrap","hands_civil","os_deck");
+    public static final List<String> AVAILABLE=List.of("arm_r1","leg_r1","eye_scrap","hands_civil","os_deck","arm_r2","leg_r2","hands_scrap","skeleton_mil","os_scrap","os_mil","circulatory_chem");
     private final Map<UUID,Consent> consents=new HashMap<>();
     public Clinic(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     private String key(Cyberware.Slot slot){return "implant_"+slot.name();}
@@ -27,24 +27,37 @@ public final class Clinic {
         }
         return new Cyberware.Profile(installed,s.get(p,"implant_ready"),s.get(p,"implant_revision"));
     }
-    public record Quote(UUID patient,String id,boolean remove,int revision,int stock,int cost,int balance,int clinicCash){}
+    public static boolean advancedPart(String id){return AVAILABLE.indexOf(id)>=5;}
+    private boolean patientAllowed(UUID p,String id){
+        ResidentEconomy.Career career=switch(id){case "arm_r2"->ResidentEconomy.Career.RECOVERY;case "leg_r2"->ResidentEconomy.Career.LOGISTICS;case "hands_scrap"->ResidentEconomy.Career.MECHANIC;default->null;};
+        if(career!=null&&(e.career(p)!=career||e.rank(p)<4))return false;
+        Factions.Side side=switch(id){case "os_scrap"->Factions.Side.CHATARREROS;case "os_mil"->Factions.Side.MILITECH;case "circulatory_chem"->Factions.Side.QUIMIOBARONES;default->null;};
+        if(side==null)return true;
+        int conflict=s.get(p,"intervention_side");
+        return s.get(p,"faction_member")==side.ordinal()+1&&Factions.score(s,p,side)>=60&&
+            (conflict==0||conflict<=TerritorialContracts.Sponsor.values().length&&TerritorialContracts.Sponsor.values()[conflict-1].side==side);
+    }
+    public boolean qualifiedFor(UUID p,String id){return qualified(p)&&(!advancedPart(id)||new ClinicalSpecialization(s,e).has(p,ClinicalSpecialization.Node.PRECISION));}
+    public record Quote(UUID patient,String id,boolean remove,int previous,int revision,int stock,int cost,int balance,int clinicCash){public boolean replace(){return !remove&&previous!=0;}}
     public Quote quote(UUID p,String id,boolean remove){return quote(p,id,remove,0);}
     public Quote quote(UUID p,String id,boolean remove,int tick){
         synchronized(s){
             if(!AVAILABLE.contains(id)||tick<0)return null;
             var part=Cyberware.find(id).orElseThrow();var old=profile(p);
             if(tick<old.readyAt())return null;
-            boolean occupied=old.installed().containsKey(part.slot());
-            if(remove?!id.equals(old.installed().get(part.slot())):occupied)return null;
-            if(!remove&&(stock(id)==0||old.install(id).result()!=Cyberware.Result.OK))return null;
-            int cost=remove?Cyberware.REMOVAL_FEE:Cyberware.surgeryPrice(part,false),balance=e.credits(p),cash=s.global("clinic_cash");
+            String installed=old.installed().get(part.slot());boolean occupied=installed!=null;
+            if(remove?!id.equals(installed):id.equals(installed)||!patientAllowed(p,id))return null;
+            var candidate=occupied?old.remove(part.slot()).profile():old;
+            if(!remove&&(stock(id)==0||candidate.install(id).result()!=Cyberware.Result.OK))return null;
+            int previous=occupied?Cyberware.CATALOG.indexOf(Cyberware.find(installed).orElseThrow())+1:0;
+            int cost=remove?Cyberware.REMOVAL_FEE:Cyberware.surgeryPrice(part,occupied),balance=e.credits(p),cash=s.global("clinic_cash");
             if(balance<cost||cash>Integer.MAX_VALUE-cost||old.revision()>=Integer.MAX_VALUE)return null;
-            return new Quote(p,id,remove,(int)old.revision(),stock(id),cost,balance,cash);
+            return new Quote(p,id,remove,previous,(int)old.revision(),stock(id),cost,balance,cash);
         }
     }
     private Map<String,Integer> patientBefore(Quote q){
         var part=Cyberware.find(q.id).orElseThrow();int n=Cyberware.CATALOG.indexOf(part)+1;
-        return Map.of(key(part.slot()),q.remove?n:0,"credits",q.balance,"implant_revision",q.revision);
+        return Map.of(key(part.slot()),q.previous,"credits",q.balance,"implant_revision",q.revision);
     }
     private Map<String,Integer> patientAfter(Quote q){
         var part=Cyberware.find(q.id).orElseThrow();int n=Cyberware.CATALOG.indexOf(part)+1;
@@ -55,7 +68,7 @@ public final class Clinic {
     public boolean operate(UUID p,Quote q)throws IOException{return operate(p,q,0);}
     public boolean operate(UUID p,Quote q,int tick)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(quote(p,q.id,q.remove,tick)))return false;
+            if(q==null||!q.remove&&advancedPart(q.id)||!q.equals(quote(p,q.id,q.remove,tick)))return false;
             boolean ok=s.transact(p,patientBefore(q),patientAfter(q),stockBefore(q),stockAfter(q,0));
             if(ok)revokeParticipant(p);
             return ok;
@@ -82,9 +95,27 @@ public final class Clinic {
         before.put("credits",balance);after.put("credits",balance+pay);
         return s.transact(p,before,after,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-pay));
     }
+    public record AdvancedRecipe(int pay,int advancedCH,int advancedEL){}
+    public AdvancedRecipe advancedRecipe(String id){
+        return switch(id){
+            case "arm_r2"->new AdvancedRecipe(88,1,1);case "leg_r2"->new AdvancedRecipe(78,1,1);
+            case "hands_scrap"->new AdvancedRecipe(56,0,1);case "skeleton_mil"->new AdvancedRecipe(108,2,1);
+            case "os_scrap"->new AdvancedRecipe(88,2,1);case "os_mil"->new AdvancedRecipe(120,2,1);
+            case "circulatory_chem"->new AdvancedRecipe(98,2,1);default->null;
+        };
+    }
+    private boolean supplyAdvanced(UUID p,String id,int expectedStock)throws IOException{
+        AdvancedRecipe recipe=advancedRecipe(id);int stock=stock(id),cash=s.global("clinic_cash"),balance=e.credits(p);
+        if(recipe==null||!qualifiedFor(p,id)||stock!=expectedStock||stock>=2||cash<recipe.pay||balance>Integer.MAX_VALUE-recipe.pay)return false;
+        Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
+        if(!IndustrialMaterials.take(s,p,"scrap",2,recipe.advancedCH,0,before,after)||!IndustrialMaterials.take(s,p,"component",1,recipe.advancedEL,0,before,after))return false;
+        before.put("credits",balance);after.put("credits",balance+recipe.pay);
+        return s.transact(p,before,after,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-recipe.pay));
+    }
     /** Qualified clinicians donate additional original materials; no repeat practice XP. */
     public boolean supply(UUID p,String id,int expectedStock)throws IOException{
         synchronized(s){
+            if(advancedPart(id))return supplyAdvanced(p,id,expectedStock);
             if(neuralPart(id))return supplyNeural(p,id,expectedStock);
             int stock=stock(id),ch=e.count(p,ResidentEconomy.Material.SCRAP,false),el=e.count(p,ResidentEconomy.Material.COMPONENT,false);
             if(!qualified(p)||!AVAILABLE.contains(id)||stock!=expectedStock||stock>=2||ch<2||el<1)return false;
@@ -93,7 +124,7 @@ public final class Clinic {
     }
     public record Consent(UUID operator,Quote quote,int expires,UUID token){}
     public Consent consent(UUID patient,UUID operator,String id,int tick){
-        if(patient.equals(operator)||!qualified(operator)||tick<0||tick>Integer.MAX_VALUE-600)return null;
+        if(patient.equals(operator)||!qualifiedFor(operator,id)||tick<0||tick>Integer.MAX_VALUE-600)return null;
         Quote q=quote(patient,id,false,tick);if(q==null)return null;
         Consent c=new Consent(operator,q,tick+600,UUID.randomUUID());
         consents.put(patient,c);return c;
@@ -106,13 +137,13 @@ public final class Clinic {
     public boolean treat(UUID operator,UUID patient,UUID token,int tick,int day)throws IOException{
         synchronized(s){
             Consent c=consents.get(patient);
-            if(c==null||operator.equals(patient)||!qualified(operator)||!c.operator.equals(operator)||!c.token.equals(token)||tick>=c.expires||tick<c.expires-600)return false;
+            if(c==null||operator.equals(patient)||!qualifiedFor(operator,c.quote.id)||!c.operator.equals(operator)||!c.token.equals(token)||tick>=c.expires||tick<c.expires-600)return false;
             Quote q=c.quote;
             if(!q.equals(quote(patient,q.id,false,tick))){revoke(patient);return false;}
-            int fee=q.cost/5,balance=e.credits(operator);
+            ClinicalSpecialization specialization=new ClinicalSpecialization(s,e);int fee=specialization.fee(operator,q.cost),balance=e.credits(operator);
             if(balance>Integer.MAX_VALUE-fee)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance+fee));
-            e.addProfession(operator,day,48,prev,next);e.addPractice(operator,day,5,prev,next);DistrictCampaign.proof(s,e,operator,ResidentEconomy.Career.RIPPERDOC,prev,next);
+            e.addProfessionTier(operator,day,48+4*specialization.xp(operator),advancedPart(q.id)?3:1,prev,next);e.addPractice(operator,day,5,prev,next);DistrictCampaign.proof(s,e,operator,ResidentEconomy.Career.RIPPERDOC,prev,next);
             boolean ok=s.transactPair(patient,patientBefore(q),patientAfter(q),operator,prev,next,stockBefore(q),stockAfter(q,fee));
             if(ok)revokeParticipant(patient);
             return ok;
@@ -130,9 +161,28 @@ public final class Clinic {
             return ok;
         }
     }
+    public boolean active(UUID p,Cyberware.Ability ability,int tick){
+        int id=s.get(p,"implant_pulse_id");
+        return id>0&&id<=Cyberware.CATALOG.size()&&tick<s.get(p,"implant_pulse_until")&&Cyberware.CATALOG.get(id-1).ability()==ability&&profile(p).installed().containsValue(Cyberware.CATALOG.get(id-1).id());
+    }
+    /** Exhaustion and shared cooldown settle together; only called after runtime
+     * verifies the ability's physical prerequisites. */
+    public boolean pulse(UUID p,String id,int tick)throws IOException{
+        synchronized(s){
+            if(!advancedPart(id)||tick<0||tick>Integer.MAX_VALUE-2000)return false;
+            var part=Cyberware.find(id).orElseThrow();var old=profile(p);var changed=old.activate(id,tick);
+            if(changed.result()!=Cyberware.Result.OK||changed.profile().readyAt()>Integer.MAX_VALUE||changed.profile().revision()>Integer.MAX_VALUE)return false;
+            int cost=part.pulse().exhaustion(),init=s.get(p,"needs_init"),hunger=init==0?20:s.get(p,"hunger");
+            if(hunger<=cost)return false;
+            Map<String,Integer> before=new HashMap<>(Map.of("implant_ready",(int)old.readyAt(),"implant_revision",(int)old.revision(),"needs_init",init)),
+                after=new HashMap<>(Map.of("implant_ready",(int)changed.profile().readyAt(),"implant_revision",(int)changed.profile().revision(),"implant_pulse_id",Cyberware.CATALOG.indexOf(part)+1,"implant_pulse_until",tick+part.pulse().duration()));
+            if(cost>0){before.put("hunger",s.get(p,"hunger"));after.put("needs_init",1);after.put("hunger",hunger-cost);if(init==0)after.putAll(Map.of("thirst",20,"exertion",0,"food_time",0));}
+            boolean ok=s.transact(p,before,after,Map.of(),Map.of());if(ok)revokeParticipant(p);return ok;
+        }
+    }
     public boolean fabricate(String id,int expectedStock,int expectedScrap,int expectedEl)throws IOException{
         synchronized(s){
-            if(neuralPart(id)||!AVAILABLE.contains(id)||stock(id)!=expectedStock||expectedStock>=2||e.workshopStock()!=expectedScrap||e.workshopComponents()!=expectedEl||expectedScrap<2||expectedEl<1)return false;
+            if(advancedPart(id)||neuralPart(id)||!AVAILABLE.contains(id)||stock(id)!=expectedStock||expectedStock>=2||e.workshopStock()!=expectedScrap||e.workshopComponents()!=expectedEl||expectedScrap<2||expectedEl<1)return false;
             return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of(stockKey(id),expectedStock,"workshop_scrap",expectedScrap,"workshop_component",expectedEl),
                 Map.of(stockKey(id),expectedStock+1,"workshop_scrap",expectedScrap-2,"workshop_component",expectedEl-1));
         }
