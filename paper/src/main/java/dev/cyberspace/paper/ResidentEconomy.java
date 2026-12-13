@@ -9,7 +9,7 @@ import java.util.*;
 public final class ResidentEconomy {
     public enum Career {
         RECOVERY("Recolector",true), LOGISTICS("Repartidor",true), TRADER("Comerciante",true),
-        COOK("Cocinero",false), MECHANIC("Mecánico",true), CHEMIST("Alquimista",false), RIPPERDOC("Matasanos",false);
+        COOK("Cocinero",true), MECHANIC("Mecánico",true), CHEMIST("Alquimista",false), RIPPERDOC("Matasanos",false);
         public final String label; public final boolean enabled;
         Career(String label,boolean enabled){this.label=label;this.enabled=enabled;}
     }
@@ -75,7 +75,7 @@ public final class ResidentEconomy {
     public boolean favor(UUID p,int today)throws IOException{
         synchronized(store){
             int n=count(p,Material.SCRAP,false),s=stock(Material.SCRAP);
-            if(delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
+            if(kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             return store.transact(p,Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary),
                 Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1),
@@ -195,6 +195,8 @@ public final class ResidentEconomy {
             return store.transact(p,Map.of(key,n,"wrench_dur",d),Map.of(key,n-1,"wrench_dur",Math.min(80,d+40)),Map.of(),Map.of());
         }
     }
+    public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0;}
+    public boolean ordinaryAvailable(UUID p,int day){return !kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}
     public int workshopCash(){return store.global("workshop_budget");}
     public record Delivery(int phase,int quantity,int deadline,int serial){}
@@ -273,7 +275,7 @@ public final class ResidentEconomy {
     }
     public boolean mechanicOffer(UUID p,int day,int tick){
         synchronized(store){
-            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&delivery(p)==null&&mechanic(p)==null&&
+            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
                 (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
                 store.global("mechanic_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
                 workshopStock()>=2&&workshopComponents()>=1&&workshopKits()<6&&workshopCash()>=14;

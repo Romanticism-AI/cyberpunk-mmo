@@ -26,6 +26,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private ResidentStore store;
     private ResidentEconomy economy;
     private DistrictClock clock;
+    private Canteen canteen;
+    private Clinic clinic;
+    private final Map<UUID,int[]> needsBatch=new HashMap<>();
+    private int survivalTicks;
     private UUID packId;
     private String url,hash;
     private boolean bound,active;
@@ -42,7 +46,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private final Map<UUID,Recovery> recovery=new HashMap<>();
     private final Map<String,UUID> reserved=new HashMap<>();
     private static final int[][] LANDMARKS={{-30,65,96},{48,65,16},{48,65,184},{156,65,144}};
-    private static final int[] MARA={48,65,69},MARKET={42,65,75},CLINIC={40,65,83},WORKSHOP={37,66,107};
+    private static final int[] MARA={48,65,69},MARKET={42,65,75},CLINIC={40,65,84},FOOD={54,65,75},WORKSHOP={37,66,107};
     @Override public void onEnable(){
         saveDefaultConfig();
         if(!getConfig().getBoolean("enabled")){getLogger().info("ND_PAPER_DISABLED");return;}
@@ -53,7 +57,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -63,11 +67,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     @Override public void onDisable(){
         if(clock!=null)try{clock.flush();}catch(IOException e){getLogger().severe("Clock flush failed");}
+        for(UUID id:List.copyOf(needsBatch.keySet()))flushNeeds(id);
+        for(Player p:world==null?List.<Player>of():world.getPlayers())p.setWalkSpeed(.2f);
         recovery.clear();reserved.clear();ready.clear();active=false;
     }
     private void request(Player p){ready.remove(p.getUniqueId());p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);}
     @EventHandler public void join(PlayerJoinEvent e){request(e.getPlayer());}
-    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);release(id);}
+    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);release(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
     @EventHandler public void pack(PlayerResourcePackStatusEvent e){
         if(!packId.equals(e.getID()))return;
         if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)ready.add(e.getPlayer().getUniqueId());else{ready.remove(e.getPlayer().getUniqueId());release(e.getPlayer().getUniqueId());}
@@ -87,7 +93,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private boolean bind(){
         bound=false;
         if(!active||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
-           !loaded(MARKET)||block(MARKET).getType()!=Material.WAXED_CUT_COPPER||!loaded(WORKSHOP)||block(WORKSHOP).getType()!=Material.OAK_SIGN)return false;
+           !loaded(MARKET)||block(MARKET).getType()!=Material.WAXED_CUT_COPPER||!loaded(WORKSHOP)||block(WORKSHOP).getType()!=Material.OAK_SIGN||!loaded(FOOD)||block(FOOD).getType()!=Material.HAY_BLOCK||!loaded(CLINIC)||block(CLINIC).getType()!=Material.SMITHING_TABLE)return false;
         for(int[] p:LANDMARKS)if(!loaded(p)||!block(p).isEmpty()||!block(new int[]{p[0],p[1]-1,p[2]}).getType().isSolid())return false;
         for(Node n:NODES)if(!loaded(n.pos)||block(n.pos).getType()!=n.marker)return false;
         bound=true;return true;
@@ -101,7 +107,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(s.hasPermission("district.admin"))s.sendMessage(bind()?"ND_PAPER_BIND_PASS (partial physical check)":"Bind refused: configuration, chunks or geometry missing");return true;
         }
         if(!(s instanceof Player p)||!admitted(p))return true;
-        if(c.getName().equals("cyberware")){open(p,"clinic");return true;}
+        if(c.getName().equals("cyberware")){open(p,"profile");return true;}
         open(p,args.length==1&&args[0].equals("bag")?"bag":"link");return true;
     }
     private void msg(Player p,String text){p.sendActionBar(Component.text(text));}
@@ -116,13 +122,17 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,Career> careers=new HashMap<>();
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
+        final Map<Integer,Canteen.Quote> meals=new HashMap<>();
+        final Map<Integer,Clinic.Quote> implants=new HashMap<>();
+        final Map<Integer,String> fabrication=new HashMap<>();
+        Canteen.Kitchen kitchen;boolean kitchenOffer;
         Page(UUID p,String kind){player=p;this.kind=kind;}
         @Override public Inventory getInventory(){return inventory;}
     }
     private void open(Player p,String kind){
         UUID id=p.getUniqueId();Page q=new Page(id,kind);
         q.inventory=Bukkit.createInventory(q,54,Component.text("ND // "+kind.toUpperCase(Locale.ROOT)));
-        int stage=economy.intro(id);q.introStage=stage;q.cargo=economy.delivery(id);q.toolOwned=economy.wrenchOwned(id);q.toolDur=economy.wrenchDurability(id);q.mechanic=economy.mechanic(id);
+        int stage=economy.intro(id);q.introStage=stage;q.kitchen=canteen.job(id);q.cargo=economy.delivery(id);q.toolOwned=economy.wrenchOwned(id);q.toolDur=economy.wrenchDurability(id);q.mechanic=economy.mechanic(id);
         if(kind.equals("link")){
             q.inventory.setItem(4,icon(Material.COMPASS,"District Link","Nivel "+RulesBridge.level(economy.xp(id)),"Créditos "+economy.credits(id),"Turno "+clock.hour()+":00"));
             q.inventory.setItem(20,icon(Material.MAP,"La Fosa","-30 / 96"));
@@ -133,6 +143,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(32,icon(Material.PAPER,"Una mano en el distrito","Visita a Mara: 48 / 69","Estado "+stage,"Encargos restantes: "+economy.remaining(id,day())));
             Career career=economy.career(id);
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id)));
+            q.inventory.setItem(42,icon(Material.COOKED_BEEF,"Comedor · Ivo","54 / 75","Hambre "+canteen.needs(id).hunger()+"/20 · Sed "+canteen.needs(id).thirst()+"/20"));
             q.inventory.setItem(41,icon(Material.CRAFTING_TABLE,"Mecánica",q.mechanic==null?"Consultar en Taro: 37 / 107":"Orden activa en Taro"));
             q.inventory.setItem(40,icon(Material.PAPER,"Logística",q.cargo==null?"Consultar en Nela: 42 / 75":q.cargo.phase()==1?"Recoger en Nela: 42 / 75":"Entregar a Taro: 37 / 107",q.cargo==null?"Sin reserva":"Lote: "+q.cargo.quantity()));
         }else if(kind.equals("bag")){
@@ -199,10 +210,37 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(22,icon(Material.BARRIER,"Cancelar orden","Devuelve reservas"));
             }
             q.inventory.setItem(31,icon(q.workEl<2&&q.heldEl>0&&q.workCash>=18?Material.REDSTONE:Material.BARRIER,"Abastecer componente original","18 cr desde caja del taller","Solo déficit real"));
-        }else if(kind.equals("clinic")){
-            int i=0;for(Cyberware.Part part:Cyberware.CATALOG){
-                if(i>=54)break;
-                q.inventory.setItem(i++,icon(Material.AMETHYST_SHARD,part.label(),part.slot().name(),"Capacidad "+part.capacity(),"Precio "+part.price(),"Instalación aún no migrada"));
+        }else if(kind.equals("food")){
+            flushNeeds(id);
+            q.inventory.setItem(4,icon(Material.COOKED_BEEF,"Ivo · comedor",canteen.rations()+" raciones · "+canteen.waterStock()+" aguas","Caja "+canteen.cash()+" cr","Hambre "+canteen.needs(id).hunger()+" · Sed "+canteen.needs(id).thirst()));
+            int i=11;
+            for(var type:Canteen.Purchase.values()){
+                var quote=canteen.quote(id,type,clock.day());
+                q.inventory.setItem(i,icon(type==Canteen.Purchase.RATION?Material.COOKED_BEEF:type==Canteen.Purchase.WATER?Material.POTION:Material.BREAD,
+                    switch(type){case RATION->"Comer perrito sintético · 5 cr";case WATER->"Beber agua potable · 7 cr";case RELIEF->"Asistencia básica · 0 cr";},quote==null?"Requisitos no satisfechos":"Consumir en el comedor"));
+                if(quote!=null)q.meals.put(i,quote);i++;
+            }
+            q.kitchenOffer=canteen.offer(id,day(),clock.tick());
+            q.inventory.setItem(30,icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario"));
+            if(q.kitchen!=null)q.inventory.setItem(31,icon(Material.BARRIER,"Cancelar pedido"));
+        }else if(kind.equals("clinic")||kind.equals("profile")){
+            var profile=clinic.profile(id);
+            q.inventory.setItem(4,icon(Material.AMETHYST_SHARD,"Capacidad cyberware",profile.used()+"/"+Cyberware.CAPACITY,"Instalados "+profile.installed().size()));
+            int i=10;
+            for(String partId:Clinic.AVAILABLE){
+                var part=Cyberware.find(partId).orElseThrow();
+                boolean installed=profile.installed().containsValue(partId);
+                var quote=clinic.quote(id,partId,installed);
+                q.inventory.setItem(i,icon(Material.AMETHYST_SHARD,part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),kind.equals("profile")?"Operación en clínica":quote==null?"Sin requisitos":(installed?"Retirar ":"Instalar ")+quote.cost()+" cr"));
+                if(quote!=null&&kind.equals("clinic"))q.implants.put(i,quote);i++;
+            }
+            if(kind.equals("clinic")&&p.hasPermission("district.admin")){
+                q.workEl=economy.workshopComponents();q.workCash=economy.workshopStock();
+                int j=30;for(String partId:Clinic.AVAILABLE){
+                    q.inventory.setItem(j,icon(Material.CRAFTING_TABLE,"Preparar "+Cyberware.find(partId).orElseThrow().label(),"2 CH + 1 EL del taller","Stock "+clinic.stock(partId)+"/2"));
+                    // stock captured separately from player-facing text
+                    q.fabrication.put(j,partId+":"+clinic.stock(partId));j++;
+                }
             }
         }
         p.openInventory(q.inventory);
@@ -214,7 +252,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         int[] pos={b.getX(),b.getY(),b.getZ()};
         if(!visible(p,pos))return;
         if(Arrays.equals(pos,MARKET)){open(p,"market");return;}
-        if(Arrays.equals(pos,CLINIC)){open(p,"clinic");return;}
+        if(Arrays.equals(pos,CLINIC)&&b.getType()==Material.SMITHING_TABLE){open(p,"clinic");return;}
+        if(Arrays.equals(pos,FOOD)&&b.getType()==Material.HAY_BLOCK){open(p,"food");return;}
         if(Arrays.equals(pos,WORKSHOP)&&b.getType()==Material.OAK_SIGN){open(p,"workshop");return;}
         if(Arrays.equals(pos,MARA)){open(p,"mara");return;}
         for(Node n:NODES)if(Arrays.equals(pos,n.pos)&&b.getType()==n.marker){begin(p,n);return;}
@@ -228,20 +267,39 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         boolean tool=economy.wrenchEquipped(id);
         if(n.material.electronic&&!tool){msg(p,"Necesitas una llave de desmontaje equipada. Taro: 37 / 107");return;}
         int duration=tool?(n.duration*90+99)/100:n.duration;
+        duration=Math.max((n.duration+1)/2,(int)Math.ceil(duration/(1+clinic.profile(id).stat(Cyberware.Stat.WORK_SPEED))));
         reserved.put(n.id,id);recovery.put(id,new Recovery(n,world.getGameTime()+duration,p.getInventory().getHeldItemSlot(),tool));
         msg(p,"Recuperando "+n.material.label+"…");
     }
     private void release(UUID p){Recovery r=recovery.remove(p);if(r!=null)reserved.remove(r.node.id,p);}
+    private void flushNeeds(UUID id){
+        int[] batch=needsBatch.remove(id);
+        if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
+    }
+    private void applyNeeds(Player p){
+        var state=canteen.needs(p.getUniqueId());
+        p.setFoodLevel(state.hunger());p.setSaturation(0);
+        if(state.thirst()<=3)p.setSprinting(false);
+        double speed=clinic.profile(p.getUniqueId()).stat(Cyberware.Stat.MOVE_SPEED);
+        p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)));
+    }
     private void tick(){
         if(!active||!bound)return;
         try{
             if(world.getPlayers().stream().anyMatch(this::admitted)){
                 clock.advance(10);
-                if(clock.tick()%100==0)economy.expire(clock.tick());
+                if(clock.tick()%100==0){economy.expire(clock.tick());canteen.expire(clock.tick());}
+                if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
                 // Night exports use the same bounded treasury and actual stock, once per active district day.
                 if(clock.hour()>=20&&economy.nightDue(clock.day())){clock.flush();economy.export(clock.day());}
                 if(clock.hour()>=12&&clock.hour()<18&&economy.transferDue(clock.day())){clock.flush();economy.distributeKit(clock.day());}
             }
+            survivalTicks+=10;
+            if(survivalTicks>=20){survivalTicks=0;for(Player p:world.getPlayers())if(admitted(p)){
+                UUID id=p.getUniqueId();int[] batch=needsBatch.computeIfAbsent(id,k->new int[2]);batch[0]++;if(p.isSprinting())batch[1]++;
+                if(batch[0]>=10)flushNeeds(id);applyNeeds(p);
+                if(clock.tick()%200==0&&!recovery.containsKey(id))msg(p,"SED "+canteen.needs(id).thirst()+"/20 · HAMBRE "+canteen.needs(id).hunger()+"/20");
+            }}
             for(UUID id:List.copyOf(recovery.keySet())){
                 Recovery r=recovery.get(id);Player p=Bukkit.getPlayer(id);
                 if(!admitted(p)||!visible(p,r.node.pos)||block(r.node.pos).getType()!=r.node.marker||
@@ -268,7 +326,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             try{if(q.toolDur==economy.wrenchDurability(id))economy.toggleWrench(id);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"bag");});return;
         }
-        if(!(q.kind.equals("mara")&&visible(p,MARA)||q.kind.equals("market")&&visible(p,MARKET)||q.kind.equals("workshop")&&visible(p,WORKSHOP)))return;
+        if(!(q.kind.equals("mara")&&visible(p,MARA)||q.kind.equals("market")&&visible(p,MARKET)||q.kind.equals("workshop")&&visible(p,WORKSHOP)||q.kind.equals("food")&&visible(p,FOOD)||q.kind.equals("clinic")&&visible(p,CLINIC)))return;
         if(!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
         boolean success=false;
         try{
@@ -293,10 +351,19 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 success=q.mechanic==null?q.mechanicOffer&&economy.reserveMechanic(id,day(),clock.tick()):economy.completeMechanic(id,q.mechanic,day(),clock.tick());
             }else if(q.kind.equals("workshop")&&slot==22&&q.mechanic!=null){clock.flush();success=economy.cancelMechanic(id,q.mechanic);}
             else if(q.kind.equals("workshop")&&slot==31)success=economy.sellWorkshopComponent(id,q.workEl,q.workCash,q.heldEl);
+            else if(q.kind.equals("food")){
+                if(q.meals.containsKey(slot)){flushNeeds(id);clock.flush();success=canteen.consume(id,q.meals.get(slot),clock.day());if(success)applyNeeds(p);}
+                else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):canteen.finish(id,q.kitchen,day(),clock.tick());}
+                else if(slot==31&&q.kitchen!=null)success=canteen.cancel(id,q.kitchen);
+            }else if(q.kind.equals("clinic")){
+                if(q.implants.containsKey(slot)){release(id);success=clinic.operate(id,q.implants.get(slot));if(success)applyNeeds(p);}
+                else if(p.hasPermission("district.admin")&&q.fabrication.containsKey(slot)){String[] offer=q.fabrication.get(slot).split(":");success=clinic.fabricate(offer[0],Integer.parseInt(offer[1]),q.workCash,q.workEl);}
+            }
         }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
         q.spent=true;msg(p,success?"Operación registrada":"Oferta modificada o requisitos no satisfechos");
         Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind);});
     }
+    @EventHandler public void hunger(FoodLevelChangeEvent e){if(e.getEntity() instanceof Player p&&admitted(p))e.setCancelled(true);}
     @EventHandler public void drag(InventoryDragEvent e){if(e.getWhoClicked().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void drop(PlayerDropItemEvent e){if(e.getPlayer().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void damage(EntityDamageByEntityEvent e){if(e.getEntity().getWorld()==world)e.setCancelled(true);}

@@ -1,0 +1,125 @@
+package dev.cyberspace.paper;
+import java.io.IOException;
+import java.util.*;
+import dev.cyberspace.workshop.PaperDomainAccess;
+
+/** Finite food supply and player survival, in the same atomic ledger as all other services. */
+public final class Canteen {
+    private static final UUID SYSTEM=new UUID(0,0);
+    private final ResidentStore s;
+    private final ResidentEconomy e;
+    public Canteen(ResidentStore store,ResidentEconomy economy)throws IOException{
+        s=store;e=economy;
+        if(s.global("food_version")==0&&!s.transact(SYSTEM,Map.of(),Map.of(),Map.of("food_version",0),
+                Map.of("food_version",1,"food_cash",100,"rations",20,"protein",4,"drinking",4)))
+            throw new IOException("Food initialization");
+        if(s.global("food_version")!=1)throw new IOException("Food schema");
+    }
+    public int cash(){return s.global("food_cash");}
+    public int rations(){return s.global("rations");}
+    public int protein(){return s.global("protein");}
+    public int waterStock(){return s.global("drinking");}
+    public record Needs(int thirst,int hunger,int exertion,int foodTime){}
+    public Needs needs(UUID p){
+        if(s.get(p,"needs_init")==0)return new Needs(20,20,0,0);
+        return new Needs(s.get(p,"thirst"),s.get(p,"hunger"),s.get(p,"exertion"),s.get(p,"food_time"));
+    }
+    private Map<String,Integer> expected(UUID p,Needs n){
+        return s.get(p,"needs_init")==0?Map.of("needs_init",0):Map.of("needs_init",1,"thirst",n.thirst,"hunger",n.hunger,"exertion",n.exertion,"food_time",n.foodTime);
+    }
+    private Map<String,Integer> fields(Needs n){return Map.of("needs_init",1,"thirst",n.thirst,"hunger",n.hunger,"exertion",n.exertion,"food_time",n.foodTime);}
+    /** Caller batches online seconds. Offline time and deaths do not refill meters. */
+    public void advance(UUID p,int seconds,int sprintSeconds)throws IOException{
+        if(seconds<=0||seconds>60||sprintSeconds<0||sprintSeconds>seconds)throw new IllegalArgumentException();
+        synchronized(s){
+            Needs old=needs(p);
+            int x=old.exertion+seconds+2*sprintSeconds,t=old.foodTime+seconds+2*sprintSeconds;
+            Needs next=new Needs(Math.max(0,old.thirst-x/45),Math.max(0,old.hunger-t/120),x%45,t%120);
+            if(!s.transact(p,expected(p,old),fields(next),Map.of(),Map.of()))throw new IOException("Needs conflict");
+        }
+    }
+    public enum Purchase{RATION,WATER,RELIEF}
+    public record Quote(Purchase type,int credits,int cash,int rations,int water,Needs needs,int day){}
+    public Quote quote(UUID p,Purchase type,int day){
+        synchronized(s){
+            Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock();
+            if(type==null||day<0)return null;
+            if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5))return null;
+            if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7))return null;
+            if(type==Purchase.RELIEF&&(n.thirst==20&&n.hunger==20||r<1||w<1||balance>=12||PaperDomainAccess.level(e.xp(p))>4||s.get(p,"relief_day")>day))return null;
+            return new Quote(type,balance,cash,r,w,n,day);
+        }
+    }
+    public boolean consume(UUID p,Quote q,int day)throws IOException{
+        synchronized(s){
+            if(q==null)return false;
+            Quote current=quote(p,q.type,day);
+            if(current==null||q.credits!=current.credits||q.cash!=current.cash||q.rations!=current.rations||q.water!=current.water||q.day!=current.day||
+                q.needs.thirst!=current.needs.thirst||q.needs.hunger!=current.needs.hunger)return false;
+            Needs n=current.needs;
+            int cost=q.type==Purchase.RATION?5:q.type==Purchase.WATER?7:0;
+            boolean food=q.type!=Purchase.WATER,drink=q.type!=Purchase.RATION;
+            Needs next=new Needs(drink?Math.min(20,n.thirst+(q.type==Purchase.RELIEF?6:8)):n.thirst,food?Math.min(20,n.hunger+2):n.hunger,drink?0:n.exertion,food?0:n.foodTime);
+            Map<String,Integer> prev=new HashMap<>(expected(p,n)),after=new HashMap<>(fields(next));
+            prev.put("credits",q.credits);after.put("credits",q.credits-cost);
+            if(q.type==Purchase.RELIEF){prev.put("relief_day",s.get(p,"relief_day"));after.put("relief_day",day+1);}
+            return s.transact(p,prev,after,Map.of("food_cash",q.cash,"rations",q.rations,"drinking",q.water),
+                Map.of("food_cash",q.cash+cost,"rations",q.rations-(food?1:0),"drinking",q.water-(drink?1:0)));
+        }
+    }
+    public record Kitchen(int serial,int ready,int due){}
+    public Kitchen job(UUID p){return !e.kitchen(p)?null:new Kitchen(s.get(p,"kitchen_serial"),s.get(p,"kitchen_ready"),s.get(p,"kitchen_due"));}
+    public boolean offer(UUID p,int day,int tick){
+        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
+            &&s.global("kitchen_reserved")==0&&s.global("kitchen_phase_done")<=tick/6000&&rations()<=18&&protein()>=2&&cash()>=4;
+    }
+    public boolean reserve(UUID p,int day,int tick)throws IOException{
+        synchronized(s){
+            if(!offer(p,day,tick))return false;
+            int serial=s.get(p,"kitchen_serial"),protein=protein(),cash=cash(),due=Math.min(tick+2400,(tick/6000+1)*6000);
+            if(serial==Integer.MAX_VALUE||due<=tick+100)return false;
+            return s.transact(p,Map.of("kitchen_phase",0,"kitchen_serial",serial),Map.of("kitchen_phase",1,"kitchen_serial",serial+1,"kitchen_ready",tick+100,"kitchen_due",due),
+                Map.of("kitchen_reserved",0,"protein",protein,"food_cash",cash),Map.of("kitchen_reserved",1,"protein",protein-2,"food_cash",cash-4));
+        }
+    }
+    public boolean finish(UUID p,Kitchen j,int day,int tick)throws IOException{
+        synchronized(s){
+            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rations()>28||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4)return false;
+            int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rations();
+            Map<String,Integer> prev=new HashMap<>(Map.of("kitchen_phase",1,"kitchen_serial",j.serial,"credits",balance,"xp",xp,"quota_day",old,"ordinary",ordinary));
+            Map<String,Integer> next=new HashMap<>(Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0,"credits",balance+4,"xp",PaperDomainAccess.jobXp(xp,55,1),"quota_day",Math.max(old,day),"ordinary",(day>old?0:ordinary)+1));
+            if(e.intro(p)==ResidentEconomy.ACTIVE){prev.put("intro",1);next.put("intro",2);}
+            if(e.career(p)==ResidentEconomy.Career.COOK){
+                int px=e.professionalXp(p),earned=s.get(p,"profession_today"),pd=s.get(p,"profession_day");
+                int[] v=PaperDomainAccess.professional(px,earned,pd,day,36);
+                prev.put("profession_xp",px);prev.put("profession_today",earned);prev.put("profession_day",pd);
+                next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
+            }
+            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done")),
+                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1));
+        }
+    }
+    public boolean cancel(UUID p,Kitchen j)throws IOException{
+        synchronized(s){
+            if(j==null||!j.equals(job(p)))return false;
+            int cash=cash(),protein=protein();
+            if(protein>22||cash>Integer.MAX_VALUE-4||s.global("kitchen_reserved")!=1)throw new IOException("Kitchen escrow");
+            return s.transact(p,Map.of("kitchen_phase",1,"kitchen_serial",j.serial),Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0),
+                Map.of("kitchen_reserved",1,"protein",protein,"food_cash",cash),Map.of("kitchen_reserved",0,"protein",protein+2,"food_cash",cash+4));
+        }
+    }
+    public void expire(int tick)throws IOException{for(UUID p:s.accountsWith("kitchen_phase")){Kitchen j=job(p);if(j!=null&&tick>=j.due)cancel(p,j);}}
+    /** External food allocation and paid raw imports. No free finished meals. */
+    public boolean restock(int day)throws IOException{
+        synchronized(s){
+            int marker=s.global("food_import_day");if(day<0||marker>day)return false;
+            int cash=cash(),water=waterStock(),protein=protein(),reserved=s.global("kitchen_reserved");
+            int budget=cash+Math.min(30,Math.max(0,100-cash-4*reserved));
+            int w=Math.min(4,Math.min(8-water,budget/3));budget-=3*w;
+            int raw=Math.min(4,Math.min(24-protein-2*reserved,budget/2));budget-=2*raw;
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("food_import_day",marker,"food_cash",cash,"drinking",water,"protein",protein),
+                Map.of("food_import_day",day+1,"food_cash",budget,"drinking",water+w,"protein",protein+raw));
+        }
+    }
+    public boolean restockDue(int day){return s.global("food_import_day")<=day;}
+}
