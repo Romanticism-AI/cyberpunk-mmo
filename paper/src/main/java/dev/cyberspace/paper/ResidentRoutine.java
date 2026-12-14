@@ -31,10 +31,11 @@ public final class ResidentRoutine {
         SELENE("Dra. Selene Voss","chemical",7,65,112,24,65,117),
         MORROW("Silas Morrow","",12,65,112,17,65,103),
         AGUJA("Nadia «Aguja» Krail","",17,65,112,15,65,96),
-        VELO("Elias «Velo» Korr","",22,65,112,19,65,103);
+        VELO("Elias «Velo» Korr","",22,65,112,19,65,103),
+        TRAUMA("Trauma Team · Operador C02","",55,65,83,55,65,83);
         public final String label,page;
         public final Point home,work;
-        public boolean faction(){return ordinal()>=BRONCE.ordinal();}
+        public boolean faction(){return ordinal()>=BRONCE.ordinal()&&ordinal()<=VELO.ordinal();}
         public boolean guard(){return name().startsWith("GUARD_");}
         Role(String label,String page,int hx,int hy,int hz,int wx,int wy,int wz){
             this.label=label;this.page=page;home=new Point(hx,hy,hz);work=new Point(wx,wy,wz);
@@ -48,6 +49,7 @@ public final class ResidentRoutine {
         if(tick<0)throw new IllegalArgumentException("clock");
         int t=tick%24000;
         boolean shift=t>=6000&&t<18000;
+        if(r==Role.TRAUMA)return new Plan(r.work,"Triaje permanente",false);
         if(r.guard())return new Plan(r.work,"Control de perímetro · acceso cerrado",false);
         if(r==Role.ROOK&&cargo)return new Plan(shift?ROOK_MARKET:ROOK_WORKSHOP,shift?"Entregar kit reservado":"Devolver mercancía",false);
         if(!shift)return new Plan(r.home,"Descanso",false);
