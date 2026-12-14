@@ -1,0 +1,18 @@
+# NEON DISTRICT | closed alpha candidate
+This package is a compiled candidate, not a public release. It does not contain a Paper server, a Minecraft save, credentials, or a hosted resource pack.
+
+## Installation (fresh isolated world only)
+1. Verify the SHA-256 digests in manifest.json. Use Java 21 and an authentic Paper 1.21.1 server. Review and accept the Minecraft EULA yourself before launching the server.
+2. Configure online-mode=true, white-list=true, level-name=nd_paper and a new flat/void world with empty space throughout the construction volume. Do not reuse an existing or modded world. Use a local/private network until live QA passes.
+3. Put district-01-paper.zip in nd_paper/datapacks before construction. Load the map's required chunks, in the Overworld. The authored bounds span X -64..191 and Z 0..223. Inspect the fresh volume before running anything. The four entry functions fail closed on their authored preflight checks.
+4. From console, in order: function cyberspace_map:build, function cyberspace_map:housing_build, function cyberspace_map:frontier_build, function cyberspace_map:urban_build. Check each result and verify markers and physical paths before moving on. Do not bypass a failed preflight.
+5. Place the plugin jar in plugins. Start once to create its disabled configuration; stop cleanly. Host nd-paper-pack.zip at a trusted private HTTPS URL. In plugins/NeonDistrict/config.yml set world to nd_paper, pack-url to the actual URL, pack-sha1 to the exact contents of nd-paper-pack.sha1 and enabled to true. Start again.
+6. With all required chunks loaded, run district bind from an authorized console. Require ND_PAPER_BIND_PASS. This is only a partial physical check.
+7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
+
+## Live acceptance
+- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 22 menu models render and do not transfer into real inventory.
+- Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.
+- Progress independent professions; test shared scarcity, simultaneous claims, orders, cancellation, disconnect, death, restarts and escrow conservation. Check the collective campaign and gated T3 resources.
+- Observe unclaimed faction incidents and reinforcements; confirm no reward for observers, one economic settlement and no fighting of service NPCs.
+- Test equipment/talent/cyberware inputs, native combat, Trauma Team recovery, housing rent and transfers. Record screenshots, server log and failing reproduction steps. Do not claim a live pass on the basis of compilation.

@@ -171,3 +171,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 3.5: native industrial catalogue art
 - Twenty original menu-only 3D cuboid models, six generated industrial textures; explicit stable IDs 721001–721020 for all 13 logical weapon chassis and seven extraction tools. Model data is separate from gameplay ownership, no vanilla inventory copies, no changes to click authorization. Available and unavailable items are distinguishable in lore. The existing two pinned MIT food-service models remain. Pack generation checks unique IDs, domain coverage, coordinates and texture references; still needs live client render QA and production art review. No external weapon-model license assumed.
+
+## Increment 3.6: reproducible closed-alpha handoff
+- CI packages only after domain tests, geometry validation, compilation and resource pack build. Cross-checks archives, plugin disabled-by-default config, four map constructors, 22 custom model IDs and resource-pack SHA1; records source commit and SHA256 per delivered file. GitHub Actions artifact retained 14 days. Actual server boot, map bind, client rendering, two-player acceptance and balance remain separate gates; no public release.

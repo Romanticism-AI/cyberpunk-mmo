@@ -43,3 +43,13 @@ jobs:
       - name: Build source-pinned native resource pack
         working-directory: paper
         run: python3 build_pack.py
+
+      - name: Assemble verified closed-alpha handoff
+        run: python3 paper/package_alpha.py
+      - name: Upload closed-alpha candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: nd-paper-closed-alpha-${{ github.sha }}
+          path: paper/target/closed-alpha/
+          if-no-files-found: error
+          retention-days: 14
