@@ -20,11 +20,12 @@ final class SewerActors {
     private static final int[][] HOMES={{76,58,112},{80,58,112},{83,58,113},{86,58,114},{88,58,115},{86,58,117},{89,58,113},{87,58,119},{89,58,117},{89,58,122}};
     private final World w;private final SewerFood food;private final NamespacedKey key;
     private final Map<Integer,Rabbit> rats=new HashMap<>();
+    private final FaunaArt fauna;
     private final Map<Integer,Integer> generations=new HashMap<>();
     private final Map<Integer,Interaction> piles=new HashMap<>();
     private final Map<Integer,ItemDisplay> visuals=new HashMap<>();
     private int nextSpawn;
-    SewerActors(JavaPlugin plugin,World world,SewerFood food){w=world;this.food=food;key=new NamespacedKey(plugin,"sewer_actor");}
+    SewerActors(JavaPlugin plugin,World world,SewerFood food){w=world;this.food=food;key=new NamespacedKey(plugin,"sewer_actor");fauna=new FaunaArt(plugin);}
     static boolean habitat(Location p){return p.getX()>=70&&p.getX()<92&&p.getY()>=57&&p.getY()<64&&p.getZ()>=110&&p.getZ()<125;}
     boolean tagged(Entity e){return e.getPersistentDataContainer().has(key,PersistentDataType.INTEGER);}
     private void tag(Entity e,int slot){e.getPersistentDataContainer().set(key,PersistentDataType.INTEGER,slot);e.setPersistent(false);}
@@ -37,7 +38,8 @@ final class SewerActors {
     private boolean near(Player p,Entity e){return p.getWorld()==w&&habitat(p.getLocation())&&habitat(e.getLocation())&&p.getEyeLocation().distanceSquared(e.getLocation())<=25&&p.hasLineOfSight(e);}
     private void removeRat(int slot){Rabbit r=rats.remove(slot);generations.remove(slot);if(r!=null&&r.isValid())r.remove();}
     private void removePile(int slot){Interaction a=piles.remove(slot);ItemDisplay d=visuals.remove(slot);if(a!=null&&a.isValid())a.remove();if(d!=null&&d.isValid())d.remove();}
-    void close(){for(int i=0;i<HOMES.length;i++){removeRat(i);removePile(i);}}
+    void visualTick(){fauna.sync(rats.values(),FaunaArt.RAT,.62f);}
+    void close(){fauna.close();for(int i=0;i<HOMES.length;i++){removeRat(i);removePile(i);}}
     void tick(int tick,Predicate<Player> admitted)throws IOException{
         List<Player> players=w.getPlayers().stream().filter(p->admitted.test(p)&&habitat(p.getLocation())).toList();
         for(int i=0;i<HOMES.length;i++){
@@ -55,7 +57,7 @@ final class SewerActors {
             if(hit==null||display==null||!hit.isValid()||!display.isValid()){
                 removePile(i);final int slot=i;
                 piles.put(i,w.spawn(at,Interaction.class,e->{e.setInteractionWidth(.65f);e.setInteractionHeight(.35f);e.setResponsive(true);tag(e,slot);}));
-                visuals.put(i,w.spawn(at.clone().add(0,.12,0),ItemDisplay.class,e->{e.setItemStack(new ItemStack(Material.BROWN_DYE));e.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(.45f),new Quaternionf()));tag(e,slot);}));
+                visuals.put(i,w.spawn(at.clone().add(0,.12,0),ItemDisplay.class,e->{e.setItemStack(FaunaArt.model(FaunaArt.DUNG));e.setTransformation(new Transformation(new Vector3f(),new Quaternionf(),new Vector3f(.45f),new Quaternionf()));tag(e,slot);}));
             }
         }
         if(players.isEmpty()||tick<nextSpawn)return;
@@ -65,7 +67,7 @@ final class SewerActors {
             if(rats.values().stream().anyMatch(r->r.getLocation().distanceSquared(at)<1))continue;
             if(!food.admit(i,tick,java.util.concurrent.ThreadLocalRandom.current().nextInt(1001)))continue;
             Rabbit r=w.spawn(at,Rabbit.class,a->{
-                a.setRabbitType(Rabbit.Type.BROWN);a.customName(Component.text("Rata U01 · modelo provisional"));a.setCustomNameVisible(false);
+                a.setRabbitType(Rabbit.Type.BROWN);a.customName(Component.text("Rata U01"));a.setCustomNameVisible(false);
                 a.setRemoveWhenFarAway(false);a.setAdult();a.setAgeLock(true);a.setCanPickupItems(false);a.setSilent(true);
                 var health=a.getAttribute(Attribute.GENERIC_MAX_HEALTH);if(health!=null)health.setBaseValue(5);
                 a.setHealth(5);tag(a,slot);

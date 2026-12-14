@@ -11,7 +11,7 @@ This package is a compiled candidate, not a public release. It does not contain 
 7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
 
 ## Live acceptance
-- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 22 menu models render and do not transfer into real inventory.
+- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 28 models render; projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
 - Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.
 - Progress independent professions; test shared scarcity, simultaneous claims, orders, cancellation, disconnect, death, restarts and escrow conservation. Check the collective campaign and gated T3 resources.
 - Observe unclaimed faction incidents and reinforcements; confirm no reward for observers, one economic settlement and no fighting of service NPCs.

@@ -23,9 +23,10 @@ final class WildlifeActors {
     private record Gathering(Mark mark,Wildlife.Pile pile,int due,boolean skilled,int held){}
     private final World world;private final Wildlife wild;private final NamespacedKey key;
     private final Map<Slot,LivingEntity> animals=new HashMap<>();
+    private final FaunaArt fauna;
     private final Map<Mark,Visual> piles=new HashMap<>();
     private final Map<UUID,Gathering> gathering=new HashMap<>();
-    WildlifeActors(JavaPlugin plugin,World world,Wildlife wild){this.world=world;this.wild=wild;key=new NamespacedKey(plugin,"wildlife");}
+    WildlifeActors(JavaPlugin plugin,World world,Wildlife wild){this.world=world;this.wild=wild;key=new NamespacedKey(plugin,"wildlife");fauna=new FaunaArt(plugin);}
     static boolean habitat(Location p,Wildlife.Species t){return t==BAT?SewerActors.habitat(p):DistrictCampaign.zone(p.getX(),p.getY(),p.getZ())==DistrictCampaign.Zone.DEEP;}
     boolean allowed(Player p){return habitat(p.getLocation(),BAT)||habitat(p.getLocation(),MUTANT)&&wild.permitted(p.getUniqueId(),MUTANT);}
     boolean tagged(Entity e){return e.getPersistentDataContainer().has(key,PersistentDataType.STRING);}
@@ -46,7 +47,8 @@ final class WildlifeActors {
     private void remove(Mark mark){Visual v=piles.remove(mark);if(v!=null){v.hit.remove();v.display.remove();}}
     void release(UUID p){gathering.remove(p);}
     boolean busy(UUID p){return gathering.containsKey(p);}
-    void close(){for(var slot:List.copyOf(animals.keySet()))remove(slot);for(var mark:List.copyOf(piles.keySet()))remove(mark);gathering.clear();}
+    void visualTick(){fauna.sync(animals.entrySet().stream().filter(e->e.getKey().type==MUTANT).map(Map.Entry::getValue).toList(),FaunaArt.MUTANT,.67f);}
+    void close(){fauna.close();for(var slot:List.copyOf(animals.keySet()))remove(slot);for(var mark:List.copyOf(piles.keySet()))remove(mark);gathering.clear();}
     private Slot slot(Entity target){for(var row:animals.entrySet())if(row.getValue()==target)return row.getKey();return null;}
     private Mark mark(Entity target){for(var row:piles.entrySet())if(row.getValue().hit==target)return row.getKey();return null;}
     private boolean near(Player p,Entity target,Wildlife.Species type,double range){
@@ -88,7 +90,7 @@ final class WildlifeActors {
                     if(safe(home,t,t==MUTANT)&&present.stream().noneMatch(p->p.getLocation().distanceSquared(home)<9)&&wild.admit(t,i,tick,java.util.concurrent.ThreadLocalRandom.current().nextInt(1201))){
                         Wildlife.Animal state=wild.animal(t,i);
                         a=t==BAT?world.spawn(home,Bat.class,b->{b.setAwake(true);}):world.spawn(home,Silverfish.class,b->{b.setRemoveWhenFarAway(false);});
-                        tag(a,t.name()+i);a.customName(Component.text(t==BAT?"Murciélago U01":"Rata mutante · modelo provisional"));a.setCustomNameVisible(t==MUTANT);a.setSilent(true);
+                        tag(a,t.name()+i);a.customName(Component.text(t==BAT?"Murciélago U01":"Rata mutante"));a.setCustomNameVisible(t==MUTANT);a.setSilent(true);
                         var health=a.getAttribute(Attribute.GENERIC_MAX_HEALTH);if(health!=null)health.setBaseValue(t.hp2/2.0);a.setHealth(state.health()/2.0);animals.put(slot,a);
                     }
                 }
@@ -122,7 +124,7 @@ final class WildlifeActors {
         Visual old=piles.get(mark);if(old!=null&&old.pile.equals(pile)&&old.hit.isValid()&&old.display.isValid())return;
         remove(mark);
         Interaction hit=world.spawn(at,Interaction.class,e->{e.setInteractionWidth(.8f);e.setInteractionHeight(.5f);e.setResponsive(true);tag(e,"pile");});
-        ItemDisplay display=world.spawn(at.clone().add(0,.25,0),ItemDisplay.class,e->{e.setItemStack(new ItemStack(mark.guano?Material.BROWN_DYE:mark.slot.type==BAT?Material.PHANTOM_MEMBRANE:Material.ROTTEN_FLESH));tag(e,"pile");});
+        ItemDisplay display=world.spawn(at.clone().add(0,.25,0),ItemDisplay.class,e->{e.setItemStack(FaunaArt.model(mark.guano?FaunaArt.GUANO:mark.slot.type==BAT?FaunaArt.BAT_BODY:FaunaArt.MUTANT_BODY));e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f(.65f),new org.joml.Quaternionf()));tag(e,"pile");});
         piles.put(mark,new Visual(hit,display,pile));
     }
 }
