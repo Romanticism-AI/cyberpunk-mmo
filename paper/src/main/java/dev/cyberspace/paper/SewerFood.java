@@ -79,10 +79,13 @@ public final class SewerFood {
         if(held<quantity||pantry()+raw()+quantity>6||cash<total||balance>Integer.MAX_VALUE-total)return null;
         return new Sale(held,pantry(),cash,balance,quantity,total);
     }
-    public boolean sell(UUID p,Sale q)throws IOException{
+    public boolean sell(UUID p,Sale q)throws IOException{return sell(p,q,(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L));}
+    public boolean sell(UUID p,Sale q,int day)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(quote(p,q.quantity)))return false;
-            return s.transact(p,Map.of("rat_body",q.held,"credits",q.balance),Map.of("rat_body",q.held-q.quantity,"credits",q.balance+q.total),
+            if(q==null||day<0||!q.equals(quote(p,q.quantity)))return false;
+            Map<String,Integer> before=new HashMap<>(Map.of("rat_body",q.held,"credits",q.balance)),after=new HashMap<>(Map.of("rat_body",q.held-q.quantity,"credits",q.balance+q.total));
+            if(e.career(p)==ResidentEconomy.Career.TRADER)e.addProfession(p,day,4*q.quantity+new ProfessionalSpecialization(s,e).traderXp(p,q.quantity),before,after);
+            return s.transact(p,before,after,
                 Map.of("rat_pantry",q.pantry,"food_cash",q.cash),Map.of("rat_pantry",q.pantry+q.quantity,"food_cash",q.cash-q.total));
         }
     }

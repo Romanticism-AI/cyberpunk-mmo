@@ -16,11 +16,13 @@ public final class ProfessionalSpecializationTest{
   var order=u.freshOrder(cook,6000,20);check(order!=null&&!u.finishFresh(trade,order,6000,20)&&u.finishFresh(cook,order,6000,20)&&!u.finishFresh(cook,order,6000,20)&&u.freshMeal()==1&&e.credits(cook)==2);
   ChemicalWorks c=new ChemicalWorks(s,e);check(!spec.unlock(chem,CHEMIST_SPEED)&&s.transact(chem,Map.of(),Map.of("chemistry_training",3,"chemical_favors",3),Map.of(),Map.of()));
   check(spec.unlock(chem,CHEMIST_SPEED)&&spec.unlock(chem,CHEMIST_SUPPLY)&&spec.unlock(chem,CHEMIST_BATCH)&&spec.chemicalTicks(chem,240)==156);
-  int cash=s.global("chemical_cash");check(c.reserve(chem,6000,20)&&c.job(chem).quantity()==2&&s.global("chemical_reserved")==2&&s.global("chemical_cash")==cash-6);
+  int cash=s.global("chemical_cash");check(!c.reserve(chem,6000,20,1)&&c.reserve(chem,6000,20,2)&&c.job(chem).quantity()==2&&s.global("chemical_reserved")==2&&s.global("chemical_cash")==cash-6);
   check(c.cancel(chem,c.job(chem))&&s.global("chemical_cash")==cash&&c.raw()==4);
   check(c.reserve(chem,6000,20)&&!c.finish(chem,c.job(chem),6155,20)&&c.finish(chem,c.job(chem),6156,20)&&c.raw()==0&&c.stock()==2&&c.calibration()==0&&e.credits(chem)==6);
   check(spec.unlock(trade,TRADER_STUDY)&&spec.unlock(trade,TRADER_MARGIN)&&spec.unlock(trade,TRADER_BULK)&&s.transact(trade,Map.of(),Map.of("rat_body",3),Map.of(),Map.of()));
-  SewerFood sewer=new SewerFood(s,e);var lot=sewer.quote(trade,3);check(lot!=null&&lot.total()==13&&sewer.sell(trade,lot)&&!sewer.sell(trade,lot)&&sewer.pantry()==3&&e.credits(trade)==13);
+  SewerFood sewer=new SewerFood(s,e);var lot=sewer.quote(trade,3);check(lot!=null&&lot.total()==13&&sewer.sell(trade,lot,20)&&!sewer.sell(trade,lot,20)&&sewer.pantry()==3&&e.credits(trade)==13);
+  check(s.transact(chem,Map.of(),Map.of(),Map.of(),Map.of("chemical_raw",4,"chemical_cells",0,"chemical_calibration",1,"chemical_boards",1,"chemical_casings",1)));
+  check(c.reserve(chem,30000,21,2)&&c.finish(chem,c.job(chem),30156,21)&&c.calibration()==11&&s.global("chemical_boards")==0&&s.global("chemical_casings")==0&&c.stock()==2);
   ResidentStore ss=new ResidentStore(file);ProfessionalSpecialization sp=new ProfessionalSpecialization(ss,new ResidentEconomy(ss));check(sp.has(chem,CHEMIST_BATCH)&&sp.has(trade,TRADER_BULK)&&sp.points(rec)==0);
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_PROFESSIONAL_PASS checks="+checks);
  }

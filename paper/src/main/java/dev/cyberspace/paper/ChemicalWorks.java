@@ -31,10 +31,11 @@ public final class ChemicalWorks {
             e.ordinaryAvailable(p,today)&&s.global("chemical_reserved")==0&&s.global("chemical_job_day")<=tick/24000&&
             tick%24000+new ProfessionalSpecialization(s,e).chemicalTicks(p,120*batch(p,tick))<12000&&s.global("chemical_cash")>=3&&inputs(tick,3,batch(p,tick));
     }
-    public boolean reserve(UUID p,int tick,int today)throws IOException{
+    public boolean reserve(UUID p,int tick,int today)throws IOException{return reserve(p,tick,today,batch(p,tick));}
+    public boolean reserve(UUID p,int tick,int today,int expectedQuantity)throws IOException{
         synchronized(s){
             int serial=s.get(p,"chemical_serial"),cash=s.global("chemical_cash");
-            if(!offer(p,tick,today)||serial==Integer.MAX_VALUE)return false;
+            if(!offer(p,tick,today)||serial==Integer.MAX_VALUE||expectedQuantity!=batch(p,tick))return false;
             int due=Math.min(tick+2400,tick-tick%24000+12000),n=batch(p,tick),duration=new ProfessionalSpecialization(s,e).chemicalTicks(p,120*n);
             return s.transact(p,Map.of("chemical_phase",0,"chemical_serial",serial),Map.of("chemical_phase",1,"chemical_serial",serial+1,"chemical_ready",tick+duration,"chemical_due",due,"chemical_quantity",n),
                 Map.of("chemical_reserved",0,"chemical_cash",cash),Map.of("chemical_reserved",n,"chemical_cash",cash-3*n));
