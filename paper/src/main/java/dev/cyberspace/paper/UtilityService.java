@@ -19,12 +19,13 @@ public final class UtilityService{
     public int left(int day){return Math.max(0,32-(s.global("draw_day")==day+1?s.global("draw_count"):0));}
     public int freshRaw(){return s.global("fresh_raw");}
     public int freshMeal(){return s.global("fresh_meal");}
-    public boolean buyKit(UUID p,int stock,int balance)throws IOException{
+    public boolean buyKit(UUID p,int stock,int balance)throws IOException{return buyKit(p,stock,balance,false);}
+    public boolean buyKit(UUID p,int stock,int balance,boolean grain)throws IOException{
         synchronized(s){
             int funds=s.global("food_cash");
-            if(stock!=packs()||balance!=e.credits(p)||stock<1||balance<2||funds>Integer.MAX_VALUE-2)return false;
+            if(stock!=packs()||balance!=e.credits(p)||stock<1||balance<2||funds>Integer.MAX_VALUE-2-3*s.global("pizza_reserved"))return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-2));
-            if(!e.extraExchange(p,Map.of("bottle",1,"seed",1),prev,next))return false;
+            if(!e.extraExchange(p,Map.of("bottle",1,grain?"grain_seed":"seed",1),prev,next))return false;
             return s.transact(p,prev,next,Map.of("cultivation_packs",stock,"food_cash",funds),Map.of("cultivation_packs",stock-1,"food_cash",funds+2));
         }
     }
@@ -95,37 +96,78 @@ public final class UtilityService{
             return s.transact(p,before,after,Map.of(),Map.of());
         }
     }
-    private String plotKey(int i,String suffix){if(i<0||i>1)throw new IllegalArgumentException("Exposed plot");return "plot_"+i+"_"+suffix;}
-    public record Plot(int serial,int ready,int grade,int yield){}
-    public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")),Math.max(3,s.global(plotKey(i,"yield"))));}
+    private String plotKey(int i,String suffix){if(i<0||i>3)throw new IllegalArgumentException("Plot");return "plot_"+i+"_"+suffix;}
+    public record Plot(int serial,int ready,int grade,int yield,boolean grain,boolean raided){}
+    public static boolean secure(int i){return i>=2&&i<4;}
+    public boolean authorized(UUID p,int i){return !secure(i)||e.career(p)==ResidentEconomy.Career.CHEMIST&&training(p)==3&&e.rank(p)>=2;}
+    public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")),Math.max(1,s.global(plotKey(i,"yield"))),s.global(plotKey(i,"grain"))==1,s.global(plotKey(i,"raided"))==1);}
     public boolean owns(UUID p,int i,Plot plot){return plot!=null&&s.get(p,plotKey(i,"owner"))==plot.serial;}
     public boolean plant(UUID p,int i,int tick,boolean serum,int roll)throws IOException{return plant(p,i,tick,serum?1:0,roll);}
-    public boolean plant(UUID p,int i,int tick,int nutrient,int roll)throws IOException{
+    public boolean plant(UUID p,int i,int tick,int nutrient,int roll)throws IOException{return plant(p,i,tick,nutrient,roll,false);}
+    public boolean plant(UUID p,int i,int tick,int nutrient,int roll,boolean grain)throws IOException{
         synchronized(s){
-            if(plot(i)!=null||tick<0||tick>Integer.MAX_VALUE-4800||roll<0||roll>=100||nutrient<0||nutrient>5)return false;
+            if(plot(i)!=null||tick<0||tick>Integer.MAX_VALUE-9600||!authorized(p,i)||secure(i)&&(nutrient<1||nutrient>3)||roll<0||roll>=100||nutrient<0||nutrient>5)return false;
             int tier=nutrient==4?1:nutrient==5?2:nutrient;
             if(tier>=2&&RulesBridge.level(e.xp(p))<(tier==2?6:15))return false;
             int serial=s.global(plotKey(i,"serial"));if(serial==Integer.MAX_VALUE)return false;
             Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
-            Map<String,Integer> delta=new HashMap<>(Map.of("seed",-1,"clean_water",-1,"bottle",nutrient>=1&&nutrient<=3?2:1));
+            Map<String,Integer> delta=new HashMap<>(Map.of(grain?"grain_seed":"seed",-1,"clean_water",-1,"bottle",nutrient>=1&&nutrient<=3?2:1));
             if(nutrient!=0)delta.put(switch(nutrient){case 1->"serum";case 2,3->"serum_t"+nutrient;case 4->"guano_dirty";case 5->"guano_clean";default->throw new IllegalArgumentException();},-1);
             if(!e.extraExchange(p,delta,prev,next))return false;
             int rank=training(p)==3&&e.career(p)==ResidentEconomy.Career.CHEMIST?e.rank(p):1;
             int grade=PaperDomainAccess.produceGrade(rank,tier,roll);
-            int growth=new ProfessionalSpecialization(s,e).chemicalTicks(p,PaperDomainAccess.cropGrowth(tier)),yield=3+PaperDomainAccess.cropBonus(tier);
+            int base=grain?(secure(i)?9600:6000):(secure(i)?7200:4800);
+            var spec=new ProfessionalSpecialization(s,e);
+            int growth=PaperDomainAccess.cropGrowth(spec.chemicalTicks(p,base),base,tier),yield=(secure(i)?5:3)+PaperDomainAccess.cropBonus(tier)+(secure(i)&&spec.has(p,ProfessionalSpecialization.Node.CHEMIST_BATCH)?1:0);
+            yield=Math.min(10,yield);
             next.put(plotKey(i,"owner"),serial+1);
             return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),0,plotKey(i,"serial"),serial),
-                Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield));
+                Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield,plotKey(i,"grain"),grain?1:0,plotKey(i,"raided"),0));
         }
     }
     public boolean harvest(UUID p,int i,Plot expected,int tick,int day)throws IOException{
         synchronized(s){
             Plot actual=plot(i);boolean owner=owns(p,i,actual);
-            if(actual==null||!actual.equals(expected)||tick<actual.ready||!owner&&(long)tick<actual.ready+24000L)return false;
+            if(actual==null||!actual.equals(expected)||!authorized(p,i)||tick<actual.ready||!owner&&(long)tick<actual.ready+24000L)return false;
             Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();if(owner){prev.put(plotKey(i,"owner"),actual.serial);next.put(plotKey(i,"owner"),0);}
-            if(!e.extraExchange(p,Map.of("seed",1,"beet"+actual.grade,actual.yield),prev,next))return false;
-            if(owner){e.addPractice(p,day,2,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfession(p,day,24,prev,next);}
-            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0,plotKey(i,"yield"),0));
+            if(!e.extraExchange(p,Map.of(actual.grain?"grain_seed":"seed",1,(actual.grain?(secure(i)?"fortified":"grain"):"beet")+actual.grade,actual.yield),prev,next))return false;
+            if(owner){e.addPracticeTier(p,day,secure(i)?4:2,secure(i)?2:1,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfessionTier(p,day,secure(i)?48:24,secure(i)?2:1,prev,next);if(secure(i))e.addProfessionTier(p,day,32,2,prev,next);}
+            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0,plotKey(i,"yield"),0,plotKey(i,"grain"),0,plotKey(i,"raided"),0));
+        }
+    }
+    public boolean raid(int i,int tick)throws IOException{
+        synchronized(s){
+            if(i<0||i>=2)return false;Plot p=plot(i);
+            if(p==null||p.raided||tick<p.ready||p.yield<=1)return false;
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of(plotKey(i,"serial"),p.serial,plotKey(i,"yield"),p.yield,plotKey(i,"raided"),0),
+                Map.of(plotKey(i,"yield"),p.yield-1,plotKey(i,"raided"),1));
+        }
+    }
+    /** Milling preserves quality; both ordinary grains in a batch share grade. */
+    public boolean mill(UUID p,int grade,boolean fortified)throws IOException{
+        synchronized(s){
+            if(grade<1||grade>3)return false;
+            Map<String,Integer> b=new HashMap<>(),a=new HashMap<>();
+            if(!e.extraExchange(p,Map.of((fortified?"fortified":"grain")+grade,fortified?-1:-2,"flour"+grade,fortified?2:1),b,a))return false;
+            return s.transact(p,b,a,Map.of(),Map.of());
+        }
+    }
+    public record FlourQuote(UUID player,int grade,int quantity,int total,int held,int stock,int cash,int balance){}
+    public FlourQuote flourQuote(UUID p,int grade,int quantity){
+        synchronized(s){
+            var spec=new ProfessionalSpecialization(s,e);
+            if(grade<1||grade>3||quantity!=1&&(quantity!=3||!spec.has(p,ProfessionalSpecialization.Node.TRADER_BULK)))return null;
+            int stock=s.global("flour_stock"),cash=s.global("food_cash"),held=s.get(p,"flour"+grade),balance=e.credits(p),total=quantity*(3+grade)+spec.traderMargin(p,quantity);
+            if(held<quantity||stock+quantity>12||cash<total||balance>Integer.MAX_VALUE-total)return null;
+            return new FlourQuote(p,grade,quantity,total,held,stock,cash,balance);
+        }
+    }
+    public boolean sellFlour(UUID p,FlourQuote q,int day)throws IOException{
+        synchronized(s){
+            if(q==null||day<0||!q.equals(flourQuote(p,q.grade,q.quantity)))return false;
+            String key="flour"+q.grade;Map<String,Integer> b=new HashMap<>(Map.of(key,q.held,"credits",q.balance)),a=new HashMap<>(Map.of(key,q.held-q.quantity,"credits",q.balance+q.total));
+            if(e.career(p)==ResidentEconomy.Career.TRADER)e.addProfession(p,day,4*q.quantity+new ProfessionalSpecialization(s,e).traderXp(p,q.quantity),b,a);
+            return s.transact(p,b,a,Map.of("flour_stock",q.stock,"food_cash",q.cash),Map.of("flour_stock",q.stock+q.quantity,"food_cash",q.cash-q.total));
         }
     }
     public record Fresh(int grade,int held,int cash,int credits,int raw,int meals){}
@@ -149,7 +191,7 @@ public final class UtilityService{
             var spec=new ProfessionalSpecialization(s,e);
             int phase=tick/6000,raw=freshRaw(),meals=freshMeal(),cash=s.global("food_cash"),balance=e.credits(p);
             if(tick<0||day<0||day==Integer.MAX_VALUE||!spec.has(p,ProfessionalSpecialization.Node.COOK_PRECISION)||!e.ordinaryAvailable(p,day)||
-                raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||s.global("fresh_phase")>phase||cash<32||balance>Integer.MAX_VALUE-2)return null;
+                raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0||s.global("fresh_phase")>phase||cash<32||balance>Integer.MAX_VALUE-2)return null;
             return new FreshOrder(p,raw,meals,cash,balance,phase);
         }
     }
@@ -168,7 +210,7 @@ public final class UtilityService{
     public boolean prepareFresh(int tick)throws IOException{
         synchronized(s){
             int raw=freshRaw(),meals=freshMeal(),phase=tick/6000,marker=s.global("fresh_phase");
-            if(raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||marker>phase)return false;
+            if(raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0||marker>phase)return false;
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("fresh_raw",raw,"fresh_meal",meals,"fresh_phase",marker),Map.of("fresh_raw",raw-1,"fresh_meal",meals+1,"fresh_phase",phase+1));
         }
     }

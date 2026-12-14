@@ -20,16 +20,16 @@ public final class ProfessionalSpecialization {
         MECHANIC_PRECISION(MECHANIC,4,"Banco profesional","Encargo de kit -25% de tiempo",MECHANIC_SPEED,MECHANIC_STUDY),
         MECHANIC_MASTER(MECHANIC,5,"Maestro de taller","+20 XP nominal por kit",MECHANIC_PRECISION),
         COOK_SPEED(COOK,2,"Puesta a punto","Encargos de cocina -20% de tiempo"),
-        COOK_SUPPLY(COOK,2,"Selección de proteína","Despiece de murciélago: +8 XP nominal"),
+        COOK_SUPPLY(COOK,2,"Selección de proteína","Despiece de murciélago +8 XP; encargo de pizza de proteína"),
         COOK_PRECISION(COOK,4,"Cocina de turno","Encargos -35%; preparar plato fresco por encargo",COOK_SPEED,COOK_SUPPLY),
         COOK_MASTER(COOK,5,"Maestro del comedor","+12 XP nominal por ración preparada",COOK_PRECISION),
         CHEMIST_SPEED(CHEMIST,2,"Preparación segura","Q01 y cultivos -20% de tiempo"),
         CHEMIST_SUPPLY(CHEMIST,2,"Mantenimiento de laboratorio","+8 XP nominal por suministro químico pagado"),
-        CHEMIST_BATCH(CHEMIST,4,"Lote industrial","Hasta dos celdas por encargo; Q01 y cultivo -35%",CHEMIST_SPEED,CHEMIST_SUPPLY),
+        CHEMIST_BATCH(CHEMIST,4,"Lote industrial","Hasta dos celdas; Q01 y cultivo -35%; +1 cosecha protegida",CHEMIST_SPEED,CHEMIST_SUPPLY),
         CHEMIST_MASTER(CHEMIST,5,"Control de calidad Q01","+20 XP nominal por celda",CHEMIST_BATCH),
         TRADER_STUDY(TRADER,2,"Evaluación de mercancías","+4 XP nominal por unidad original vendida"),
         TRADER_MARGIN(TRADER,2,"Negociación mayorista","+1 cr en suministro de tres unidades"),
-        TRADER_BULK(TRADER,4,"Gestión de lotes","Venta de tres cuerpos de rata",TRADER_STUDY,TRADER_MARGIN),
+        TRADER_BULK(TRADER,4,"Gestión de lotes","Venta de tres cuerpos de rata o harinas",TRADER_STUDY,TRADER_MARGIN),
         TRADER_MASTER(TRADER,5,"Red de proveedores","+3 cr en total por lote de tres",TRADER_BULK);
         public final ResidentEconomy.Career career;public final int rank;public final String label,description;public final List<Node> needs;
         Node(ResidentEconomy.Career c,int rank,String label,String description,Node... needs){career=c;this.rank=rank;this.label=label;this.description=description;this.needs=List.of(needs);}

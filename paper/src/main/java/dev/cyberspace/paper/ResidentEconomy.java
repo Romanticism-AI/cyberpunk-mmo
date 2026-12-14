@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","effort_cell","kinetic_charge","pulse_cell","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
+    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","grain_seed","grain1","grain2","grain3","fortified1","fortified2","fortified3","flour1","flour2","flour3","effort_cell","kinetic_charge","pulse_cell","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);
@@ -224,7 +224,7 @@ public final class ResidentEconomy {
             return store.transact(p,Map.of(key,n,"wrench_dur",d),Map.of(key,n-1,"wrench_dur",Math.min(80,d+40)),Map.of(),Map.of());
         }
     }
-    public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0;}
+    public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0||store.get(p,"pizza_phase")!=0;}
     public boolean chemicalBusy(UUID p){return store.get(p,"chemical_phase")!=0;}
     public boolean ordinaryAvailable(UUID p,int day){return !chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}

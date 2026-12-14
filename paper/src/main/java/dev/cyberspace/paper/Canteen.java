@@ -44,10 +44,10 @@ public final class Canteen {
         synchronized(s){
             Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock(),fresh=s.global("fresh_meal");
             if(type==null||day<0||day==Integer.MAX_VALUE)return null;
-            if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5))return null;
-            if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7))return null;
+            if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5-3*s.global("pizza_reserved")))return null;
+            if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7-3*s.global("pizza_reserved")))return null;
             if(type==Purchase.RELIEF&&(n.thirst==20&&n.hunger==20||r<1||w<1||balance>=12||PaperDomainAccess.level(e.xp(p))>4||s.get(p,"relief_day")>day))return null;
-            if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27))return null;
+            if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27-3*s.global("pizza_reserved")))return null;
             return new Quote(type,balance,cash,r,w,fresh,n,day);
         }
     }
@@ -84,10 +84,10 @@ public final class Canteen {
         }
     }
     public record Kitchen(int serial,int ready,int due){}
-    public Kitchen job(UUID p){return !e.kitchen(p)?null:new Kitchen(s.get(p,"kitchen_serial"),s.get(p,"kitchen_ready"),s.get(p,"kitchen_due"));}
+    public Kitchen job(UUID p){return s.get(p,"kitchen_phase")==0?null:new Kitchen(s.get(p,"kitchen_serial"),s.get(p,"kitchen_ready"),s.get(p,"kitchen_due"));}
     public boolean offer(UUID p,int day,int tick){
         return tick>=0&&tick<=Integer.MAX_VALUE-2400&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
-            &&s.global("kitchen_reserved")==0&&s.global("kitchen_phase_done")<=tick/6000&&rations()<=18&&protein()>=2&&cash()>=4;
+            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&s.global("kitchen_phase_done")<=tick/6000&&rations()<=18&&protein()>=2&&cash()>=4;
     }
     public boolean reserve(UUID p,int day,int tick)throws IOException{
         synchronized(s){

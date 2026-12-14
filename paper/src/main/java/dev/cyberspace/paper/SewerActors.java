@@ -74,6 +74,7 @@ final class SewerActors {
         }
     }
     /** Return true for a managed entity (including stale entities): caller cancels vanilla drops/combat. */
+    boolean nearPlot(Location plot){return rats.values().stream().anyMatch(r->r.isValid()&&r.getLocation().distanceSquared(plot)<=4);}
     boolean target(Player p,Entity target,double range){
         if(!(target instanceof Rabbit r)||!tagged(r)||!r.isValid()||p.getWorld()!=w||!habitat(p.getLocation())||!habitat(r.getLocation())||p.getEyeLocation().distanceSquared(r.getLocation().add(0,.3,0))>range*range||!p.hasLineOfSight(r))return false;
         int slot=r.getPersistentDataContainer().getOrDefault(key,PersistentDataType.INTEGER,-1);

@@ -42,7 +42,8 @@ public final class PaperDomainAccess {
     public static int serumDoses(int tier,int grade){return SerumBatch.doses(tier,grade);}
     public static int serumWater(int tier){return SerumBatch.water(tier);}
     public static boolean serumQualified(int tier,int grade,int level,int rank,boolean trained){return SerumBatch.qualified(tier,grade,level,rank,trained);}
-    public static int cropGrowth(int tier){return FertilizerBalance.growth(4800,4800,tier);}
+    public static int cropGrowth(int tier){return cropGrowth(4800,4800,tier);}
+    public static int cropGrowth(int current,int base,int tier){return FertilizerBalance.growth(current,base,tier);}
     public static int cropBonus(int tier){return FertilizerBalance.extraYield(tier);}
     public static int freshBid(int grade){return FreshProduceBalance.bid(grade);}
     public static int housingEntry(int debt){return DistrictBalance.reentry(debt);}

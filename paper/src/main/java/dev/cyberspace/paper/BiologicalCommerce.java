@@ -26,7 +26,7 @@ public final class BiologicalCommerce {
                 if(held<1||e.career(p)!=ResidentEconomy.Career.COOK||e.rank(p)<2||RulesBridge.level(e.xp(p))<6)return null;
                 if(!e.extraExchange(p,Map.of("bat_body",-1,"bat_meat",1),new HashMap<>(),new HashMap<>()))return null;
             }else if(d==Deal.MEAL){
-                if(stock<1||balance<d.price||hunger>=20||cash>Integer.MAX_VALUE-d.price-4*s.global("kitchen_reserved"))return null;
+                if(stock<1||balance<d.price||hunger>=20||cash>Integer.MAX_VALUE-d.price-4*s.global("kitchen_reserved")-3*s.global("pizza_reserved"))return null;
             }else{
                 if(held<1||cash<d.price||balance>Integer.MAX_VALUE-d.price)return null;
                 if(d.food?batStock()>=4:stock>=2||Factions.score(s,p,Factions.Side.QUIMIOBARONES)<30||s.global("story_stage")!=4)return null;
