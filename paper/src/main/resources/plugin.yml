@@ -6,7 +6,7 @@ description: Canonical vanilla-client MMO migration
 commands:
   district:
     description: District Link and migration status
-    usage: /district link | bag | gear | fire | reload | effort | status | bind
+    usage: /district link | bag | gear | fire | reload | effort | route | untrack | status | bind
   cyberware:
     description: Cyberware profile
     usage: /cyberware [scan|consent|treat|revoke]

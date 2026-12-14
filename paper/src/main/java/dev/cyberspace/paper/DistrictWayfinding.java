@@ -1,0 +1,46 @@
+package dev.cyberspace.paper;
+
+/** Authored public landmarks and floor transition guidance. Bearings are
+ * straight-line hints, never a claim of collision-free route or shortest path. */
+final class DistrictWayfinding {
+    record Point(int x,int y,int z){}
+    enum Destination {
+        MARA("Mara · encargos",48,65,70),
+        NELA("Nela · mercado",42,65,76),
+        IVO("Ivo · comedor",54,65,76),
+        TARO("Taro · taller",43,65,111),
+        VERA("Vera · viviendas",15,65,81),
+        CLINIC("C01 · Matasanos",40,65,83),
+        TRAUMA("C02 · Trauma Team",55,65,83),
+        FOSA("La Fosa", -30,65,96),
+        AGUJAS("Las Agujas",48,65,16),
+        DRENAJE("Drenaje Sur",48,65,184),
+        ADUANA("Aduana Este",156,65,144),
+        WATER("Terminal de agua",50,65,16),
+        INDUSTRY("Terminal industrial",50,65,184),
+        FOOD("Terminal nocturno",-28,65,96),
+        SEWER("Entrada U01",90,65,121),
+        FILTER("U02 · Biofiltro",74,58,121),
+        LAB("U02 · Laboratorio",76,58,119),
+        MILL("U02 · Molino",80,58,121),
+        SALVAGE("S02 · Bronce",82,65,109),
+        CHEMICAL("Q01 · Selene",24,65,117),
+        GARDEN("Huerto vecinal",59,65,77);
+        final String label;final Point point;
+        Destination(String label,int x,int y,int z){this.label=label;point=new Point(x,y,z);}
+    }
+    record Hint(Point point,String instruction,boolean arrival,int metres,String bearing){}
+    private static final Point SURFACE=new Point(90,65,121),SEWER=new Point(90,58,121);
+    static Hint hint(Destination target,double x,double y,double z){
+        Point next=target.point;String instruction=target.label;boolean finalLeg=true;
+        double shaft=Math.hypot(x-90.5,z-121.5);
+        if(y<57){next=SEWER;instruction=shaft<=3?"Sube por la escalera a U01":"Regresa a la escalera profunda";finalLeg=false;}
+        else if(y<64&&target.point.y>=64){next=shaft<=3?SURFACE:SEWER;instruction=shaft<=3?"Sube a superficie":"Busca la escalera de salida";finalLeg=false;}
+        else if(y>=64&&target.point.y<64){next=shaft<=3?SEWER:SURFACE;instruction=shaft<=3?"Desciende a U01":"Busca la entrada U01";finalLeg=false;}
+        double dx=next.x+.5-x,dz=next.z+.5-z,dy=next.y-y,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        String[] directions={"N","NE","E","SE","S","SO","O","NO"};
+        String bearing=Math.hypot(dx,dz)<2?(dy>1?"ARRIBA":dy<-1?"ABAJO":"CERCA"):directions[Math.floorMod((int)Math.round(Math.toDegrees(Math.atan2(dx,-dz))/45),8)];
+        return new Hint(next,instruction,finalLeg&&dist<=4,(int)Math.ceil(dist),bearing);
+    }
+    private DistrictWayfinding(){}
+}

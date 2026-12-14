@@ -189,3 +189,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 4.1: repeatable cooperative industry
 - Post-pact project requires two independent careers and distinct residents: collector/trader delivers actual original T1 materials at Drenaje Sur; mechanic R2 assembles at staffed Taro after 120 active ticks. Actual workshop budget covers both 30-cr procurement and reserved 14-cr wage, output one standard kit, with shared capacity including existing Rook/mechanic reservations. One pending sealed lot globally; no cancellation refund after definitive purchase, no expiry loss, no free output. Real-day ordinary quotas, per-resident limit and daily completion gate. Cross-restart and stale/duplicate quote regressions. Prices and delivery delay provisional; municipal lot transfer is abstract, not an animated courier.
+
+## Increment 4.2: public landmark wayfinding
+- 21 authored public landmarks and service points, selectable through District Link or /district route. Private session boss bar gives cardinal bearing/straight-line distance, nearby arrival and ladder transition guidance between surface/U01/deep return. No routing through obstacles or teleportation, private homes and gated frontier excluded. Cleared on admission loss, world exit, logout and disable. Pure bearing/floor regressions; actual client readability pending.

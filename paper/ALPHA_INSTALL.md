@@ -20,3 +20,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Inspect all 27 NPC identities, idle/walk poses, labels, service interaction hitboxes and equipment during faction incidents. Verify native fallback and no orphaned displays after unloading.
 
 - After collective pact, test industrial cooperation with two separate accounts: original lot at Drenaje Sur, assembly at Taro, both ordinary quotas, stock cap and wage escrow across restart. No second payout or kit from repeated clicks.
+
+- Select several public waypoints with /district route, verify compass directions on surface and U01 ladder hints; confirm /district untrack and logout clear the bar. Guidance is not a collision-free path.
