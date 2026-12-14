@@ -20,6 +20,17 @@ public final class Housing {
         int y=id<=6?75:80,x=id%2==1?7:19;
         return new Unit(id,new Pos(x,y,69),new Pos(x+2,y,68),new Pos(x==7?10:20,y,77));
     }
+    /** Only authored private rooms; corridors and public floors remain public. */
+    public static int roomAt(double x,double y,double z){
+        if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))return 0;
+        for(int id=FIRST;id<=LAST;id++){
+            Unit u=unit(id);int floor=u.bed.y();if(y<floor||y>=floor+4)continue;
+            if(id<=8){boolean west=id%2==1;if(z>=67&&z<77&&x>=(west?5:16)&&x<(west?15:29))return id;}
+            else{int index=id-9,base=index<6?4:34;boolean west=index%2==0;
+                if(z>=44&&z<60&&x>=base+(west?1:15)&&x<base+(west?9:23))return id;
+            }
+        }return 0;
+    }
     public static int now(){return Math.toIntExact(Math.floorDiv(System.currentTimeMillis(),60_000L));}
     public int home(UUID p){return s.get(p,"home");}
     public int due(UUID p){return s.get(p,"rent_due_minute");}

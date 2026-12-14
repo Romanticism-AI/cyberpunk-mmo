@@ -17,6 +17,8 @@ public final class DistrictCampaign {
     private final ResidentStore s;private final ResidentEconomy e;
     public DistrictCampaign(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     public Stage stage(){return Stage.values()[s.global("story_stage")];}
+    public static boolean civicPolicy(ResidentStore s){return s.global("story_stage")==Stage.OPEN.ordinal()&&s.global("story_route")==1;}
+    public static boolean commercialPolicy(ResidentStore s){return s.global("story_stage")==Stage.OPEN.ordinal()&&s.global("story_route")==2;}
     public Route route(){int n=s.global("story_route");return n==0?null:Route.values()[n-1];}
     private int career(UUID p){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)!=null?e.career(p).ordinal()+1:0;}
     private int mask(String name){return s.global("story_"+name+"_mask");}

@@ -60,10 +60,11 @@ public final class AdvancedMarket {
             int marker=s.global("advanced_export_day"),cash=e.treasury();
             if(day<0||marker>day)return false;
             Map<String,Integer> before=new HashMap<>(Map.of("advanced_export_day",marker,"market_budget",cash)),after=new HashMap<>(Map.of("advanced_export_day",day+1));
-            int room=Math.min(180,Math.max(0,Integer.MAX_VALUE-cash-(e.rookCargo()?32:0))),count=0,value=0;
+            boolean commercial=DistrictCampaign.commercialPolicy(s);
+            int room=Math.min(commercial?240:180,Math.max(0,Integer.MAX_VALUE-cash-(e.rookCargo()?32:0))),count=0,value=0;
             // Rotate families deterministically to avoid perpetual starvation of the last row.
             Deposit[] deposits=Deposit.values();
-            for(int i=0;i<deposits.length&&count<2;i++){
+            for(int i=0;i<deposits.length&&count<(commercial?3:2);i++){
                 Deposit d=deposits[(day%deposits.length+i)%deposits.length];
                 if(total(d)<2)continue;
                 for(int g=1;g<=3;g++){

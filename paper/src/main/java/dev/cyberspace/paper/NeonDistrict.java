@@ -34,6 +34,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private static final int[] TRAUMA={53,65,84},TRAUMA_BAY={55,65,83};
     private Housing housing;
     private final Set<Integer> builtHomes=new HashSet<>();
+    private final Map<UUID,Integer> housingWarnings=new HashMap<>();
     private int housingTicks;
     private SewerFood sewer;
     private UtilityService utility;
@@ -99,7 +100,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy,civic);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
-        active=true;Bukkit.getPluginManager().registerEvents(this,this);
+        active=true;Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
         Bukkit.getOnlinePlayers().forEach(this::request);
         getLogger().info("ND_PAPER_ACTIVE (migration, not release)");
@@ -115,7 +116,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     private void request(Player p){ready.remove(p.getUniqueId());p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);}
     @EventHandler public void join(PlayerJoinEvent e){request(e.getPlayer());}
-    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);lastInjury.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
+    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();ready.remove(id);housingWarnings.remove(id);lastInjury.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
     @EventHandler public void pack(PlayerResourcePackStatusEvent e){
         if(!packId.equals(e.getID()))return;
         if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)ready.add(e.getPlayer().getUniqueId());else{ready.remove(e.getPlayer().getUniqueId());release(e.getPlayer().getUniqueId());clinic.revokeParticipant(e.getPlayer().getUniqueId());}
@@ -199,6 +200,27 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private boolean homeStorage(Player p,int unit){
         if(unit<Housing.FIRST||unit>Housing.LAST||!housing.access(p.getUniqueId(),unit,Housing.now()))return false;
         int[] pos=Housing.unit(unit).storage().coords();return visible(p,pos)&&block(pos).getType()==Material.BARREL;
+    }
+    private int deniedHome(Player p,Location loc){
+        if(loc.getWorld()!=world)return 0;
+        int unit=Housing.roomAt(loc.getX(),loc.getY(),loc.getZ());
+        return unit!=0&&builtHomes.contains(unit)&&!housing.access(p.getUniqueId(),unit,Housing.now())?unit:0;
+    }
+    private void housingWarning(Player p,int unit){
+        UUID id=p.getUniqueId();int tick=clock.tick();
+        if(tick-housingWarnings.getOrDefault(id,-100)>=60){housingWarnings.put(id,tick);msg(p,"Acceso privado · "+Housing.unit(unit).label()+" · consulta a Vera");}
+    }
+    @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void housingEntry(PlayerMoveEvent e){
+        Player p=e.getPlayer();Location to=e.getTo();if(to==null||!admitted(p)||e.getFrom().getBlockX()==to.getBlockX()&&e.getFrom().getBlockY()==to.getBlockY()&&e.getFrom().getBlockZ()==to.getBlockZ())return;
+        int unit=deniedHome(p,to);if(unit==0)return;
+        if(deniedHome(p,e.getFrom())==0){e.setTo(e.getFrom());housingWarning(p,unit);}
+    }
+    private boolean housingReturn(Player p){
+        if(!admitted(p))return false;int unit=deniedHome(p,p.getLocation());if(unit==0)return false;
+        int[] exit=Housing.unit(unit).entrance().coords();if(!walkable(exit))exit=new int[]{48,65,96};
+        release(p.getUniqueId());p.closeInventory();p.leaveVehicle();
+        if(!walkable(exit)||!p.teleport(new Location(world,exit[0]+.5,exit[1],exit[2]+.5))){p.kick(Component.text("Vera · acceso privado sin punto de retorno"));return true;}
+        p.setFallDistance(0);housingWarning(p,unit);return true;
     }
     private void housingSweep()throws IOException{
         int now=Housing.now();
@@ -890,7 +912,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.openInventory(q.inventory);
     }
     @EventHandler public void interact(PlayerInteractEvent e){
-        if(e.getPlayer().getWorld()!=world||e.getHand()!=EquipmentSlot.HAND||e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)return;
+        if(e.getPlayer().getWorld()!=world||e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)return;
+        if(e.getHand()!=EquipmentSlot.HAND){e.setCancelled(true);return;}
         Block b=e.getClickedBlock();if(b==null)return;e.setCancelled(true);
         Player p=e.getPlayer();if(!admitted(p))return;
         int[] pos={b.getX(),b.getY(),b.getZ()};
@@ -951,7 +974,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private void tick(){
         if(!active||!bound){focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
-            for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p))territorialReturn(p);
+            for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p)&&!housingReturn(p))territorialReturn(p);
             if(!bound)return;
             clinic.expire(clock.tick(),id->clinicalPresence(Bukkit.getPlayer(id)));
             equipmentExchange.expire(clock.tick(),id->workshopPresence(Bukkit.getPlayer(id)));

@@ -64,7 +64,7 @@ public final class CivicGarden{
                 case PLANT:{
                     boolean enriched=nutrient()==2&&stock()==0;int packs=s.global("cultivation_packs"),water=s.global("drinking");
                     return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("civic_ready",0,"civic_day",s.global("civic_day"),"civic_nutrient",nutrient(),"cultivation_packs",packs,"drinking",water),
-                        Map.of("civic_started",tick,"civic_ready",tick+(enriched?4080:4800),"civic_yield",enriched?4:2,"civic_day",tick/24000+1,"civic_nutrient",enriched?0:nutrient(),"cultivation_packs",packs-1,"drinking",water-1));
+                        Map.of("civic_started",tick,"civic_ready",tick+(enriched?4080:4800),"civic_yield",Math.min(4-stock(),enriched?4:DistrictCampaign.civicPolicy(s)?3:2),"civic_day",tick/24000+1,"civic_nutrient",enriched?0:nutrient(),"cultivation_packs",packs-1,"drinking",water-1));
                 }
                 case HARVEST:{
                     Crop c=crop();return c!=null&&s.transact(SYSTEM,Map.of(),Map.of(),Map.of("civic_ready",c.ready,"civic_yield",c.yield,"civic_cargo",0),
