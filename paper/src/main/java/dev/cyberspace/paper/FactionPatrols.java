@@ -37,20 +37,18 @@ final class FactionPatrols {
             default->null;
         };
     }
-    /** Samples only continuous witnessed time; interruption or a new incident resets it.
-     * Each present reinforcement contributes equally. Ties favor the escort.
-     * Pure simulation: no vanilla damage, no player involvement or loot. */
-    static final class Engagement {
-        private int serial, since=-1,last=-1,escort,intercept;
-        void reset(){serial=0;since=last=-1;escort=intercept=0;}
-        Boolean observe(int id,int tick,int defenders,int challengers){
-            if(defenders<1||challengers<1||defenders>3||challengers>3||id<=0||tick<0){reset();return null;}
-            if(serial!=id||last<0||tick<last||tick-last>20){reset();serial=id;since=last=tick;return null;}
-            int dt=tick-last;last=tick;
-            int elapsed=tick-since;
-            int fighting=Math.max(0,Math.min(ENGAGEMENT,elapsed-STANDOFF)-Math.max(0,Math.min(ENGAGEMENT,elapsed-dt-STANDOFF)));
-            escort+=defenders*fighting;intercept+=challengers*fighting;
-            return elapsed>=STANDOFF+ENGAGEMENT?Boolean.valueOf(intercept>escort):null;
-        }
+    static boolean patrol(Role r){
+        return r==Role.DRAZIC||r==Role.COBRE||r==Role.TIZA||r==Role.MORROW||r==Role.AGUJA||r==Role.VELO;
+    }
+    static Role role(TerritorialContracts.Incident i,int index){return team(i,index<3)[index%3];}
+    static dev.cyberspace.core.CombatRules.Weapon weapon(Role role){
+        return switch(role){
+            case DRAZIC->dev.cyberspace.core.CombatRules.Weapon.SCATTER;
+            case COBRE->dev.cyberspace.core.CombatRules.Weapon.REPEATER;
+            case TIZA,VELO->dev.cyberspace.core.CombatRules.Weapon.SIDEARM;
+            case MORROW->dev.cyberspace.core.CombatRules.Weapon.TECH;
+            case AGUJA->dev.cyberspace.core.CombatRules.Weapon.SMART;
+            default->null;
+        };
     }
 }

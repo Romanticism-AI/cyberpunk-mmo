@@ -61,14 +61,17 @@ public final class TerritorialContracts {
     /** Resolve a late unclaimed dispute only after the actor adapter witnesses
      * both patrols continuously present. A lost shipment is not duplicated as loot.
      * Successful shipment pays the existing export price minus local escort costs. */
-    boolean autonomous(int serial,int tick,boolean lost)throws IOException{
+    int injuredUntil(ResidentRoutine.Role role){return FactionPatrols.patrol(role)?s.global("patrol_injury_"+role.name()):0;}
+    boolean autonomous(int serial,int tick,boolean lost,int injuredMask)throws IOException{
         synchronized(s){
             Incident i=incident();
-            if(!FactionPatrols.mobilized(i,tick)||tick<i.ends-6000+FactionPatrols.STANDOFF+FactionPatrols.ENGAGEMENT||i.serial!=serial||s.global("incident_goods")!=0||!funded(i.sponsor))return false;
+            if(injuredMask<0||injuredMask>63||tick>Integer.MAX_VALUE-PatrolSkirmish.REST||!FactionPatrols.mobilized(i,tick)||tick<i.ends-6000+FactionPatrols.STANDOFF+FactionPatrols.ENGAGEMENT||i.serial!=serial||s.global("incident_goods")!=0||!funded(i.sponsor))return false;
             Sponsor a=i.sponsor;int cash=s.global(a.cash),stock=s.global(a.stock);
             int next=cash+(lost?0:SALE-PAY);
-            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("incident_serial",serial,"incident_side",a.ordinal()+1,"incident_reserved",0,"incident_goods",0,a.cash,cash,a.stock,stock),
-                Map.of("incident_side",0,"incident_hp",0,"incident_ends",0,"incident_goods",0,a.cash,next,a.stock,stock-a.goods,"incident_last_auto",serial,"incident_auto_lost",lost?1:0));
+            Map<String,Integer> before=new HashMap<>(Map.of("incident_serial",serial,"incident_side",a.ordinal()+1,"incident_reserved",0,"incident_goods",0,a.cash,cash,a.stock,stock));
+            Map<String,Integer> after=new HashMap<>(Map.of("incident_side",0,"incident_hp",0,"incident_ends",0,"incident_goods",0,a.cash,next,a.stock,stock-a.goods,"incident_last_auto",serial,"incident_auto_lost",lost?1:0));
+            for(int index=0;index<6;index++)if((injuredMask&(1<<index))!=0){var role=FactionPatrols.role(i,index);String key="patrol_injury_"+role.name();before.put(key,injuredUntil(role));after.put(key,Math.max(injuredUntil(role),tick+PatrolSkirmish.REST));}
+            return s.transact(SYSTEM,Map.of(),Map.of(),before,after);
         }
     }
     public Incident quote(UUID p,int tick,int day){

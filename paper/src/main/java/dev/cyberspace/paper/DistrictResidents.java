@@ -15,7 +15,7 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
 final class DistrictResidents {
     private final World world;
     private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;
-    private final FactionPatrols.Engagement engagement=new FactionPatrols.Engagement();
+    private final PatrolSkirmish engagement=new PatrolSkirmish();
     private final NamespacedKey key;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
@@ -77,6 +77,7 @@ final class DistrictResidents {
             Plan civicPlan=role==Role.ADA?civic.plan(tick):civic.mealPlan(role,tick);
             Plan patrol=FactionPatrols.plan(role,tick,incident);
             Plan plan=civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
+            if(FactionPatrols.patrol(role)&&interventions.injuredUntil(role)>tick){patrol=null;plan=new Plan(role.home,"Recuperación de lesiones",false);}
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
@@ -92,6 +93,7 @@ final class DistrictResidents {
             if(arrived(role,plan.destination())){
                 v.getPathfinder().stopPathfinding();v.setAI(false);
                 v.customName(Component.text(role.label+" · "+plan.activity()));
+                if(FactionPatrols.patrol(role)&&!FactionPatrols.mobilized(incident,tick))v.getEquipment().setItemInMainHand(null);
                 if(civicPlan!=null){
                     if(role==Role.ADA){var task=civic.task(tick);if(task==CivicGarden.Task.PLANT||task==CivicGarden.Task.HARVEST||task==CivicGarden.Task.PICKUP&&staffed(Role.NELA)||task==CivicGarden.Task.DELIVER&&staffed(Role.IVO)){clock.flush();civic.act(task,tick);}}
                     else if(staffed(Role.IVO)){clock.flush();civic.citizenMeal(role,tick);}
@@ -115,31 +117,49 @@ final class DistrictResidents {
         }
         resolvePatrol(clock,incident,players);
     }
-    private int present(TerritorialContracts.Incident i,boolean defender,Villager opponent,int tick){
-        int count=0;Role[] team=FactionPatrols.team(i,defender);
+    private int present(TerritorialContracts.Incident i,boolean defender,int tick){
+        int mask=0;Role[] team=FactionPatrols.team(i,defender);
         for(int rank=0;rank<team.length;rank++){
             Role role=team[rank];Point dest=FactionPatrols.position(i,defender,rank);
-            Plan plan=FactionPatrols.plan(role,tick,i);
+            Plan plan=plans.get(role);
             if(plan==null||!plan.destination().equals(dest)||!arrived(role,dest))continue;
-            Villager v=actors.get(role);
-            if(v.hasLineOfSight(opponent)&&v.getLocation().distanceSquared(opponent.getLocation())<=36){
-                count++;
-                if(tick%40==0)v.swingMainHand();
-            }
+            mask|=1<<rank;
         }
-        return count;
+        return mask;
+    }
+    private Villager fighter(TerritorialContracts.Incident i,int index){return actors.get(FactionPatrols.role(i,index));}
+    private void pose(Villager v,Role role,int hp){
+        var w=FactionPatrols.weapon(role);
+        if(hp<=0){v.getEquipment().setItemInMainHand(null);v.customName(Component.text(role.label+" · Herido / fuera de combate"));return;}
+        var item=new org.bukkit.inventory.ItemStack(Material.PAPER);
+        var meta=item.getItemMeta();meta.setCustomModelData(DistrictArt.weapon(w));item.setItemMeta(meta);
+        if(!item.equals(v.getEquipment().getItemInMainHand())){v.getEquipment().setItemInMainHand(item);v.getEquipment().setItemInMainHandDropChance(0);}
+        v.customName(Component.text(role.label+" · "+hp+" VIT"));
     }
     private void resolvePatrol(DistrictClock clock,TerritorialContracts.Incident i,List<Player> players)throws IOException{
         int tick=clock.tick();
         if(!FactionPatrols.mobilized(i,tick)||!arrived(FactionPatrols.defender(i),FactionPatrols.position(i,true))||!arrived(FactionPatrols.challenger(i),FactionPatrols.position(i,false))){engagement.reset();return;}
         Villager a=actors.get(FactionPatrols.defender(i)),b=actors.get(FactionPatrols.challenger(i));
         if(!a.hasLineOfSight(b)||a.getLocation().distanceSquared(b.getLocation())>16||!near(a.getLocation(),players,32)){engagement.reset();return;}
-        int defenders=present(i,true,b,tick),challengers=present(i,false,a,tick);
-        Boolean lost=engagement.observe(i.serial(),tick,defenders,challengers);
-        if(lost==null)return;
+        int defenders=present(i,true,tick),challengers=present(i,false,tick),links=0;
+        for(int x=0;x<3;x++)for(int y=0;y<3;y++)if((defenders&(1<<x))!=0&&(challengers&(1<<y))!=0){
+            Villager u=fighter(i,x),v=fighter(i,y+3);
+            if(u.getLocation().distanceSquared(v.getLocation())<=36&&u.hasLineOfSight(v)&&v.hasLineOfSight(u))links|=1<<(3*x+y);
+        }
+        var frame=engagement.observe(i.serial(),tick,defenders,challengers,links);
+        for(int index=0;index<6;index++)if(((defenders|(challengers<<3))&(1<<index))!=0)pose(fighter(i,index),FactionPatrols.role(i,index),engagement.health(index));
+        for(var action:frame.actions()){
+            Villager from=fighter(i,action.from());
+            if(action.reload()){from.customName(Component.text(FactionPatrols.role(i,action.from()).label+" · Recargando"));continue;}
+            Villager to=fighter(i,action.target());
+            var direction=to.getLocation().toVector().subtract(from.getLocation().toVector());
+            from.setRotation((float)Math.toDegrees(Math.atan2(-direction.getX(),direction.getZ())),0);
+            from.swingMainHand();world.spawnParticle(Particle.CRIT,to.getLocation().add(0,1,0),5,.15,.15,.15,0);
+        }
+        if(frame.lost()==null)return;
         clock.flush();
-        if(interventions.autonomous(i.serial(),tick,lost)){
-            for(Player p:players)if(p.getLocation().distanceSquared(a.getLocation())<=400)p.sendActionBar(Component.text(lost?"Disputa local: cargamento perdido":"Disputa local: cargamento protegido"));
+        if(interventions.autonomous(i.serial(),tick,frame.lost(),frame.injuredMask())){
+            for(Player p:players)if(p.getLocation().distanceSquared(a.getLocation())<=400)p.sendActionBar(Component.text(frame.lost()?"Disputa local: cargamento perdido":"Disputa local: cargamento protegido"));
         }
         engagement.reset();
     }
