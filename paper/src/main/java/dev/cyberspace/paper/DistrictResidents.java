@@ -14,14 +14,14 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
  * Offscreen actors are transient; economic custody remains in the resident ledger. */
 final class DistrictResidents {
     private final World world;
-    private final ResidentEconomy economy;
+    private final ResidentEconomy economy;private final CivicGarden civic;
     private final NamespacedKey key;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
-    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy){
-        this.world=world;this.economy=economy;key=new NamespacedKey(plugin,"district_resident");
+    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic){
+        this.world=world;this.economy=economy;this.civic=civic;key=new NamespacedKey(plugin,"district_resident");
     }
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
     private Point point(Location p){return new Point(p.getBlockX(),p.getBlockY(),p.getBlockZ());}
@@ -72,19 +72,26 @@ final class DistrictResidents {
         if(players.isEmpty()){close();return;}
         int day=tick/24000;
         for(Role role:Role.values()){
-            Plan plan=ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
+            Plan civicPlan=role==Role.ADA?civic.plan(tick):civic.mealPlan(role,tick);
+            Plan plan=civicPlan!=null?civicPlan:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
             if(v==null){
-                Point pos=last.getOrDefault(role,role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:plan.destination());
-                if(role!=Role.ROOK||!economy.rookCargo())if(!safe(pos)||!near(at(pos),players,56))pos=plan.destination();
+                boolean custody=role==Role.ROOK&&economy.rookCargo()||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
+                Point origin=role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:role==Role.ADA&&civicPlan!=null?civic.origin():civicPlan!=null?role.work:plan.destination();
+                Point pos=last.getOrDefault(role,origin);
+                if(!custody&&civicPlan==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
                 if(!safe(pos)||!near(at(pos),players,56))continue;
                 v=spawn(role,pos);actors.put(role,v);
             }
             if(arrived(role,plan.destination())){
                 v.getPathfinder().stopPathfinding();v.setAI(false);
                 v.customName(Component.text(role.label+" · "+plan.activity()));
+                if(civicPlan!=null){
+                    if(role==Role.ADA){var task=civic.task(tick);if(task==CivicGarden.Task.PLANT||task==CivicGarden.Task.HARVEST||task==CivicGarden.Task.PICKUP&&staffed(Role.NELA)||task==CivicGarden.Task.DELIVER&&staffed(Role.IVO)){clock.flush();civic.act(task,tick);}}
+                    else if(staffed(Role.IVO)){clock.flush();civic.citizenMeal(role,tick);}
+                }
                 if(role==Role.ROOK){
                     if(economy.rookCargo()){
                         if(plan.destination().equals(ROOK_MARKET)&&staffed(Role.NELA)){clock.flush();economy.deliverRookKit(day);}

@@ -59,3 +59,5 @@ U02 uses all four original plots and the mill: exposed or protected cultivation,
 C02 Trauma Team terminal at 53/84: 24-hour evacuation, optional 30 cr/3-active-day one-rescue coverage, bounded debt, injury care, actual medical stock, no hunger/thirst reset. Death releases outstanding orders and restores reserved goods; pending arrival persists across restart. Native health and respawn must be playtested.
 
 Taro's firmware bench offers serviceable chassis tier upgrades and six permanent technology modules, requiring mechanics, actual graded input, familiarity and level. Modules and quality transfer with the item via consensual sale; no duplicated metadata.
+
+Civic garden 59/78 supplies emergency meals through Ada's physical Nela→garden→Ivo route. Four civilian lunch visits consume actual rations. All five plots show native display growth, while the ledger remains authoritative. Live pathing/display tests pending.

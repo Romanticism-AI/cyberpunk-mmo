@@ -122,7 +122,7 @@ public final class UtilityService{
             yield=Math.min(10,yield);
             next.put(plotKey(i,"owner"),serial+1);
             return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),0,plotKey(i,"serial"),serial),
-                Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield,plotKey(i,"grain"),grain?1:0,plotKey(i,"raided"),0));
+                Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"started"),tick+1,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield,plotKey(i,"grain"),grain?1:0,plotKey(i,"raided"),0));
         }
     }
     public boolean harvest(UUID p,int i,Plot expected,int tick,int day)throws IOException{
@@ -132,9 +132,11 @@ public final class UtilityService{
             Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();if(owner){prev.put(plotKey(i,"owner"),actual.serial);next.put(plotKey(i,"owner"),0);}
             if(!e.extraExchange(p,Map.of(actual.grain?"grain_seed":"seed",1,(actual.grain?(secure(i)?"fortified":"grain"):"beet")+actual.grade,actual.yield),prev,next))return false;
             if(owner){e.addPracticeTier(p,day,secure(i)?4:2,secure(i)?2:1,prev,next);if(e.career(p)==ResidentEconomy.Career.COOK)e.addProfessionTier(p,day,secure(i)?48:24,secure(i)?2:1,prev,next);if(secure(i))e.addProfessionTier(p,day,32,2,prev,next);}
-            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"grade"),0,plotKey(i,"yield"),0,plotKey(i,"grain"),0,plotKey(i,"raided"),0));
+            return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),actual.ready,plotKey(i,"serial"),actual.serial,plotKey(i,"grade"),actual.grade),Map.of(plotKey(i,"ready"),0,plotKey(i,"started"),0,plotKey(i,"grade"),0,plotKey(i,"yield"),0,plotKey(i,"grain"),0,plotKey(i,"raided"),0));
         }
     }
+    public int started(int i){Plot p=plot(i);if(p==null)return 0;int encoded=s.global(plotKey(i,"started"));return encoded>0?encoded-1:Math.max(0,p.ready-(p.grain?(secure(i)?9600:6000):(secure(i)?7200:4800)));}
+    public static int cropAge(int started,int ready,int tick,int max){if(max<0||ready<=started)return max;return (int)Math.clamp(((long)tick-started)*(max+1)/(ready-started),0,max);}
     public boolean raid(int i,int tick)throws IOException{
         synchronized(s){
             if(i<0||i>=2)return false;Plot p=plot(i);
