@@ -104,7 +104,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         active=true;presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
-        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();}},2L,2L);
+        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();}},2L,2L);
         Bukkit.getOnlinePlayers().forEach(this::request);
         getLogger().info("ND_PAPER_ACTIVE (migration, not release)");
     }

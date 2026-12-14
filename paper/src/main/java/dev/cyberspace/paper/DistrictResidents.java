@@ -16,13 +16,13 @@ final class DistrictResidents {
     private final World world;
     private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;
     private final PatrolSkirmish engagement=new PatrolSkirmish();
-    private final NamespacedKey key;
+    private final NamespacedKey key;private final ResidentArt art;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
     DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions){
-        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;key=new NamespacedKey(plugin,"district_resident");
+        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);
     }
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
     private Point point(Location p){return new Point(p.getBlockX(),p.getBlockY(),p.getBlockZ());}
@@ -53,11 +53,12 @@ final class DistrictResidents {
     }
     String activity(Role role){Plan p=plans.get(role);return p==null?"Fuera de servicio":p.activity();}
     private void remove(Role role){
-        Villager v=actors.remove(role);
+        art.remove(role);Villager v=actors.remove(role);
         if(v!=null&&v.isValid()){last.put(role,point(v.getLocation()));v.remove();}
         retry.remove(role);
     }
-    void close(){for(Role role:Role.values())remove(role);plans.clear();engagement.reset();}
+    void visualTick(){art.sync(actors);}
+    void close(){art.close();for(Role role:Role.values())remove(role);plans.clear();engagement.reset();}
     private Villager spawn(Role role,Point pos){
         return world.spawn(at(pos),Villager.class,v->{
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
