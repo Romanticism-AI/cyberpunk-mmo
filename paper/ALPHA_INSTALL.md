@@ -18,3 +18,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Test equipment/talent/cyberware inputs, native combat, Trauma Team recovery, housing rent and transfers. Record screenshots, server log and failing reproduction steps. Do not claim a live pass on the basis of compilation.
 
 - Inspect all 27 NPC identities, idle/walk poses, labels, service interaction hitboxes and equipment during faction incidents. Verify native fallback and no orphaned displays after unloading.
+
+- After collective pact, test industrial cooperation with two separate accounts: original lot at Drenaje Sur, assembly at Taro, both ordinary quotas, stock cap and wage escrow across restart. No second payout or kit from repeated clicks.
