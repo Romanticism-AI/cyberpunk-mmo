@@ -475,6 +475,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         ItemStack item=new ItemStack(material);ItemMeta meta=item.getItemMeta();meta.displayName(Component.text(name));
         meta.lore(Arrays.stream(lore).map(Component::text).toList());item.setItemMeta(meta);return item;
     }
+    private ItemStack modelIcon(int model,String name,String... lore){return DistrictArt.apply(icon(Material.PAPER,name,lore),model);}
     private static final class Page implements InventoryHolder {
         final UUID player;final String kind;final long expiry=System.nanoTime()+30_000_000_000L;
         final Map<Integer,ResidentEconomy.Quote> quotes=new HashMap<>();
@@ -558,10 +559,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("advanced")||kind.equals("advancedworkshop")){
             q.advancedWorkshop=kind.equals("advancedworkshop");q.inventory.setItem(4,icon(Material.IRON_PICKAXE,"Recuperación especializada","N6/R2 · N15/R3","Herramientas diferenciadas"));
             int i=10;for(var t:AdvancedRecovery.Tool.values()){
-                q.advancedTools.put(i,t);q.inventory.setItem(i++,icon(advanced.owns(id,t)?Material.IRON_PICKAXE:Material.BARRIER,t.label,
+                q.advancedTools.put(i,t);q.inventory.setItem(i++,modelIcon(DistrictArt.tool(t),t.label,
                     advanced.owns(id,t)?"Durabilidad "+advanced.durability(id,t)+"/"+t.durability: t.ch+" CH + "+t.el+" EL",
                     "T2+ "+t.advancedCH+" CH / "+t.advancedEL+" EL · EL selecto "+t.selectedEL,
-                    q.advancedWorkshop?"Fabricar o reparar":advanced.equipped(id)==t?"Equipada":"Equipar"));
+                    q.advancedWorkshop?"Fabricar o reparar":advanced.equipped(id)==t?"Equipada":advanced.owns(id,t)?"Equipar":"Sin fabricar"));
             }
             if(!q.advancedWorkshop)q.inventory.setItem(22,icon(Material.PAPER,"Desequipar herramienta avanzada"));
             int j=27;for(var d:AdvancedRecovery.Deposit.values())q.inventory.setItem(j++,icon(advancedMarker(d),d.label,
@@ -601,7 +602,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("tuning")||kind.startsWith("tuning:")){
             q.inventory.setItem(4,icon(Material.REDSTONE,"Taro · calibración industrial","Equipo propio, descargado y desequipado","Mecánico · nivel, rango, familiaridad y materiales"));
             if(kind.equals("tuning")){
-                int slot=10;for(var w:StreetEquipment.AVAILABLE)if(equipment.owns(id,w)){var m=tuning.module(id,w);q.gearOffers.put(slot,w);q.inventory.setItem(slot++,icon(Material.IRON_SWORD,w.label+" · T"+equipment.tier(id,w),m==null?"Sin módulo":m.label,"Familiaridad "+tuning.familiarity(id,w)));}
+                int slot=10;for(var w:StreetEquipment.AVAILABLE)if(equipment.owns(id,w)){var m=tuning.module(id,w);q.gearOffers.put(slot,w);q.inventory.setItem(slot++,modelIcon(DistrictArt.weapon(w),w.label+" · T"+equipment.tier(id,w),m==null?"Sin módulo":m.label,"Familiaridad "+tuning.familiarity(id,w)));}
             }else{
                 var w=dev.cyberspace.core.CombatRules.Weapon.parse(kind.substring(7));
                 if(w==null||!equipment.owns(id,w))return;
@@ -617,7 +618,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(4,icon(Material.CRAFTING_TABLE,"Taro · catálogo tecnológico","Trabajos registrados "+economy.completedJobs(id),"Nivel 6/12 · 3/6 trabajos o mecánico cualificado"));
             int i=10;for(var w:StreetEquipment.AVAILABLE.subList(3,StreetEquipment.AVAILABLE.size())){
                 var tier=dev.cyberspace.core.WeaponProgression.base(w);
-                q.gearOffers.put(i,w);q.inventory.setItem(i++,icon(equipment.canOrder(id,w,clock.tick())?Material.IRON_SWORD:Material.BARRIER,w.label+" · "+w.technology()+" T"+tier.number,
+                q.gearOffers.put(i,w);q.inventory.setItem(i++,modelIcon(DistrictArt.weapon(w),w.label+" · "+w.technology()+" T"+tier.number,equipment.canOrder(id,w,clock.tick())?"Disponible":"Requisitos pendientes",
                     dev.cyberspace.core.WeaponProgression.fabricationScrap(w)+" CH + "+dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)+" EL","Dentro de receta: "+equipment.advancedCH(w)+" CH T2+ / "+equipment.advancedEL(w)+" EL T2+ / "+equipment.selectedEL(w)+" EL selecto","N"+tier.level+" · "+equipment.fee(id,w)+" cr",!equipment.blueprint(id,w)?"Plano bloqueado · reputación de intervención y familiaridad":w.sponsor()!=null||tier.number>=4?"Fabricación exclusiva de mecánicos":"Encargo o fabricación"));
             }
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 4 celdas de pulso","1 CH + 2 EL"));
@@ -625,7 +626,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Taro"));
         }else if(kind.equals("gear")){
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
-            int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label+(equipment.owns(id,w)?" · T"+equipment.tier(id,w):""),equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id,equipment.module(id,w)==null?"Sin módulo":equipment.module(id,w).label));q.gearOffers.put(i++,w);}
+            int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,modelIcon(DistrictArt.weapon(w),w.label+(equipment.owns(id,w)?" · T"+equipment.tier(id,w):" · Sin fabricar"),equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id,equipment.module(id,w)==null?"Sin módulo":equipment.module(id,w).label));q.gearOffers.put(i++,w);}
             q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(25,icon(Material.REDSTONE,"Descargar equipo","Devuelve las cargas a la mochila"));q.inventory.setItem(32,icon(Material.PAPER,"Comercio entre residentes","Ante Taro, equipo descargado y desequipado","/district gearoffer jugador id precio","/district gearaccept vendedor token"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
         }else if(kind.startsWith("resources:")){
             int page=Integer.parseInt(kind.substring(10));var keys=Housing.resources();
@@ -657,7 +658,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             int gslot=34;for(String family:List.of("grain","fortified","flour"))q.inventory.setItem(gslot++,icon(Material.WHEAT,resourceLabel(family+"1").split(" · ")[0],"Estándar "+store.get(id,family+"1"),"Seleccionado "+store.get(id,family+"2"),"Superior "+store.get(id,family+"3")));
             q.inventory.setItem(40,icon(Material.CHEST,"Inventario completo","Ver originales, comprados y recursos de todos los tiers"));
             q.inventory.setItem(23,icon(Material.IRON_PICKAXE,"Herramientas y recursos T2–T3","Abrir /district recovery"));
-            q.inventory.setItem(22,icon(q.toolOwned?Material.IRON_PICKAXE:Material.BARRIER,"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
+            q.inventory.setItem(22,modelIcon(DistrictArt.wrench(),"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
         }else if(kind.equals("mara")){
             q.inventory.setItem(42,icon(Material.PAPER,"Mediación y restitución","Reparar hostilidad sin borrar historial"));
             q.inventory.setItem(41,icon(Material.IRON_SWORD,"Intervenciones territoriales","Victorias "+interventions.wins(id),"Cupo extraordinario compartido"));
@@ -732,7 +733,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("workshop")){
             q.workEl=economy.workshopComponents();q.workCash=economy.workshopCash();q.heldEl=economy.count(id,ResidentEconomy.Material.COMPONENT,false);
             q.inventory.setItem(4,icon(Material.LODESTONE,"Taro · taller","CH "+economy.workshopStock()+"/12 · EL "+q.workEl+"/6","Kits "+economy.workshopKits()+"/6","Caja libre "+q.workCash+" cr"));
-            q.inventory.setItem(13,icon(q.toolOwned?Material.IRON_PICKAXE:Material.CRAFTING_TABLE,q.toolOwned?"Reparar llave":"Fabricar llave de desmontaje",q.toolOwned?"1 CH · hasta 40 usos":"2 CH · 80 usos","Necesaria para componentes T1"));
+            q.inventory.setItem(13,modelIcon(DistrictArt.wrench(),q.toolOwned?"Reparar llave":"Fabricar llave de desmontaje",q.toolOwned?"1 CH · hasta 40 usos":"2 CH · 80 usos","Necesaria para componentes T1"));
             if(q.cargo!=null&&q.cargo.phase()==2)q.inventory.setItem(40,icon(Material.CHEST,"Entregar lote",q.cargo.quantity()+" CH","Salario "+(20+5*q.cargo.quantity())+" cr"));
             if(q.mechanic==null){
                 q.mechanicOffer=economy.mechanicOffer(id,day(),clock.tick());
@@ -744,7 +745,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(42,icon(Material.IRON_PICKAXE,"Banco de recuperación avanzada","Fabricación y reparación"));
             q.gearOrder=equipment.order(id);
             for(int i=0;i<3;i++){var w=StreetEquipment.AVAILABLE.get(i);int slot=34+i;
-                q.inventory.setItem(slot,icon(equipment.canOrder(id,w,clock.tick())?Material.IRON_SWORD:Material.BARRIER,w.label,w.scrap+" CH + "+w.electronics+" EL",equipment.fee(id,w)+" cr · encargo de banco"));q.gearOffers.put(slot,w);}
+                q.inventory.setItem(slot,modelIcon(DistrictArt.weapon(w),w.label,equipment.canOrder(id,w,clock.tick())?"Disponible":"Requisitos pendientes",w.scrap+" CH + "+w.electronics+" EL",equipment.fee(id,w)+" cr · encargo de banco"));q.gearOffers.put(slot,w);}
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 6 cargas cinéticas","2 CH + 1 EL"));
             q.inventory.setItem(43,icon(Material.IRON_SWORD,"Catálogo tecnológico","Equipos T2–T4 y planos exclusivos"));
             q.inventory.setItem(44,icon(Material.REDSTONE,"Banco de firmware","Mejoras permanentes · Mecánica · equipo descargado"));
