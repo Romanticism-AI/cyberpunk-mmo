@@ -61,12 +61,11 @@ public final class TerritorialContracts {
     /** Resolve a late unclaimed dispute only after the actor adapter witnesses
      * both patrols continuously present. A lost shipment is not duplicated as loot.
      * Successful shipment pays the existing export price minus local escort costs. */
-    boolean autonomous(int serial,int tick)throws IOException{
+    boolean autonomous(int serial,int tick,boolean lost)throws IOException{
         synchronized(s){
             Incident i=incident();
-            if(!FactionPatrols.mobilized(i,tick)||i.serial!=serial||s.global("incident_goods")!=0||!funded(i.sponsor))return false;
+            if(!FactionPatrols.mobilized(i,tick)||tick<i.ends-6000+FactionPatrols.STANDOFF+FactionPatrols.ENGAGEMENT||i.serial!=serial||s.global("incident_goods")!=0||!funded(i.sponsor))return false;
             Sponsor a=i.sponsor;int cash=s.global(a.cash),stock=s.global(a.stock);
-            boolean lost=serial%3==0;
             int next=cash+(lost?0:SALE-PAY);
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("incident_serial",serial,"incident_side",a.ordinal()+1,"incident_reserved",0,"incident_goods",0,a.cash,cash,a.stock,stock),
                 Map.of("incident_side",0,"incident_hp",0,"incident_ends",0,"incident_goods",0,a.cash,next,a.stock,stock-a.goods,"incident_last_auto",serial,"incident_auto_lost",lost?1:0));

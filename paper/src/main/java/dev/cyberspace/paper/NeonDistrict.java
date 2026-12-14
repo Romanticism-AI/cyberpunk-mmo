@@ -149,7 +149,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         int[] garden={CivicGarden.PLOT.x(),CivicGarden.PLOT.y(),CivicGarden.PLOT.z()};if(!loaded(garden)||block(garden).getType()!=Material.COMPOSTER||!walkable(new int[]{CivicGarden.GARDEN.x(),CivicGarden.GARDEN.y(),CivicGarden.GARDEN.z()})||!walkable(new int[]{CivicGarden.FOOD.x(),CivicGarden.FOOD.y(),CivicGarden.FOOD.z()}))return false;
         if(!loaded(MILL)||block(MILL).getType()!=Material.STONECUTTER)return false;
         for(var z:DistrictCampaign.Zone.values())if(!walkable(z.exit()))return false;
-        for(var sponsor:TerritorialContracts.Sponsor.values())if(!walkable(new int[]{sponsor.x,sponsor.y,sponsor.z}))return false;
+        for(var sponsor:TerritorialContracts.Sponsor.values()){
+            if(!walkable(new int[]{sponsor.x,sponsor.y,sponsor.z}))return false;
+            for(int dx:new int[]{-2,0,2})for(int z:new int[]{95,97})if(!walkable(new int[]{sponsor.x+dx,65,z}))return false;
+        }
         if(!loaded(new int[]{114,65,93})||block(new int[]{114,65,93}).getType()!=Material.RAW_IRON_BLOCK||
            !loaded(new int[]{121,65,105})||block(new int[]{121,65,105}).getType()!=Material.REDSTONE_BLOCK||
            !loaded(new int[]{75,50,113})||block(new int[]{75,50,113}).getType()!=Material.BROWN_MUSHROOM_BLOCK)return false;

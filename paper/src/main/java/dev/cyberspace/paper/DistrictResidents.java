@@ -15,7 +15,7 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
 final class DistrictResidents {
     private final World world;
     private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;
-    private int disputeSerial,standoffSince=-1;
+    private final FactionPatrols.Engagement engagement=new FactionPatrols.Engagement();
     private final NamespacedKey key;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
@@ -57,7 +57,7 @@ final class DistrictResidents {
         if(v!=null&&v.isValid()){last.put(role,point(v.getLocation()));v.remove();}
         retry.remove(role);
     }
-    void close(){for(Role role:Role.values())remove(role);plans.clear();disputeSerial=0;standoffSince=-1;}
+    void close(){for(Role role:Role.values())remove(role);plans.clear();engagement.reset();}
     private Villager spawn(Role role,Point pos){
         return world.spawn(at(pos),Villager.class,v->{
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
@@ -115,17 +115,32 @@ final class DistrictResidents {
         }
         resolvePatrol(clock,incident,players);
     }
+    private int present(TerritorialContracts.Incident i,boolean defender,Villager opponent,int tick){
+        int count=0;Role[] team=FactionPatrols.team(i,defender);
+        for(int rank=0;rank<team.length;rank++){
+            Role role=team[rank];Point dest=FactionPatrols.position(i,defender,rank);
+            Plan plan=FactionPatrols.plan(role,tick,i);
+            if(plan==null||!plan.destination().equals(dest)||!arrived(role,dest))continue;
+            Villager v=actors.get(role);
+            if(v.hasLineOfSight(opponent)&&v.getLocation().distanceSquared(opponent.getLocation())<=36){
+                count++;
+                if(tick%40==0)v.swingMainHand();
+            }
+        }
+        return count;
+    }
     private void resolvePatrol(DistrictClock clock,TerritorialContracts.Incident i,List<Player> players)throws IOException{
         int tick=clock.tick();
-        if(!FactionPatrols.mobilized(i,tick)||!arrived(FactionPatrols.defender(i),FactionPatrols.position(i,true))||!arrived(FactionPatrols.challenger(i),FactionPatrols.position(i,false))){disputeSerial=0;standoffSince=-1;return;}
+        if(!FactionPatrols.mobilized(i,tick)||!arrived(FactionPatrols.defender(i),FactionPatrols.position(i,true))||!arrived(FactionPatrols.challenger(i),FactionPatrols.position(i,false))){engagement.reset();return;}
         Villager a=actors.get(FactionPatrols.defender(i)),b=actors.get(FactionPatrols.challenger(i));
-        if(!a.hasLineOfSight(b)||a.getLocation().distanceSquared(b.getLocation())>16){disputeSerial=0;standoffSince=-1;return;}
-        if(disputeSerial!=i.serial()||standoffSince<0){disputeSerial=i.serial();standoffSince=tick;return;}
-        if(tick-standoffSince<FactionPatrols.STANDOFF)return;
+        if(!a.hasLineOfSight(b)||a.getLocation().distanceSquared(b.getLocation())>16||!near(a.getLocation(),players,32)){engagement.reset();return;}
+        int defenders=present(i,true,b,tick),challengers=present(i,false,a,tick);
+        Boolean lost=engagement.observe(i.serial(),tick,defenders,challengers);
+        if(lost==null)return;
         clock.flush();
-        if(interventions.autonomous(i.serial(),tick)){
-            for(Player p:players)if(p.getLocation().distanceSquared(a.getLocation())<=400)p.sendActionBar(Component.text(i.serial()%3==0?"Disputa local: cargamento perdido":"Disputa local: cargamento protegido"));
-            disputeSerial=0;standoffSince=-1;
+        if(interventions.autonomous(i.serial(),tick,lost)){
+            for(Player p:players)if(p.getLocation().distanceSquared(a.getLocation())<=400)p.sendActionBar(Component.text(lost?"Disputa local: cargamento perdido":"Disputa local: cargamento protegido"));
         }
+        engagement.reset();
     }
 }
