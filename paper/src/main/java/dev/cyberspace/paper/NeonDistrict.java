@@ -1259,11 +1259,12 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         release(id);p.closeInventory();p.leaveVehicle();clock.flush();cancelCustody(id);
         Location destination=new Location(world,TRAUMA_BAY[0]+.5,TRAUMA_BAY[1],TRAUMA_BAY[2]+.5);
         if(p.getWorld()!=world||p.getLocation().distanceSquared(destination)>4)if(!p.teleport(destination)){p.kick(Component.text("C02 · retorno no disponible"));return true;}
-        p.setFallDistance(0);p.setFireTicks(0);p.setHealth(Math.min(maxHealth(p),Math.max(1,trauma.arrivalHealth(id))));
+        p.setFallDistance(0);p.setFireTicks(0);p.setNoDamageTicks(0);p.setHealth(Math.min(maxHealth(p),Math.max(1,trauma.arrivalHealth(id))));
         if(!trauma.arrive(id,serial,clock.tick()))throw new IOException("Arrival commit");
         lastInjury.put(id,clock.tick());applyNeeds(p);msg(p,"C02 · Recuperación · deuda "+trauma.debt(id)+" cr · hambre y sed conservadas");return true;
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void residentInjury(EntityDamageEvent e){
+        if(e.getEntity() instanceof Player pending&&managed(pending)&&trauma.pending(pending.getUniqueId())!=0){e.setCancelled(true);return;}
         if(e.getEntity() instanceof Player p&&admitted(p)){
             if(trauma.grace(p.getUniqueId(),clock.tick())){e.setCancelled(true);return;}
             if(e.getFinalDamage()>0){lastInjury.put(p.getUniqueId(),clock.tick());release(p.getUniqueId());}

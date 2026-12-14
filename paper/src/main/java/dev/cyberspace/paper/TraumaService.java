@@ -53,7 +53,7 @@ public final class TraumaService{
             boolean insured=covered(p,day)&&stock>0;
             int paid=insured?0:Math.min(RESCUE,Math.min(balance,Integer.MAX_VALUE-funds));
             Map<String,Integer> b=new HashMap<>(Map.of("trauma_pending",0,"trauma_deaths",serial-1,"credits",balance,"trauma_debt",debt)),
-                a=new HashMap<>(Map.of("trauma_pending",serial,"trauma_deaths",serial,"credits",balance-paid,"trauma_debt",Math.min(MAX_DEBT,debt+(insured?0:RESCUE-paid)),"trauma_arrival_hp",insured?12:8,"trauma_injury_until",tick+(insured?600:2400),"trauma_grace_until",0));
+                a=new HashMap<>(Map.of("trauma_pending",serial,"trauma_deaths",serial,"credits",balance-paid,"trauma_debt",Math.min(MAX_DEBT,Math.min(MAX_DEBT,debt)+(insured?0:RESCUE-paid)),"trauma_arrival_hp",insured?12:8,"trauma_injury_until",tick+(insured?600:2400),"trauma_grace_until",0));
             if(insured){b.put("trauma_claims",1);a.put("trauma_claims",0);}
             // An expired pulse cannot be extended by dying. Shared cooldown stays.
             a.put("implant_pulse_until",0);a.put("tech_charge_ready",0);a.put("reload_pending",0);
