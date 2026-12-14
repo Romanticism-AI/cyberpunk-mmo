@@ -1060,7 +1060,9 @@ def append_art(out, overrides, js, root):
             elements.append({"from":[x,y,z],"to":[X,Y,Z],"faces":{face:{"texture":"#"+t} for face in FACES}})
         model={"parent":"minecraft:block/block","textures":{k:"cyberspace:item/industrial/"+k for k in PALETTE},
                "elements":elements,"display":{"gui":{"rotation":[15,35,-30],"scale":[.94,.94,.94]},
-               "fixed":{"scale":[.9,.9,.9]},"thirdperson_righthand":{"rotation":[0,90,0],"scale":[.65,.65,.65]}}}
+               "fixed":{"scale":[.9,.9,.9]},"thirdperson_righthand":{"rotation":[0,90,0],"translation":[0,2,0],"scale":[.65,.65,.65]},
+               "firstperson_righthand":{"rotation":[0,105,0],"translation":[1,2,0],"scale":[.82,.82,.82]},
+               "firstperson_lefthand":{"rotation":[0,-105,0],"translation":[1,2,0],"scale":[.82,.82,.82]}}}
         out["assets/cyberspace/models/item/industrial/"+name+".json"]=js(model)
         overrides.append({"predicate":{"custom_model_data":mid},"model":"cyberspace:item/industrial/"+name})
     assert len(names)==20 and len({json.dumps(d["boxes"]) for d in DESIGNS})==20

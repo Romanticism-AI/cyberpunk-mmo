@@ -67,8 +67,8 @@ final class WildlifeActors {
         else{a.setHealth(hp/2.0);a.setNoDamageTicks(10);}
         return true;
     }
-    void interact(Player p,Entity target,int tick)throws IOException{
-        Mark m=mark(target);if(m==null||!near(p,target,m.slot.type,5)||!p.getInventory().getItemInMainHand().getType().isAir()||busy(p.getUniqueId()))return;
+    void interact(Player p,Entity target,int tick,Predicate<Player> hand)throws IOException{
+        Mark m=mark(target);if(m==null||!near(p,target,m.slot.type,5)||!hand.test(p)||busy(p.getUniqueId()))return;
         Visual v=piles.get(m);boolean skilled=m.guano&&wild.specialist(p.getUniqueId(),AdvancedRecovery.Tool.SCOOP);
         if(m.slot.type==MUTANT&&!wild.specialist(p.getUniqueId(),AdvancedRecovery.Tool.SAMPLER)){p.sendActionBar(Component.text("Requiere muestreador biológico N15/R3"));return;}
         int duration=m.guano?(skilled?220:360):m.slot.type==MUTANT?240:20;
@@ -76,7 +76,7 @@ final class WildlifeActors {
         gathering.put(p.getUniqueId(),new Gathering(m,v.pile,tick+duration,skilled,p.getInventory().getHeldItemSlot()));
         p.sendActionBar(Component.text("Recuperando recurso · "+duration/20+" s"));
     }
-    void tick(int tick,int day,Predicate<Player> admitted)throws IOException{
+    void tick(int tick,int day,Predicate<Player> admitted,Predicate<Player> hand)throws IOException{
         int livingMutants=0;
         for(Wildlife.Species t:Wildlife.Species.values()){
             List<Player> present=world.getPlayers().stream().filter(p->admitted.test(p)&&habitat(p.getLocation(),t)&&wild.permitted(p.getUniqueId(),t)).toList();
@@ -107,7 +107,7 @@ final class WildlifeActors {
         if(livingMutants>=2)wild.condensed(tick,livingMutants);
         for(var id:List.copyOf(gathering.keySet())){
             Gathering g=gathering.get(id);Visual v=piles.get(g.mark);Player p=Bukkit.getPlayer(id);
-            if(p==null||!admitted.test(p)||v==null||!v.pile.equals(g.pile)||!near(p,v.hit,g.mark.slot.type,5)||p.getInventory().getHeldItemSlot()!=g.held||!p.getInventory().getItemInMainHand().getType().isAir()){release(id);continue;}
+            if(p==null||!admitted.test(p)||v==null||!v.pile.equals(g.pile)||!near(p,v.hit,g.mark.slot.type,5)||p.getInventory().getHeldItemSlot()!=g.held||!hand.test(p)){release(id);continue;}
             if(tick<g.due){p.sendActionBar(Component.text("Recuperando · "+((g.due-tick+19)/20)+" s"));continue;}
             release(id);
             if(wild.collect(id,g.mark.slot.type,g.mark.slot.id,g.pile,g.mark.guano,g.skilled,tick,day)){remove(g.mark);p.sendActionBar(Component.text("Recurso recuperado"));}
