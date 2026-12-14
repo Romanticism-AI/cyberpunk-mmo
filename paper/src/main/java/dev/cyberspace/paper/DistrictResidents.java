@@ -14,14 +14,15 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
  * Offscreen actors are transient; economic custody remains in the resident ledger. */
 final class DistrictResidents {
     private final World world;
-    private final ResidentEconomy economy;private final CivicGarden civic;
+    private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;
+    private int disputeSerial,standoffSince=-1;
     private final NamespacedKey key;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
-    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic){
-        this.world=world;this.economy=economy;this.civic=civic;key=new NamespacedKey(plugin,"district_resident");
+    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions){
+        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;key=new NamespacedKey(plugin,"district_resident");
     }
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
     private Point point(Location p){return new Point(p.getBlockX(),p.getBlockY(),p.getBlockZ());}
@@ -56,7 +57,7 @@ final class DistrictResidents {
         if(v!=null&&v.isValid()){last.put(role,point(v.getLocation()));v.remove();}
         retry.remove(role);
     }
-    void close(){for(Role role:Role.values())remove(role);plans.clear();}
+    void close(){for(Role role:Role.values())remove(role);plans.clear();disputeSerial=0;standoffSince=-1;}
     private Villager spawn(Role role,Point pos){
         return world.spawn(at(pos),Villager.class,v->{
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
@@ -71,17 +72,20 @@ final class DistrictResidents {
         int tick=clock.tick();
         if(players.isEmpty()){close();return;}
         int day=tick/24000;
+        var incident=interventions.incident();
         for(Role role:Role.values()){
             Plan civicPlan=role==Role.ADA?civic.plan(tick):civic.mealPlan(role,tick);
-            Plan plan=civicPlan!=null?civicPlan:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
+            Plan patrol=FactionPatrols.plan(role,tick,incident);
+            Plan plan=civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
             if(v==null){
                 boolean custody=role==Role.ROOK&&economy.rookCargo()||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
                 Point origin=role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:role==Role.ADA&&civicPlan!=null?civic.origin():civicPlan!=null?role.work:plan.destination();
+                if(patrol!=null)origin=role.work;
                 Point pos=last.getOrDefault(role,origin);
-                if(!custody&&civicPlan==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
+                if(!custody&&civicPlan==null&&patrol==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
                 if(!safe(pos)||!near(at(pos),players,56))continue;
                 v=spawn(role,pos);actors.put(role,v);
             }
@@ -108,6 +112,20 @@ final class DistrictResidents {
                 if(!started){v.getPathfinder().stopPathfinding();v.setAI(false);v.customName(Component.text(role.label+" · Ruta bloqueada"));}
                 retry.put(role,tick+100);
             }
+        }
+        resolvePatrol(clock,incident,players);
+    }
+    private void resolvePatrol(DistrictClock clock,TerritorialContracts.Incident i,List<Player> players)throws IOException{
+        int tick=clock.tick();
+        if(!FactionPatrols.mobilized(i,tick)||!arrived(FactionPatrols.defender(i),FactionPatrols.position(i,true))||!arrived(FactionPatrols.challenger(i),FactionPatrols.position(i,false))){disputeSerial=0;standoffSince=-1;return;}
+        Villager a=actors.get(FactionPatrols.defender(i)),b=actors.get(FactionPatrols.challenger(i));
+        if(!a.hasLineOfSight(b)||a.getLocation().distanceSquared(b.getLocation())>16){disputeSerial=0;standoffSince=-1;return;}
+        if(disputeSerial!=i.serial()||standoffSince<0){disputeSerial=i.serial();standoffSince=tick;return;}
+        if(tick-standoffSince<FactionPatrols.STANDOFF)return;
+        clock.flush();
+        if(interventions.autonomous(i.serial(),tick)){
+            for(Player p:players)if(p.getLocation().distanceSquared(a.getLocation())<=400)p.sendActionBar(Component.text(i.serial()%3==0?"Disputa local: cargamento perdido":"Disputa local: cargamento protegido"));
+            disputeSerial=0;standoffSince=-1;
         }
     }
 }

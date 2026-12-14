@@ -18,6 +18,8 @@ for path in manifest["sources"]:
 target=HERE/"target"
 target.mkdir(exist_ok=True)
 maproot=ROOT/"world/district_01"
+from geometry_audit import audit
+audit(ROOT)
 # Static check of authored station cells, assuming the original air-volume preflight.
 # All four geometry layers are applied in the documented installation order.
 cells={(x,y,z):"minecraft:air" for x in (27,69) for y in (64,65,66) for z in (95,96,97)}

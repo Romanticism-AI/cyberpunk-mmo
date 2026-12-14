@@ -1,0 +1,105 @@
+"""Conservative cell-graph proxy for the four authored construction layers.
+
+Assumes preflight empty terrain. Block types, not exact collision shapes, are
+modeled; this is NOT a server bind, NPC pathfinder, or client test.
+"""
+from array import array
+from collections import deque
+from pathlib import Path
+import re
+
+X0,Y0,Z0=-64,46,0
+W,H,D=256,64,224
+LAYERS=("geometry","housing_geometry","frontier_geometry","urban_geometry")
+
+def audit(root):
+    names=["air"]
+    ids={"air":0}
+    cells=array("H",[0])*(W*H*D)
+    def base(s):
+        return s.removeprefix("minecraft:").split("{")[0].split("[")[0]
+    def code(s):
+        s=base(s)
+        if s not in ids:
+            ids[s]=len(names)
+            names.append(s)
+        return ids[s]
+    def inside(x,y,z):
+        return X0<=x<X0+W and Y0<=y<Y0+H and Z0<=z<Z0+D
+    def idx(x,y,z):
+        return ((y-Y0)*D+z-Z0)*W+x-X0
+    def block(x,y,z):
+        return names[cells[idx(x,y,z)]] if inside(x,y,z) else "outside"
+    folder=root/"world/district_01/data/cyberspace_map/function"
+    for layer in LAYERS:
+        for line in (folder/(layer+".mcfunction")).read_text(encoding="utf-8").splitlines():
+            words=line.split()
+            if not words or words[0].startswith("#") or words[0]=="tellraw":continue
+            if words[0]=="setblock":
+                lo=hi=tuple(map(int,words[1:4]))
+                new=code(words[4]);mode=words[-1] if words[-1] in ("keep","replace") else "replace"
+                filt=None
+            elif words[0]=="fill":
+                a=tuple(map(int,words[1:4]));b=tuple(map(int,words[4:7]))
+                lo=tuple(map(min,zip(a,b)));hi=tuple(map(max,zip(a,b)))
+                new=code(words[7]);mode=words[8] if len(words)>8 else "replace"
+                filt=code(words[9]) if mode=="replace" and len(words)>9 else None
+            else:raise ValueError("Unsupported authored command: "+line)
+            if mode not in ("keep","replace"):raise ValueError("Unsupported fill mode: "+line)
+            for y in range(max(lo[1],Y0),min(hi[1],Y0+H-1)+1):
+                for z in range(max(lo[2],Z0),min(hi[2],Z0+D-1)+1):
+                    for x in range(max(lo[0],X0),min(hi[0],X0+W-1)+1):
+                        i=idx(x,y,z);old=cells[i]
+                        if mode=="keep" and old!=0:continue
+                        if filt is not None and old!=filt:continue
+                        cells[i]=new
+    passable=[b in ("air","ladder","torch") or bool(re.search(r"(_carpet|_wall_sign|_sign|_torch|rail|button|pressure_plate)$",b)) for b in names]
+    floor=[not passable[i] and not re.fullmatch(r"water|lava|chain|iron_bars|.*fence.*|.*_wall|.*_trapdoor|.*_door",b) for i,b in enumerate(names)]
+    def free(x,y,z):
+        return inside(x,y,z) and passable[cells[idx(x,y,z)]]
+    def can(x,y,z):
+        return inside(x,y-1,z) and inside(x,y+1,z) and free(x,y,z) and free(x,y+1,z) and (block(x,y,z)=="ladder" or floor[cells[idx(x,y-1,z)]])
+    start=(48,65,96)
+    assert can(*start), "District core obstructed"
+    seen={start};queue=deque([start])
+    def visit(pt):
+        if pt not in seen:seen.add(pt);queue.append(pt)
+    while queue:
+        x,y,z=queue.popleft()
+        for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+            for dy in (0,1,-1):
+                a,b,c=x+dx,y+dy,z+dz
+                if not can(a,b,c):continue
+                if dy==1 and not free(x,y+2,z):continue
+                if dy==-1 and not free(a,b+2,c):continue
+                visit((a,b,c))
+        for dy in (1,-1):
+            b=y+dy
+            if can(x,b,z) and "ladder" in (block(x,y,z),block(x,b,z)):visit((x,b,z))
+    surface=sum(y==65 for x,y,z in seen)
+    assert surface>=30000, f"Surface connectivity regression: {surface}"
+    routines=(root/"paper/src/main/java/dev/cyberspace/paper/ResidentRoutine.java").read_text(encoding="utf-8")
+    roles=re.findall(r'^\s*([A-Z_]+)\("[^"]*","[^"]*",(-?\d+),(\d+),(\d+),(-?\d+),(\d+),(\d+)\)',routines,re.M)
+    assert len(roles)>=27, "Resident roster incomplete"
+    for name,*v in roles:
+        for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
+            assert point in seen, f"Unreachable {name}: {point}"
+    waypoints={"sewer":(86,58,117),"deep":(79,50,116),"deep_exit":(89,58,120),"ladder":(90,65,121),"garden":(59,65,77),"food_delivery":(54,65,78),"market_delivery":(43,65,77),"ada":(50,65,109),"yard_exit":(102,65,97),"trauma":(55,65,83)}
+    for x in (27,69):
+        for z in (95,97):waypoints[f"patrol_{x}_{z}"]=(x,65,z)
+    for name,point in waypoints.items():
+        assert point in seen,f"Unreachable {name}: {point}"
+    for unit in range(5,21):
+        if unit<=8:
+            x=7 if unit%2 else 19;y=75 if unit<=6 else 80
+            bed=(x,y,69);barrel=(x+2,y,68);door=(10 if x==7 else 20,y,77)
+        else:
+            i=unit-9;x=4 if i<6 else 34;n=i%6;y=75+5*(n//2);west=n%2==0
+            bed=(x+(4 if west else 19),y,49);barrel=(x+(6 if west else 17),y,48);door=(x+(10 if west else 13),y,56)
+        assert door in seen, f"Unreachable housing {unit}: {door}"
+        assert block(*bed)=="cyan_bed" and block(bed[0],bed[1],bed[2]-1)=="cyan_bed",f"Missing bed {unit}"
+        assert block(*barrel)=="barrel",f"Missing stash {unit}"
+    print(f"ND_PAPER_CONNECTIVITY_PASS cells={len(seen)} surface={surface} resident_points={len(roles)*2} homes=16 waypoints={len(waypoints)}")
+
+if __name__=="__main__":
+    audit(Path(__file__).resolve().parent.parent)

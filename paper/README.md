@@ -61,3 +61,5 @@ C02 Trauma Team terminal at 53/84: 24-hour evacuation, optional 30 cr/3-active-d
 Taro's firmware bench offers serviceable chassis tier upgrades and six permanent technology modules, requiring mechanics, actual graded input, familiarity and level. Modules and quality transfer with the item via consensual sale; no duplicated metadata.
 
 Civic garden 59/78 supplies emergency meals through Ada's physical Nela→garden→Ivo route. Four civilian lunch visits consume actual rations. All five plots show native display growth, while the ledger remains authoritative. Live pathing/display tests pending.
+
+Current status (3.3): `prepare.py` runs an authored-cell connectivity audit covering surface, ladders, all 27 resident home/work pairs, housing and critical waypoints. Faction patrols travel on native paths; after half of an unclaimed incident, two present patrols may resolve the shipment after a witnessed standoff, with actual stock and budget effects. No NPC tactical combat simulation or live verification. Earlier notes are historical; latest increments supersede them.
