@@ -22,3 +22,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - After collective pact, test industrial cooperation with two separate accounts: original lot at Drenaje Sur, assembly at Taro, both ordinary quotas, stock cap and wage escrow across restart. No second payout or kit from repeated clicks.
 
 - Select several public waypoints with /district route, verify compass directions on surface and U01 ladder hints; confirm /district untrack and logout clear the bar. Guidance is not a collision-free path.
+
+- Observe Rook collect the municipal lot at Drenaje Sur and deliver at the workshop. Confirm existing market-kit custody takes precedence, restart while carrying preserves the lot, and assembly is unavailable until actual delivery plus preparation.

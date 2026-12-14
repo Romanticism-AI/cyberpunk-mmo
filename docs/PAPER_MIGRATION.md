@@ -192,3 +192,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 4.2: public landmark wayfinding
 - 21 authored public landmarks and service points, selectable through District Link or /district route. Private session boss bar gives cardinal bearing/straight-line distance, nearby arrival and ladder transition guidance between surface/U01/deep return. No routing through obstacles or teleportation, private homes and gated frontier excluded. Cleared on admission loss, world exit, logout and disable. Pure bearing/floor regressions; actual client readability pending.
+
+## Increment 4.3: real municipal lot transport
+- Supersedes abstract delay in 4.1. Rook goes to the existing public Drenaje Sur landmark for physical pickup, then the workshop delivery point; ordinary Rook kit custody takes precedence. Waiting/carrying/delivered are durable, no inventory copy or payout at transit. Carrying continues after shift until delivery; after restart origin is pickup unless known last position remains. No teleport-to-delivery or assembly until witnessed arrival plus 120 ticks. Static connectivity checks both points; native path and staffing QA pending. Existing pending 4.1 test lots default to waiting. Also defers closing navigation inventory until next tick.

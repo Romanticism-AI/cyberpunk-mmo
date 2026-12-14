@@ -14,15 +14,15 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
  * Offscreen actors are transient; economic custody remains in the resident ledger. */
 final class DistrictResidents {
     private final World world;
-    private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;
+    private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;private final IndustrialCooperation cooperation;
     private final PatrolSkirmish engagement=new PatrolSkirmish();
     private final NamespacedKey key;private final ResidentArt art;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
-    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions){
-        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);
+    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions,IndustrialCooperation cooperation){
+        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;this.cooperation=cooperation;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);
     }
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
     private Point point(Location p){return new Point(p.getBlockX(),p.getBlockY(),p.getBlockZ());}
@@ -76,18 +76,20 @@ final class DistrictResidents {
         var incident=interventions.incident();
         for(Role role:Role.values()){
             Plan civicPlan=role==Role.ADA?civic.plan(tick):civic.mealPlan(role,tick);
+            Plan projectPlan=role==Role.ROOK?cooperation.transportPlan(tick):null;
             Plan patrol=FactionPatrols.plan(role,tick,incident);
-            Plan plan=civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
+            Plan plan=projectPlan!=null?projectPlan:civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
             if(FactionPatrols.patrol(role)&&interventions.injuredUntil(role)>tick){patrol=null;plan=new Plan(role.home,"Recuperación de lesiones",false);}
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
             if(v==null){
-                boolean custody=role==Role.ROOK&&economy.rookCargo()||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
+                boolean custody=role==Role.ROOK&&(economy.rookCargo()||cooperation.pending()&&cooperation.transit()==IndustrialCooperation.Transit.CARRYING)||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
                 Point origin=role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:role==Role.ADA&&civicPlan!=null?civic.origin():civicPlan!=null?role.work:plan.destination();
                 if(patrol!=null)origin=role.work;
+                if(projectPlan!=null)origin=cooperation.transit()==IndustrialCooperation.Transit.CARRYING?IndustrialCooperation.TERMINAL:role.work;
                 Point pos=last.getOrDefault(role,origin);
-                if(!custody&&civicPlan==null&&patrol==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
+                if(!custody&&civicPlan==null&&patrol==null&&projectPlan==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
                 if(!safe(pos)||!near(at(pos),players,56))continue;
                 v=spawn(role,pos);actors.put(role,v);
             }
@@ -100,7 +102,8 @@ final class DistrictResidents {
                     else if(staffed(Role.IVO)){clock.flush();civic.citizenMeal(role,tick);}
                 }
                 if(role==Role.ROOK){
-                    if(economy.rookCargo()){
+                    if(projectPlan!=null){clock.flush();cooperation.carry(tick,cooperation.transit());}
+                    else if(economy.rookCargo()){
                         if(plan.destination().equals(ROOK_MARKET)&&staffed(Role.NELA)){clock.flush();economy.deliverRookKit(day);}
                         else if(plan.destination().equals(ROOK_WORKSHOP)){clock.flush();economy.returnRookKit();}
                     }else if(plan.destination().equals(ROOK_WORKSHOP)&&tick%24000>=12000&&tick%24000<18000&&staffed(Role.TARO)&&economy.transferDue(day)){clock.flush();economy.reserveRookKit(day);}
