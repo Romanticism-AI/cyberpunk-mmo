@@ -44,10 +44,10 @@ public final class Canteen {
         synchronized(s){
             Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock(),fresh=s.global("fresh_meal");
             if(type==null||day<0||day==Integer.MAX_VALUE)return null;
-            if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5-3*s.global("pizza_reserved")))return null;
-            if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7-3*s.global("pizza_reserved")))return null;
+            if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5-PizzaKitchen.cashHeadroom(s)))return null;
+            if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7-PizzaKitchen.cashHeadroom(s)))return null;
             if(type==Purchase.RELIEF&&(n.thirst==20&&n.hunger==20||r<1||w<1||balance>=12||PaperDomainAccess.level(e.xp(p))>4||s.get(p,"relief_day")>day))return null;
-            if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27-3*s.global("pizza_reserved")))return null;
+            if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27-PizzaKitchen.cashHeadroom(s)))return null;
             return new Quote(type,balance,cash,r,w,fresh,n,day);
         }
     }
@@ -133,9 +133,9 @@ public final class Canteen {
         synchronized(s){
             int marker=s.global("food_import_day");if(day<0||marker>day)return false;
             int cash=cash(),water=waterStock(),protein=protein(),reserved=s.global("kitchen_reserved");
-            int budget=cash+Math.min(30,Math.max(0,100-cash-4*reserved));
+            int budget=cash+Math.min(30,Math.max(0,100-cash-PizzaKitchen.cashHeadroom(s)));
             int w=Math.min(4,Math.min(Math.max(0,8-water),budget/3));budget-=3*w;
-            int raw=Math.min(Math.max(0,4-protein-s.global("rat_pantry")-s.global("raw_meat")),Math.min(Math.max(0,24-protein-2*reserved),budget/2));budget-=2*raw;
+            int raw=Math.min(Math.max(0,4-protein-2*PizzaKitchen.reservedGoods(s)-s.global("rat_pantry")-s.global("raw_meat")),Math.min(Math.max(0,24-protein-2*reserved-2*PizzaKitchen.reservedGoods(s)),budget/2));budget-=2*raw;
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("food_import_day",marker,"food_cash",cash,"drinking",water,"protein",protein),
                 Map.of("food_import_day",day+1,"food_cash",budget,"drinking",water+w,"protein",protein+raw));
         }

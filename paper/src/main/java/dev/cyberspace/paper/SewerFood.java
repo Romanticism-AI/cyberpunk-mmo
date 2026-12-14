@@ -93,7 +93,7 @@ public final class SewerFood {
     public boolean process(int tick)throws IOException{
         synchronized(s){
             int before=s.global("food_process_due"),phase=tick/6000;
-            if(tick<before||tick<0||tick>Integer.MAX_VALUE-100||s.global("kitchen_reserved")!=0)return false;
+            if(tick<before||tick<0||tick>Integer.MAX_VALUE-100||(s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0))return false;
             int last=s.global("food_process_phase"),count=last==phase?s.global("food_process_count"):0;
             if(count>=8)return false;
             int bodies=pantry(),raw=raw(),cash=s.global("food_cash"),protein=s.global("protein");

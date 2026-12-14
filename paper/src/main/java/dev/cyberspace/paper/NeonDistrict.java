@@ -569,6 +569,17 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
             int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label,equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id));q.gearOffers.put(i++,w);}
             q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(25,icon(Material.REDSTONE,"Descargar equipo","Devuelve las cargas a la mochila"));q.inventory.setItem(32,icon(Material.PAPER,"Comercio entre residentes","Ante Taro, equipo descargado y desequipado","/district gearoffer jugador id precio","/district gearaccept vendedor token"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
+        }else if(kind.startsWith("resources:")){
+            int page=Integer.parseInt(kind.substring(10));var keys=Housing.resources();
+            int offset=36*page;
+            if(offset<0||offset>=keys.size())return;
+            q.inventory.setItem(4,icon(Material.CHEST,"Inventario · página "+(page+1),economy.used(id)+"/"+economy.capacity(id)+" espacios","Solo lectura · intercambia en servicios autorizados"));
+            for(int i=offset;i<Math.min(keys.size(),offset+36);i++){
+                String k=keys.get(i);int held=store.get(id,k);q.inventory.setItem(9+i-offset,icon(held>0?Material.PAPER:Material.GRAY_DYE,resourceLabel(k),"Cantidad "+held));
+            }
+            if(page>0)q.inventory.setItem(48,icon(Material.PAPER,"Anterior"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a mochila"));
+            if(offset+36<keys.size())q.inventory.setItem(50,icon(Material.PAPER,"Siguiente"));
         }else if(kind.equals("bag")){
             int i=10;for(var m:ResidentEconomy.Material.values()){
                 q.inventory.setItem(i++,icon(m.electronic?Material.REDSTONE:Material.RAW_IRON,m.label,
@@ -584,6 +595,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(30,icon(Material.BEETROOT_SEEDS,"Semillas de remolacha",Integer.toString(utility.count(id,"seed"))));
             q.inventory.setItem(31,icon(Material.HONEY_BOTTLE,"Sueros de crecimiento","T1 "+utility.count(id,"serum")+" · T2 "+utility.count(id,"serum_t2")+" · T3 "+utility.count(id,"serum_t3")));
             q.inventory.setItem(32,icon(Material.BEETROOT,"Remolachas limpias","Estándar "+utility.count(id,"beet1"),"Seleccionadas "+utility.count(id,"beet2"),"Superiores "+utility.count(id,"beet3")));
+            q.inventory.setItem(33,icon(Material.WHEAT_SEEDS,"Semillas de grano",Integer.toString(utility.count(id,"grain_seed"))));
+            int gslot=34;for(String family:List.of("grain","fortified","flour"))q.inventory.setItem(gslot++,icon(Material.WHEAT,resourceLabel(family+"1").split(" · ")[0],"Estándar "+store.get(id,family+"1"),"Seleccionado "+store.get(id,family+"2"),"Superior "+store.get(id,family+"3")));
+            q.inventory.setItem(40,icon(Material.CHEST,"Inventario completo","Ver originales, comprados y recursos de todos los tiers"));
             q.inventory.setItem(23,icon(Material.IRON_PICKAXE,"Herramientas y recursos T2–T3","Abrir /district recovery"));
             q.inventory.setItem(22,icon(q.toolOwned?Material.IRON_PICKAXE:Material.BARRIER,"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
         }else if(kind.equals("mara")){
@@ -725,7 +739,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var quote=utility.flourQuote(id,grade,qty);q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.WHEAT,"Vender "+qty+" harina · calidad "+grade,quote==null?"Sin demanda o requisitos":quote.total()+" cr"));if(quote!=null)q.flourQuotes.put(slot,quote);slot++;
             }
             q.pizzaJob=pizza.job(id);q.pizzaOffer=pizza.offer(id,clock.tick(),day());
-            q.inventory.setItem(22,icon(q.pizzaOffer||q.pizzaJob!=null?Material.FURNACE:Material.BARRIER,q.pizzaJob==null?"Preparar pizza":"Completar pizza","2 proteínas + 1 harina · 3 cr","Cocinero R2 · Selección de proteína"));
+            q.inventory.setItem(22,icon(q.pizzaOffer||q.pizzaJob!=null?Material.FURNACE:Material.BARRIER,q.pizzaJob==null?"Preparar pizza":"Completar pizza","2 proteínas + 1 harina · 3 cr","Ingredientes y salario reservados","Cocinero R2 · Selección de proteína"));
             if(q.pizzaJob!=null)q.inventory.setItem(23,icon(Material.BARRIER,"Cancelar pizza"));
             q.pizzaMeal=pizza.quote(id);q.inventory.setItem(24,icon(q.pizzaMeal==null?Material.BARRIER:Material.BREAD,"Consumir pizza · 15 cr","+5 hambre"));
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Ivo"));
@@ -973,6 +987,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             String target=dest;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,target);});return;
         }
         if(q.kind.equals("link")&&slot==35){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"gear");});return;}
+        if(q.kind.equals("bag")&&slot==40){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"resources:0");});return;}
+        if(q.kind.startsWith("resources:")){
+            if(slot!=48&&slot!=49&&slot!=50)return;
+            int page=Integer.parseInt(q.kind.substring(10)),next=page+(slot==48?-1:1);
+            if(slot!=49&&(next<0||next*36>=Housing.resources().size()))return;
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?"bag":"resources:"+next);});return;
+        }
         if(q.kind.equals("bag")&&slot==23){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"advanced");});return;}
         if(q.kind.equals("advanced")||q.kind.equals("advancedworkshop")){
             if(q.advancedWorkshop&&(!clock.workHours()||!residents.accessible(p,"workshop")))return;

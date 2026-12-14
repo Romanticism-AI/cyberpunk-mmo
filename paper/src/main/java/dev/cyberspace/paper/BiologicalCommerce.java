@@ -76,7 +76,7 @@ public final class BiologicalCommerce {
         synchronized(s){
             int phase=tick/6000,oldPhase=s.global("food_process_phase"),count=phase==oldPhase?s.global("food_process_count"):0;
             int bodies=s.global("bat_bodies"),raw=s.global("bat_raw"),meals=meals(),cash=s.global("food_cash"),due=s.global("food_process_due");
-            if(tick<due||tick>Integer.MAX_VALUE-100||count>=8||s.global("kitchen_reserved")!=0||s.global("rations")<6||meals>=4||bodies==0&&(raw==0||cash==0))return false;
+            if(tick<due||tick>Integer.MAX_VALUE-100||count>=8||s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0||s.global("rations")<6||meals>=4||bodies==0&&(raw==0||cash==0))return false;
             boolean butcher=bodies>0;
             return s.transact(new UUID(0,0),Map.of(),Map.of(),Map.of("bat_bodies",bodies,"bat_raw",raw,"bat_meals",meals,"food_cash",cash,"food_process_due",due,"food_process_phase",oldPhase,"food_process_count",s.global("food_process_count")),
                 Map.of("bat_bodies",bodies-(butcher?1:0),"bat_raw",raw+(butcher?1:-1),"bat_meals",meals+(butcher?0:1),"food_cash",cash-(butcher?0:1),"food_process_due",tick+100,"food_process_phase",phase,"food_process_count",count+1));

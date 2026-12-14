@@ -23,7 +23,7 @@ public final class UtilityService{
     public boolean buyKit(UUID p,int stock,int balance,boolean grain)throws IOException{
         synchronized(s){
             int funds=s.global("food_cash");
-            if(stock!=packs()||balance!=e.credits(p)||stock<1||balance<2||funds>Integer.MAX_VALUE-2-3*s.global("pizza_reserved"))return false;
+            if(stock!=packs()||balance!=e.credits(p)||stock<1||balance<2||funds>Integer.MAX_VALUE-2-PizzaKitchen.cashHeadroom(s))return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-2));
             if(!e.extraExchange(p,Map.of("bottle",1,grain?"grain_seed":"seed",1),prev,next))return false;
             return s.transact(p,prev,next,Map.of("cultivation_packs",stock,"food_cash",funds),Map.of("cultivation_packs",stock-1,"food_cash",funds+2));
@@ -158,7 +158,7 @@ public final class UtilityService{
             var spec=new ProfessionalSpecialization(s,e);
             if(grade<1||grade>3||quantity!=1&&(quantity!=3||!spec.has(p,ProfessionalSpecialization.Node.TRADER_BULK)))return null;
             int stock=s.global("flour_stock"),cash=s.global("food_cash"),held=s.get(p,"flour"+grade),balance=e.credits(p),total=quantity*(3+grade)+spec.traderMargin(p,quantity);
-            if(held<quantity||stock+quantity>12||cash<total||balance>Integer.MAX_VALUE-total)return null;
+            if(held<quantity||stock+PizzaKitchen.reservedGoods(s)+quantity>12||cash<total||balance>Integer.MAX_VALUE-total)return null;
             return new FlourQuote(p,grade,quantity,total,held,stock,cash,balance);
         }
     }
