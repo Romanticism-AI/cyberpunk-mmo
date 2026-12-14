@@ -70,18 +70,20 @@ public final class SewerFood {
             return s.transact(p,prev,next,Map.of(key(slot,"cell"),actual.cell,key(slot,"pile_serial"),actual.serial),Map.of(key(slot,"cell"),0,key(slot,"expiry"),0));
         }
     }
-    public record Sale(int held,int pantry,int cash,int balance){}
-    public Sale quote(UUID p){
+    public record Sale(int held,int pantry,int cash,int balance,int quantity,int total){}
+    public Sale quote(UUID p){return quote(p,1);}
+    public Sale quote(UUID p,int quantity){
         int held=count(p,"rat_body"),cash=s.global("food_cash"),balance=e.credits(p);
-        if(held<1||pantry()+raw()>=6||cash<PaperDomainAccess.ratPrice()||balance>Integer.MAX_VALUE-PaperDomainAccess.ratPrice())return null;
-        return new Sale(held,pantry(),cash,balance);
+        var spec=new ProfessionalSpecialization(s,e);if(quantity!=1&&(quantity!=3||!spec.has(p,ProfessionalSpecialization.Node.TRADER_BULK)))return null;
+        int total=quantity*PaperDomainAccess.ratPrice()+spec.traderMargin(p,quantity);
+        if(held<quantity||pantry()+raw()+quantity>6||cash<total||balance>Integer.MAX_VALUE-total)return null;
+        return new Sale(held,pantry(),cash,balance,quantity,total);
     }
     public boolean sell(UUID p,Sale q)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(quote(p)))return false;
-            int price=PaperDomainAccess.ratPrice();
-            return s.transact(p,Map.of("rat_body",q.held,"credits",q.balance),Map.of("rat_body",q.held-1,"credits",q.balance+price),
-                Map.of("rat_pantry",q.pantry,"food_cash",q.cash),Map.of("rat_pantry",q.pantry+1,"food_cash",q.cash-price));
+            if(q==null||!q.equals(quote(p,q.quantity)))return false;
+            return s.transact(p,Map.of("rat_body",q.held,"credits",q.balance),Map.of("rat_body",q.held-q.quantity,"credits",q.balance+q.total),
+                Map.of("rat_pantry",q.pantry,"food_cash",q.cash),Map.of("rat_pantry",q.pantry+q.quantity,"food_cash",q.cash-q.total));
         }
     }
     /** Two distinct stages: butchery then sanitation/energy. One operation per 100 active ticks. */

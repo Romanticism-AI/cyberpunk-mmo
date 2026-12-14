@@ -42,7 +42,7 @@ public final class BiologicalCommerce {
             Map<String,Integer> before=new HashMap<>(),after=new HashMap<>(),wb=new HashMap<>(),wa=new HashMap<>();
             if(d==Deal.BUTCHER){
                 if(!e.extraExchange(p,Map.of("bat_body",-1,"bat_meat",1),before,after))return false;
-                e.addProfessionTier(p,day,24,2,before,after);
+                e.addProfessionTier(p,day,24+(new ProfessionalSpecialization(s,e).has(p,ProfessionalSpecialization.Node.COOK_SUPPLY)?8:0),2,before,after);
                 e.addPracticeTier(p,day,5,2,before,after);
             }else{
                 int sign=d==Deal.MEAL?-1:1;
@@ -54,7 +54,7 @@ public final class BiologicalCommerce {
                     before.put("food_time",s.get(p,"food_time"));after.put("food_time",0);
                 }else{
                     before.put(d.held,q.held);after.put(d.held,q.held-1);
-                    if(e.career(p)==ResidentEconomy.Career.TRADER)e.addProfessionTier(p,day,18,d.food?2:3,before,after);
+                    if(e.career(p)==ResidentEconomy.Career.TRADER)e.addProfessionTier(p,day,18+new ProfessionalSpecialization(s,e).traderXp(p,1),d.food?2:3,before,after);
                     if(d==Deal.MUTANT)Factions.award(s,p,Factions.Side.QUIMIOBARONES,2,tick/24000,before,after);
                 }
             }

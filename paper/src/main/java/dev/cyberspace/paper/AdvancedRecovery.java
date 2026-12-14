@@ -107,7 +107,7 @@ public final class AdvancedRecovery {
             if(!e.extraExchange(p,Map.of(d.item(grade),qty),prev,next))return null;
             prev.put(d.tool.dur(),durability(p,d.tool));next.put(d.tool.dur(),durability(p,d.tool)-1);
             e.addPracticeTier(p,today,d.xp,d.tier,prev,next);
-            e.addProfessionTier(p,today,2*d.xp,d.tier,prev,next);
+            e.addProfessionTier(p,today,2*d.xp+new ProfessionalSpecialization(s,e).recoveryXp(p),d.tier,prev,next);
             DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RECOVERY,prev,next);
             int stock=stock(d);long before=due(d);
             return s.transactTimed(p,prev,next,Map.of(d.pool(),stock),Map.of(d.pool(),stock-qty),"advanced."+d.name(),before,now+(family==1?180000:90000))?new Harvest(qty,grade):null;

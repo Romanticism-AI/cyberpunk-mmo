@@ -46,7 +46,7 @@ public final class AdvancedMarket {
             int sign=buy?1:-1;
             Map<String,Integer> prev=new HashMap<>(Map.of(key,q.held,"credits",q.balance)),next=new HashMap<>(Map.of(key,q.held+sign,"credits",q.balance-sign*q.unitPrice));
             if(q.action==Action.SELL&&e.career(p)==ResidentEconomy.Career.TRADER){
-                e.addProfessionTier(p,day,18,q.deposit.tier,prev,next);
+                e.addProfessionTier(p,day,18+new ProfessionalSpecialization(s,e).traderXp(p,1),q.deposit.tier,prev,next);
                 DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.TRADER,prev,next);
             }
             return s.transact(p,prev,next,Map.of(key(q.deposit,q.grade),q.stock,"market_budget",q.cash),

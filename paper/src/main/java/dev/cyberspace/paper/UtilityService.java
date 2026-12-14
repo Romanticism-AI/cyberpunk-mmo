@@ -112,7 +112,7 @@ public final class UtilityService{
             if(!e.extraExchange(p,delta,prev,next))return false;
             int rank=training(p)==3&&e.career(p)==ResidentEconomy.Career.CHEMIST?e.rank(p):1;
             int grade=PaperDomainAccess.produceGrade(rank,tier,roll);
-            int growth=PaperDomainAccess.cropGrowth(tier),yield=3+PaperDomainAccess.cropBonus(tier);
+            int growth=new ProfessionalSpecialization(s,e).chemicalTicks(p,PaperDomainAccess.cropGrowth(tier)),yield=3+PaperDomainAccess.cropBonus(tier);
             next.put(plotKey(i,"owner"),serial+1);
             return s.transact(p,prev,next,Map.of(plotKey(i,"ready"),0,plotKey(i,"serial"),serial),
                 Map.of(plotKey(i,"ready"),tick+growth,plotKey(i,"serial"),serial+1,plotKey(i,"grade"),grade,plotKey(i,"yield"),yield));
@@ -141,6 +141,28 @@ public final class UtilityService{
             String key="beet"+q.grade;int cost=3*PaperDomainAccess.freshBid(q.grade);
             return s.transact(p,Map.of(key,q.held,"credits",q.credits),Map.of(key,q.held-3,"credits",q.credits+cost),
                 Map.of("food_cash",q.cash,"fresh_raw",q.raw,"fresh_meal",q.meals),Map.of("food_cash",q.cash-cost,"fresh_raw",q.raw+1));
+        }
+    }
+    public record FreshOrder(UUID player,int raw,int meals,int cash,int balance,int phase){}
+    public FreshOrder freshOrder(UUID p,int tick,int day){
+        synchronized(s){
+            var spec=new ProfessionalSpecialization(s,e);
+            int phase=tick/6000,raw=freshRaw(),meals=freshMeal(),cash=s.global("food_cash"),balance=e.credits(p);
+            if(tick<0||day<0||day==Integer.MAX_VALUE||!spec.has(p,ProfessionalSpecialization.Node.COOK_PRECISION)||!e.ordinaryAvailable(p,day)||
+                raw==0||meals>=2||s.global("rations")<16||s.global("kitchen_reserved")!=0||s.global("fresh_phase")>phase||cash<32||balance>Integer.MAX_VALUE-2)return null;
+            return new FreshOrder(p,raw,meals,cash,balance,phase);
+        }
+    }
+    public boolean finishFresh(UUID p,FreshOrder q,int tick,int day)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(freshOrder(p,tick,day)))return false;
+            int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p);
+            Map<String,Integer> before=new HashMap<>(Map.of("credits",q.balance,"quota_day",old,"ordinary",ordinary,"xp",xp)),
+                after=new HashMap<>(Map.of("credits",q.balance+2,"quota_day",Math.max(old,day),"ordinary",(day>old?0:ordinary)+1,"xp",PaperDomainAccess.jobXp(xp,55,2)));
+            e.recordJob(p,before,after);e.addProfessionTier(p,day,36+new ProfessionalSpecialization(s,e).cookXp(p,1),2,before,after);
+            DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.COOK,before,after);
+            return s.transact(p,before,after,Map.of("fresh_raw",q.raw,"fresh_meal",q.meals,"food_cash",q.cash,"fresh_phase",s.global("fresh_phase")),
+                Map.of("fresh_raw",q.raw-1,"fresh_meal",q.meals+1,"food_cash",q.cash-2,"fresh_phase",q.phase+1));
         }
     }
     public boolean prepareFresh(int tick)throws IOException{

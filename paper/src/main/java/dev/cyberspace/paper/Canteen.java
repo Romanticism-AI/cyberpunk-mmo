@@ -93,8 +93,9 @@ public final class Canteen {
         synchronized(s){
             if(!offer(p,day,tick))return false;
             int serial=s.get(p,"kitchen_serial"),protein=protein(),cash=cash(),due=Math.min(tick+2400,(tick/6000+1)*6000);
-            if(serial==Integer.MAX_VALUE||due<=tick+100)return false;
-            return s.transact(p,Map.of("kitchen_phase",0,"kitchen_serial",serial),Map.of("kitchen_phase",1,"kitchen_serial",serial+1,"kitchen_ready",tick+100,"kitchen_due",due),
+            int duration=new ProfessionalSpecialization(s,e).cookTicks(p,100);
+            if(serial==Integer.MAX_VALUE||due<=tick+duration)return false;
+            return s.transact(p,Map.of("kitchen_phase",0,"kitchen_serial",serial),Map.of("kitchen_phase",1,"kitchen_serial",serial+1,"kitchen_ready",tick+duration,"kitchen_due",due),
                 Map.of("kitchen_reserved",0,"protein",protein,"food_cash",cash),Map.of("kitchen_reserved",1,"protein",protein-2,"food_cash",cash-4));
         }
     }
@@ -108,7 +109,7 @@ public final class Canteen {
             if(e.intro(p)==ResidentEconomy.ACTIVE){prev.put("intro",1);next.put("intro",2);}
             if(e.career(p)==ResidentEconomy.Career.COOK){
                 int px=e.professionalXp(p),earned=s.get(p,"profession_today"),pd=s.get(p,"profession_day");
-                int[] v=PaperDomainAccess.professional(px,earned,pd,day,36);
+                int[] v=PaperDomainAccess.professional(px,earned,pd,day,36+new ProfessionalSpecialization(s,e).cookXp(p,2));
                 prev.put("profession_xp",px);prev.put("profession_today",earned);prev.put("profession_day",pd);
                 next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
                 DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.COOK,prev,next);

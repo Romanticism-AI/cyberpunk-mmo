@@ -51,3 +51,5 @@ Territorial hostility and active opposing intervention now override merit permit
 `/district talents` opens five attributes and 28 effective talents with separate point budgets. SMART now requires Enlace inteligente plus cyberdeck and hands; `/district signal` and `/district reboot` spend RAM with proper unlocked prerequisites. Only implemented effects are selectable; no respec yet.
 
 Clinic now supports all 12 original clinical parts. Advanced treatment requires a second accredited R4 ripperdoc with clinical precision, patient consent, actual stock and original profession/faction eligibility. Replacement is atomic. `/cyberware pulse <id>` activates installed advanced ability in valid context and uses shared persistent cooldown and hunger. Clinical professional perks available at C01.
+
+All seven career trees now have separate rank-earned points. `/district profession` or the career card in District Link opens the tree. Chemical batches use actual double inputs/wages, trader lots require rank 4, cook precision prepares existing fresh stock for pay. Flour/pizza and fortified grain effects remain pending.

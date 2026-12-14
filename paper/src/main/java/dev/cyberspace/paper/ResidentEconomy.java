@@ -134,7 +134,7 @@ public final class ResidentEconomy {
             int[] practiceNext=PaperDomainAccess.practice(xp,today>practiceDay?0:practice,2);
             prev.put("xp",xp);prev.put("practice_day",practiceDay);prev.put("practice",practice);
             next.put("xp",practiceNext[0]);next.put("practice_day",actualDay);next.put("practice",practiceNext[1]);
-            if(career(p)==Career.RECOVERY){addProfession(p,today,m.electronic?12:10,prev,next);DistrictCampaign.proof(store,this,p,Career.RECOVERY,prev,next);}
+            if(career(p)==Career.RECOVERY){addProfession(p,today,(m.electronic?12:10)+new ProfessionalSpecialization(store,this).recoveryXp(p),prev,next);DistrictCampaign.proof(store,this,p,Career.RECOVERY,prev,next);}
             return store.transactTimed(p,prev,next,Map.of(),Map.of(),"node."+node,before,
                 Math.addExact(now,m.electronic?180_000L:90_000L))?qty:0;
         }
@@ -163,7 +163,7 @@ public final class ResidentEconomy {
             int sign=q.buy?1:-1;
             Map<String,Integer> prev=new HashMap<>(Map.of(key,q.holdings,"credits",q.credits));
             Map<String,Integer> next=new HashMap<>(Map.of(key,q.holdings+sign*q.quantity,"credits",q.credits-sign*q.total));
-            if(!q.buy&&!q.retail&&career(p)==Career.TRADER){addProfession(p,(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L),Math.min(10,q.quantity*3)*3,prev,next);DistrictCampaign.proof(store,this,p,Career.TRADER,prev,next);}
+            if(!q.buy&&!q.retail&&career(p)==Career.TRADER){addProfession(p,(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L),Math.min(10,q.quantity*3)*3+new ProfessionalSpecialization(store,this).traderXp(p,q.quantity),prev,next);DistrictCampaign.proof(store,this,p,Career.TRADER,prev,next);}
             return store.transact(p,prev,next,
                 Map.of(q.material.market(),q.stock,"market_budget",q.cash),Map.of(q.material.market(),q.stock-sign*q.quantity,"market_budget",q.cash+sign*q.total));
         }
@@ -177,7 +177,7 @@ public final class ResidentEconomy {
             int last=store.global("procure_"+m.key);
             if(last>districtDay)return null; // stored day + 1, so zero means never settled
             int stock=stock(m),qty=Math.min(m.electronic?2:3,(m.electronic?4:8)-stock);
-            int cash=treasury(),held=count(p,m,false),credits=credits(p),total=qty*m.bid()+2;
+            int cash=treasury(),held=count(p,m,false),credits=credits(p),total=qty*m.bid()+2+new ProfessionalSpecialization(store,this).traderMargin(p,qty);
             if(qty<=0||stock+(m==Material.SCRAP?store.global("cargo_reserved"):0)>m.limit-qty||held<qty||cash<total||credits>Integer.MAX_VALUE-total)return null;
             return new Procurement(m,qty,total,stock,districtDay,cash,held,credits);
         }
@@ -189,7 +189,7 @@ public final class ResidentEconomy {
             Map<String,Integer> prev=new HashMap<>(Map.of(q.material.key,q.held,"credits",q.credits,"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of(q.material.key,q.held-q.quantity,"credits",q.credits+q.total,"quota_day",day(p,realDay),"ordinary",(realDay>old?0:ordinary)+1));
             recordJob(p,prev,next);
-            addProfession(p,realDay,Math.min(120,q.quantity*12),prev,next);DistrictCampaign.proof(store,this,p,Career.TRADER,prev,next);
+            addProfession(p,realDay,Math.min(120,q.quantity*12+new ProfessionalSpecialization(store,this).traderXp(p,q.quantity)),prev,next);DistrictCampaign.proof(store,this,p,Career.TRADER,prev,next);
             prev.put("xp",xp(p));next.put("xp",PaperDomainAccess.jobXp(xp(p),45+5*q.quantity,1));
             String marker="procure_"+q.material.key;
             return store.transact(p,prev,next,Map.of(q.material.market(),q.stock,"market_budget",q.cash,marker,store.global(marker)),
@@ -237,7 +237,7 @@ public final class ResidentEconomy {
     public int deliveryOffer(UUID p,int day){
         synchronized(store){
             if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||remaining(p,day)==0)return 0;
-            int cap=career(p)==Career.LOGISTICS?(rank(p)>=5?6:rank(p)>=3?5:4):2;
+            int cap=career(p)==Career.LOGISTICS?Math.min(8,(rank(p)>=5?6:rank(p)>=3?5:4)+new ProfessionalSpecialization(store,this).cargoBonus(p)):2;
             int n=Math.max(0,Math.min(cap,Math.min(stock(Material.SCRAP),8-workshopStock()-store.global("cargo_reserved")-2*store.global("mechanic_reserved"))));
             while(n>0&&workshopCash()<20+11*n)n--;
             return n;
@@ -286,7 +286,7 @@ public final class ResidentEconomy {
                 "quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1,"xp",PaperDomainAccess.jobXp(xp(p),n>=4?110:60,n>=4?2:1)));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
             recordJob(p,prev,next);
-            if(career(p)==Career.LOGISTICS){addProfession(p,day,Math.min(120,20*n),prev,next);DistrictCampaign.proof(store,this,p,Career.LOGISTICS,prev,next);}
+            if(career(p)==Career.LOGISTICS){addProfession(p,day,Math.min(136,20*n+new ProfessionalSpecialization(store,this).logisticsXp(p)),prev,next);DistrictCampaign.proof(store,this,p,Career.LOGISTICS,prev,next);}
             return store.transact(p,prev,next,Map.of("workshop_scrap",stock,"cargo_reserved",reserved,"market_budget",merchant),
                 Map.of("workshop_scrap",stock+n,"cargo_reserved",reserved-n,"market_budget",merchant+6*n));
         }
@@ -318,7 +318,7 @@ public final class ResidentEconomy {
             int serial=store.get(p,"mechanic_serial"),s=workshopStock(),el=workshopComponents(),cash=workshopCash();
             if(serial==Integer.MAX_VALUE)return false;
             return store.transact(p,Map.of("mechanic_phase",0,"mechanic_serial",serial),
-                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+new ResidentTalents(store,this).fabrication(p,80),"mechanic_due",tick+24000),
+                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+new ProfessionalSpecialization(store,this).mechanicTicks(p,new ResidentTalents(store,this).fabrication(p,80)),"mechanic_due",tick+24000),
                 Map.of("mechanic_reserved",0,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
                 Map.of("mechanic_reserved",1,"workshop_scrap",s-2,"workshop_component",el-1,"workshop_budget",cash-14));
         }
@@ -334,7 +334,7 @@ public final class ResidentEconomy {
             Map<String,Integer> next=new HashMap<>(Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"credits",balance+14,"xp",PaperDomainAccess.jobXp(xp(p),65,1),"quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
             recordJob(p,prev,next);
-            if(career(p)==Career.MECHANIC){addProfession(p,day,60,prev,next);DistrictCampaign.proof(store,this,p,Career.MECHANIC,prev,next);}
+            if(career(p)==Career.MECHANIC){addProfession(p,day,60+new ProfessionalSpecialization(store,this).mechanicXp(p),prev,next);DistrictCampaign.proof(store,this,p,Career.MECHANIC,prev,next);}
             return store.transact(p,prev,next,Map.of("mechanic_reserved",1,"workshop_kits",kits,"mechanic_day",store.global("mechanic_day")),
                 Map.of("mechanic_reserved",0,"workshop_kits",kits+1,"mechanic_day",tick/24000+1));
         }

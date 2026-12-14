@@ -109,6 +109,7 @@ public final class Factions {
                     int bit=d==Deal.BOARD?1:2,t=s.get(p,"chemical_favors");
                     if((t&bit)==0){before.put("chemical_favors",t);after.put("chemical_favors",t|bit);gain=6;e.addPractice(p,today,15,before,after);}
                 }
+                if(d.side==Side.QUIMIOBARONES&&new ProfessionalSpecialization(s,e).has(p,ProfessionalSpecialization.Node.CHEMIST_SUPPLY))e.addProfession(p,today,8,before,after);
                 award(s,p,d.side,gain,q.day,before,after);
             }
             return s.transact(p,before,after,Map.of(d.stock,q.stock,cash(d.side),q.cash),Map.of(d.stock,q.stock-sign*(d.side==Side.CHATARREROS?d.quantity:1),cash(d.side),q.cash+sign*d.pay));
