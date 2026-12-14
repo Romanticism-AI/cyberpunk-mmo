@@ -6,7 +6,7 @@ import dev.cyberspace.core.CombatRules.Weapon;
 
 /** Two-resident consensual exchange. Exact quote, transient token and atomic ownership/payment. */
 public final class EquipmentExchange {
-    public record Quote(UUID seller,UUID buyer,Weapon weapon,int price,int sellerBalance,int buyerBalance,int buyerUsed){}
+    public record Quote(UUID seller,UUID buyer,Weapon weapon,int price,int sellerBalance,int buyerBalance,int buyerUsed,int tier,int rawTier,int rawModule){}
     public record Offer(Quote quote,UUID token,int expires){}
     private final ResidentStore s;private final ResidentEconomy e;private final StreetEquipment gear;
     private final Map<UUID,Offer> offers=new HashMap<>();
@@ -14,11 +14,11 @@ public final class EquipmentExchange {
     public Quote quote(UUID seller,UUID buyer,Weapon w,int price){
         synchronized(s){
             if(seller==null||buyer==null||seller.equals(buyer)||w==null||price<1||price>10000||!gear.owns(seller,w)||gear.owns(buyer,w)||
-                gear.equipped(seller)==w||gear.storedMagazine(seller,w)!=0||!gear.mayReceive(buyer,w)||e.intro(seller)!=ResidentEconomy.CLAIMED||
+                gear.equipped(seller)==w||gear.storedMagazine(seller,w)!=0||!gear.mayReceive(buyer,w,gear.tier(seller,w))||e.intro(seller)!=ResidentEconomy.CLAIMED||
                 gear.order(buyer)!=null&&gear.order(buyer).weapon()==w)return null;
             int a=e.credits(seller),b=e.credits(buyer),used=e.used(buyer);
             if(a>Integer.MAX_VALUE-price||b<price||used>=e.capacity(buyer))return null;
-            return new Quote(seller,buyer,w,price,a,b,used);
+            return new Quote(seller,buyer,w,price,a,b,used,gear.tier(seller,w),s.get(seller,EquipmentTuning.tierKey(w)),s.get(seller,EquipmentTuning.moduleKey(w)));
         }
     }
     public Offer offer(UUID seller,UUID buyer,Weapon w,int price,int tick){
@@ -33,8 +33,9 @@ public final class EquipmentExchange {
             Quote q=o.quote;
             if(!q.equals(quote(seller,buyer,q.weapon,q.price))){offers.remove(seller);return false;}
             String k=StreetEquipment.key(q.weapon);
-            boolean ok=s.transactPair(seller,Map.of(k,1,"credits",q.sellerBalance),Map.of(k,0,"credits",q.sellerBalance+q.price),
-                buyer,Map.of(k,0,"credits",q.buyerBalance),Map.of(k,1,"credits",q.buyerBalance-q.price),Map.of(),Map.of());
+            String tier=EquipmentTuning.tierKey(q.weapon),module=EquipmentTuning.moduleKey(q.weapon);
+            boolean ok=s.transactPair(seller,Map.of(k,1,"credits",q.sellerBalance,tier,q.rawTier,module,q.rawModule),Map.of(k,0,"credits",q.sellerBalance+q.price,tier,0,module,0),
+                buyer,Map.of(k,0,"credits",q.buyerBalance,tier,s.get(buyer,tier),module,s.get(buyer,module)),Map.of(k,1,"credits",q.buyerBalance-q.price,tier,q.rawTier,module,q.rawModule),Map.of(),Map.of());
             if(ok){revoke(seller);revoke(buyer);}
             return ok;
         }

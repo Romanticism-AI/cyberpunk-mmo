@@ -14,6 +14,8 @@ public final class StreetEquipment {
     private final ResidentStore s;private final ResidentEconomy e;private final ResidentTalents talents;
     public StreetEquipment(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;this.talents=new ResidentTalents(s,e);}
     static String key(Weapon w){return "weapon_"+w.id;}
+    public int tier(UUID p,Weapon w){return EquipmentTuning.tier(s,p,w);}
+    public EquipmentTuning.Module module(UUID p,Weapon w){return EquipmentTuning.module(s,p,w);}
     public boolean owns(UUID p,Weapon w){return AVAILABLE.contains(w)&&s.get(p,key(w))==1;}
     public Weapon equipped(UUID p){
         int i=s.get(p,"weapon_equipped");
@@ -39,7 +41,9 @@ public final class StreetEquipment {
     public int ram(UUID p,int tick){int max=ramMax(p);return s.get(p,"ram_init")==0?max:(int)Math.min(max,s.get(p,"ram_value")+Math.max(0L,(long)tick-s.get(p,"ram_at"))/talents.ramInterval(p));}
     public boolean trainedLock(UUID p){return perk(p,ResidentTalents.Talent.SMART_ACQUISITION);}
     private boolean efficient(UUID p,Weapon w){return w==Weapon.TECH&&perk(p,ResidentTalents.Talent.CELL_EFFICIENCY);}
-    public int chargeTicks(UUID p,Weapon w){return w.charge-(w==Weapon.TECH&&perk(p,ResidentTalents.Talent.PULSE_ENGINEER)?8:0);}
+    public int chargeTicks(UUID p,Weapon w){return EquipmentTuning.charge(module(p,w),w.charge-(w==Weapon.TECH&&perk(p,ResidentTalents.Talent.PULSE_ENGINEER)?8:0));}
+    public int ramCost(UUID p,Weapon w){return EquipmentTuning.ram(module(p,w));}
+    private int stamina(UUID p,Weapon w){return EquipmentTuning.stamina(module(p,w),CombatRules.staminaCost(w,perk(p,ResidentTalents.Talent.HEAVY_FRAME),perk(p,ResidentTalents.Talent.BURST_CONTROL)));}
     private void spendRam(UUID p,int tick,int amount,Map<String,Integer> before,Map<String,Integer> after){
         before.put("ram_init",s.get(p,"ram_init"));before.put("ram_value",s.get(p,"ram_value"));before.put("ram_at",s.get(p,"ram_at"));
         after.putAll(Map.of("ram_init",1,"ram_value",ram(p,tick)-amount,"ram_at",tick));
@@ -65,7 +69,7 @@ public final class StreetEquipment {
     public boolean charge(UUID p,int tick)throws IOException{
         synchronized(s){
             Weapon w=equipped(p);
-            if(w==null||!w.pulseCharge()||!canAct(p,tick)||magazine(p)<CombatRules.ammoCost(w,efficient(p,w))||effort(p,tick)<w.stamina||tick>Integer.MAX_VALUE-200)return false;
+            if(w==null||!w.pulseCharge()||!canAct(p,tick)||magazine(p)<CombatRules.ammoCost(w,efficient(p,w))||effort(p,tick)<stamina(p,w)||tick>Integer.MAX_VALUE-200)return false;
             int old=chargeReady(p);if(old!=0&&tick<old+60L)return false;
             return s.transact(p,Map.of("tech_charge_ready",old),Map.of("tech_charge_ready",tick+chargeTicks(p,w)),Map.of(),Map.of());
         }
@@ -80,7 +84,7 @@ public final class StreetEquipment {
     }
     public boolean equip(UUID p,Weapon w,int tick)throws IOException{
         synchronized(s){
-            if(w!=null&&(!owns(p,w)||!WeaponProgression.mayUse(w,1,PaperDomainAccess.level(e.xp(p)))))return false;
+            if(w!=null&&(!owns(p,w)||!WeaponProgression.mayUse(w,tier(p,w),PaperDomainAccess.level(e.xp(p)))))return false;
             if(tick<0||tick>Integer.MAX_VALUE-10)return false;
             int selected=s.get(p,"weapon_equipped"),next=w==null?0:AVAILABLE.indexOf(w)+1;
             if(selected==next||tick<ready(p)&&!reloading(p))return false;
@@ -120,8 +124,9 @@ public final class StreetEquipment {
         return e.career(p)==ResidentEconomy.Career.MECHANIC&&WeaponProgression.mayFabricate(w,level,e.rank(p),known)||
             WeaponProgression.mayCommission(w,level,known,e.completedJobs(p));
     }
-    public boolean mayReceive(UUID p,Weapon w){
-        if(w==null||!AVAILABLE.contains(w)||e.intro(p)!=ResidentEconomy.CLAIMED||!WeaponProgression.mayUse(w,WeaponProgression.base(w).number,PaperDomainAccess.level(e.xp(p))))return false;
+    public boolean mayReceive(UUID p,Weapon w){return w!=null&&mayReceive(p,w,WeaponProgression.base(w).number);}
+    public boolean mayReceive(UUID p,Weapon w,int tier){
+        if(w==null||!AVAILABLE.contains(w)||e.intro(p)!=ResidentEconomy.CLAIMED||!WeaponProgression.mayUse(w,tier,PaperDomainAccess.level(e.xp(p))))return false;
         if(w.sponsor()==null)return true;
         var sponsor=w.sponsor()==dev.cyberspace.core.Rules.Role.A?TerritorialContracts.Sponsor.SALVAGE:TerritorialContracts.Sponsor.CHEMICAL;
         return Factions.score(s,p,sponsor.side)>=12&&s.get(p,"faction_member")!=sponsor.rival().side.ordinal()+1;
@@ -159,6 +164,7 @@ public final class StreetEquipment {
             Map<String,Integer> before=new HashMap<>(Map.of("gear_serial",q.serial,"gear_order",AVAILABLE.indexOf(q.weapon)+1,"credits",balance));
             Map<String,Integer> after=new HashMap<>(Map.of("gear_order",0,"gear_ready",0,"gear_due",0,"gear_fee",0,"credits",balance-q.fee));
             if(!eligible(p,q.weapon)||!weaponPlan(p,q.weapon,before,after))return false;
+            for(String k:List.of(EquipmentTuning.tierKey(q.weapon),EquipmentTuning.moduleKey(q.weapon),magazineKey(q.weapon))){before.put(k,s.get(p,k));after.put(k,0);}
             return s.transact(p,before,after,Map.of("gear_reserved",1,"workshop_budget",cash),Map.of("gear_reserved",0,"workshop_budget",cash+q.fee));
         }
     }
@@ -209,22 +215,23 @@ public final class StreetEquipment {
     public Attack attack(UUID p,boolean ranged,double distance,int tick,boolean verifiedLock,boolean focus)throws IOException{
         synchronized(s){
             Weapon w=equipped(p);
-            if(!canAct(p,tick)||!Double.isFinite(distance)||distance<0||ranged!=(w!=null&&!w.melee())||tick>Integer.MAX_VALUE-200)return null;
-            int effort=effort(p,tick),cost=w==null?5:CombatRules.staminaCost(w,perk(p,ResidentTalents.Talent.HEAVY_FRAME),perk(p,ResidentTalents.Talent.BURST_CONTROL)),interval=w==null?20:w.interval;
+            if(!canAct(p,tick)||w!=null&&!WeaponProgression.mayUse(w,tier(p,w),PaperDomainAccess.level(e.xp(p)))||!Double.isFinite(distance)||distance<0||ranged!=(w!=null&&!w.melee())||tick>Integer.MAX_VALUE-200)return null;
+            int effort=effort(p,tick),cost=w==null?5:stamina(p,w),interval=w==null?20:w.interval;
             boolean blade=w!=null&&w.family==CombatRules.Family.BLADE&&perk(p,ResidentTalents.Talent.BLADE_FLOW);
             double speed=new Clinic(s,e).profile(p).stat(dev.cyberspace.cyberware.Cyberware.Stat.ATTACK_SPEED)+(perk(p,ResidentTalents.Talent.QUICK_HANDS)?.08:0);
-            interval=Math.max(8,(int)Math.ceil((interval-(blade?2:0))/(1+speed)));
+            interval=Math.max(8,(int)Math.ceil(EquipmentTuning.interval(module(p,w),interval-(blade?2:0))/(1+speed)));
             int ammo=ranged?CombatRules.ammoCost(w,efficient(p,w)):0,mag=magazine(p);
             if(w!=null&&w.pulseCharge()&&(chargeReady(p)==0||tick<chargeReady(p)||tick>=chargeReady(p)+60L))return null;
-            if(w!=null&&w.neuralLink()&&(!verifiedLock||!smartHardware(p)||ram(p,tick)<1))return null;
+            if(w!=null&&w.neuralLink()&&(!verifiedLock||!smartHardware(p)||ram(p,tick)<ramCost(p,w)))return null;
             double damage=w==null?(distance<=3?1:0):CombatRules.damage(w,distance,focus&&perk(p,ResidentTalents.Talent.AIM_DISCIPLINE),false,blade);
             if(!ranged&&damage>0&&perk(p,ResidentTalents.Talent.BRUTE_FORCE))damage+=1;
             if(w!=null&&w.pulseCharge()&&dev.cyberspace.core.TechnologyRules.synchronizedPulse(tick,chargeReady(p),perk(p,ResidentTalents.Talent.BOLT_CONTROL)))damage*=1.15;
+            if(w!=null)damage*=WeaponProgression.qualityFactor(w,tier(p,w));
             if(effort<cost||mag<ammo||!ranged&&damage<=0)return null;
             Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
             if(ranged){before.put(magazineKey(w),mag);after.put(magazineKey(w),mag-ammo);}
             if(w!=null&&w.pulseCharge()){before.put("tech_charge_ready",chargeReady(p));after.put("tech_charge_ready",0);}
-            if(w!=null&&w.neuralLink())spendRam(p,tick,1,before,after);
+            if(w!=null&&w.neuralLink())spendRam(p,tick,ramCost(p,w),before,after);
             effortChange(p,tick,effort-cost,tick+interval,before,after);
             return s.transact(p,before,after,Map.of(),Map.of())?new Attack(damage,effort-cost,mag-ammo):null;
         }

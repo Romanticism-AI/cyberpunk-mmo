@@ -45,6 +45,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private Factions factions;
     private ChemicalWorks chemistry;
     private StreetEquipment equipment;
+    private EquipmentTuning tuning;
     private ResidentTalents talents;
     private ProfessionalSpecialization professions;
     private ClinicalSpecialization clinicalSpecialization;
@@ -94,7 +95,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);residents=new DistrictResidents(this,world,economy);urban=new UrbanServices(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;Bukkit.getPluginManager().registerEvents(this,this);
@@ -246,7 +247,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(!workshopPresence(buyer)){msg(p,"Comprador no presente en taller");return true;}
                 var o=equipmentExchange.offer(id,buyer.getUniqueId(),w,price,clock.tick());
                 if(o==null){msg(p,"Equipo no transferible, saldo, nivel o espacio insuficiente");return true;}
-                buyer.sendMessage(Component.text("Oferta de "+p.getName()+": "+w.label+" · "+price+" cr. Aceptar dentro de 30 s activos: /district gearaccept "+p.getName()+" "+o.token()));
+                buyer.sendMessage(Component.text("Oferta de "+p.getName()+": "+w.label+" T"+o.quote().tier()+" · "+(equipment.module(id,w)==null?"sin módulo":equipment.module(id,w).label)+" · "+price+" cr. Aceptar dentro de 30 s activos: /district gearaccept "+p.getName()+" "+o.token()));
                 msg(p,"Oferta enviada. Espera consentimiento del comprador.");return true;
             }
             if(args[0].equals("gearaccept")&&args.length==3){
@@ -317,7 +318,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             NeuralLock lock=neuralLocks.get(id);
             status=" · RAM "+equipment.ram(id,tick)+"/"+equipment.ramMax(id)+" · "+(!equipment.smartHardware(id)?"SIN HARDWARE":lock==null?"SIN OBJETIVO":lock.ready(lock.target(),tick,equipment.trainedLock(id))?"FIJADO":"ADQUIRIENDO");
         }
-        msg(p,w.label+" · E "+equipment.effort(id,tick)+"/100"+(w.melee()?"":" · "+equipment.magazine(id)+"/"+w.capacity)+status+(focused(p)?" · CONCENTRADO":""));
+        msg(p,w.label+" T"+equipment.tier(id,w)+" · E "+equipment.effort(id,tick)+"/100"+(w.melee()?"":" · "+equipment.magazine(id)+"/"+w.capacity)+status+(focused(p)?" · CONCENTRADO":""));
         return true;
     }
     @EventHandler public void combatControl(PlayerSwapHandItemsEvent e){
@@ -466,6 +467,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,Factions.Mediation> mediations=new HashMap<>();
         final Map<Integer,ResidentTalents.Attribute> attributes=new HashMap<>();final Map<Integer,ResidentTalents.Talent> perks=new HashMap<>();
         TerritorialContracts.Incident interventionOffer;TerritorialContracts.Contract interventionOrder;
+        EquipmentTuning.Upgrade upgrade;final Map<Integer,EquipmentTuning.Installation> modules=new HashMap<>();
         StreetEquipment.Order gearOrder;final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
         DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
@@ -568,6 +570,20 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(attr==ResidentTalents.Attribute.INTELLIGENCE)q.inventory.setItem(45,icon(Material.REDSTONE,"Funciones neurales","/district signal · /district reboot","RAM "+equipment.ram(id,clock.tick())+"/"+equipment.ramMax(id)));
             }
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
+        }else if(kind.equals("tuning")||kind.startsWith("tuning:")){
+            q.inventory.setItem(4,icon(Material.REDSTONE,"Taro · calibración industrial","Equipo propio, descargado y desequipado","Mecánico · nivel, rango, familiaridad y materiales"));
+            if(kind.equals("tuning")){
+                int slot=10;for(var w:StreetEquipment.AVAILABLE)if(equipment.owns(id,w)){var m=tuning.module(id,w);q.gearOffers.put(slot,w);q.inventory.setItem(slot++,icon(Material.IRON_SWORD,w.label+" · T"+equipment.tier(id,w),m==null?"Sin módulo":m.label,"Familiaridad "+tuning.familiarity(id,w)));}
+            }else{
+                var w=dev.cyberspace.core.CombatRules.Weapon.parse(kind.substring(7));
+                if(w==null||!equipment.owns(id,w))return;
+                q.upgrade=tuning.upgradeQuote(id,w,clock.tick());var tier=dev.cyberspace.core.WeaponProgression.maximum(w);
+                q.inventory.setItem(13,icon(q.upgrade==null?Material.BARRIER:Material.ANVIL,w.label+" · T"+equipment.tier(id,w)+" → T"+tier.number,"N"+tier.level+" · R"+tier.rank+" · familiaridad "+tier.number,dev.cyberspace.core.WeaponProgression.upgradeScrap(w)+" CH / "+dev.cyberspace.core.WeaponProgression.upgradeElectronics(w)+" EL · incluye T2+"));
+                int slot=19;for(var m:EquipmentTuning.Module.values())if(m.technology==w.technology()){
+                    var offer=tuning.moduleQuote(id,w,m,clock.tick());q.inventory.setItem(slot,icon(offer==null?Material.BARRIER:Material.REDSTONE,m.label,m.description,"T"+m.minTier+" / R"+m.rank+" · "+m.scrap+" CH + "+m.electronics+" EL",tuning.module(id,w)==m?"Instalado · permanente":"Una ranura por equipo"));if(offer!=null)q.modules.put(slot,offer);slot++;
+                }
+            }
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
         }else if(kind.equals("techworkshop")){
             q.gearOrder=equipment.order(id);
             q.inventory.setItem(4,icon(Material.CRAFTING_TABLE,"Taro · catálogo tecnológico","Trabajos registrados "+economy.completedJobs(id),"Nivel 6/12 · 3/6 trabajos o mecánico cualificado"));
@@ -581,7 +597,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Taro"));
         }else if(kind.equals("gear")){
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
-            int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label,equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id));q.gearOffers.put(i++,w);}
+            int i=9;for(var w:StreetEquipment.AVAILABLE){q.inventory.setItem(i,icon(equipment.owns(id,w)?Material.IRON_SWORD:Material.BARRIER,w.label+(equipment.owns(id,w)?" · T"+equipment.tier(id,w):""),equipment.equipped(id)==w?"Equipado":equipment.owns(id,w)?"Equipar":w.sponsor()!=null||dev.cyberspace.core.WeaponProgression.base(w).number>=4?"Mecánico especializado":"Encargar a Taro","ID "+w.id,equipment.module(id,w)==null?"Sin módulo":equipment.module(id,w).label));q.gearOffers.put(i++,w);}
             q.inventory.setItem(22,icon(Material.PAPER,"Desequipar"));q.inventory.setItem(23,icon(Material.REDSTONE,"Usar celda de esfuerzo"));q.inventory.setItem(24,icon(Material.LEVER,"Recargar equipo"));q.inventory.setItem(25,icon(Material.REDSTONE,"Descargar equipo","Devuelve las cargas a la mochila"));q.inventory.setItem(32,icon(Material.PAPER,"Comercio entre residentes","Ante Taro, equipo descargado y desequipado","/district gearoffer jugador id precio","/district gearaccept vendedor token"));q.inventory.setItem(31,icon(Material.BOOK,"Tecnologías","Intercambiar manos: activar · agachado: recargar","/district fire | reload como alternativa","SMART: fijar objetivo · TECH: cargar y activar","Sin PvP ni ataques a civiles"));
         }else if(kind.startsWith("resources:")){
             int page=Integer.parseInt(kind.substring(10));var keys=Housing.resources();
@@ -702,6 +718,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(slot,icon(equipment.canOrder(id,w,clock.tick())?Material.IRON_SWORD:Material.BARRIER,w.label,w.scrap+" CH + "+w.electronics+" EL",equipment.fee(id,w)+" cr · encargo de banco"));q.gearOffers.put(slot,w);}
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 6 cargas cinéticas","2 CH + 1 EL"));
             q.inventory.setItem(43,icon(Material.IRON_SWORD,"Catálogo tecnológico","Equipos T2–T4 y planos exclusivos"));
+            q.inventory.setItem(44,icon(Material.REDSTONE,"Banco de firmware","Mejoras permanentes · Mecánica · equipo descargado"));
             if(q.gearOrder!=null){q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Completar "+q.gearOrder.weapon().label));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo de equipo"));}
             q.inventory.setItem(31,icon(q.workEl<2&&q.heldEl>0&&q.workCash>=18?Material.REDSTONE:Material.BARRIER,"Abastecer componente original","18 cr desde caja del taller","Solo déficit real"));
         }else if(kind.equals("food")){
@@ -1064,6 +1081,15 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             try{if(homeStorage(p,q.stashUnit)&&housing.transfer(id,q.stashTransfers.get(slot),Housing.now()))msg(p,"Stash actualizado");}
             catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_HOUSING_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&homeStorage(p,q.stashUnit)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind);});return;
+        }
+        if(q.kind.equals("workshop")&&slot==44&&workshopPresence(p)){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"tuning");});return;}
+        if(q.kind.equals("tuning")||q.kind.startsWith("tuning:")){
+            if(!workshopPresence(p))return;
+            q.spent=true;String dest=q.kind;
+            if(slot==49)dest=q.kind.equals("tuning")?"workshop":"tuning";
+            else if(q.kind.equals("tuning")&&q.gearOffers.containsKey(slot))dest="tuning:"+q.gearOffers.get(slot).id;
+            else if(q.upgrade!=null&&slot==13||q.modules.containsKey(slot))try{clock.flush();boolean ok=slot==13?tuning.upgrade(id,q.upgrade,clock.tick()):tuning.install(id,q.modules.get(slot),clock.tick());if(ok)equipmentExchange.revoke(id);msg(p,ok?"Calibración registrada":"Oferta modificada o requisitos insuficientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_TUNING_HALTED");}
+            String target=dest;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,target);});return;
         }
         if(q.kind.equals("workshop")&&slot==43&&clock.workHours()&&residents.accessible(p,"workshop")){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"techworkshop");});return;}
         if(q.kind.equals("techworkshop")){

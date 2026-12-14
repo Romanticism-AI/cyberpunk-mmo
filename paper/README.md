@@ -57,3 +57,5 @@ All seven career trees now have separate rank-earned points. `/district professi
 U02 uses all four original plots and the mill: exposed or protected cultivation, grain/beet seeds, serum and physical rat raids on mature exposed crops. Mill preserves grade; Ivo purchases flour and trained cooks prepare pizza with actual protein and flour. Protected plots require trained R2 chemist. No visual crop models yet.
 
 C02 Trauma Team terminal at 53/84: 24-hour evacuation, optional 30 cr/3-active-day one-rescue coverage, bounded debt, injury care, actual medical stock, no hunger/thirst reset. Death releases outstanding orders and restores reserved goods; pending arrival persists across restart. Native health and respawn must be playtested.
+
+Taro's firmware bench offers serviceable chassis tier upgrades and six permanent technology modules, requiring mechanics, actual graded input, familiarity and level. Modules and quality transfer with the item via consensual sale; no duplicated metadata.
