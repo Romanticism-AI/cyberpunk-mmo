@@ -43,7 +43,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private SewerActors sewerActors;
     private DistrictResidents residents;
     private UrbanServices urban;private IndustrialCooperation cooperation;
-    private final WayfindingDisplay wayfinding=new WayfindingDisplay();
+    private final WayfindingDisplay wayfinding=new WayfindingDisplay();private DepositDisplays depositDisplays;
     private DistrictSecurity security;
     private Factions factions;
     private ChemicalWorks chemistry;
@@ -102,7 +102,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
-        active=true;presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
+        active=true;depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
         Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();}},2L,2L);
@@ -113,7 +113,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         wayfinding.close();
         if(presentation!=null)Bukkit.getOnlinePlayers().forEach(presentation::clear);
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();
-        if(residents!=null)residents.close();if(crops!=null)crops.close();
+        if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();
         if(equipmentExchange!=null)equipmentExchange.clear();
         if(clock!=null)try{clock.flush();}catch(IOException e){getLogger().severe("Clock flush failed");}
         for(UUID id:List.copyOf(needsBatch.keySet()))flushNeeds(id);
@@ -142,7 +142,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private boolean bind(){
         bound=false;
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();
-        if(residents!=null)residents.close();if(crops!=null)crops.close();
+        if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();
         if(clinic!=null)clinic.expire(0,id->false);
         if(!active||!loaded(TRAUMA)||block(TRAUMA).getType()!=Material.LECTERN||!walkable(TRAUMA_BAY)||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
            !loaded(MARKET)||block(MARKET).getType()!=Material.WAXED_CUT_COPPER||!loaded(WORKSHOP)||block(WORKSHOP).getType()!=Material.OAK_SIGN||!loaded(FOOD)||block(FOOD).getType()!=Material.HAY_BLOCK||!loaded(CLINIC)||block(CLINIC).getType()!=Material.SMITHING_TABLE)return false;
@@ -998,10 +998,22 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         double speed=clinic.profile(id).stat(Cyberware.Stat.MOVE_SPEED)+talents.mobility(id,cargo!=null&&cargo.phase()==2,p.isSprinting())+(clinic.active(id,Cyberware.Ability.RUSH,clock.tick())?.20:0);
         p.setWalkSpeed((float)(.2*(1+speed)*(state.thirst()<=3?.75:1)*(trauma.injured(id,clock.tick())?.85:1)));
     }
+    private void depositVisuals(List<Player> present){
+        long now=System.currentTimeMillis();List<DepositDisplays.Entry> entries=new ArrayList<>();
+        for(Node node:NODES)if(loaded(node.pos)&&block(node.pos).getType()==node.marker){
+            entries.add(new DepositDisplays.Entry(node.id,location(node.pos),node.material.label,node.material.electronic?DepositDisplays.EL1:DepositDisplays.SCRAP1,
+                DepositState.view(1,reserved.containsKey(node.id),economy.due(node.id),now),-1));
+        }
+        for(var d:AdvancedRecovery.Deposit.values())if(loaded(d.pos())&&block(d.pos()).getType()==advancedMarker(d)){
+            String key="advanced."+d.name();int stock=advanced.stock(d),model=switch(d){case CH2->DepositDisplays.SCRAP2;case CH3->DepositDisplays.SCRAP3;case EL2->DepositDisplays.EL2;case EL3->DepositDisplays.EL3;case SUB3->DepositDisplays.SUB3;};
+            entries.add(new DepositDisplays.Entry(key,location(d.pos()),d.label,model,DepositState.view(stock,reserved.containsKey(key),advanced.due(d),now),stock));
+        }
+        depositDisplays.sync(entries,present);
+    }
     private void tick(){
         wayfinding.tick(this::admitted);
         if(presentation!=null)for(Player p:Bukkit.getOnlinePlayers())presentation.sync(p);
-        if(!active||!bound){focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
+        if(!active||!bound){focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p)&&!housingReturn(p))territorialReturn(p);
             if(!bound)return;
@@ -1009,6 +1021,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             equipmentExchange.expire(clock.tick(),id->workshopPresence(Bukkit.getPlayer(id)));
             housingTicks+=10;if(housingTicks>=100){housingTicks=0;housingSweep();}
             var present=world.getPlayers().stream().filter(this::admitted).toList();
+            if(clock.tick()%20==0||present.isEmpty())depositVisuals(present);
             if(present.isEmpty()){focusStates.clear();neuralLocks.clear();residents.close();sewerActors.close();wildlifeActors.close();interventionActors.close();crops.close();}
             if(!present.isEmpty()){
                 clock.advance(10);

@@ -11,7 +11,7 @@ This package is a compiled candidate, not a public release. It does not contain 
 7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
 
 ## Live acceptance
-- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 109 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
+- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 117 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
 - Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.
 - Progress independent professions; test shared scarcity, simultaneous claims, orders, cancellation, disconnect, death, restarts and escrow conservation. Check the collective campaign and gated T3 resources.
 - Observe unclaimed faction incidents and reinforcements; confirm finite ammunition/reloads, no actions from incapacitated NPCs, no reward for observers, one economic settlement and durable recovery at home. Service NPCs remain protected.
@@ -24,3 +24,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Select several public waypoints with /district route, verify compass directions on surface and U01 ladder hints; confirm /district untrack and logout clear the bar. Guidance is not a collision-free path.
 
 - Observe Rook collect the municipal lot at Drenaje Sur and deliver at the workshop. Confirm existing market-kit custody takes precedence, restart while carrying preserves the lot, and assembly is unavailable until actual delivery plus preparation.
+
+- Verify recovery marker props and availability labels on both T1 and advanced nodes: reservation, depletion, wall-clock cooldown and stock replenishment. Model/label must never allow extraction through a wall or change eligibility.

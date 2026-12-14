@@ -195,3 +195,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 4.3: real municipal lot transport
 - Supersedes abstract delay in 4.1. Rook goes to the existing public Drenaje Sur landmark for physical pickup, then the workshop delivery point; ordinary Rook kit custody takes precedence. Waiting/carrying/delivered are durable, no inventory copy or payout at transit. Carrying continues after shift until delivery; after restart origin is pickup unless known last position remains. No teleport-to-delivery or assembly until witnessed arrival plus 120 ticks. Static connectivity checks both points; native path and staffing QA pending. Existing pending 4.1 test lots default to waiting. Also defers closing navigation inventory until next tick.
+
+## Increment 4.4: visible recovery availability
+- Seven tier/material props and one empty tray distinguish available/reserved from recovering/depleted. Nearby public markers display state, actual advanced stock and cooldown; no claimant identity exposed. Nonpersistent displays spawned only around admitted residents in loaded chunks with clearance, removed on unbind/despawn. Original marker, reservations, rank/tool/territory and ledger checks remain authoritative. Pure status regression, pack coverage 117 IDs; real render and performance pending.

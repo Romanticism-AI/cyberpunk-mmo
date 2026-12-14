@@ -88,8 +88,10 @@ def payload():
     append_fauna(out,overrides,js,HERE)
     from resident_art import append_residents
     append_residents(out,overrides,js,HERE)
+    from deposit_art import append_deposits
+    append_deposits(out,overrides,js,HERE)
     overrides.sort(key=lambda entry:entry["predicate"]["custom_model_data"])
-    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==109
+    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==117
     out["assets/minecraft/models/item/paper.json"] = js({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/paper"},"overrides":overrides})
     return out
 
@@ -120,3 +122,4 @@ if __name__ == "__main__":
     print("ND_PAPER_INDUSTRIAL_MODELS_PASS original_models=20 textures=6")
     print("ND_PAPER_FAUNA_MODELS_PASS original_models=6 textures=10")
     print("ND_PAPER_RESIDENT_MODELS_PASS identities=27 poses=81")
+    print("ND_PAPER_DEPOSIT_MODELS_PASS models=8")
