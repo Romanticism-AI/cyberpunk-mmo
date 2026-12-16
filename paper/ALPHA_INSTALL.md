@@ -40,3 +40,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Compare economy vs premium weapon plans for qualified mechanic: actual lot grades, displayed finish, unchanged tier, effort savings, restart and consensual sale. A changed input plan must reject stale confirmation. Legacy weapons remain standard.
 
 - Test manual weapon lots in both catalogs, choose grade and provenance for both material families, reject under-tier/over-limit selections and stale holdings, confirm exact debit and finish. Leaving the draft never consumes inputs.
+
+- Verify qualified weapon fabrication shows and grants professional XP, reduced on repeated chassis; commission by NPC, preview, sale and cancellation grant none. Check real-day caps and held weapon quality label.

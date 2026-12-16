@@ -194,8 +194,18 @@ public final class StreetEquipment {
         synchronized(s){return complete(p,q,tick,q==null?null:recipe(p,q.weapon));}
     }
     public boolean complete(UUID p,Order q,int tick,Recipe expected)throws IOException{
+        return complete(p,q,tick,expected,(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L));
+    }
+    public int crafted(UUID p,Weapon w){return s.get(p,"crafted_"+w.id);}
+    private boolean selfFabricates(UUID p,Weapon w){return e.career(p)==ResidentEconomy.Career.MECHANIC&&WeaponProgression.mayFabricate(w,PaperDomainAccess.level(e.xp(p)),e.rank(p),blueprint(p,w));}
+    int nominalCraftXp(UUID p,Weapon w,WeaponCraftQuality.Finish finish){
+        if(!selfFabricates(p,w))return 0;
+        int nominal=30*WeaponProgression.base(w).number+8*finish.ordinal()+new ProfessionalSpecialization(s,e).mechanicXp(p);
+        return crafted(p,w)==0?nominal:nominal/2;
+    }
+    public boolean complete(UUID p,Order q,int tick,Recipe expected,int today)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1||expected==null||!expected.equals(expected.custom?customRecipe(p,q.weapon,expected.inputs):recipe(p,q.weapon,expected.premium)))return false;
+            if(today<0||q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1||expected==null||!expected.equals(expected.custom?customRecipe(p,q.weapon,expected.inputs):recipe(p,q.weapon,expected.premium)))return false;
             int cash=e.workshopCash(),balance=e.credits(p);
             if(cash>Integer.MAX_VALUE-q.fee)return false;
             Map<String,Integer> before=new HashMap<>(Map.of("gear_serial",q.serial,"gear_order",AVAILABLE.indexOf(q.weapon)+1,"credits",balance));
@@ -205,6 +215,11 @@ public final class StreetEquipment {
             if(expected.premium){IndustrialMaterials.premium(s,p,materialBefore,materialAfter);if(!IndustrialMaterials.fits(e,p,materialBefore,materialAfter))return false;}
             before.putAll(materialBefore);after.putAll(materialAfter);
             before.put(finishKey(q.weapon),s.get(p,finishKey(q.weapon)));after.put(finishKey(q.weapon),expected.finish.ordinal()+1);
+            if(q.fee==0&&selfFabricates(p,q.weapon)){
+                String countKey="crafted_"+q.weapon.id;int prior=crafted(p,q.weapon);before.put(countKey,prior);after.put(countKey,Math.min(10000,prior+1));
+                if(e.professionalXp(p)<18000)e.addProfessionTier(p,today,nominalCraftXp(p,q.weapon,expected.finish),WeaponProgression.base(q.weapon).number,before,after);
+                DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.MECHANIC,before,after);
+            }
             for(String k:List.of(EquipmentTuning.tierKey(q.weapon),EquipmentTuning.moduleKey(q.weapon),magazineKey(q.weapon))){before.put(k,s.get(p,k));after.put(k,0);}
             return s.transact(p,before,after,Map.of("gear_reserved",1,"workshop_budget",cash),Map.of("gear_reserved",0,"workshop_budget",cash+q.fee));
         }

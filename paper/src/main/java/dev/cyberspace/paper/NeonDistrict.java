@@ -486,7 +486,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private ItemStack completionIcon(UUID id,Page q,boolean premium){
         var order=q.gearOrder;var recipe=equipment.recipe(id,order.weapon(),premium);if(premium)q.premiumRecipe=recipe;else q.gearRecipe=recipe;
         List<String> lines=new ArrayList<>();lines.add(clock.tick()<order.ready()?"En preparación":"Listo para confirmar");lines.add("Tarifa reservada en oferta: "+order.fee()+" cr");
-        if(recipe==null)lines.add("Faltan materiales, rango o espacio");else{lines.add("Acabado "+recipe.finish().label+" · -"+recipe.finish().saving+" esfuerzo/acción (mín. 5)");lines.add("Consumo exacto al confirmar:");for(var row:new TreeMap<>(recipe.inputs()).entrySet())lines.add(row.getValue()+" × "+resourceLabel(row.getKey()));}
+        if(recipe==null)lines.add("Faltan materiales, rango o espacio");else{lines.add("Acabado "+recipe.finish().label+" · -"+recipe.finish().saving+" esfuerzo/acción (mín. 5)");if(order.fee()==0)lines.add("XP profesional nominal: "+equipment.nominalCraftXp(id,order.weapon(),recipe.finish()));lines.add("Consumo exacto al confirmar:");for(var row:new TreeMap<>(recipe.inputs()).entrySet())lines.add(row.getValue()+" × "+resourceLabel(row.getKey()));}
         lines.add("Si cambia el lote, debe confirmar de nuevo");return icon(recipe==null?Material.BARRIER:Material.CRAFTING_TABLE,(premium?"Acabado premium · ":"Completar ")+order.weapon().label,lines.toArray(String[]::new));
     }
     private ItemStack modelIcon(int model,String name,String... lore){return DistrictArt.apply(icon(Material.PAPER,name,lore),model);}
@@ -541,7 +541,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         int needCH=dev.cyberspace.core.WeaponProgression.fabricationScrap(w),needEL=dev.cyberspace.core.WeaponProgression.fabricationElectronics(w);
         q.inventory.setItem(45,icon(Material.BOOK,w.label,"CH "+ch+"/"+needCH+" · EL "+el+"/"+needEL,"Mínimos T2+: CH "+equipment.advancedCH(w)+" · EL "+equipment.advancedEL(w),"EL selecto mínimo: "+equipment.selectedEL(w)));
         q.manualRecipe=equipment.customRecipe(id,w,draft);
-        q.inventory.setItem(46,icon(Material.PAPER,"Acabado previsto",q.manualRecipe==null?"Lote incompleto, inválido o sin espacio":q.manualRecipe.finish().label+" · -"+q.manualRecipe.finish().saving+" esfuerzo"));
+        q.inventory.setItem(46,icon(Material.PAPER,"Acabado previsto",q.manualRecipe==null?"Lote incompleto, inválido o sin espacio":q.manualRecipe.finish().label+" · -"+q.manualRecipe.finish().saving+" esfuerzo",q.manualRecipe!=null&&order.fee()==0?"XP nominal "+equipment.nominalCraftXp(id,w,q.manualRecipe.finish()):"Sin XP de fabricación"));
         q.inventory.setItem(48,icon(Material.COMPASS,"Cambiar familia",family.equals("scrap")?"Ver componentes":"Ver chatarra"));
         q.inventory.setItem(49,icon(Material.BARRIER,"Volver a Taro","Borrador no consume materiales"));
         q.inventory.setItem(50,icon(q.manualRecipe==null?Material.BARRIER:Material.CRAFTING_TABLE,"Confirmar selección manual",order.fee()+" cr",clock.tick()<order.ready()?"En preparación":"Confirmación atómica"));
@@ -1144,7 +1144,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             else if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workshop");});return;}
             else if(slot==50){
                 q.spent=true;release(id);boolean ok=false;
-                try{clock.flush();ok=equipment.complete(id,q.gearOrder,clock.tick(),q.manualRecipe);msg(p,ok?"Equipo fabricado con lote elegido":"Lote modificado, incompleto o en preparación");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_MANUAL_RECIPE_HALTED");}
+                try{clock.flush();ok=equipment.complete(id,q.gearOrder,clock.tick(),q.manualRecipe,day());msg(p,ok?"Equipo fabricado con lote elegido":"Lote modificado, incompleto o en preparación");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_MANUAL_RECIPE_HALTED");}
                 if(ok){Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workshop");});return;}
             }else return;
             q.spent=true;String target=family;Map<String,Integer> next=Map.copyOf(draft);
@@ -1257,7 +1257,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("techworkshop")){
             if(!clock.workHours()||!residents.accessible(p,"workshop"))return;
             q.spent=true;release(id);
-            if(slot!=49)try{clock.flush();boolean ok=q.gearOffers.containsKey(slot)?equipment.commission(id,q.gearOffers.get(slot),clock.tick()):slot==37?equipment.fabricateAmmo(id,true):slot==38||slot==47?equipment.complete(id,q.gearOrder,clock.tick(),slot==47?q.premiumRecipe:q.gearRecipe):slot==39&&equipment.cancel(id,q.gearOrder);msg(p,ok?"Operación registrada":"Requisitos no satisfechos");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COMBAT_HALTED");}
+            if(slot!=49)try{clock.flush();boolean ok=q.gearOffers.containsKey(slot)?equipment.commission(id,q.gearOffers.get(slot),clock.tick()):slot==37?equipment.fabricateAmmo(id,true):slot==38||slot==47?equipment.complete(id,q.gearOrder,clock.tick(),slot==47?q.premiumRecipe:q.gearRecipe,day()):slot==39&&equipment.cancel(id,q.gearOrder);msg(p,ok?"Operación registrada":"Requisitos no satisfechos");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COMBAT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?"workshop":q.kind);});return;
         }
         if(q.kind.equals("workshop")&&slot==42&&clock.workHours()&&residents.accessible(p,"workshop")){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"advancedworkshop");});return;}
@@ -1362,7 +1362,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else if(q.kind.equals("workshop")&&slot==22&&q.mechanic!=null){clock.flush();success=economy.cancelMechanic(id,q.mechanic);}
             else if(q.kind.equals("workshop")&&q.gearOffers.containsKey(slot)){clock.flush();success=equipment.commission(id,q.gearOffers.get(slot),clock.tick());}
             else if(q.kind.equals("workshop")&&slot==37)success=equipment.fabricateAmmo(id);
-            else if(q.kind.equals("workshop")&&(slot==38||slot==47)){clock.flush();success=equipment.complete(id,q.gearOrder,clock.tick(),slot==47?q.premiumRecipe:q.gearRecipe);}
+            else if(q.kind.equals("workshop")&&(slot==38||slot==47)){clock.flush();success=equipment.complete(id,q.gearOrder,clock.tick(),slot==47?q.premiumRecipe:q.gearRecipe,day());}
             else if(q.kind.equals("workshop")&&slot==39)success=equipment.cancel(id,q.gearOrder);
             else if(q.kind.equals("workshop")&&slot==31)success=economy.sellWorkshopComponent(id,q.workEl,q.workCash,q.heldEl);
             else if(q.kind.equals("food")){

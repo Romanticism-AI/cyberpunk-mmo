@@ -38,7 +38,7 @@ final class EquipmentPresentation implements Listener {
     private Visual desired(Player p,int slot){
         UUID id=p.getUniqueId();
         if(slot==PresentationPolicy.WEAPON){
-            var w=equipment.equipped(id);return w==null?null:new Visual(DistrictArt.weapon(w),w.label+" · T"+equipment.tier(id,w),"Equipo registrado · F: activar / agachado+F: recargar");
+            var w=equipment.equipped(id);return w==null?null:new Visual(DistrictArt.weapon(w),w.label+" · T"+equipment.tier(id,w)+" · "+equipment.finish(id,w).label,"Equipo registrado · F: activar / agachado+F: recargar");
         }
         if(slot==PresentationPolicy.BASIC)return economy.wrenchEquipped(id)&&economy.wrenchOwned(id)&&economy.wrenchDurability(id)>0?new Visual(DistrictArt.wrench(),"Llave de desmontaje","Herramienta registrada · recuperación T1"):null;
         if(slot==PresentationPolicy.ADVANCED){
