@@ -233,3 +233,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Territorial encounter and combatant presentation
 - Claimed incident has faction-dependent telegraphed melee or pulse profile, movement under native pathfinder with default attack goals removed, warning/recovery/reload, LOS/range checked on impact; only current claimant takes authorized simulated hit. Grace protection enforced. Encounter health remains persistent; transient enemy cadence resets on recreation. Two unnamed distinct faction agents receive six native-pack model IDs and cosmetic weapon display, existing patrols display current gear and disarm outside mobilization. Pure tactics regression and pack count. No claim of skeletal animation, client-render or combat-balance validation.
+
+## Runtime physical gate
+- Require authenticated whitelisted test server. Added real chunk-snapshot geometry audit (224 already loaded chunks only, off-thread computation) and mandatory graph evidence for bind. Check >=30k connected surface cells, resident home/work, sixteen apartments, destinations and critical routes, then strict physical marker and full housing/role check. Admin edit invalidates certificate; disabling whitelist closes bind. Snapshot classification is conservative and does not certify human navigation or NPC pathfinder. No native server execution in CI yet.

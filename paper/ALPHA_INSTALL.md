@@ -7,7 +7,7 @@ This package is a compiled candidate, not a public release. It does not contain 
 3. Put district-01-paper.zip in nd_paper/datapacks before construction. Load the map's required chunks, in the Overworld. The authored bounds span X -64..191 and Z 0..223. Inspect the fresh volume before running anything. The four entry functions fail closed on their authored preflight checks.
 4. From console, in order: function cyberspace_map:build, function cyberspace_map:housing_build, function cyberspace_map:frontier_build, function cyberspace_map:urban_build. Check each result and verify markers and physical paths before moving on. Do not bypass a failed preflight.
 5. Place the plugin jar in plugins. Start once to create its disabled configuration; stop cleanly. Host nd-paper-pack.zip at a trusted private HTTPS URL. In plugins/NeonDistrict/config.yml set world to nd_paper, pack-url to the actual URL, pack-sha1 to the exact contents of nd-paper-pack.sha1 and enabled to true. Start again.
-6. With all required chunks loaded, run district bind from an authorized console. Require ND_PAPER_BIND_PASS. This is only a partial physical check.
+6. With all 224 required chunks loaded, run district audit from an authorized console. Require ND_PAPER_PHYSICAL_AUDIT_PASS, then district bind and ND_PAPER_BIND_PASS. The runtime graph is a conservative snapshot check, not native pathfinding or client certification. Re-audit after any edit or restart. Do not bypass failed checks.
 7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
 
 ## Live acceptance

@@ -1,0 +1,59 @@
+package dev.cyberspace.paper;
+import java.util.*;
+import java.util.function.Consumer;
+import org.bukkit.*;
+import org.bukkit.plugin.java.JavaPlugin;
+/** Captures immutable snapshots only for already loaded chunks on the main
+ * thread. Graph computation runs off the server tick; never forces chunks. */
+final class PhysicalMapAudit {
+    static final int X=-64,Y=46,Z=0,W=256,H=64,D=224;
+    record Result(boolean pass,int cells,int surface,List<String> missing){}
+    private final JavaPlugin plugin;private final World world;private long epoch;private boolean busy;private Result result;
+    PhysicalMapAudit(JavaPlugin plugin,World world){this.plugin=plugin;this.world=world;}
+    void invalidate(){epoch++;result=null;busy=false;}
+    boolean passed(){return result!=null&&result.pass();}
+    String status(){return busy?"RUNNING":result==null?"NOT_RUN":result.pass()?"PASS":"FAIL";}
+    private static byte classify(Material m){
+        String n=m.name();
+        if(m==Material.LADDER)return WalkGraph.LADDER;
+        if(m.isAir()||n.equals("TORCH")||n.endsWith("_CARPET")||n.endsWith("_SIGN")||n.endsWith("_TORCH")||n.endsWith("RAIL")||n.endsWith("BUTTON")||n.endsWith("PRESSURE_PLATE"))return WalkGraph.FREE;
+        if(m.isSolid()&&!n.equals("IRON_BARS")&&!n.equals("CHAIN")&&!n.contains("FENCE")&&!n.endsWith("_WALL")&&!n.endsWith("_DOOR")&&!n.endsWith("_TRAPDOOR"))return WalkGraph.FLOOR;
+        return WalkGraph.BLOCKED;
+    }
+    String start(Consumer<String> report){
+        if(busy)return "Physical audit already running";
+        int nx=W/16,nz=D/16;
+        for(int cx=0;cx<nx;cx++)for(int cz=0;cz<nz;cz++)if(!world.isChunkLoaded(X/16+cx,Z/16+cz))return "Audit refused: load all 224 district chunks";
+        ChunkSnapshot[] chunks=new ChunkSnapshot[nx*nz];
+        for(int cx=0;cx<nx;cx++)for(int cz=0;cz<nz;cz++)chunks[cz*nx+cx]=world.getChunkAt(X/16+cx,Z/16+cz).getChunkSnapshot(false,false,false);
+        byte[] material=new byte[Material.values().length];for(Material m:Material.values())if(!m.isLegacy())material[m.ordinal()]=classify(m);
+        long run=++epoch;busy=true;result=null;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
+            Result r;
+            try{r=compute(chunks,material);}catch(RuntimeException ex){r=new Result(false,0,0,List.of("Snapshot analysis: "+ex.getClass().getSimpleName()));}
+            Result finalResult=r;
+            Bukkit.getScheduler().runTask(plugin,()->{
+                if(epoch!=run)return;
+                result=finalResult;busy=false;
+                String line=(result.pass?"ND_PAPER_PHYSICAL_AUDIT_PASS":"ND_PAPER_PHYSICAL_AUDIT_FAIL")+" cells="+result.cells+" surface="+result.surface+" missing="+result.missing;
+                plugin.getLogger().info(line);report.accept(line);
+            });
+        });
+        return "Physical audit started (snapshot geometry only)";
+    }
+    private static Result compute(ChunkSnapshot[] chunks,byte[] material){
+        byte[] cells=new byte[W*H*D];
+        for(int y=0;y<H;y++)for(int z=0;z<D;z++)for(int x=0;x<W;x++)
+            cells[(y*D+z)*W+x]=material[chunks[(z/16)*(W/16)+x/16].getBlockType(x%16,y+Y,z%16).ordinal()];
+        WalkGraph g=new WalkGraph(X,Y,Z,W,H,D,cells);g.explore(new WalkGraph.Point(48,65,96),65);
+        List<String> missing=new ArrayList<>();
+        if(g.surface()<30000)missing.add("surface>=30000");
+        for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work))
+            if(!g.reached(new WalkGraph.Point(point.x(),point.y(),point.z())))missing.add(role.name()+":"+point);
+        for(int i=Housing.FIRST;i<=Housing.LAST;i++){var p=Housing.unit(i).entrance();if(!g.reached(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("home:"+i);}
+        for(var dest:DistrictWayfinding.Destination.values()){var p=dest.point;if(!g.near(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("landmark:"+dest.name());}
+        for(var p:List.of(new WalkGraph.Point(79,50,116),new WalkGraph.Point(89,58,120),new WalkGraph.Point(48,65,109),new WalkGraph.Point(48,65,184),new WalkGraph.Point(139,65,129)))
+            if(!g.reached(p))missing.add("route:"+p);
+        return new Result(missing.isEmpty(),g.count(),g.surface(),List.copyOf(missing));
+    }
+}

@@ -75,6 +75,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private UUID packId;
     private String url,hash;
     private boolean bound,active;
+    private PhysicalMapAudit physicalAudit;
     private final Set<UUID> ready=new HashSet<>();
     private record Node(String id,int[] pos,ResidentEconomy.Material material,Material marker,int duration){}
     private static Node node(String id,int x,int y,int z,boolean electronics){
@@ -98,13 +99,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         url=getConfig().getString("pack-url","");hash=getConfig().getString("pack-sha1","").toLowerCase(Locale.ROOT);
         try{
             URI uri=URI.create(url);
-            if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
+            if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getServer().hasWhitelist()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
             store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
             economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);sanitation=new Sanitation(store,economy);waterProject=new WaterCooperation(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
-        active=true;implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
+        active=true;physicalAudit=new PhysicalMapAudit(this,world);implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
         Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();interventionActors.visualTick();precisionFeedback();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
@@ -112,7 +113,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         getLogger().info("ND_PAPER_ACTIVE (migration, not release)");
     }
     @Override public void onDisable(){
-        wayfinding.close();
+        wayfinding.close();if(physicalAudit!=null)physicalAudit.invalidate();
         if(presentation!=null)Bukkit.getOnlinePlayers().forEach(presentation::clear);
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();
         if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();
@@ -146,7 +147,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();
         if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();
         if(clinic!=null)clinic.expire(0,id->false);
-        if(!active||!loaded(TRAUMA)||block(TRAUMA).getType()!=Material.LECTERN||!walkable(TRAUMA_BAY)||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
+        if(!active||!Bukkit.getServer().hasWhitelist()||physicalAudit==null||!physicalAudit.passed()||!loaded(TRAUMA)||block(TRAUMA).getType()!=Material.LECTERN||!walkable(TRAUMA_BAY)||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
            !loaded(MARKET)||block(MARKET).getType()!=Material.WAXED_CUT_COPPER||!loaded(WORKSHOP)||block(WORKSHOP).getType()!=Material.OAK_SIGN||!loaded(FOOD)||block(FOOD).getType()!=Material.HAY_BLOCK||!loaded(CLINIC)||block(CLINIC).getType()!=Material.SMITHING_TABLE)return false;
         for(int[] p:LANDMARKS)if(!loaded(p)||!block(p).isEmpty()||!block(new int[]{p[0],p[1]-1,p[2]}).getType().isSolid())return false;
         for(Node n:NODES)if(!loaded(n.pos)||block(n.pos).getType()!=n.marker)return false;
@@ -171,6 +172,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         builtHomes.clear();
         if(loaded(VERA)&&block(VERA).getType()==Material.LODESTONE)
             for(int i=Housing.FIRST;i<=Housing.LAST;i++)if(homeReady(Housing.unit(i)))builtHomes.add(i);
+        if(builtHomes.size()!=Housing.LAST-Housing.FIRST+1)return false;
+        for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work))if(!walkable(new int[]{point.x(),point.y(),point.z()}))return false;
         bound=true;return true;
     }
     private Material advancedMarker(AdvancedRecovery.Deposit d){return d.family.equals("scrap")?Material.RAW_IRON_BLOCK:d.family.equals("component")?Material.REDSTONE_BLOCK:Material.BROWN_MUSHROOM_BLOCK;}
@@ -256,10 +259,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private int day(){return (int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);}
     @Override public boolean onCommand(CommandSender s,Command c,String label,String[] args){
         if(c.getName().equals("district")&&args.length==1&&args[0].equals("status")){
-            s.sendMessage("Paper migration: active="+active+" bound="+bound+" packReady="+ready.size());return true;
+            s.sendMessage("Paper migration: active="+active+" bound="+bound+" packReady="+ready.size()+" physicalAudit="+(physicalAudit==null?"NOT_RUN":physicalAudit.status()));return true;
+        }
+        if(c.getName().equals("district")&&args.length==1&&args[0].equals("audit")){
+            if(s.hasPermission("district.admin")&&active){bound=false;s.sendMessage(physicalAudit.start(s::sendMessage));}return true;
         }
         if(c.getName().equals("district")&&args.length==1&&args[0].equals("bind")){
-            if(s.hasPermission("district.admin"))s.sendMessage(bind()?"ND_PAPER_BIND_PASS (partial physical check)":"Bind refused: configuration, chunks or geometry missing");return true;
+            if(s.hasPermission("district.admin"))s.sendMessage(bind()?"ND_PAPER_BIND_PASS (snapshot and marker checks)":"Bind refused: audit, whitelist, chunks, markers or housing incomplete");return true;
         }
         if(!(s instanceof Player p)||!admitted(p))return true;
         if(c.getName().equals("cyberware")){return cyberCommand(p,args);}
@@ -1109,6 +1115,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private void tick(){
         wayfinding.tick(this::admitted);
         if(presentation!=null)for(Player p:Bukkit.getOnlinePlayers())presentation.sync(p);
+        if(!Bukkit.getServer().hasWhitelist())bound=false;
         if(!active||!bound){focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p)&&!housingReturn(p))territorialReturn(p);
@@ -1558,6 +1565,6 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     @EventHandler public void actorDeath(EntityDeathEvent e){if((sewerActors!=null&&sewerActors.tagged(e.getEntity()))||(residents!=null&&residents.tagged(e.getEntity()))||(wildlifeActors!=null&&wildlifeActors.tagged(e.getEntity()))||(interventionActors!=null&&interventionActors.tagged(e.getEntity()))){e.getDrops().clear();e.setDroppedExp(0);}}
     @EventHandler public void actorBreed(EntityBreedEvent e){if((sewerActors!=null&&(sewerActors.tagged(e.getMother())||sewerActors.tagged(e.getFather())))||(residents!=null&&(residents.tagged(e.getMother())||residents.tagged(e.getFather()))))e.setCancelled(true);}
     @EventHandler public void wildlifeBlock(EntityChangeBlockEvent e){if(wildlifeActors!=null&&wildlifeActors.tagged(e.getEntity()))e.setCancelled(true);}
-    @EventHandler public void breakBlock(BlockBreakEvent e){if(e.getBlock().getWorld()==world){if(!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);else bound=false;}}
-    @EventHandler public void placeBlock(BlockPlaceEvent e){if(e.getBlock().getWorld()==world){if(!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);else bound=false;}}
+    @EventHandler public void breakBlock(BlockBreakEvent e){if(e.getBlock().getWorld()==world){if(!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);else {bound=false;if(physicalAudit!=null)physicalAudit.invalidate();}}}
+    @EventHandler public void placeBlock(BlockPlaceEvent e){if(e.getBlock().getWorld()==world){if(!e.getPlayer().hasPermission("district.admin"))e.setCancelled(true);else {bound=false;if(physicalAudit!=null)physicalAudit.invalidate();}}}
 }
