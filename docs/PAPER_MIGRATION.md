@@ -201,3 +201,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 4.5: cyberware representation
 - Exact stable model IDs for all twelve migrated implants, validated against Clinic.AVAILABLE. Seven external parts mount on native player body via nonpersistent display, observer proximity gate, owner excluded to prevent first-person obstruction; unsupported poses suppressed. Internal parts remain catalog objects; successful advanced pulse has maker-color feedback. Clinic profile remains authority; no new stats or inventory/armor changes. Pure projection coverage regression, 129 model IDs. Live alignment and performance unverified.
+
+## Advanced recovery precision
+- Three jittered work windows, optional repeated right click on the reserved deposit. One successful input per window; grade roll +6 per success, capped at 99, no quantity inflation. Existing cancellation, cooldown, durability, capacity and territorial rules unchanged. Minimum duration 80 ticks. Pure timing tests; client feedback and latency remain unverified.

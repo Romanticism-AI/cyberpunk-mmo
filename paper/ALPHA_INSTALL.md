@@ -28,3 +28,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Verify recovery marker props and availability labels on both T1 and advanced nodes: reservation, depletion, wall-clock cooldown and stock replenishment. Model/label must never allow extraction through a wall or change eligibility.
 
 - Install/remove exterior implants with two clients; inspect skin/armor alignment, owner first-person view, cleanup on logout/world change, swimming/gliding exclusions. Internal implants only have menu art and pulse feedback. No skin replacement.
+
+- Test optional advanced extraction precision prompts on the same deposit; repeated clicks must never increase quantity or bypass reservation. Confirm missed prompts still yield normal quality and moving away cancels.

@@ -65,7 +65,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private Wildlife wildlife;
     private BiologicalCommerce biology;
     private WildlifeActors wildlifeActors;
-    private record AdvancedJob(AdvancedRecovery.Deposit deposit,long deadline,int slot){}
+    private record AdvancedJob(AdvancedRecovery.Deposit deposit,long deadline,int slot,ExtractionTiming timing){}
     private final Map<UUID,AdvancedJob> advancedJobs=new HashMap<>();
     private DistrictCampaign campaign;
     private final Map<UUID,int[]> needsBatch=new HashMap<>();
@@ -965,10 +965,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     private void beginAdvanced(Player p,AdvancedRecovery.Deposit d){
         UUID id=p.getUniqueId();String key="advanced."+d.name();
+        AdvancedJob existing=advancedJobs.get(id);
+        if(existing!=null&&existing.deposit==d){if(admitted(p)&&presentation.hand(p,PresentationPolicy.ADVANCED)&&p.getInventory().getHeldItemSlot()==existing.slot&&advanced.canHarvest(id,d,System.currentTimeMillis())&&id.equals(reserved.get(key))&&existing.timing.strike(world.getGameTime())){p.swingMainHand();msg(p,"Corte preciso · "+existing.timing.hits()+"/3");}return;}
         if(recovery.containsKey(id)||advancedJobs.containsKey(id)||wildlifeActors.busy(id)||reserved.containsKey(key)||!presentation.hand(p,PresentationPolicy.ADVANCED)||!advanced.canHarvest(id,d,System.currentTimeMillis())){msg(p,"Requiere depósito disponible, nivel/rango, herramienta exacta y permiso territorial");return;}
         int duration=Math.max((d.ticks+1)/2,(int)Math.ceil(d.ticks*(100-d.tool.tier*10)/100.0/(1+clinic.profile(id).stat(Cyberware.Stat.WORK_SPEED))));
         duration=professions.recoveryTicks(id,talents.extraction(id,duration,d.family.equals("component")));
-        reserved.put(key,id);advancedJobs.put(id,new AdvancedJob(d,world.getGameTime()+duration,p.getInventory().getHeldItemSlot()));msg(p,"Extrayendo "+d.label);
+        duration=Math.max(80,duration);long start=world.getGameTime();
+        reserved.put(key,id);advancedJobs.put(id,new AdvancedJob(d,start+duration,p.getInventory().getHeldItemSlot(),new ExtractionTiming(start,duration,java.util.concurrent.ThreadLocalRandom.current().nextInt(),d.tier)));msg(p,"Extrayendo "+d.label+" · pulsa al ver ¡AHORA!");
     }
     private void begin(Player p,Node n){
         UUID id=p.getUniqueId();
@@ -1054,8 +1057,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var job=advancedJobs.get(id);var d=job.deposit;Player p=Bukkit.getPlayer(id);
                 if(!admitted(p)||!visible(p,d.pos())||block(d.pos()).getType()!=advancedMarker(d)||!advanced.canHarvest(id,d,System.currentTimeMillis())||
                     p.getInventory().getHeldItemSlot()!=job.slot||!presentation.hand(p,PresentationPolicy.ADVANCED)){release(id);if(p!=null)msg(p,"Extracción avanzada cancelada");continue;}
-                long left=job.deadline-world.getGameTime();if(left>0){msg(p,d.label+" · "+((left+19)/20)+" s");continue;}
-                release(id);var rng=java.util.concurrent.ThreadLocalRandom.current();var result=advanced.harvest(id,d,System.currentTimeMillis(),rng.nextInt(100),rng.nextInt(100),day());
+                long left=job.deadline-world.getGameTime();if(left>0){msg(p,d.label+" · "+((left+19)/20)+" s · "+job.timing.hint(world.getGameTime()));continue;}
+                release(id);var rng=java.util.concurrent.ThreadLocalRandom.current();var result=advanced.harvest(id,d,System.currentTimeMillis(),rng.nextInt(100),job.timing.gradeRoll(rng.nextInt(100)),day());
                 msg(p,result==null?"Sin espacio o stock":d.label+" ×"+result.quantity()+" · calidad "+result.grade());
             }
             for(UUID id:List.copyOf(recovery.keySet())){
