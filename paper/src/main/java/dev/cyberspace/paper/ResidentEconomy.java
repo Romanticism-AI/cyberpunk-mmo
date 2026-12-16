@@ -318,10 +318,21 @@ public final class ResidentEconomy {
             int serial=store.get(p,"mechanic_serial"),s=workshopStock(),el=workshopComponents(),cash=workshopCash();
             if(serial==Integer.MAX_VALUE)return false;
             return store.transact(p,Map.of("mechanic_phase",0,"mechanic_serial",serial),
-                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+new ProfessionalSpecialization(store,this).mechanicTicks(p,new ResidentTalents(store,this).fabrication(p,80)),"mechanic_due",tick+24000),
+                Map.of("mechanic_phase",1,"mechanic_serial",serial+1,"mechanic_ready",tick+new ProfessionalSpecialization(store,this).mechanicTicks(p,new ResidentTalents(store,this).fabrication(p,80)),"mechanic_due",tick+24000,"mechanic_check_step",0,"mechanic_check_hits",0),
                 Map.of("mechanic_reserved",0,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
                 Map.of("mechanic_reserved",1,"workshop_scrap",s-2,"workshop_component",el-1,"workshop_budget",cash-14));
         }
+    }
+    public int inspectionStep(UUID p){return store.get(p,"mechanic_check_step");}
+    public int inspectionHits(UUID p){return store.get(p,"mechanic_check_hits");}
+    public MechanicInspection.Question inspection(UUID p,int tick){
+        synchronized(store){Mechanic job=mechanic(p);int step=inspectionStep(p);
+            return job==null||career(p)!=Career.MECHANIC||tick<job.ready||tick>=job.deadline||step>=3||store.global("mechanic_reserved")!=1?null:MechanicInspection.question(p,job.serial,step);}
+    }
+    public boolean inspect(UUID p,MechanicInspection.Question expected,MechanicInspection.Action action,int tick)throws IOException{
+        synchronized(store){if(expected==null||!expected.equals(inspection(p,tick))||!expected.options().contains(action))return false;
+            int hits=inspectionHits(p);return store.transact(p,Map.of("mechanic_phase",1,"mechanic_serial",expected.serial(),"mechanic_check_step",expected.stage(),"mechanic_check_hits",hits),
+                Map.of("mechanic_check_step",expected.stage()+1,"mechanic_check_hits",hits+(action==expected.fault().correct?1:0)),Map.of(),Map.of());}
     }
     public boolean completeMechanic(UUID p,Mechanic expected,int day,int tick)throws IOException{
         synchronized(store){
@@ -334,7 +345,11 @@ public final class ResidentEconomy {
             Map<String,Integer> next=new HashMap<>(Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"credits",balance+14,"xp",PaperDomainAccess.jobXp(xp(p),65,1),"quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
             recordJob(p,prev,next);
-            if(career(p)==Career.MECHANIC){addProfession(p,day,60+new ProfessionalSpecialization(store,this).mechanicXp(p),prev,next);DistrictCampaign.proof(store,this,p,Career.MECHANIC,prev,next);}
+            int checks=inspectionStep(p),hits=inspectionHits(p);
+            prev.put("mechanic_check_step",checks);prev.put("mechanic_check_hits",hits);
+            next.put("mechanic_check_step",0);next.put("mechanic_check_hits",0);
+            next.put("mechanic_last_checked",checks);next.put("mechanic_last_precision",hits);
+            if(career(p)==Career.MECHANIC){addProfession(p,day,60+new ProfessionalSpecialization(store,this).mechanicXp(p)+MechanicInspection.bonus(hits),prev,next);DistrictCampaign.proof(store,this,p,Career.MECHANIC,prev,next);}
             return store.transact(p,prev,next,Map.of("mechanic_reserved",1,"workshop_kits",kits,"mechanic_day",store.global("mechanic_day")),
                 Map.of("mechanic_reserved",0,"workshop_kits",kits+1,"mechanic_day",tick/24000+1));
         }
@@ -345,7 +360,7 @@ public final class ResidentEconomy {
             if(job==null||!job.equals(expected))return false;
             int s=workshopStock(),el=workshopComponents(),cash=workshopCash();
             if(s>10||el>5||cash>Integer.MAX_VALUE-14||store.global("mechanic_reserved")!=1)throw new IOException("Mechanic escrow invalid");
-            return store.transact(p,Map.of("mechanic_phase",1,"mechanic_serial",job.serial),Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0),
+            return store.transact(p,Map.of("mechanic_phase",1,"mechanic_serial",job.serial),Map.of("mechanic_phase",0,"mechanic_ready",0,"mechanic_due",0,"mechanic_check_step",0,"mechanic_check_hits",0),
                 Map.of("mechanic_reserved",1,"workshop_scrap",s,"workshop_component",el,"workshop_budget",cash),
                 Map.of("mechanic_reserved",0,"workshop_scrap",s+2,"workshop_component",el+1,"workshop_budget",cash+14));
         }

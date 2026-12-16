@@ -207,3 +207,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ### Precision integration correction
 - Fixed stale AdvancedJob constructor in WORK_BURST; retained timing state. Verified canonical grade formula uses lower rolls for better quality; corrected sign and added monotonic regression across all rolls/ranks. Early/late attempts consume a window, duplicate clicks do not recover it. Two-tick feedback, final transaction unchanged. No new rewards or bypass.
+
+## Professional assembly diagnostic inspection
+- Optional local staffed workshop screen, three non-repeatable fictional diagnostics with order-specific variants, persisted stage/hits and last completed score. Up to 24 nominal profession XP only on successful order settlement; standard kit quantity, 14-cr wage, quota and escrow unchanged. Restart/cancellation/stale quote tested. This is a first professional skill layer, not yet a graded equipment economy.

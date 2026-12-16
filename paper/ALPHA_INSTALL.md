@@ -32,3 +32,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Test optional advanced extraction precision prompts on the same deposit; repeated clicks must never increase quantity or bypass reservation. Confirm missed prompts still yield normal quality and moving away cancels.
 
 - During precision extraction activate WORK_BURST; verify existing hits remain and no second reservation is created. Test early clicks consume their opportunity and successful hits never worsen quality.
+
+- As a mechanic, reserve a kit order, wait until ready, complete three optional diagnostic choices at Taro, reopen after reconnect, then settle once. Wrong answers cannot be retried and cancelled jobs cannot award bonus XP. Standard kit count and payment unchanged.

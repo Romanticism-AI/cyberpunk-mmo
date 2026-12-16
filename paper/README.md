@@ -91,3 +91,5 @@ Increment 4.5: twelve original implant models in clinic/profile; seven exterior 
 Advanced recovery: optional three timed precision inputs on the same deposit, using existing reserved work and tool validation. Timing can shift the quality roll up to 18 points, never quantity, eligibility or stock. Missed inputs retain baseline yield. T3 windows narrower. Live latency/UX testing required.
 
 Precision correction: preserve timing state through WORK_BURST, reduce (not increase) the grade roll by 6 per hit because lower rolls are better. Early/late input consumes the nearest announced opportunity; feedback every two ticks. No change to baseline on misses.
+
+Mechanic diagnostics: optional three-stage inspection after a real reserved assembly order is ready, using randomized-by-order mechanical/electrical/final diagnostic choices. Each stage is persisted and cannot be retried; up to 24 additional professional XP only on successful settlement, still subject to professional caps. Standard kit count, wage and material escrow unchanged. Cancellation discards pending inspection. No graded kit or real-world repair guidance.

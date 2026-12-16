@@ -489,7 +489,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,ResidentEconomy.Quote> quotes=new HashMap<>();
         final Map<Integer,ResidentEconomy.Procurement> procurements=new HashMap<>();
         final Map<Integer,Career> careers=new HashMap<>();
-        ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
+        ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
         final Map<Integer,Clinic.Quote> implants=new HashMap<>();
@@ -745,6 +745,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(q.cargo.phase()==1)q.inventory.setItem(40,icon(Material.CHEST,"Recoger lote",q.cargo.quantity()+" CH","Caducidad: día "+q.cargo.deadline()/24000));
                 q.inventory.setItem(41,icon(Material.BARRIER,q.cargo.phase()==1?"Cancelar reserva":"Devolver lote completo","Sin salario"));
             }
+        }else if(kind.equals("inspection")){
+            if(!workshopPresence(p)||q.mechanic==null||economy.career(id)!=Career.MECHANIC)return;
+            q.inspection=economy.inspection(id,clock.tick());
+            q.inventory.setItem(4,icon(Material.CRAFTING_TABLE,"Banco de diagnóstico",economy.inspectionStep(id)+"/3 verificaciones","Aciertos "+economy.inspectionHits(id)+" · XP adicional al liquidar"));
+            if(q.inspection!=null){q.inventory.setItem(13,icon(Material.PAPER,"Diagnóstico "+(q.inspection.stage()+1),q.inspection.fault().clue));
+                int slot=20;for(var option:q.inspection.options())q.inventory.setItem(slot++,icon(Material.IRON_NUGGET,option.label,"Selecciona una única respuesta"));}
+            else q.inventory.setItem(13,icon(Material.BARRIER,"Sin verificación disponible","Espera preparación o vuelve al taller"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver al taller"));
         }else if(kind.equals("workshop")){
             q.workEl=economy.workshopComponents();q.workCash=economy.workshopCash();q.heldEl=economy.count(id,ResidentEconomy.Material.COMPONENT,false);
             q.inventory.setItem(4,icon(Material.LODESTONE,"Taro · taller","CH "+economy.workshopStock()+"/12 · EL "+q.workEl+"/6","Kits "+economy.workshopKits()+"/6","Caja libre "+q.workCash+" cr"));
@@ -756,6 +764,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else{
                 q.inventory.setItem(21,icon(Material.CRAFTING_TABLE,"Finalizar orden",clock.tick()>=q.mechanic.ready()?"Lista":"En preparación"));
                 q.inventory.setItem(22,icon(Material.BARRIER,"Cancelar orden","Devuelve reservas"));
+                if(economy.career(id)==Career.MECHANIC)q.inventory.setItem(46,icon(Material.COMPARATOR,"Inspección de precisión",economy.inspectionStep(id)+"/3 verificaciones · "+economy.inspectionHits(id)+" aciertos","Opcional · hasta 24 XP profesional al liquidar"));
             }
             q.inventory.setItem(42,icon(Material.IRON_PICKAXE,"Banco de recuperación avanzada","Fabricación y reparación"));
             q.gearOrder=equipment.order(id);
@@ -1168,6 +1177,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             try{if(homeStorage(p,q.stashUnit)&&housing.transfer(id,q.stashTransfers.get(slot),Housing.now()))msg(p,"Stash actualizado");}
             catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_HOUSING_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&homeStorage(p,q.stashUnit)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind);});return;
+        }
+        if(q.kind.equals("workshop")&&slot==46){if(!workshopPresence(p)||q.mechanic==null||economy.career(id)!=Career.MECHANIC)return;q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"inspection");});return;}
+        if(q.kind.equals("inspection")){
+            if(!workshopPresence(p))return;
+            if(slot!=49&&(q.inspection==null||slot<20||slot>=20+q.inspection.options().size()))return;
+            q.spent=true;release(id);
+            if(slot!=49)try{clock.flush();var action=q.inspection.options().get(slot-20);boolean ok=economy.inspect(id,q.inspection,action,clock.tick());msg(p,!ok?"Diagnóstico actualizado o vencido":action==q.inspection.fault().correct?"Verificación correcta":"Verificación incorrecta · no repetible");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_INSPECTION_HALTED");}
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?"workshop":"inspection");});return;
         }
         if(q.kind.equals("workshop")&&slot==45){if(!workshopPresence(p))return;q.spent=true;release(id);try{clock.flush();msg(p,cooperation.settle(id,q.cooperationQuote,clock.tick(),day())?"Kit colectivo fabricado":"Oferta modificada o sin requisitos");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_COOP_HALTED");}Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workshop");});return;}
         if(q.kind.equals("workshop")&&slot==44&&workshopPresence(p)){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"tuning");});return;}
