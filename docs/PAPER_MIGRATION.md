@@ -198,3 +198,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Increment 4.4: visible recovery availability
 - Seven tier/material props and one empty tray distinguish available/reserved from recovering/depleted. Nearby public markers display state, actual advanced stock and cooldown; no claimant identity exposed. Nonpersistent displays spawned only around admitted residents in loaded chunks with clearance, removed on unbind/despawn. Original marker, reservations, rank/tool/territory and ledger checks remain authoritative. Pure status regression, pack coverage 117 IDs; real render and performance pending.
+
+## Increment 4.5: cyberware representation
+- Exact stable model IDs for all twelve migrated implants, validated against Clinic.AVAILABLE. Seven external parts mount on native player body via nonpersistent display, observer proximity gate, owner excluded to prevent first-person obstruction; unsupported poses suppressed. Internal parts remain catalog objects; successful advanced pulse has maker-color feedback. Clinic profile remains authority; no new stats or inventory/armor changes. Pure projection coverage regression, 129 model IDs. Live alignment and performance unverified.

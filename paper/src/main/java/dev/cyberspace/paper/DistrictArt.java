@@ -32,7 +32,7 @@ final class DistrictArt {
     };}
     private DistrictArt(){}
     static ItemStack apply(ItemStack item,int model){
-        if(model!=CUTTING_BOARD&&model!=COOKING_POT&&(model<721001||model>721020))throw new IllegalArgumentException("Model ID");
+        if(model!=CUTTING_BOARD&&model!=COOKING_POT&&(model<721001||model>721020)&&(model<725001||model>725012))throw new IllegalArgumentException("Model ID");
         ItemMeta original=item.getItemMeta();
         ItemStack carrier=new ItemStack(Material.PAPER);
         ItemMeta meta=carrier.getItemMeta();
