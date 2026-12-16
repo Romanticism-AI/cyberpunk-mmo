@@ -10,6 +10,15 @@ This package is a compiled candidate, not a public release. It does not contain 
 6. With all 224 required chunks loaded, run district audit from an authorized console. Require ND_PAPER_PHYSICAL_AUDIT_PASS, then district bind and ND_PAPER_BIND_PASS. The runtime graph is a conservative snapshot check, not native pathfinding or client certification. Re-audit after any edit or restart. Do not bypass failed checks.
 7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
 
+## Automated local headless smoke test (alternative to steps 2–6)
+Run the bundled script with Python 3, Java 21, an authentic local Paper 1.21.1 jar and your own already accepted EULA file:
+
+```text
+python smoke_server.py --paper /path/to/paper.jar --eula /path/to/eula.txt --work ./nd-smoke-new
+```
+
+The work directory must not exist. It builds all four layers on an isolated loopback, authenticated and whitelisted server, reboots with the pack and plugin configured, checks physical audit and bind, saves logs and a smoke-report.json only on success. No server download or EULA acceptance is performed by the script. It removes its force-load tickets after successful checks and stops the server. This is not a multiplayer or graphical acceptance test. For the real test instance use the installation instructions and appropriate private pack hosting; the temporary loopback pack host stops with the script.
+
 ## Live acceptance
 - Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 135 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
 - Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.

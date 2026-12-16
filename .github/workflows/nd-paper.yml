@@ -46,6 +46,8 @@ jobs:
 
       - name: Assemble verified closed-alpha handoff
         run: python3 paper/package_alpha.py
+      - name: Verify isolated smoke-test handoff
+        run: python3 paper/smoke_server.py --bundle paper/target/closed-alpha --verify-only
       - name: Upload closed-alpha candidate
         uses: actions/upload-artifact@v4
         with:

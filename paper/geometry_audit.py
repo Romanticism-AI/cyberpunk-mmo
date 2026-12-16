@@ -93,6 +93,12 @@ def audit(root):
         for z in (95,97):waypoints[f"patrol_{x}_{z}"]=(x,65,z)
     for name,point in waypoints.items():
         assert point in seen,f"Unreachable {name}: {point}"
+    navigation=(root/"paper/src/main/java/dev/cyberspace/paper/DistrictWayfinding.java").read_text(encoding="utf-8")
+    destinations=re.findall(r'^\s*([A-Z_]+)\("[^"]*",\s*(-?\d+),\s*(\d+),\s*(-?\d+)\)',navigation,re.M)
+    assert len(destinations)>=24,"Navigation roster incomplete"
+    for name,*v in destinations:
+        x,y,z=map(int,v)
+        assert any((x+dx,y+dy,z+dz) in seen for dx in range(-2,3) for dy in range(-2,3) for dz in range(-2,3) if dx*dx+dy*dy+dz*dz<=4),f"Unreachable destination {name}"
     for unit in range(5,21):
         if unit<=8:
             x=7 if unit%2 else 19;y=75 if unit<=6 else 80

@@ -249,4 +249,4 @@ setblock 54 85 54 minecraft:polished_andesite_slab[type=bottom] keep
 setblock 54 85 53 minecraft:gray_carpet keep
 setblock 53 85 57 minecraft:gray_carpet keep
 setblock 49 86 55 minecraft:oak_wall_sign[facing=east] keep
-tellraw @s {"text":"H02/H03 construidos. /district bind_housing valida y habilita 12 viviendas de jugador.","color":"aqua"}
+tellraw @s {"text":"H02/H03 construidos. Completa las otras capas antes de district audit y district bind.","color":"aqua"}

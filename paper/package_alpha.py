@@ -50,7 +50,7 @@ def main():
     if DEST.exists():shutil.rmtree(DEST)
     DEST.mkdir()
     for name in FILES:shutil.copyfile(TARGET/name,DEST/name)
-    shutil.copyfile(ROOT/"ALPHA_INSTALL.md",DEST/"ALPHA_INSTALL.md")
+    for name in ("ALPHA_INSTALL.md","smoke_server.py"):shutil.copyfile(ROOT/name,DEST/name)
     manifest={"schema":1,"source_commit":commit,"minecraft":"1.21.1","java":21,
         "status":"closed-alpha candidate; live QA required","pack_sha1":sha,
         "files":{p.name:{"bytes":p.stat().st_size,"sha256":digest(p,"sha256")} for p in sorted(DEST.iterdir())}}
