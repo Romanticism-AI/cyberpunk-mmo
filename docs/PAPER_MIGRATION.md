@@ -210,3 +210,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Professional assembly diagnostic inspection
 - Optional local staffed workshop screen, three non-repeatable fictional diagnostics with order-specific variants, persisted stage/hits and last completed score. Up to 24 nominal profession XP only on successful order settlement; standard kit quantity, 14-cr wage, quota and escrow unchanged. Restart/cancellation/stale quote tested. This is a first professional skill layer, not yet a graded equipment economy.
+
+## Exact weapon recipe confirmation
+- Read-only immutable consumption plan excludes output and shows every material key and quantity at completion in both weapon catalogs. Server recomputes and compares under the same synchronized ledger lock before committing; changed lot composition requires new confirmation. No change to commission/ownership/grade eligibility. Test switches original scrap to retail between preview and settlement and verifies no debit/duplicate on stale quote. Manual material selection and graded weapon stats remain pending.

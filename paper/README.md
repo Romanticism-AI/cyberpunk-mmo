@@ -93,3 +93,5 @@ Advanced recovery: optional three timed precision inputs on the same deposit, us
 Precision correction: preserve timing state through WORK_BURST, reduce (not increase) the grade roll by 6 per hit because lower rolls are better. Early/late input consumes the nearest announced opportunity; feedback every two ticks. No change to baseline on misses.
 
 Mechanic diagnostics: optional three-stage inspection after a real reserved assembly order is ready, using randomized-by-order mechanical/electrical/final diagnostic choices. Each stage is persisted and cannot be retried; up to 24 additional professional XP only on successful settlement, still subject to professional caps. Standard kit count, wage and material escrow unchanged. Cancellation discards pending inspection. No graded kit or real-world repair guidance.
+
+Weapon assembly confirmation: both workshop catalogs display the exact currently selected input lots, including original/retail and advanced material grades, and the agreed fee before completion. The ledger refuses a stale consumption quote; reopening refreshes it. Current canonical material selection is automatic, not manual lot selection.

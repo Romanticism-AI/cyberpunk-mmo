@@ -113,6 +113,19 @@ public final class StreetEquipment {
     private boolean weaponPlan(UUID p,Weapon w,Map<String,Integer> before,Map<String,Integer> after){
         return plan(p,WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),key(w),1,advancedCH(w),advancedEL(w),selectedEL(w),before,after);
     }
+    /** Read-only exact consumption plan; excludes the weapon output. */
+    public record Recipe(Weapon weapon,Map<String,Integer> inputs){
+        public Recipe{inputs=Map.copyOf(inputs);}
+    }
+    public Recipe recipe(UUID p,Weapon w){
+        synchronized(s){if(w==null||!AVAILABLE.contains(w)||owns(p,w))return null;
+            Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
+            if(!weaponPlan(p,w,before,after))return null;
+            Map<String,Integer> inputs=new TreeMap<>();
+            for(var row:before.entrySet()){int used=row.getValue()-after.get(row.getKey());if(used>0)inputs.put(row.getKey(),used);}
+            return new Recipe(w,inputs);
+        }
+    }
     public boolean blueprint(UUID p,Weapon w){
         if(w.sponsor()==null)return true;
         var sponsor=w.sponsor()==dev.cyberspace.core.Rules.Role.A?TerritorialContracts.Sponsor.SALVAGE:TerritorialContracts.Sponsor.CHEMICAL;
@@ -157,8 +170,11 @@ public final class StreetEquipment {
         }
     }
     public boolean complete(UUID p,Order q,int tick)throws IOException{
+        synchronized(s){return complete(p,q,tick,q==null?null:recipe(p,q.weapon));}
+    }
+    public boolean complete(UUID p,Order q,int tick,Recipe expected)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1)return false;
+            if(q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1||expected==null||!expected.equals(recipe(p,q.weapon)))return false;
             int cash=e.workshopCash(),balance=e.credits(p);
             if(cash>Integer.MAX_VALUE-q.fee)return false;
             Map<String,Integer> before=new HashMap<>(Map.of("gear_serial",q.serial,"gear_order",AVAILABLE.indexOf(q.weapon)+1,"credits",balance));

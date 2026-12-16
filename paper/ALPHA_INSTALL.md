@@ -34,3 +34,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - During precision extraction activate WORK_BURST; verify existing hits remain and no second reservation is created. Test early clicks consume their opportunity and successful hits never worsen quality.
 
 - As a mechanic, reserve a kit order, wait until ready, complete three optional diagnostic choices at Taro, reopen after reconnect, then settle once. Wrong answers cannot be retried and cancelled jobs cannot award bonus XP. Standard kit count and payment unchanged.
+
+- Inspect exact material composition on both weapon completion menus, including original vs retail and grade. Change a lot before final settlement and confirm stale confirmation is rejected; reopen and verify correct debit.
