@@ -42,3 +42,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Test manual weapon lots in both catalogs, choose grade and provenance for both material families, reject under-tier/over-limit selections and stale holdings, confirm exact debit and finish. Leaving the draft never consumes inputs.
 
 - Verify qualified weapon fabrication shows and grants professional XP, reduced on repeated chassis; commission by NPC, preview, sale and cancellation grant none. Check real-day caps and held weapon quality label.
+
+- At Nela and Mara, test sanitation claim, empty-hand collection at both existing bins, physical fill, cancellation/reassignment, restart, source limits and funded wages. No duplicate scrap or incident cargo.

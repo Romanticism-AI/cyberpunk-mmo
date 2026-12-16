@@ -25,7 +25,9 @@ final class DistrictWayfinding {
         MILL("U02 · Molino",80,58,121),
         SALVAGE("S02 · Bronce",82,65,109),
         CHEMICAL("Q01 · Selene",24,65,117),
-        GARDEN("Huerto vecinal",59,65,77);
+        GARDEN("Huerto vecinal",59,65,77),
+        MARKET_WASTE("Contenedor comercial",36,65,80),
+        INCIDENT_WASTE("Contenedor municipal",33,65,102);
         final String label;final Point point;
         Destination(String label,int x,int y,int z){this.label=label;point=new Point(x,y,z);}
     }

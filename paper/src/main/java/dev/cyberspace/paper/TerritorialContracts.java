@@ -71,6 +71,7 @@ public final class TerritorialContracts {
             Map<String,Integer> before=new HashMap<>(Map.of("incident_serial",serial,"incident_side",a.ordinal()+1,"incident_reserved",0,"incident_goods",0,a.cash,cash,a.stock,stock));
             Map<String,Integer> after=new HashMap<>(Map.of("incident_side",0,"incident_hp",0,"incident_ends",0,"incident_goods",0,a.cash,next,a.stock,stock-a.goods,"incident_last_auto",serial,"incident_auto_lost",lost?1:0));
             for(int index=0;index<6;index++)if((injuredMask&(1<<index))!=0){var role=FactionPatrols.role(i,index);String key="patrol_injury_"+role.name();before.put(key,injuredUntil(role));after.put(key,Math.max(injuredUntil(role),tick+PatrolSkirmish.REST));}
+            Sanitation.incidentSource(s,serial,before,after);
             return s.transact(SYSTEM,Map.of(),Map.of(),before,after);
         }
     }
@@ -139,8 +140,10 @@ public final class TerritorialContracts {
             Factions.award(s,p,i.sponsor.side,6,tick/24000,before,after);
             String rival=Factions.scoreKey(i.sponsor.rival().side);before.put(rival,s.get(p,rival));after.put(rival,101+Math.max(-100,factions.score(p,i.sponsor.rival().side)-3));
             e.recordJob(p,before,after);
-            return s.transact(p,before,after,Map.of("incident_serial",serial,"incident_hp",i.health,"incident_reserved",1,"incident_goods",goods,i.sponsor.cash,cash),
-                Map.of("incident_side",0,"incident_hp",0,"incident_reserved",0,"incident_ends",0,"incident_goods",0,i.sponsor.cash,cash+sale))?new Strike(0,true):null;
+            Map<String,Integer> wb=new HashMap<>(Map.of("incident_serial",serial,"incident_hp",i.health,"incident_reserved",1,"incident_goods",goods,i.sponsor.cash,cash));
+            Map<String,Integer> wa=new HashMap<>(Map.of("incident_side",0,"incident_hp",0,"incident_reserved",0,"incident_ends",0,"incident_goods",0,i.sponsor.cash,cash+sale));
+            Sanitation.incidentSource(s,serial,wb,wa);
+            return s.transact(p,before,after,wb,wa)?new Strike(0,true):null;
         }
     }
 }
