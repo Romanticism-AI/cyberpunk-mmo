@@ -213,3 +213,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Exact weapon recipe confirmation
 - Read-only immutable consumption plan excludes output and shows every material key and quantity at completion in both weapon catalogs. Server recomputes and compares under the same synchronized ledger lock before committing; changed lot composition requires new confirmation. No change to commission/ownership/grade eligibility. Test switches original scrap to retail between preview and settlement and verifies no debit/duplicate on stale quote. Manual material selection and graded weapon stats remain pending.
+
+## Material-dependent weapon finish
+- Separate grade from chassis tier. At least two advanced inputs, mean grade >=1.5 at R3 for selected, >=2.5 at R5 for superior; base T1 always standard. NPC commission standard. Premium recipe upgrades only consumed advanced lots of the same tier/family and recomputes capacity, quantity and exact quote. Permanent saved finish, atomic exchange moves it and clears seller, tuning preserves it. 0/1/2 effort savings with floor 5; no extra damage. Legacy raw 0 standard. Full lot-by-lot manual selector and random stat rolls not implemented. Values provisional, regressions cover production, persistence and trade.

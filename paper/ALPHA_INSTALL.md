@@ -36,3 +36,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - As a mechanic, reserve a kit order, wait until ready, complete three optional diagnostic choices at Taro, reopen after reconnect, then settle once. Wrong answers cannot be retried and cancelled jobs cannot award bonus XP. Standard kit count and payment unchanged.
 
 - Inspect exact material composition on both weapon completion menus, including original vs retail and grade. Change a lot before final settlement and confirm stale confirmation is rejected; reopen and verify correct debit.
+
+- Compare economy vs premium weapon plans for qualified mechanic: actual lot grades, displayed finish, unchanged tier, effort savings, restart and consensual sale. A changed input plan must reject stale confirmation. Legacy weapons remain standard.

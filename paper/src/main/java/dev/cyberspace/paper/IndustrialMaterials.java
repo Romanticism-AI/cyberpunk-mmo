@@ -15,6 +15,23 @@ final class IndustrialMaterials {
         for(int i=0;i<keys.size();i++)if(take[i]>0){before.put(keys.get(i),stock[i]);after.put(keys.get(i),stock[i]-take[i]);}
         return true;
     }
+    /** Upgrade only already selected advanced inputs, within their family and tier.
+     * Never substitutes a lower grade or changes the recipe's quantity. */
+    static void premium(ResidentStore s,UUID p,Map<String,Integer> before,Map<String,Integer> after){
+        for(String family:List.of("scrap","component"))for(int tier=2;tier<=3;tier++)
+            for(int grade=1;grade<3;grade++)for(String provenance:List.of("_retail","")){
+                String key=family+"_t"+tier+"_g"+grade+provenance;
+                int held=s.get(p,key),used=held-after.getOrDefault(key,held);
+                if(used<=0)continue;
+                for(int better=3;better>grade&&used>0;better--)for(String origin:List.of("_retail","")){
+                    String high=family+"_t"+tier+"_g"+better+origin;
+                    int n=s.get(p,high),remaining=after.getOrDefault(high,n),swap=Math.min(used,remaining);
+                    if(swap<=0)continue;
+                    before.put(high,n);after.put(high,remaining-swap);
+                    after.put(key,after.get(key)+swap);used-=swap;
+                }
+            }
+    }
     static boolean fits(ResidentEconomy e,UUID p,Map<String,Integer> before,Map<String,Integer> after){
         int slots=e.used(p);for(String key:before.keySet())slots+=e.slots(after.get(key))-e.slots(before.get(key));return slots<=e.capacity(p);
     }
