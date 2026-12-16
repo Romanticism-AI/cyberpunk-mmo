@@ -5,9 +5,24 @@ import dev.cyberspace.workshop.PaperDomainAccess;
 /** Original and retail grades remain separate, but either can be consumed by a recipe. */
 final class IndustrialMaterials {
     private IndustrialMaterials(){}
-    static boolean take(ResidentStore s,UUID p,String family,int total,int advanced,int selected,Map<String,Integer> before,Map<String,Integer> after){
+    static List<String> keys(String family){
+        if(!family.equals("scrap")&&!family.equals("component"))throw new IllegalArgumentException("Material family");
         List<String> keys=new ArrayList<>(List.of(family+"_retail",family));
         for(int tier=2;tier<=3;tier++)for(int grade=1;grade<=3;grade++){String key=family+"_t"+tier+"_g"+grade;keys.add(key+"_retail");keys.add(key);}
+        return List.copyOf(keys);
+    }
+    static boolean explicit(ResidentStore s,UUID p,String family,int total,int advanced,int selected,Map<String,Integer> input,Map<String,Integer> before,Map<String,Integer> after){
+        List<String> keys=keys(family);long quantity=0,advancedQty=0,selectedQty=0;
+        for(int i=0;i<keys.size();i++){
+            String key=keys.get(i);int n=input.getOrDefault(key,0),held=s.get(p,key);
+            if(n<0||n>held)return false;
+            quantity+=n;if(i>=2)advancedQty+=n;if(i>=2&&1+(i-2)/2%3>=2)selectedQty+=n;
+            if(n>0){before.put(key,held);after.put(key,held-n);}
+        }
+        return quantity==total&&advancedQty>=advanced&&selectedQty>=selected;
+    }
+    static boolean take(ResidentStore s,UUID p,String family,int total,int advanced,int selected,Map<String,Integer> before,Map<String,Integer> after){
+        List<String> keys=keys(family);
         int[] tiers=new int[keys.size()],grades=tiers.clone(),stock=tiers.clone();
         for(int i=0;i<keys.size();i++){tiers[i]=i<2?1:2+(i-2)/6;grades[i]=i<2?1:1+(i-2)/2%3;stock[i]=s.get(p,keys.get(i));}
         int[] take=PaperDomainAccess.industrialPlan(tiers,grades,stock,total,advanced,selected);

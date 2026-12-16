@@ -511,7 +511,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,ResidentTalents.Attribute> attributes=new HashMap<>();final Map<Integer,ResidentTalents.Talent> perks=new HashMap<>();
         TerritorialContracts.Incident interventionOffer;TerritorialContracts.Contract interventionOrder;
         EquipmentTuning.Upgrade upgrade;final Map<Integer,EquipmentTuning.Installation> modules=new HashMap<>();
-        StreetEquipment.Order gearOrder;StreetEquipment.Recipe gearRecipe,premiumRecipe;final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
+        StreetEquipment.Order gearOrder;StreetEquipment.Recipe gearRecipe,premiumRecipe,manualRecipe;Map<String,Integer> materialDraft;String materialFamily;final Map<Integer,String> materialPlus=new HashMap<>(),materialMinus=new HashMap<>();final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
         DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
@@ -524,6 +524,30 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         final Map<Integer,UtilityService.Fresh> freshSales=new HashMap<>();
         Page(UUID p,String kind){player=p;this.kind=kind;}
         @Override public Inventory getInventory(){return inventory;}
+    }
+    private void openManualRecipe(Player p,StreetEquipment.Order order,Map<String,Integer> draft,String family){
+        UUID id=p.getUniqueId();
+        if(!workshopPresence(p)||order==null||!order.equals(equipment.order(id))||economy.career(id)!=Career.MECHANIC)return;
+        Page q=new Page(id,"manualrecipe");q.gearOrder=order;q.materialFamily=family;q.materialDraft=Map.copyOf(draft);
+        q.inventory=Bukkit.createInventory(q,54,Component.text("ND // LOTES · "+(family.equals("scrap")?"CHATARRA":"COMPONENTES")));
+        var w=order.weapon();int slot=0;
+        for(String key:IndustrialMaterials.keys(family)){
+            int selected=draft.getOrDefault(key,0),held=store.get(id,key);
+            q.materialMinus.put(slot,key);q.inventory.setItem(slot++,icon(Material.RED_STAINED_GLASS_PANE,"−1 · "+resourceLabel(key)));
+            q.inventory.setItem(slot++,icon(Material.PAPER,resourceLabel(key),"Elegidos "+selected+" / "+held));
+            q.materialPlus.put(slot,key);q.inventory.setItem(slot++,icon(Material.LIME_STAINED_GLASS_PANE,"+1 · "+resourceLabel(key)));
+        }
+        int ch=draft.entrySet().stream().filter(r->r.getKey().startsWith("scrap")).mapToInt(Map.Entry::getValue).sum(),el=draft.entrySet().stream().filter(r->r.getKey().startsWith("component")).mapToInt(Map.Entry::getValue).sum();
+        int needCH=dev.cyberspace.core.WeaponProgression.fabricationScrap(w),needEL=dev.cyberspace.core.WeaponProgression.fabricationElectronics(w);
+        q.inventory.setItem(45,icon(Material.BOOK,w.label,"CH "+ch+"/"+needCH+" · EL "+el+"/"+needEL,"Mínimos T2+: CH "+equipment.advancedCH(w)+" · EL "+equipment.advancedEL(w),"EL selecto mínimo: "+equipment.selectedEL(w)));
+        q.manualRecipe=equipment.customRecipe(id,w,draft);
+        q.inventory.setItem(46,icon(Material.PAPER,"Acabado previsto",q.manualRecipe==null?"Lote incompleto, inválido o sin espacio":q.manualRecipe.finish().label+" · -"+q.manualRecipe.finish().saving+" esfuerzo"));
+        q.inventory.setItem(48,icon(Material.COMPASS,"Cambiar familia",family.equals("scrap")?"Ver componentes":"Ver chatarra"));
+        q.inventory.setItem(49,icon(Material.BARRIER,"Volver a Taro","Borrador no consume materiales"));
+        q.inventory.setItem(50,icon(q.manualRecipe==null?Material.BARRIER:Material.CRAFTING_TABLE,"Confirmar selección manual",order.fee()+" cr",clock.tick()<order.ready()?"En preparación":"Confirmación atómica"));
+        q.inventory.setItem(51,icon(Material.CHEST,"Restaurar lote económico"));
+        q.inventory.setItem(52,icon(Material.BUCKET,"Vaciar selección de esta familia"));
+        p.openInventory(q.inventory);
     }
     private void open(Player p,String kind){
         UUID id=p.getUniqueId();Page q=new Page(id,kind);
@@ -643,7 +667,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                     dev.cyberspace.core.WeaponProgression.fabricationScrap(w)+" CH + "+dev.cyberspace.core.WeaponProgression.fabricationElectronics(w)+" EL","Dentro de receta: "+equipment.advancedCH(w)+" CH T2+ / "+equipment.advancedEL(w)+" EL T2+ / "+equipment.selectedEL(w)+" EL selecto","N"+tier.level+" · "+equipment.fee(id,w)+" cr",!equipment.blueprint(id,w)?"Plano bloqueado · reputación de intervención y familiaridad":w.sponsor()!=null||tier.number>=4?"Fabricación exclusiva de mecánicos":"Encargo o fabricación"));
             }
             q.inventory.setItem(37,icon(Material.REDSTONE,"Fabricar 4 celdas de pulso","1 CH + 2 EL"));
-            if(q.gearOrder!=null){q.inventory.setItem(38,completionIcon(id,q,false));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo"));if(economy.career(id)==Career.MECHANIC&&economy.rank(id)>=3)q.inventory.setItem(47,completionIcon(id,q,true));}
+            if(q.gearOrder!=null){q.inventory.setItem(38,completionIcon(id,q,false));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo"));if(economy.career(id)==Career.MECHANIC&&economy.rank(id)>=3)q.inventory.setItem(47,completionIcon(id,q,true));if(economy.career(id)==Career.MECHANIC)q.inventory.setItem(48,icon(Material.CHEST,"Selección manual de materiales","Elegir lotes, tier, calidad y procedencia"));}
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a Taro"));
         }else if(kind.equals("gear")){
             q.inventory.setItem(4,icon(Material.IRON_SWORD,"Equipo de calle","Esfuerzo "+equipment.effort(id,clock.tick())+"/100","Cargas "+equipment.magazine(id)+"/"+equipment.capacity(id)+" · reserva "+equipment.reserveAmmo(id),"Celda de esfuerzo "+equipment.cells(id)));
@@ -781,7 +805,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(44,icon(Material.REDSTONE,"Banco de firmware","Mejoras permanentes · Mecánica · equipo descargado"));
             q.cooperationQuote=cooperation.quote(id,IndustrialCooperation.Step.ASSEMBLE,clock.tick(),day());
             q.inventory.setItem(45,icon(q.cooperationQuote==null?Material.BARRIER:Material.CRAFTING_TABLE,"Proyecto industrial · ensamblar",cooperation.status(clock.tick()),"Mecánico R2 · 14 cr · un cupo","Produce 1 kit real tras la entrega de Rook"));
-            if(q.gearOrder!=null){q.inventory.setItem(38,completionIcon(id,q,false));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo de equipo"));if(economy.career(id)==Career.MECHANIC&&economy.rank(id)>=3)q.inventory.setItem(47,completionIcon(id,q,true));}
+            if(q.gearOrder!=null){q.inventory.setItem(38,completionIcon(id,q,false));q.inventory.setItem(39,icon(Material.BARRIER,"Cancelar encargo de equipo"));if(economy.career(id)==Career.MECHANIC&&economy.rank(id)>=3)q.inventory.setItem(47,completionIcon(id,q,true));if(economy.career(id)==Career.MECHANIC)q.inventory.setItem(48,icon(Material.CHEST,"Selección manual de materiales","Elegir lotes, tier, calidad y procedencia"));}
             q.inventory.setItem(31,icon(q.workEl<2&&q.heldEl>0&&q.workCash>=18?Material.REDSTONE:Material.BARRIER,"Abastecer componente original","18 cr desde caja del taller","Solo déficit real"));
         }else if(kind.equals("food")){
             flushNeeds(id);
@@ -1103,6 +1127,33 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!(e.getView().getTopInventory().getHolder() instanceof Page q)||!admitted(p)||!q.player.equals(p.getUniqueId())||
            q.spent||System.nanoTime()>q.expiry||e.getClick()!=ClickType.LEFT)return;
         int slot=e.getRawSlot();UUID id=p.getUniqueId();
+        if(q.kind.equals("manualrecipe")){
+            if(!workshopPresence(p)||q.gearOrder==null||!q.gearOrder.equals(equipment.order(id))||economy.career(id)!=Career.MECHANIC)return;
+            Map<String,Integer> draft=new HashMap<>(q.materialDraft);String family=q.materialFamily;var w=q.gearOrder.weapon();
+            if(q.materialPlus.containsKey(slot)){
+                String key=q.materialPlus.get(slot);int selected=draft.getOrDefault(key,0);
+                int total=draft.entrySet().stream().filter(r->r.getKey().startsWith(q.materialFamily)).mapToInt(Map.Entry::getValue).sum();
+                int limit=family.equals("scrap")?dev.cyberspace.core.WeaponProgression.fabricationScrap(w):dev.cyberspace.core.WeaponProgression.fabricationElectronics(w);
+                if(selected>=store.get(id,key)||total>=limit){msg(p,"Sin unidades libres · retira otra unidad primero");return;}draft.put(key,selected+1);
+            }else if(q.materialMinus.containsKey(slot)){
+                String key=q.materialMinus.get(slot);int selected=draft.getOrDefault(key,0);if(selected<=0)return;
+                if(selected==1)draft.remove(key);else draft.put(key,selected-1);
+            }else if(slot==48)family=family.equals("scrap")?"component":"scrap";
+            else if(slot==51){var auto=equipment.recipe(id,w);draft.clear();if(auto!=null)draft.putAll(auto.inputs());}
+            else if(slot==52)for(String key:IndustrialMaterials.keys(family))draft.remove(key);
+            else if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workshop");});return;}
+            else if(slot==50){
+                q.spent=true;release(id);boolean ok=false;
+                try{clock.flush();ok=equipment.complete(id,q.gearOrder,clock.tick(),q.manualRecipe);msg(p,ok?"Equipo fabricado con lote elegido":"Lote modificado, incompleto o en preparación");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_MANUAL_RECIPE_HALTED");}
+                if(ok){Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workshop");});return;}
+            }else return;
+            q.spent=true;String target=family;Map<String,Integer> next=Map.copyOf(draft);
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)openManualRecipe(p,q.gearOrder,next,target);});return;
+        }
+        if((q.kind.equals("workshop")||q.kind.equals("techworkshop"))&&slot==48&&q.gearOrder!=null&&workshopPresence(p)&&economy.career(id)==Career.MECHANIC){
+            var auto=equipment.recipe(id,q.gearOrder.weapon());Map<String,Integer> draft=auto==null?Map.of():auto.inputs();q.spent=true;
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)openManualRecipe(p,q.gearOrder,draft,"scrap");});return;
+        }
         if(q.kind.equals("route")){
             if(slot==48){wayfinding.clear(id);q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
             if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"link");});return;}

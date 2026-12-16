@@ -216,3 +216,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Material-dependent weapon finish
 - Separate grade from chassis tier. At least two advanced inputs, mean grade >=1.5 at R3 for selected, >=2.5 at R5 for superior; base T1 always standard. NPC commission standard. Premium recipe upgrades only consumed advanced lots of the same tier/family and recomputes capacity, quantity and exact quote. Permanent saved finish, atomic exchange moves it and clears seller, tuning preserves it. 0/1/2 effort savings with floor 5; no extra damage. Legacy raw 0 standard. Full lot-by-lot manual selector and random stat rolls not implemented. Values provisional, regressions cover production, persistence and trade.
+
+## Manual weapon lot selection
+- Both weapon catalogs open a local mechanic-only menu with 14 keys per material family, add/remove controls, current holdings, requirement totals, reset, clear and finish preview. Draft is ephemeral; final exact quote must still match server holdings, order serial, time, role, input totals, tier/grade minima and capacity. Unknown or excess keys rejected. Settlement isolates material maps from metadata for capacity checks (including premium path). No auto-spend, no loss on cancel, no new stats beyond the prior finish. Client layout and usability still require live testing.

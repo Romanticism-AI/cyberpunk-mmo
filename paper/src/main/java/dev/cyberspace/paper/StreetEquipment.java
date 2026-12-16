@@ -116,7 +116,7 @@ public final class StreetEquipment {
         return plan(p,WeaponProgression.fabricationScrap(w),WeaponProgression.fabricationElectronics(w),key(w),1,advancedCH(w),advancedEL(w),selectedEL(w),before,after);
     }
     /** Read-only exact consumption plan; excludes the weapon output. */
-    public record Recipe(Weapon weapon,Map<String,Integer> inputs,boolean premium,WeaponCraftQuality.Finish finish){
+    public record Recipe(Weapon weapon,Map<String,Integer> inputs,boolean premium,boolean custom,WeaponCraftQuality.Finish finish){
         public Recipe{inputs=Map.copyOf(inputs);}
     }
     public Recipe recipe(UUID p,Weapon w){return recipe(p,w,false);}
@@ -128,7 +128,23 @@ public final class StreetEquipment {
             Map<String,Integer> inputs=new TreeMap<>();
             for(var row:before.entrySet()){int used=row.getValue()-after.get(row.getKey());if(used>0)inputs.put(row.getKey(),used);}
             int rank=e.career(p)==ResidentEconomy.Career.MECHANIC?e.rank(p):0;
-            return new Recipe(w,inputs,premium,WeaponCraftQuality.calculate(inputs,WeaponProgression.base(w).number,rank));
+            return new Recipe(w,inputs,premium,false,WeaponCraftQuality.calculate(inputs,WeaponProgression.base(w).number,rank));
+        }
+    }
+    private boolean customPlan(UUID p,Weapon w,Map<String,Integer> input,Map<String,Integer> before,Map<String,Integer> after){
+        if(input==null||e.career(p)!=ResidentEconomy.Career.MECHANIC)return false;
+        Set<String> allowed=new HashSet<>(IndustrialMaterials.keys("scrap"));allowed.addAll(IndustrialMaterials.keys("component"));
+        for(var row:input.entrySet())if(!allowed.contains(row.getKey())||row.getValue()==null||row.getValue()<=0)return false;
+        if(!IndustrialMaterials.explicit(s,p,"scrap",WeaponProgression.fabricationScrap(w),advancedCH(w),0,input,before,after)||
+           !IndustrialMaterials.explicit(s,p,"component",WeaponProgression.fabricationElectronics(w),advancedEL(w),selectedEL(w),input,before,after))return false;
+        String output=key(w);int held=s.get(p,output);if(held!=0)return false;
+        before.put(output,held);after.put(output,1);
+        return IndustrialMaterials.fits(e,p,before,after);
+    }
+    public Recipe customRecipe(UUID p,Weapon w,Map<String,Integer> input){
+        synchronized(s){
+            if(w==null||!AVAILABLE.contains(w)||owns(p,w)||!customPlan(p,w,input,new HashMap<>(),new HashMap<>()))return null;
+            return new Recipe(w,input,false,true,WeaponCraftQuality.calculate(input,WeaponProgression.base(w).number,e.rank(p)));
         }
     }
     public boolean blueprint(UUID p,Weapon w){
@@ -179,13 +195,15 @@ public final class StreetEquipment {
     }
     public boolean complete(UUID p,Order q,int tick,Recipe expected)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1||expected==null||!expected.equals(recipe(p,q.weapon,expected.premium)))return false;
+            if(q==null||!q.equals(order(p))||tick<q.ready||tick>=q.due||owns(p,q.weapon)||e.credits(p)<q.fee||s.global("gear_reserved")!=1||expected==null||!expected.equals(expected.custom?customRecipe(p,q.weapon,expected.inputs):recipe(p,q.weapon,expected.premium)))return false;
             int cash=e.workshopCash(),balance=e.credits(p);
             if(cash>Integer.MAX_VALUE-q.fee)return false;
             Map<String,Integer> before=new HashMap<>(Map.of("gear_serial",q.serial,"gear_order",AVAILABLE.indexOf(q.weapon)+1,"credits",balance));
             Map<String,Integer> after=new HashMap<>(Map.of("gear_order",0,"gear_ready",0,"gear_due",0,"gear_fee",0,"credits",balance-q.fee));
-            if(!eligible(p,q.weapon)||!weaponPlan(p,q.weapon,before,after))return false;
-            if(expected.premium){IndustrialMaterials.premium(s,p,before,after);if(!IndustrialMaterials.fits(e,p,before,after))return false;}
+            Map<String,Integer> materialBefore=new HashMap<>(),materialAfter=new HashMap<>();
+            if(!eligible(p,q.weapon)||!(expected.custom?customPlan(p,q.weapon,expected.inputs,materialBefore,materialAfter):weaponPlan(p,q.weapon,materialBefore,materialAfter)))return false;
+            if(expected.premium){IndustrialMaterials.premium(s,p,materialBefore,materialAfter);if(!IndustrialMaterials.fits(e,p,materialBefore,materialAfter))return false;}
+            before.putAll(materialBefore);after.putAll(materialAfter);
             before.put(finishKey(q.weapon),s.get(p,finishKey(q.weapon)));after.put(finishKey(q.weapon),expected.finish.ordinal()+1);
             for(String k:List.of(EquipmentTuning.tierKey(q.weapon),EquipmentTuning.moduleKey(q.weapon),magazineKey(q.weapon))){before.put(k,s.get(p,k));after.put(k,0);}
             return s.transact(p,before,after,Map.of("gear_reserved",1,"workshop_budget",cash),Map.of("gear_reserved",0,"workshop_budget",cash+q.fee));
