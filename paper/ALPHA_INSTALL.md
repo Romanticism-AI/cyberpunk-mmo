@@ -11,7 +11,7 @@ This package is a compiled candidate, not a public release. It does not contain 
 7. Keep the server whitelisted. Use test accounts, not real player progression, until live acceptance is complete.
 
 ## Live acceptance
-- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 129 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
+- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 135 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
 - Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.
 - Progress independent professions; test shared scarcity, simultaneous claims, orders, cancellation, disconnect, death, restarts and escrow conservation. Check the collective campaign and gated T3 resources.
 - Observe unclaimed faction incidents and reinforcements; confirm finite ammunition/reloads, no actions from incapacitated NPCs, no reward for observers, one economic settlement and durable recovery at home. Service NPCs remain protected.
@@ -46,3 +46,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - At Nela and Mara, test sanitation claim, empty-hand collection at both existing bins, physical fill, cancellation/reassignment, restart, source limits and funded wages. No duplicate scrap or incident cargo.
 
 - After pact and real filter demand, use three qualified accounts to supply original substrate at Aduana, collect/inspect at Las Agujas (sneak click water terminal), deliver and install at U02. Verify persistent custody, expiry/reassignment, real wages and finite charges, physical depot approach, and no free water.
+
+- Confirm territorial agent warning, dodge via distance/cover, reload, recovery and owner-only damage with two clients. Verify new faction silhouettes and weapons follow hitboxes, patrols disarm after incident, no orphan displays on unload. Observe Trauma grace protection.

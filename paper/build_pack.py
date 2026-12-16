@@ -93,7 +93,7 @@ def payload():
     from implant_art import append_implants
     append_implants(out,overrides,js,HERE)
     overrides.sort(key=lambda entry:entry["predicate"]["custom_model_data"])
-    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==129
+    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==135
     out["assets/minecraft/models/item/paper.json"] = js({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/paper"},"overrides":overrides})
     return out
 

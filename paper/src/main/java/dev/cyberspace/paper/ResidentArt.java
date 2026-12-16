@@ -47,13 +47,14 @@ final class ResidentArt {
     }
     private record Visual(Villager actor,ItemDisplay body,TextDisplay label,Location last,int phase,int gait){}
     private final Map<Role,Visual> visuals=new EnumMap<>(Role.class);
-    private final NamespacedKey key;
-    ResidentArt(JavaPlugin plugin){key=new NamespacedKey(plugin,"resident_projection");}
+    private final NamespacedKey key;private final JavaPlugin plugin;private final Map<Role,ItemDisplay> weapons=new EnumMap<>(Role.class);
+    ResidentArt(JavaPlugin plugin){this.plugin=plugin;key=new NamespacedKey(plugin,"resident_projection");}
     private void mark(Entity e,Role role){e.setPersistent(false);e.setGravity(false);e.setInvulnerable(true);e.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());}
     private Location bodyAt(Location at){Location p=at.clone().add(0,.5,0);p.setPitch(0);return p;}
     private Location labelAt(Location at){Location p=at.clone().add(0,2.08,0);p.setPitch(0);return p;}
+    private void removeWeapon(Role role){ItemDisplay w=weapons.remove(role);if(w!=null&&w.isValid())w.remove();}
     void remove(Role role){
-        Visual v=visuals.remove(role);if(v==null)return;
+        removeWeapon(role);Visual v=visuals.remove(role);if(v==null)return;
         if(v.body.isValid())v.body.remove();if(v.label.isValid())v.label.remove();
         if(v.actor.isValid()){v.actor.setInvisible(false);v.actor.setCustomNameVisible(true);}
     }
@@ -80,6 +81,13 @@ final class ResidentArt {
             }
             Component title=a.customName()==null?Component.text(role.label):a.customName();
             if(!Objects.equals(v.label.text(),title))v.label.text(title);
+            ItemStack held=a.getEquipment().getItemInMainHand();var meta=held.getItemMeta();
+            if(held.getType()==Material.PAPER&&meta!=null&&meta.hasCustomModelData()&&meta.getCustomModelData()>=721001&&meta.getCustomModelData()<=721013){
+                ItemDisplay w=weapons.get(role);Location weaponAt=CombatantArt.heldAt(loc,true);
+                try{if(w==null||!w.isValid()){removeWeapon(role);w=CombatantArt.held(plugin,weaponAt,held);weapons.put(role,w);}else if(!held.equals(w.getItemStack()))w.setItemStack(held);
+                    if(!w.teleport(weaponAt))removeWeapon(role);
+                }catch(RuntimeException ex){removeWeapon(role);}
+            }else removeWeapon(role);
             a.setInvisible(true);a.setCustomNameVisible(false);
             visuals.put(role,new Visual(a,v.body,v.label,loc.clone(),phase,gait));
         }

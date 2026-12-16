@@ -83,6 +83,7 @@ final class DistrictResidents {
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
+            if(v!=null&&FactionPatrols.patrol(role)&&(patrol==null||interventions.injuredUntil(role)>tick))v.getEquipment().setItemInMainHand(null);
             if(v==null){
                 boolean custody=role==Role.ROOK&&(economy.rookCargo()||cooperation.pending()&&cooperation.transit()==IndustrialCooperation.Transit.CARRYING)||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
                 Point origin=role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:role==Role.ADA&&civicPlan!=null?civic.origin():civicPlan!=null?role.work:plan.destination();

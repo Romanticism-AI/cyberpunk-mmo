@@ -46,3 +46,21 @@ def append_residents(out,overrides,js,root):
             name=role.lower()+"_"+str(phase)
             out["assets/cyberspace/models/item/residents/"+name+".json"]=js({"parent":"minecraft:block/block","textures":{k:"cyberspace:item/residents/"+k for k in COLORS},"elements":elements,"display":{"fixed":{"scale":[1,1,1]}}})
             overrides.append({"predicate":{"custom_model_data":mid+phase},"model":"cyberspace:item/residents/"+name})
+
+    # Distinct unnamed hostile agents, not copies of named district residents.
+    combat_java=(root/"src/main/java/dev/cyberspace/paper/CombatantArt.java").read_text(encoding="utf-8")
+    for index,(name,group,accent,skin,mid) in enumerate([("enforcer","salvage","rust","skin3",726001),("pulse","chemical","violet","skin2",726004)]):
+        assert str(mid) in combat_java
+        for phase in range(3):
+            body=boxes(group,accent,skin,29+index,phase if phase<2 else 0)
+            if index==0:
+                body.extend([(0,17,4,4,23,12,"dark"),(12,17,4,16,23,12,"dark"),(4,12,2,12,16,4,"rust"),(4,24,2,12,27,4,"steel")])
+            else:
+                body.extend([(5,13,12,11,22,16,"dark"),(6,15,16,10,20,18,"violet"),(3,25,2,13,27,4,"violet"),(11,12,3,14,18,5,"teal")])
+            if phase==2:
+                body=[b for b in body if b[:3] not in [(12,12,5),(12,9,6)]]
+                body.extend([(12,17,1,15,22,8,"steel"),(12,17,-2,15,20,1,skin)])
+            elements=[{"from":[x,y,z],"to":[X,Y,Z],"faces":{face:{"texture":"#"+t} for face in FACES}} for x,y,z,X,Y,Z,t in body]
+            model=name+"_"+str(phase)
+            out["assets/cyberspace/models/item/residents/"+model+".json"]=js({"parent":"minecraft:block/block","textures":{k:"cyberspace:item/residents/"+k for k in COLORS},"elements":elements,"display":{"fixed":{"scale":[1,1,1]}}})
+            overrides.append({"predicate":{"custom_model_data":mid+phase},"model":"cyberspace:item/residents/"+model})

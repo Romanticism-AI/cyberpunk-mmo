@@ -107,7 +107,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         active=true;implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
-        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();precisionFeedback();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
+        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();interventionActors.visualTick();precisionFeedback();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
         Bukkit.getOnlinePlayers().forEach(this::request);
         getLogger().info("ND_PAPER_ACTIVE (migration, not release)");
     }
@@ -1126,7 +1126,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 neuralLocks.keySet().removeIf(id->present.stream().noneMatch(player->player.getUniqueId().equals(id)));
                 if(clock.tick()%20==0){residents.tick(clock,present);crops.tick(clock.tick(),present);}
                 if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());}}
-                if(clock.tick()%20==0){sewerActors.tick(clock.tick(),this::admitted);for(int i=0;i<2;i++)if(sewerActors.nearPlot(location(PLOTS[i])))utility.raid(i,clock.tick());wildlifeActors.tick(clock.tick(),day(),this::admitted,a->presentation.hand(a,PresentationPolicy.ADVANCED));interventionActors.tick(clock.tick(),present);}
+                interventionActors.tick(clock.tick(),present);
+                if(clock.tick()%20==0){sewerActors.tick(clock.tick(),this::admitted);for(int i=0;i<2;i++)if(sewerActors.nearPlot(location(PLOTS[i])))utility.raid(i,clock.tick());wildlifeActors.tick(clock.tick(),day(),this::admitted,a->presentation.hand(a,PresentationPolicy.ADVANCED));}
                 if(clock.hour()>=20&&store.global("trauma_import_day")<=clock.day()){clock.flush();trauma.restock(clock.day());}
                 if(clock.hour()>=20&&canteen.restockDue(clock.day())){clock.flush();canteen.restock(clock.day());}
                 if(clock.hour()>=20&&store.global("sample_export_day")<=clock.day()){clock.flush();biology.exportSamples(clock.day());}
@@ -1470,7 +1471,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     @EventHandler public void drop(PlayerDropItemEvent e){if(e.getPlayer().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void damage(EntityDamageByEntityEvent e){
         if(e.getEntity().getWorld()!=world)return;
-        if(e.getEntity() instanceof Player victim&&admitted(victim)&&wildlifeActors!=null&&(wildlifeActors.hostile(e.getDamager(),victim)||interventionActors.hostile(e.getDamager(),victim,clock.tick()))){double damage=3;if(focused(victim))damage*=talents.has(victim.getUniqueId(),ResidentTalents.Talent.RECOVERY_NERVE)?.85:.9;
+        if(e.getEntity() instanceof Player victim&&admitted(victim)&&!trauma.grace(victim.getUniqueId(),clock.tick())&&wildlifeActors!=null&&(wildlifeActors.hostile(e.getDamager(),victim)||interventionActors.hostile(e.getDamager(),victim,clock.tick()))){double damage=interventionActors.hostile(e.getDamager(),victim,clock.tick())?interventionActors.damage():3;if(focused(victim))damage*=talents.has(victim.getUniqueId(),ResidentTalents.Talent.RECOVERY_NERVE)?.85:.9;
             var profile=clinic.profile(victim.getUniqueId());damage*=1-Math.min(.3,profile.stat(Cyberware.Stat.ARMOR)*.04);
             if(clinic.active(victim.getUniqueId(),Cyberware.Ability.BRACE,clock.tick()))damage*=.8;
             e.setDamage(damage);release(victim.getUniqueId());return;}
