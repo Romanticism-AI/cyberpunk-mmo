@@ -225,3 +225,5 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Physical sanitation contracts
 - Restore legacy cleanup sites, funded by the existing market treasury. Three market units per serviced district day, four municipal units per settled faction incident (latest source only while backlog active). Exclusive collector claims, per-unit wage from pre-funded escrow, no recreation on cancellation or expiry, rank gates, one bounded scrap in commercial waste, no combat cargo. Successful final unit grants campaign proof. Physical bins reflect remaining work; navigation and geometry checks added. Persistent tests cover two accounts, reassign, restart and expiry. Unlike historical deferred payroll, wages settle per unit to avoid overflow/refund and stranded payouts; uncollected escrow remains attached to the job.
+
+Sanitation regression correction: base scrap capacity checked separately from extra-key whitelist. No change in reward or conservation.

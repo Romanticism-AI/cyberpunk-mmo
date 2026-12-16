@@ -50,7 +50,7 @@ final class Sanitation {
             if(c==null||c.kind!=k||c.source!=j.source||tick<0||tick>=c.deadline||j.claimed!=1||j.left<=0||!eligible(p,k)||escrow!=j.left*k.pay||balance>Integer.MAX_VALUE-k.pay||day<0)return false;
             Map<String,Integer> b=new HashMap<>(Map.of("cleanup_kind",k.ordinal()+1,"cleanup_source",c.source,"credits",balance)),a=new HashMap<>(Map.of("credits",balance+k.pay));
             // One recoverable piece of commercial waste per original source, not incident loot.
-            if(k==Kind.MARKET&&j.left==2&&!e.extraExchange(p,Map.of("scrap",1),b,a))return false;
+            if(k==Kind.MARKET&&j.left==2){int held=e.count(p,ResidentEconomy.Material.SCRAP,false);if(!e.fitsExtra(p,"scrap",1))return false;b.put("scrap",held);a.put("scrap",held+1);}
             e.addPracticeTier(p,day,2,k.rank,b,a);e.addProfessionTier(p,day,j.left==1?(k==Kind.MARKET?8:14):2,k.rank,b,a);
             if(j.left==1)DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RECOVERY,b,a);
             return s.transact(p,b,a,Map.of(k.key("left"),j.left,k.key("escrow"),escrow,k.key("claimed"),1),
