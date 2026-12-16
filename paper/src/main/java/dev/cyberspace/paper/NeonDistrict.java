@@ -105,7 +105,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         active=true;implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
-        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
+        Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();precisionFeedback();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
         Bukkit.getOnlinePlayers().forEach(this::request);
         getLogger().info("ND_PAPER_ACTIVE (migration, not release)");
     }
@@ -423,7 +423,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         switch(part.ability()){
             case WORK_BURST -> {
                 if(job!=null)recovery.put(id,new Recovery(job.node,Math.max(now+20,job.deadline-10),job.heldSlot,job.tool));
-                else advancedJobs.put(id,new AdvancedJob(advancedJob.deposit,Math.max(now+20,advancedJob.deadline-10),advancedJob.slot));
+                else advancedJobs.put(id,new AdvancedJob(advancedJob.deposit,Math.max(now+20,advancedJob.deadline-10),advancedJob.slot,advancedJob.timing));
             }
             case KICKSTART -> {var v=p.getVelocity();v.setY(.5);p.setVelocity(v);}
             default -> {}
@@ -963,10 +963,17 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         for(var d:AdvancedRecovery.Deposit.values())if(Arrays.equals(pos,d.pos())&&b.getType()==advancedMarker(d)){beginAdvanced(p,d);return;}
         for(Node n:NODES)if(Arrays.equals(pos,n.pos)&&b.getType()==n.marker){begin(p,n);return;}
     }
+    private void precisionFeedback(){
+        long now=world.getGameTime();for(var row:advancedJobs.entrySet()){
+            Player p=Bukkit.getPlayer(row.getKey());AdvancedJob j=row.getValue();
+            if(admitted(p)&&now<j.deadline&&visible(p,j.deposit.pos())&&p.getInventory().getHeldItemSlot()==j.slot&&presentation.hand(p,PresentationPolicy.ADVANCED))
+                msg(p,j.deposit.label+" · "+((j.deadline-now+19)/20)+" s · "+j.timing.hint(now));
+        }
+    }
     private void beginAdvanced(Player p,AdvancedRecovery.Deposit d){
         UUID id=p.getUniqueId();String key="advanced."+d.name();
         AdvancedJob existing=advancedJobs.get(id);
-        if(existing!=null&&existing.deposit==d){if(admitted(p)&&presentation.hand(p,PresentationPolicy.ADVANCED)&&p.getInventory().getHeldItemSlot()==existing.slot&&advanced.canHarvest(id,d,System.currentTimeMillis())&&id.equals(reserved.get(key))&&existing.timing.strike(world.getGameTime())){p.swingMainHand();msg(p,"Corte preciso · "+existing.timing.hits()+"/3");}return;}
+        if(existing!=null&&existing.deposit==d){if(admitted(p)&&presentation.hand(p,PresentationPolicy.ADVANCED)&&p.getInventory().getHeldItemSlot()==existing.slot&&advanced.canHarvest(id,d,System.currentTimeMillis())&&id.equals(reserved.get(key))&&world.getGameTime()<existing.deadline){var attempt=existing.timing.attempt(world.getGameTime());if(attempt!=ExtractionTiming.Attempt.IGNORED){p.swingMainHand();msg(p,attempt==ExtractionTiming.Attempt.HIT?"Corte preciso · "+existing.timing.hits()+"/3":"Corte fuera de tiempo · oportunidad consumida");}}return;}
         if(recovery.containsKey(id)||advancedJobs.containsKey(id)||wildlifeActors.busy(id)||reserved.containsKey(key)||!presentation.hand(p,PresentationPolicy.ADVANCED)||!advanced.canHarvest(id,d,System.currentTimeMillis())){msg(p,"Requiere depósito disponible, nivel/rango, herramienta exacta y permiso territorial");return;}
         int duration=Math.max((d.ticks+1)/2,(int)Math.ceil(d.ticks*(100-d.tool.tier*10)/100.0/(1+clinic.profile(id).stat(Cyberware.Stat.WORK_SPEED))));
         duration=professions.recoveryTicks(id,talents.extraction(id,duration,d.family.equals("component")));
@@ -1057,7 +1064,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var job=advancedJobs.get(id);var d=job.deposit;Player p=Bukkit.getPlayer(id);
                 if(!admitted(p)||!visible(p,d.pos())||block(d.pos()).getType()!=advancedMarker(d)||!advanced.canHarvest(id,d,System.currentTimeMillis())||
                     p.getInventory().getHeldItemSlot()!=job.slot||!presentation.hand(p,PresentationPolicy.ADVANCED)){release(id);if(p!=null)msg(p,"Extracción avanzada cancelada");continue;}
-                long left=job.deadline-world.getGameTime();if(left>0){msg(p,d.label+" · "+((left+19)/20)+" s · "+job.timing.hint(world.getGameTime()));continue;}
+                long left=job.deadline-world.getGameTime();if(left>0)continue;
                 release(id);var rng=java.util.concurrent.ThreadLocalRandom.current();var result=advanced.harvest(id,d,System.currentTimeMillis(),rng.nextInt(100),job.timing.gradeRoll(rng.nextInt(100)),day());
                 msg(p,result==null?"Sin espacio o stock":d.label+" ×"+result.quantity()+" · calidad "+result.grade());
             }

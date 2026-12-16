@@ -30,3 +30,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Install/remove exterior implants with two clients; inspect skin/armor alignment, owner first-person view, cleanup on logout/world change, swimming/gliding exclusions. Internal implants only have menu art and pulse feedback. No skin replacement.
 
 - Test optional advanced extraction precision prompts on the same deposit; repeated clicks must never increase quantity or bypass reservation. Confirm missed prompts still yield normal quality and moving away cancels.
+
+- During precision extraction activate WORK_BURST; verify existing hits remain and no second reservation is created. Test early clicks consume their opportunity and successful hits never worsen quality.

@@ -204,3 +204,6 @@ Biological commerce: Ivo buys real bat corpses (16 cr) and meat (24 cr), shared 
 
 ## Advanced recovery precision
 - Three jittered work windows, optional repeated right click on the reserved deposit. One successful input per window; grade roll +6 per success, capped at 99, no quantity inflation. Existing cancellation, cooldown, durability, capacity and territorial rules unchanged. Minimum duration 80 ticks. Pure timing tests; client feedback and latency remain unverified.
+
+### Precision integration correction
+- Fixed stale AdvancedJob constructor in WORK_BURST; retained timing state. Verified canonical grade formula uses lower rolls for better quality; corrected sign and added monotonic regression across all rolls/ranks. Early/late attempts consume a window, duplicate clicks do not recover it. Two-tick feedback, final transaction unchanged. No new rewards or bypass.

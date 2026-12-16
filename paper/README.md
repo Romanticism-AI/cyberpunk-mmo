@@ -89,3 +89,5 @@ Increment 4.4: eight original recovery props for T1–T3 scrap/electronics, T3 s
 Increment 4.5: twelve original implant models in clinic/profile; seven exterior parts project temporary third-person attachments only when another admitted resident is nearby. Internal cyberware stays internal, with successful pulse color feedback. No armor or inventory slot replacement, no extra gameplay stats. 129 pack IDs. Position/animation, armor overlap and performance need real-client QA; owner cannot see own exterior overlays even in third-person.
 
 Advanced recovery: optional three timed precision inputs on the same deposit, using existing reserved work and tool validation. Timing can shift the quality roll up to 18 points, never quantity, eligibility or stock. Missed inputs retain baseline yield. T3 windows narrower. Live latency/UX testing required.
+
+Precision correction: preserve timing state through WORK_BURST, reduce (not increase) the grade roll by 6 per hit because lower rolls are better. Early/late input consumes the nearest announced opportunity; feedback every two ticks. No change to baseline on misses.
