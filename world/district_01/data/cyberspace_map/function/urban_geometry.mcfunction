@@ -1017,3 +1017,13 @@ setblock 37 65 183 minecraft:raw_iron_block keep
 setblock 143 65 143 minecraft:raw_iron_block keep
 setblock 42 65 176 minecraft:redstone_block keep
 setblock 166 65 116 minecraft:redstone_block keep
+
+# Operational East Customs biofilter depot: retained structural shell, clear delivery aisle.
+setblock 139 65 128 minecraft:lodestone keep
+setblock 140 65 128 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"U02"}','{"text":"DEPOSITO"}','{"text":"SUSTRATO T3"}','{"text":"LOTE SELLADO"}']}} keep
+fill 135 65 126 137 65 127 minecraft:barrel keep
+fill 141 65 126 144 65 126 minecraft:iron_block keep
+fill 141 66 126 144 66 126 minecraft:weathered_cut_copper keep
+setblock 139 64 131 minecraft:yellow_concrete replace minecraft:deepslate_tiles
+setblock 139 64 132 minecraft:yellow_concrete replace minecraft:deepslate_tiles
+setblock 139 64 133 minecraft:yellow_concrete replace minecraft:deepslate_tiles

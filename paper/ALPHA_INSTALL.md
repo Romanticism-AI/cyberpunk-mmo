@@ -44,3 +44,5 @@ This package is a compiled candidate, not a public release. It does not contain 
 - Verify qualified weapon fabrication shows and grants professional XP, reduced on repeated chassis; commission by NPC, preview, sale and cancellation grant none. Check real-day caps and held weapon quality label.
 
 - At Nela and Mara, test sanitation claim, empty-hand collection at both existing bins, physical fill, cancellation/reassignment, restart, source limits and funded wages. No duplicate scrap or incident cargo.
+
+- After pact and real filter demand, use three qualified accounts to supply original substrate at Aduana, collect/inspect at Las Agujas (sneak click water terminal), deliver and install at U02. Verify persistent custody, expiry/reassignment, real wages and finite charges, physical depot approach, and no free water.
