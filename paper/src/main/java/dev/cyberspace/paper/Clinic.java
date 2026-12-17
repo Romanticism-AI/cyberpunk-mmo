@@ -75,7 +75,7 @@ public final class Clinic {
     public boolean operate(UUID p,Quote q)throws IOException{return operate(p,q,0);}
     public boolean operate(UUID p,Quote q,int tick)throws IOException{
         synchronized(s){
-            if(q==null||!q.remove&&advancedPart(q.id)||!q.equals(quote(p,q.id,q.remove,tick)))return false;
+            if(q==null||!q.remove&&needsOperator(q.id)||!q.equals(quote(p,q.id,q.remove,tick)))return false;
             boolean ok=s.transact(p,patientBefore(q),patientAfter(q),stockBefore(q),stockAfter(q,0));
             if(ok)revokeParticipant(p);
             return ok;
@@ -93,6 +93,7 @@ public final class Clinic {
         }
     }
     public boolean neuralPart(String id){return "hands_civil".equals(id)||"os_deck".equals(id);}
+    public boolean needsOperator(String id){return neuralPart(id)||advancedPart(id);}
     public int procurementPay(String id){return "hands_civil".equals(id)?48:"os_deck".equals(id)?80:AVAILABLE.contains(id)&&!advancedPart(id)?36:0;}
     private boolean supplyNeural(UUID p,String id,int expectedStock,int day)throws IOException{
         int stock=stock(id),cash=s.global("clinic_cash"),pay=procurementPay(id),balance=e.credits(p),rank="os_deck".equals(id)?3:2;
@@ -141,6 +142,12 @@ public final class Clinic {
         Quote q=quote(patient,id,false,tick);if(q==null)return null;
         Consent c=new Consent(operator,q,tick+600,UUID.randomUUID());
         consents.put(patient,c);return c;
+    }
+    public Consent consentExact(UUID patient,UUID operator,Quote expected,int tick){
+        synchronized(s){
+            if(expected==null||expected.remove||!expected.equals(quote(patient,expected.id,false,tick)))return null;
+            return consent(patient,operator,expected.id,tick);
+        }
     }
     public void revoke(UUID patient){consents.remove(patient);}
     public void revokeParticipant(UUID p){revoke(p);consents.entrySet().removeIf(row->row.getValue().operator.equals(p));}

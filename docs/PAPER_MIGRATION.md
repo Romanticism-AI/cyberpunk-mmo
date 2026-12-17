@@ -322,3 +322,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Cross-profession work board and fresh-world integration
 - Read-only district-wide directory derives work availability from canonical service checks and routes to physical issuers or current custody endpoints. Retains separate sanitation settlement UI. Fresh ledger integration exercises onboarding seven careers, shared pact, earned credits and direct materials trade, workshop, food, chemistry and clinical training without direct fixture mutations. Domain simulation only; NPC presence, actual movement and combat remain real-server QA.
+
+## Clinical cooperation enforcement
+- Neural installs (hands_civil/os_deck) now use the same required player-operator gate as advanced implants. The clinic GUI lists physically present qualified matasanos, previews the exact cost and issues short-lived consent with clickable treatment/revoke actions. Commands and atomic pair settlement unchanged. Basic NPC installation and paid removal preserved. Tests cover rejection of direct neural surgery and stale consent.

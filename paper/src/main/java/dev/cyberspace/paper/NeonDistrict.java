@@ -513,6 +513,17 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         return true;
     }
     private boolean clinicalPresence(Player p){return admitted(p)&&clock.workHours()&&residents.accessible(p,"clinic");}
+    private void notifyClinicalConsent(Player patient,Player operator,Clinic.Consent consent){
+        var q=consent.quote();
+        patient.sendMessage(Component.text("Autorizado: "+operator.getName()+" · "+q.id()+" · "+q.cost()+" cr. Válido 30 s. ")
+            .append(Component.text("[Revocar]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/cyberware revoke"))));
+        operator.sendMessage(Component.text("Paciente "+patient.getName()+" autoriza "+q.id()+" · "+q.cost()+" cr. ")
+            .append(Component.text("[Realizar operación]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/cyberware treat "+patient.getName()+" "+consent.token()))));
+    }
+    private List<Player> qualifiedOperators(Player patient,String part){
+        return world.getPlayers().stream().filter(p->!p.getUniqueId().equals(patient.getUniqueId())&&clinicalPresence(p)&&clinic.qualifiedFor(p.getUniqueId(),part))
+            .sorted(Comparator.comparing(Player::getName,String.CASE_INSENSITIVE_ORDER).thenComparing(Player::getUniqueId)).toList();
+    }
     private boolean implantPulse(Player p,String partId)throws IOException{
         UUID id=p.getUniqueId();var part=Cyberware.find(partId).orElse(null);
         if(part==null||!Clinic.advancedPart(partId)||!clinic.profile(id).installed().containsValue(partId))return false;
@@ -564,9 +575,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(!clinicalPresence(operator)||operator.getUniqueId().equals(id)){msg(p,"Matasanos no disponible");return true;}
                 var consent=clinic.consent(id,operator.getUniqueId(),args[2],clock.tick());
                 if(consent==null){msg(p,"No se puede autorizar: stock, capacidad, fondos o acreditación");return true;}
-                var q=consent.quote();
-                p.sendMessage(Component.text("Autorizado: "+operator.getName()+" · "+q.id()+" · "+q.cost()+" cr. Válido 30 s; /cyberware revoke."));
-                operator.sendMessage(Component.text("Paciente "+p.getName()+" autoriza "+q.id()+". Ejecuta /cyberware treat "+p.getName()+" "+consent.token()));return true;
+                notifyClinicalConsent(p,operator,consent);return true;
             }
             if(args.length==3&&args[0].equals("treat")){
                 Player patient=Bukkit.getPlayerExact(args[1]);if(!clinicalPresence(patient)){msg(p,"Paciente no disponible");return true;}
@@ -609,7 +618,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        final Map<Integer,Clinic.Quote> implants=new HashMap<>();
+        final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
+        final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
         final Map<Integer,DistrictWayfinding.Destination> destinations=new HashMap<>();
         ChemicalWorks.Job chemicalJob;boolean chemicalOffer;int chemicalQuantity;
@@ -1259,6 +1269,23 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(offset>0)q.inventory.setItem(48,icon(Material.PAPER,"Página anterior"));
             if(offset+24<keys.size())q.inventory.setItem(50,icon(Material.PAPER,"Página siguiente"));
             q.inventory.setItem(49,icon(Material.CYAN_BED,"Stash "+Housing.unit(q.stashUnit).label(),housing.used(id)+"/27 espacios","Mochila "+economy.used(id)+"/"+economy.capacity(id)));
+        }else if(kind.startsWith("clinicconsent:")){
+            if(!clinicalPresence(p))return;
+            String[] parts=kind.split(":");String part=parts[1];int page=Integer.parseInt(parts[2]),offset=page*36;
+            var preview=clinic.quote(id,part,false,clock.tick());q.clinicalPreview=preview;
+            if(preview==null){q.inventory.setItem(4,icon(Material.BARRIER,"Operación no disponible","Stock, saldo, capacidad o recarga insuficiente"));}
+            else{
+                var operators=qualifiedOperators(p,part);
+                q.inventory.setItem(4,modelIcon(ImplantArt.model(part),Cyberware.find(part).orElseThrow().label(),preview.cost()+" cr · "+(preview.replace()?"Sustitución":"Instalación"),"Clic en matasanos: autorizar durante 30 s"));
+                for(int j=offset;j<Math.min(offset+36,operators.size());j++){
+                    Player operator=operators.get(j);int slot=9+j-offset;q.clinicalOperators.put(slot,operator.getUniqueId());
+                    q.inventory.setItem(slot,icon(Material.PLAYER_HEAD,operator.getName(),"Acreditado · R"+economy.rank(operator.getUniqueId()),"Autorizar operación · "+preview.cost()+" cr"));
+                }
+                if(operators.isEmpty())q.inventory.setItem(22,icon(Material.BARRIER,"Sin matasanos cualificado presente","La intervención requiere cooperación real"));
+                if(page>0)q.inventory.setItem(48,icon(Material.PAPER,"Anterior"));
+                if(offset+36<operators.size())q.inventory.setItem(50,icon(Material.PAPER,"Siguiente"));
+            }
+            q.inventory.setItem(49,icon(Material.PAPER,"Cancelar · volver a clínica"));
         }else if(kind.equals("clinic")||kind.equals("profile")){
             var profile=clinic.profile(id);
             q.inventory.setItem(4,icon(Material.AMETHYST_SHARD,"Capacidad cyberware",profile.used()+"/"+Cyberware.CAPACITY,"Instalados "+profile.installed().size()));
@@ -1267,8 +1294,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var part=Cyberware.find(partId).orElseThrow();
                 boolean installed=profile.installed().containsValue(partId);
                 var quote=clinic.quote(id,partId,installed,clock.tick());
-                q.inventory.setItem(i,modelIcon(ImplantArt.model(partId),part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),"ID "+partId,kind.equals("profile")?(installed&&partId.equals("eye_scrap")?"/cyberware scan":installed&&Clinic.advancedPart(partId)&&part.ability()!=Cyberware.Ability.NONE?"/cyberware pulse "+partId:"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":quote.replace()?"Sustituir ":"Instalar ")+quote.cost()+" cr",Clinic.advancedPart(partId)&&!installed?"Requiere consentimiento a matasanos R4 especializado":clinic.neuralPart(partId)?"Operación cooperativa: N"+(partId.equals("os_deck")?12:6)+"/R"+Clinic.activityTier(partId):""));
-                if(quote!=null&&kind.equals("clinic")&&(!Clinic.advancedPart(partId)||installed))q.implants.put(i,quote);i++;
+                q.inventory.setItem(i,modelIcon(ImplantArt.model(partId),part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),"ID "+partId,kind.equals("profile")?(installed&&partId.equals("eye_scrap")?"/cyberware scan":installed&&Clinic.advancedPart(partId)&&part.ability()!=Cyberware.Ability.NONE?"/cyberware pulse "+partId:"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":quote.replace()?"Sustituir ":"Instalar ")+quote.cost()+" cr",Clinic.advancedPart(partId)&&!installed?"Clic: elegir matasanos R4 especializado":clinic.neuralPart(partId)&&!installed?"Clic: elegir matasanos N"+(partId.equals("os_deck")?12:6)+"/R"+Clinic.activityTier(partId):""));
+                if(quote!=null&&kind.equals("clinic")){
+                    if(!installed&&clinic.needsOperator(partId))q.cooperativeImplants.put(i,quote);
+                    else q.implants.put(i,quote);
+                }i++;
             }
             if(kind.equals("clinic")){
                 q.clinicalTraining=clinic.training(id);
@@ -1727,6 +1757,26 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 }else return;
             }
             q.spent=true;String target=dest;Bukkit.getScheduler().runTask(this,()->{if(marketPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,target);});return;
+        }
+        if(q.kind.equals("clinic")&&q.cooperativeImplants.containsKey(slot)){
+            if(!clinicalPresence(p))return;
+            var quote=q.cooperativeImplants.get(slot);
+            if(!quote.equals(clinic.quote(id,quote.id(),false,clock.tick()))){msg(p,"Oferta clínica modificada");return;}
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(clinicalPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"clinicconsent:"+quote.id()+":0");});return;
+        }
+        if(q.kind.startsWith("clinicconsent:")){
+            if(!clinicalPresence(p))return;
+            String[] parts=q.kind.split(":");String part=parts[1];int page=Integer.parseInt(parts[2]);String target;
+            if(slot==49)target="clinic";
+            else if(slot==48||slot==50){int next=page+(slot==48?-1:1);if(next<0||next*36>=qualifiedOperators(p,part).size())return;target="clinicconsent:"+part+":"+next;}
+            else if(q.clinicalOperators.containsKey(slot)){
+                Player operator=Bukkit.getPlayer(q.clinicalOperators.get(slot));
+                if(!clinicalPresence(operator)){msg(p,"Matasanos no presente");return;}
+                var consent=clinic.consentExact(id,operator.getUniqueId(),q.clinicalPreview,clock.tick());
+                if(consent==null){msg(p,"Oferta clínica modificada o acreditación insuficiente");target=q.kind;}
+                else{notifyClinicalConsent(p,operator,consent);target="clinic";}
+            }else return;
+            q.spent=true;String dest=target;Bukkit.getScheduler().runTask(this,()->{if(clinicalPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,dest);});return;
         }
         if(q.kind.equals("peertrade")){
             if(!marketPresence(p))return;

@@ -117,3 +117,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Repeat peer commerce using only GUI: Nela → Comercio entre residentes → Crear oferta → buyer → material → quantity/total price → Enviar oferta → buyer accepts. Change holdings before sending, leave range during draft, try minimum/maximum controls, cancel and confirm no assets are reserved before acceptance.
 
 - /district missions: verify active custody appears first, available offers match local service, closed shifts and missing inputs are shown, and clicking routes without granting or reserving work. Complete the seven-career fresh-world integration with real residents and no admin grants during client acceptance.
+
+- Clinical UI: choose a neural or advanced implant in C01, select a qualified present clinician and authorize exact price; clinician must explicitly click treatment. Verify self-treatment, stale quote, missing operator, expired consent and revocation do not settle. Confirm basic NPC surgery and removal remain possible.

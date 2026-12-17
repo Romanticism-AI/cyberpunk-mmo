@@ -10,7 +10,12 @@ public final class ClinicalProgressionTest{
   check(!c.supply(doc,"os_deck",0,20)&&c.supply(doc,"hands_civil",0,20)&&!c.supply(doc,"hands_civil",0,20));
   check(e.credits(doc)==48&&e.professionalXp(doc)==660&&s.global("clinic_cash")==52&&s.get(doc,"story_work_proof")==ResidentEconomy.Career.RIPPERDOC.ordinal()+1);
   check(c.qualifiedFor(doc,"hands_civil")&&!c.qualifiedFor(doc,"os_deck"));
-  var consent=c.consent(patient,doc,"hands_civil",6000);check(consent!=null&&c.treat(doc,patient,consent.token(),6001,20)&&e.professionalXp(doc)==724);
+  var preview=c.quote(patient,"hands_civil",false,6000);check(preview!=null&&c.needsOperator("hands_civil")&&c.needsOperator("os_deck")&&!c.needsOperator("arm_r1"));
+  check(!c.operate(patient,preview,6000)&&c.stock("hands_civil")==1&&e.credits(patient)==1000);
+  check(c.consentExact(patient,patient,preview,6000)==null);
+  check(s.transact(patient,Map.of("credits",1000),Map.of("credits",999),Map.of(),Map.of())&&c.consentExact(patient,doc,preview,6000)==null);
+  check(s.transact(patient,Map.of("credits",999),Map.of("credits",1000),Map.of(),Map.of()));
+  var consent=c.consentExact(patient,doc,preview,6000);check(consent!=null&&c.treat(doc,patient,consent.token(),6001,20)&&e.professionalXp(doc)==724);
   check(c.supply(doc,"arm_r1",0,20)&&e.professionalXp(doc)==740); // T1 at R2 is 40% XP
   int xp=e.professionalXp(doc),cash=s.global("clinic_cash");
   check(s.transact(doc,Map.of(),Map.of(),Map.of(),Map.of("clinic_cash",0)));
