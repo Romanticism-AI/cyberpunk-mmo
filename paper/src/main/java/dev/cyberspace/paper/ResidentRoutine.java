@@ -53,7 +53,7 @@ public final class ResidentRoutine {
     private static Plan operatorPlan(Role r,int t){
         int start=switch(r){case WATER_CLERK,CUSTOMS_CLERK->6000;case DISPATCHER->12000;case NIGHT_COOK->18000;default->throw new IllegalArgumentException("Operator");};
         int end=switch(r){case WATER_CLERK->10000;case DISPATCHER->17000;case NIGHT_COOK->23000;case CUSTOMS_CLERK->18000;default->throw new IllegalArgumentException("Operator");};
-        String task=switch(r){case WATER_CLERK->"Recepción de agua";case DISPATCHER->"Clasificar repuestos";case NIGHT_COOK->"Recepción de caza";case CUSTOMS_CLERK->"Custodia de manifiestos";default->throw new IllegalArgumentException("Operator");};
+        String task=switch(r){case WATER_CLERK->"Recepción de agua";case DISPATCHER->"Clasificar repuestos";case NIGHT_COOK->"Recepción de caza y cocina de emergencia";case CUSTOMS_CLERK->"Custodia de manifiestos";default->throw new IllegalArgumentException("Operator");};
         if(t>=start&&t<end)return new Plan(r.work,task,true);
         if(t>=start-1200&&t<start)return new Plan(r.work,"Preparar apertura",false);
         if(t>=end&&t<Math.min(24000,end+600))return new Plan(r.work,"Cerrar inventario",false);
