@@ -89,3 +89,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Test normal substrate supply while cooperative shipment is in transit. Install delivered medium before old charges run out; verify a single standby grade, unchanged active charges, paid chemist only once, no further medium purchases until the queued cartridge activates on the actual final filtration.
 
 - Open collective campaign guide from District Link. Verify registered sites/careers and actionable physical routes; return the relay lot to Nela before delivery and test stale token/3-minute expiry. No progression without three distinct careers.
+
+- Observe Rook travelling Foundry → Taro and all four venue workers at opening/closing. Surface movement uses audited short native paths, never teleportation. Confirm blocked/unloaded paths wait and actual final arrival is required for transfer. Measure server performance with multiple residents in view; upper-floor AI remains a separate playtest.

@@ -16,14 +16,16 @@ final class DistrictResidents {
     private final World world;
     private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;private final IndustrialCooperation cooperation;
     private final PatrolSkirmish engagement=new PatrolSkirmish();
-    private final NamespacedKey key;private final ResidentArt art;
+    private final NamespacedKey key;private final ResidentArt art;private final ResidentPathing pathing;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
     private final Map<Role,Point> last=new EnumMap<>(Role.class);
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
+    private final Map<Role,Point> movementTarget=new EnumMap<>(Role.class),movementGoal=new EnumMap<>(Role.class);
     DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions,IndustrialCooperation cooperation){
-        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;this.cooperation=cooperation;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);
+        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;this.cooperation=cooperation;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);pathing=new ResidentPathing(plugin);
     }
+    void configurePaths(java.util.function.Supplier<WalkGraph> graph){pathing.configure(graph);}
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
     private Point point(Location p){return new Point(p.getBlockX(),p.getBlockY(),p.getBlockZ());}
     private boolean safe(Point p){
@@ -55,10 +57,10 @@ final class DistrictResidents {
     private void remove(Role role){
         art.remove(role);Villager v=actors.remove(role);
         if(v!=null&&v.isValid()){last.put(role,point(v.getLocation()));v.remove();}
-        retry.remove(role);
+        retry.remove(role);movementTarget.remove(role);movementGoal.remove(role);pathing.remove(role);
     }
     void visualTick(){art.sync(actors);}
-    void close(){art.close();for(Role role:Role.values())remove(role);plans.clear();engagement.reset();}
+    void close(){art.close();for(Role role:Role.values())remove(role);pathing.clear();plans.clear();engagement.reset();}
     private Villager spawn(Role role,Point pos){
         return world.spawn(at(pos),Villager.class,v->{
             v.getPersistentDataContainer().set(key,PersistentDataType.STRING,role.name());
@@ -95,7 +97,7 @@ final class DistrictResidents {
                 v=spawn(role,pos);actors.put(role,v);
             }
             if(arrived(role,plan.destination())){
-                v.getPathfinder().stopPathfinding();v.setAI(false);
+                v.getPathfinder().stopPathfinding();v.setAI(false);movementTarget.remove(role);movementGoal.remove(role);pathing.remove(role);retry.remove(role);
                 v.customName(Component.text(role.label+" · "+plan.activity()));
                 if(FactionPatrols.patrol(role)&&!FactionPatrols.mobilized(incident,tick))v.getEquipment().setItemInMainHand(null);
                 if(civicPlan!=null){
@@ -112,13 +114,22 @@ final class DistrictResidents {
                 continue;
             }
             v.customName(Component.text(role.label+" · En camino"));
-            if(!safe(plan.destination())){v.getPathfinder().stopPathfinding();v.setAI(false);continue;}
-            if(tick>=retry.getOrDefault(role,0)){
-                v.setAI(true);
-                boolean started=v.getPathfinder().moveTo(at(plan.destination()),.9);
-                if(!started){v.getPathfinder().stopPathfinding();v.setAI(false);v.customName(Component.text(role.label+" · Ruta bloqueada"));}
-                retry.put(role,tick+100);
+            Point goal=plan.destination();
+            Point prior=movementTarget.get(role);
+            boolean changed=!goal.equals(movementGoal.get(role));
+            boolean reached=prior!=null&&v.getLocation().distanceSquared(at(prior))<=1.0;
+            if(!changed&&!reached&&tick<retry.getOrDefault(role,0))continue;
+            Point next=pathing.target(role,point(v.getLocation()),goal,tick);
+            if(!safe(next)){
+                // Do not force-load a destination chunk or bridge an unloaded gap.
+                v.getPathfinder().stopPathfinding();v.setAI(false);movementTarget.remove(role);movementGoal.put(role,goal);
+                retry.put(role,tick+40);continue;
             }
+            v.setAI(true);
+            boolean started=v.getPathfinder().moveTo(at(next),.9);
+            movementTarget.put(role,next);movementGoal.put(role,goal);
+            if(!started){v.getPathfinder().stopPathfinding();v.setAI(false);v.customName(Component.text(role.label+" · Ruta bloqueada"));}
+            retry.put(role,tick+(next.equals(goal)?100:40));
         }
         resolvePatrol(clock,incident,players);
     }

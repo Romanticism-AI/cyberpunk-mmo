@@ -283,3 +283,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Collective campaign availability
 - Read-only per-resident actionable campaign guidance based on canonical stage, site/career mask, real work proof, custody and access. Link opens a route only for current valid objectives; no remote settlement. Relay shipment lease 3600 active ticks, explicit return at staffed market with serial check, no item duplication. Three distinct careers remain mandatory. Tests surrender, stale token, timeout, takeover and genuine work proof.
+
+## Resident route segmentation
+- Surface NPC travel (including Rook, venue operators and civic workers) can reuse audited geometry as public-floor-only paths. Compute one bounded route asynchronously, then follow at most eight collinear cells per native pathfinder request. Destination change, despawn and map re-audit invalidate cache; drift triggers replanning; no movement through unloaded target, no teleports. Native collision still authoritative, direct path fallback if no graph route. Final physical arrival remains required for all goods transfers. Tests corner handling, detours, restricted/vertical cells, bounded segments.
