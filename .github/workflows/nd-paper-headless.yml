@@ -72,7 +72,7 @@ jobs:
         if: always()
         run: |
           mkdir -p headless-evidence
-          for file in construction.log runtime.log smoke-report.json; do
+          for file in construction.log runtime.log restart.log smoke-report.json; do
             if [ -f "headless-world/$file" ]; then cp "headless-world/$file" headless-evidence/; fi
           done
       - name: Upload evidence (no server jar, world or player data)

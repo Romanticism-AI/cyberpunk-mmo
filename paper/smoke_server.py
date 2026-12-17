@@ -11,6 +11,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.request
 
 FILES={"neon-district-paper-0.2.0.jar","district-01-paper.zip","nd-paper-pack.zip",
        "nd-paper-pack.sha1","district-atlas.html","ALPHA_INSTALL.md","smoke_server.py"}
@@ -109,6 +110,8 @@ def smoke(args,manifest):
     server=Server(args.java,root,args.memory_mib,root/"construction.log")
     try:
         record(server.expect(r"Done \(",300))
+        server.send("district status")
+        record(server.expect(r"active=false bound=false packReady=0 physicalAudit=NOT_RUN",60))
         server.send("forceload add -64 0 191 223");server.chunks()
         for pre,build,pos,block in [
             ("preflight","build","48 65 69","lodestone"),
@@ -129,6 +132,11 @@ def smoke(args,manifest):
     httpd=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler)
     thread=threading.Thread(target=httpd.serve_forever,daemon=True);thread.start()
     try:
+        # Fetch the actual hosted bytes, not only the local archive.
+        with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/nd-paper-pack.zip",timeout=15) as response:
+            if hashlib.sha1(response.read()).hexdigest()!=manifest["pack_sha1"]:
+                raise RuntimeError("Hosted pack hash mismatch")
+        record("ND_SMOKE_HOSTED_PACK_PASS")
         config=plugins/"NeonDistrict"/"config.yml";config.parent.mkdir(exist_ok=True)
         config.write_text(f"enabled: true\nworld: nd_paper\npack-url: 'http://127.0.0.1:{httpd.server_port}/nd-paper-pack.zip'\npack-sha1: '{manifest['pack_sha1']}'\n",encoding="utf-8")
         server=Server(args.java,root,args.memory_mib,root/"runtime.log")
@@ -136,12 +144,16 @@ def smoke(args,manifest):
             record(server.expect(r"ND_PAPER_ACTIVE",300,fail=r"ND_PAPER_CONFIG_REJECTED"))
             record(server.expect(r"Done \(",300))
             server.chunks()
-            server.send("district audit")
-            record(server.expect(r"ND_PAPER_PHYSICAL_AUDIT_PASS",300,fail=r"ND_PAPER_PHYSICAL_AUDIT_FAIL|Audit refused"))
-            server.send("district bind")
-            record(server.expect(r"ND_PAPER_BIND_PASS",60,fail=r"Bind refused"))
-            server.send("district status")
-            record(server.expect(r"active=true bound=true packReady=0 physicalAudit=PASS",60))
+            certify(server,record)
+            server.send("forceload remove all")
+        finally:server.close()
+        # A successful first bind cannot be inherited by a restarted process.
+        server=Server(args.java,root,args.memory_mib,root/"restart.log")
+        try:
+            record(server.expect(r"ND_PAPER_ACTIVE",300,fail=r"ND_PAPER_CONFIG_REJECTED"))
+            record(server.expect(r"Done \(",300))
+            server.send("forceload add -64 0 191 223");server.chunks()
+            certify(server,record)
             server.send("forceload remove all")
         finally:server.close()
     finally:httpd.shutdown();httpd.server_close();thread.join(timeout=5)
@@ -149,6 +161,18 @@ def smoke(args,manifest):
             "public_release_approved":False,"evidence":evidence}
     (root/"smoke-report.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print("ND_PAPER_HEADLESS_SMOKE_PASS (zero clients; live acceptance still required)")
+
+def certify(server,record):
+    server.send("district status")
+    record(server.expect(r"active=true bound=false packReady=0 physicalAudit=NOT_RUN",60))
+    server.send("district bind")
+    record(server.expect(r"Bind refused",60,fail=r"ND_PAPER_BIND_PASS"))
+    server.send("district audit")
+    record(server.expect(r"ND_PAPER_PHYSICAL_AUDIT_PASS",300,fail=r"ND_PAPER_PHYSICAL_AUDIT_FAIL|Audit refused"))
+    server.send("district bind")
+    record(server.expect(r"ND_PAPER_BIND_PASS",60,fail=r"Bind refused"))
+    server.send("district status")
+    record(server.expect(r"active=true bound=true packReady=0 physicalAudit=PASS",60))
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

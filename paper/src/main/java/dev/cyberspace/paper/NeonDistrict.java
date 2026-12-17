@@ -125,7 +125,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         recovery.clear();advancedJobs.clear();reserved.clear();ready.clear();active=false;
     }
     private void request(Player p){if(presentation!=null)presentation.clear(p);ready.remove(p.getUniqueId());p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);}
-    @EventHandler public void join(PlayerJoinEvent e){request(e.getPlayer());}
+    @EventHandler public void join(PlayerJoinEvent e){
+        Player p=e.getPlayer();
+        if(!bound&&!p.hasPermission("district.admin")){
+            p.kick(Component.text("Distrito en mantenimiento · espera a que se complete la auditoría."));
+            return;
+        }
+        request(p);
+    }
     @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();if(discovery!=null)discovery.clear(id);wayfinding.clear(id);if(implantDisplays!=null)implantDisplays.clear(id);ready.remove(id);housingWarnings.remove(id);lastInjury.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
     @EventHandler public void pack(PlayerResourcePackStatusEvent e){
         if(!packId.equals(e.getID()))return;
@@ -179,6 +186,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             for(int i=Housing.FIRST;i<=Housing.LAST;i++)if(homeReady(Housing.unit(i)))builtHomes.add(i);
         if(builtHomes.size()!=Housing.LAST-Housing.FIRST+1)return false;
         for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work))if(!walkable(new int[]{point.x(),point.y(),point.z()}))return false;
+        // The real vanilla spawn must be on an audited public street, not in the void/flat terrain.
+        if(!world.setSpawnLocation(48,65,96))return false;
         bound=true;return true;
     }
     private Material advancedMarker(AdvancedRecovery.Deposit d){return d.family.equals("scrap")?Material.RAW_IRON_BLOCK:d.family.equals("component")?Material.REDSTONE_BLOCK:Material.BROWN_MUSHROOM_BLOCK;}
@@ -1246,7 +1255,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         wayfinding.tick(this::admitted);
         if(presentation!=null)for(Player p:Bukkit.getOnlinePlayers())presentation.sync(p);
         if(!Bukkit.getServer().hasWhitelist())bound=false;
-        if(!active||!bound){if(discovery!=null)discovery.clear();focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(blackwaterActor!=null)blackwaterActor.close();if(interventionActors!=null)interventionActors.close();return;}
+        if(!active||!bound){
+            // Release transient claims immediately and prevent vanilla play while the ledger is suspended.
+            for(Player p:List.copyOf(Bukkit.getOnlinePlayers()))if(!p.hasPermission("district.admin")){
+                release(p.getUniqueId());p.kick(Component.text("Distrito en mantenimiento · vuelve después de la auditoría."));
+            }
+            recovery.clear();advancedJobs.clear();reserved.clear();
+            if(discovery!=null)discovery.clear();focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(blackwaterActor!=null)blackwaterActor.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p)&&!housingReturn(p))territorialReturn(p);
             if(!bound)return;

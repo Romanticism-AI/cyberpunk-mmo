@@ -296,3 +296,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 - Eastern spore phenotype replaces half the identical mutant behavior; no additional slots, drops or spawns. Fixed target-position cloud, visible green warning, separate radius/damage/recovery and ranged movement preference. Original model uses raised spore sacs, differentiated from spines. Tests nonhoming cloud and variant mapping. Existing west/east containment proof preserved.
 
 - Resident field guide: five authored fauna records with persistent, transaction-bound participation counters, actual habitat navigation and tool requirements. Counters advance on real kills/qualified contribution or successful containment seal, no reward for reading and no retroactive invented history.
+
+## Closed-alpha admission and restart gate
+- Binding establishes a real vanilla world spawn at the audited public core. Reject non-admin joins during maintenance, disconnect resident sessions and clear transient gathering reservations when the runtime loses its bind. Durable work contracts remain in the ledger. The isolated smoke harness additionally validates the served resource pack bytes, disabled startup, refusal before audit, and a third boot with a fresh certificate required. No headless/client pass inferred from this change.
