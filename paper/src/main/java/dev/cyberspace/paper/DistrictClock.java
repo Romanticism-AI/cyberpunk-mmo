@@ -7,6 +7,14 @@ public final class DistrictClock {
     private final ResidentStore store;
     private int tick;
     public DistrictClock(ResidentStore store){this.store=store;tick=store.global("active_tick");}
+    /** Only for a newly created ledger, before any service initializes it. */
+    public void startAtOpening()throws IOException{
+        if(tick!=0||store.global("economy_version")!=0||store.global("active_tick")!=0)
+            throw new IOException("Opening clock requires a new ledger");
+        if(!store.transact(SYSTEM,Map.of(),Map.of(),Map.of("active_tick",0),Map.of("active_tick",6000)))
+            throw new IOException("Opening clock conflict");
+        tick=6000;
+    }
     public int tick(){return tick;}
     public int day(){return tick/24000;}
     public int hour(){return (tick%24000)*24/24000;}

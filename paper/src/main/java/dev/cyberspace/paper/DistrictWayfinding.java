@@ -20,6 +20,7 @@ final class DistrictWayfinding {
         WATER("Blue Line Water Office",50,65,26),
         INDUSTRY("Foundry Dispatch",85,65,159),
         FOOD("The Night Kitchen",-12,65,73),
+        STARTER_SALVAGE("Recuperación · chatarra T1",74,65,113),
         SEWER("Entrada U01",90,65,121),
         FILTER("U02 · Biofiltro",74,58,121),
         LAB("U02 · Laboratorio",76,58,119),

@@ -102,7 +102,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             URI uri=URI.create(url);
             if(world==null||!world.getName().equals("nd_paper")||!Bukkit.getOnlineMode()||!Bukkit.getServer().hasWhitelist()||!Bukkit.getMinecraftVersion().equals("1.21.1")||
                 !hash.matches("[0-9a-f]{40}")||uri.getHost()==null||!Set.of("http","https").contains(uri.getScheme()))throw new IllegalArgumentException("Configuration");
-            store=new ResidentStore(getDataFolder().toPath().resolve("residents.properties"));
+            var ledger=getDataFolder().toPath().resolve("residents.properties");
+            boolean fresh=!java.nio.file.Files.exists(ledger);
+            store=new ResidentStore(ledger);
+            if(fresh)new DistrictClock(store).startAtOpening();
             economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);relayCommons=new RelayCommons(store,economy,campaign);discovery=new DistrictDiscovery(store,economy,campaign);containment=new ContainmentOperation(store,economy,campaign);blackwater=new BlackwaterBoss(store,containment);blackwaterActor=new BlackwaterActor(this,world,blackwater,containment);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);sanitation=new Sanitation(store,economy);waterProject=new WaterCooperation(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
@@ -285,6 +288,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(c.getName().equals("cyberware")){return cyberCommand(p,args);}
         if(args.length>0&&Set.of("gearoffer","gearaccept","gearrevoke").contains(args[0]))return exchangeCommand(p,args);
         if(args.length==1&&Set.of("fire","reload","effort").contains(args[0]))return combatCommand(p,args[0]);
+        if(args.length==1&&args[0].equals("start")){open(p,"onboarding");return true;}
         if(args.length==1&&args[0].equals("journal")){open(p,"journal");return true;}
         if(args.length==1&&args[0].equals("missions")){open(p,"missions");return true;}
         if(args.length==1&&args[0].equals("route")){open(p,"route");return true;}
@@ -600,7 +604,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(22,icon(Material.MAP,"Drenaje Sur","48 / 184"));
             q.inventory.setItem(23,icon(Material.MAP,"Aduana Este","156 / 144"));
             q.inventory.setItem(31,icon(Material.CHEST,"Inventario de recursos",economy.used(id)+"/"+economy.capacity(id)+" espacios","Abrir"));
-            q.inventory.setItem(32,icon(Material.PAPER,"Una mano en el distrito","Visita a Mara: 48 / 70","Estado "+stage,"Ordinarios "+economy.remaining(id,day())+"/3 · extraordinario "+priorities.remaining(id,day())+"/1","Méritos de Mara "+priorities.merits(id)+"/12"));
+            var next=Onboarding.next(economy,id,day(),clock.hour());
+            q.inventory.setItem(32,icon(Material.PAPER,"Primeros pasos · "+next.title(),next.detail(),"Clic: guía y ruta física"));
             Career career=economy.career(id);
             q.inventory.setItem(33,icon(Material.BOOK,"Carrera",career==null?"Sin especialización":career.label,"XP profesional "+economy.professionalXp(id),"Rango "+economy.rank(id),"Abrir especialización profesional"));
             q.inventory.setItem(43,icon(Material.LADDER,"U01 · Alcantarillas","Entrada 90 / 121","Caza y sustrato T1"));
@@ -621,6 +626,19 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(42,icon(Material.COOKED_BEEF,"Comedor · Ivo","54 / 75","Hambre "+canteen.needs(id).hunger()+"/20 · Sed "+canteen.needs(id).thirst()+"/20"));
             q.inventory.setItem(41,icon(Material.CRAFTING_TABLE,"Mecánica",q.mechanic==null?"Consultar en Taro: 43 / 111":"Orden activa en Taro"));
             q.inventory.setItem(40,icon(Material.PAPER,"Logística",q.cargo==null?"Consultar en Nela: 42 / 75":q.cargo.phase()==1?"Recoger en Nela: 42 / 75":"Entregar a Taro: 37 / 107",q.cargo==null?"Sin reserva":"Lote: "+q.cargo.quantity()));
+        }else if(kind.equals("onboarding")){
+            var step=Onboarding.next(economy,id,day(),clock.hour());
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Bienvenido a Neon District","Distrito compartido · no necesitas mods","El inventario y los créditos son del servidor"));
+            q.inventory.setItem(22,icon(Material.COMPASS,step.title(),step.detail(),"Clic: seguir ruta"));q.destinations.put(22,step.destination());
+            q.inventory.setItem(29,icon(Material.CHEST,"Inventario","/district bag · "+economy.used(id)+"/"+economy.capacity(id)+" espacios","Objetos registrados, no extraigas bloques del mapa"));
+            q.inventory.setItem(31,icon(Material.COOKED_BEEF,"Supervivencia","Ivo vende agua y alimento con stock real","Vende chatarra a Nela para pagar suministros"));q.destinations.put(31,DistrictWayfinding.Destination.IVO);
+            q.inventory.setItem(33,icon(Material.GOLD_NUGGET,"Mercado · Nela","Compra y venta de lotes originales y retail","Clic: seguir ruta"));q.destinations.put(33,DistrictWayfinding.Destination.NELA);
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
+        }else if(kind.startsWith("careerconfirm:")){
+            Career candidate=Career.valueOf(kind.substring(14));
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,candidate.label,Onboarding.description(candidate),"Elección permanente · no se cambia al confirmar"));
+            q.inventory.setItem(22,icon(Material.EMERALD,"Confirmar oficio",candidate.label,"Solo ante Mara y sin oficio anterior"));
+            q.inventory.setItem(49,icon(Material.BARRIER,"Cancelar y comparar"));
         }else if(kind.startsWith("relaycommons:")){
             var site=RelayCommons.Site.valueOf(kind.substring(13));q.relayState=relayCommons.state();
             q.inventory.setItem(4,icon(Material.REDSTONE,"Relay Commons · "+site.name(),relayCommons.status(clock.tick()),"Red municipal · requiere pacto de trabajo (Network)"));
@@ -861,13 +879,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(40,icon(Material.COMPASS,"Red de emergencia",priorities.merits(id)+"/12 encargos extraordinarios",priorities.order(id)==null?"Consultar escasez":"Encargo reservado"));
             switch(stage){
                 case ResidentEconomy.NEW -> q.inventory.setItem(13,icon(Material.PAPER,"Aceptar · Una mano en el distrito","Entrega de confianza; sin pago"));
-                case ResidentEconomy.ACTIVE -> q.inventory.setItem(13,icon(Material.RAW_IRON,"Entregar favor","2 CH T1 originales","55 XP nominal; consume un cupo"));
+                case ResidentEconomy.ACTIVE -> q.inventory.setItem(13,icon(Material.RAW_IRON,"Entregar favor",economy.count(id,ResidentEconomy.Material.SCRAP,false)+"/2 CH T1 originales","55 XP nominal; consume un cupo","Excedente del mercado: reparación cívica"));
                 case ResidentEconomy.READY -> q.inventory.setItem(13,icon(Material.CHEST,"Reclamar mochila","9 espacios adicionales","Una por cuenta"));
                 case ResidentEconomy.CLAIMED -> {
                     Career c=economy.career(id);
                     if(c==null){int i=19;for(Career candidate:Career.values()){
                         q.inventory.setItem(i,icon(candidate.enabled?Material.BOOK:Material.BARRIER,candidate.label,
-                            candidate.enabled?"Elección definitiva en este mundo de prueba":"Pendiente de migración"));
+                            Onboarding.description(candidate),"Clic: revisar y confirmar elección"));
                         if(candidate.enabled)q.careers.put(i,candidate);i++;
                     }}else q.inventory.setItem(13,icon(Material.BOOK,c.label,"Rango "+economy.rank(id),"XP "+economy.professionalXp(id)));
                 }
@@ -1327,6 +1345,26 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!(e.getView().getTopInventory().getHolder() instanceof Page q)||!admitted(p)||!q.player.equals(p.getUniqueId())||
            q.spent||System.nanoTime()>q.expiry||e.getClick()!=ClickType.LEFT)return;
         int slot=e.getRawSlot();UUID id=p.getUniqueId();
+        if(q.kind.equals("link")&&slot==32||q.kind.equals("onboarding")&&slot==49){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("link")?"onboarding":"link");});return;
+        }
+        if(q.kind.equals("onboarding")){
+            var dest=q.destinations.get(slot);if(dest==null)return;
+            if(slot==22&&Onboarding.next(economy,id,day(),clock.hour()).destination()!=dest)return;
+            q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;
+        }
+        if(q.kind.equals("mara")&&q.careers.containsKey(slot)){
+            if(!clock.workHours()||!residents.accessible(p,"mara")||economy.intro(id)!=ResidentEconomy.CLAIMED||economy.career(id)!=null)return;
+            q.spent=true;Career selected=q.careers.get(slot);
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&residents.accessible(p,"mara")&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"careerconfirm:"+selected.name());});return;
+        }
+        if(q.kind.startsWith("careerconfirm:")){
+            if(!clock.workHours()||!residents.accessible(p,"mara")||slot!=22&&slot!=49)return;
+            q.spent=true;
+            if(slot==22)try{msg(p,economy.choose(id,Career.valueOf(q.kind.substring(14)))?"Oficio registrado · /district start":"Elección no disponible");}
+            catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CAREER_HALTED");}
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&residents.accessible(p,"mara")&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"mara");});return;
+        }
         if(q.kind.equals("link")&&slot==14){q.spent=true;wayfinding.select(p,DistrictWayfinding.Destination.RELAY_EXCHANGE);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
         if(q.kind.startsWith("relaycommons:")){
             var site=RelayCommons.Site.valueOf(q.kind.substring(13));int[] pos=site.pos();
@@ -1613,8 +1651,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else if(q.kind.equals("mara")){
                 int stage=economy.intro(id);
                 // The displayed stage and choice must still match the quote.
-                if(q.careers.containsKey(slot))success=economy.choose(id,q.careers.get(slot));
-                else if(slot==13&&stage==q.introStage){
+                if(slot==13&&stage==q.introStage){
                     if(stage==ResidentEconomy.NEW)success=economy.start(id);
                     if(stage==ResidentEconomy.ACTIVE)success=economy.favor(id,day());
                     if(stage==ResidentEconomy.READY)success=economy.claim(id);

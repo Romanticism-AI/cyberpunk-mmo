@@ -101,16 +101,20 @@ public final class ResidentEconomy {
     public boolean favor(UUID p,int today)throws IOException{
         synchronized(store){
             int n=count(p,Material.SCRAP,false),s=stock(Material.SCRAP);
-            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||s+store.global("cargo_reserved")>Material.SCRAP.limit-2||remaining(p,today)==0)return false;
+            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||intro(p)!=ACTIVE||n<2||remaining(p,today)==0)return false;
             int old=store.get(p,"quota_day"),ordinary=store.get(p,"ordinary");
             Map<String,Integer> prev=new HashMap<>(Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary)),next=new HashMap<>(Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1));
             recordJob(p,prev,next);
+            // The onboarding favor is civic work, not a market sale. Overflow is consumed by public repairs.
+            int reserved=store.global("cargo_reserved"),accepted=Math.min(2,Math.max(0,Material.SCRAP.limit-s-reserved));
+            int repairs=store.global("welcome_repair");
             return store.transact(p,prev,next,
-                Map.of("market_scrap",s),Map.of("market_scrap",s+2));
+                Map.of("market_scrap",s,"cargo_reserved",reserved,"welcome_repair",repairs),
+                Map.of("market_scrap",s+accepted,"welcome_repair",Math.addExact(repairs,2-accepted)));
         }
     }
     public boolean claim(UUID p)throws IOException{
-        synchronized(store){return intro(p)==READY&&used(p)<9&&store.transact(p,Map.of("intro",store.get(p,"intro")),Map.of("intro",CLAIMED),Map.of(),Map.of());}
+        synchronized(store){return intro(p)==READY&&store.transact(p,Map.of("intro",store.get(p,"intro")),Map.of("intro",CLAIMED),Map.of(),Map.of());}
     }
     public boolean choose(UUID p,Career c)throws IOException{
         synchronized(store){return c!=null&&c.enabled&&intro(p)==CLAIMED&&career(p)==null&&store.transact(p,Map.of("career",0),Map.of("career",c.ordinal()+1),Map.of(),Map.of());}
