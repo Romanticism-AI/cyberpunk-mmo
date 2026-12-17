@@ -40,6 +40,10 @@ final class ResidentArt {
         case AGUJA -> 723073;
         case VELO -> 723076;
         case TRAUMA -> 723079;
+        case WATER_CLERK -> 723082;
+        case DISPATCHER -> 723085;
+        case NIGHT_COOK -> 723088;
+        case CUSTOMS_CLERK -> 723091;
     };}
     private static ItemStack model(Role role,int phase){
         ItemStack item=new ItemStack(Material.PAPER);var m=item.getItemMeta();

@@ -20,13 +20,13 @@ python smoke_server.py --paper /path/to/paper.jar --eula /path/to/eula.txt --wor
 The work directory must not exist. It builds all four layers on an isolated loopback, authenticated and whitelisted server, reboots with the pack and plugin configured, checks physical audit and bind, saves logs and a smoke-report.json only on success. No server download or EULA acceptance is performed by the script. It removes its force-load tickets after successful checks and stops the server. This is not a multiplayer or graphical acceptance test. For the real test instance use the installation instructions and appropriate private pack hosting; the temporary loopback pack host stops with the script.
 
 ## Live acceptance
-- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 135 model IDs render (including 81 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
+- Two unmodified 1.21.1 clients: resource pack acceptance, decline/reload, connection and reconnect; all 147 model IDs render (including 93 resident poses); projected hotbar equipment cannot transfer or survive logout, death, pack failure or world change. Confirm rat and mutant overlays track native hitboxes, unload and cleanup; bat remains native for animation.
 - Traverse the district, public stairs/corridors and faction gates. Confirm housing trespass enforcement, marker interactions, actual NPC pathing and absence of trapped NPCs.
 - Progress independent professions; test shared scarcity, simultaneous claims, orders, cancellation, disconnect, death, restarts and escrow conservation. Check the collective campaign and gated T3 resources.
 - Observe unclaimed faction incidents and reinforcements; confirm finite ammunition/reloads, no actions from incapacitated NPCs, no reward for observers, one economic settlement and durable recovery at home. Service NPCs remain protected.
 - Test equipment/talent/cyberware inputs, native combat, Trauma Team recovery, housing rent and transfers. Record screenshots, server log and failing reproduction steps. Do not claim a live pass on the basis of compilation.
 
-- Inspect all 27 NPC identities, idle/walk poses, labels, service interaction hitboxes and equipment during faction incidents. Verify native fallback and no orphaned displays after unloading.
+- Inspect all 31 NPC identities, idle/walk poses, labels, service interaction hitboxes and equipment during faction incidents. Verify native fallback and no orphaned displays after unloading.
 
 - After collective pact, test industrial cooperation with two separate accounts: original lot at Drenaje Sur, assembly at Taro, both ordinary quotas, stock cap and wage escrow across restart. No second payout or kit from repeated clicks.
 
@@ -63,3 +63,5 @@ The work directory must not exist. It builds all four layers on an isolated loop
 - After pact and authorization, enter extended Q03 Blackwater Works. Verify colony, sediment gallery, offset corridor and scrubber chamber, mutant population cap and actual attacks. Two distinct accounts must kill two unique slots in each habitat; trained R3 chemist consumes serum at control, receives one funded wage and cleared slots stop regenerating for 6000 ticks. Test stale page, restart, expiry and no second settlement. Use fresh map for extension.
 
 - Verify route navigation around corners, between Blue Line floors and through authorized Blackwater; leave route and check reroute. Unauthorized destinations hidden and paths avoid restricted housing/faction cells. Check fallback is clearly approximate when snapshot route unavailable. Measure server tick and route latency with multiple users.
+
+- Observe Edda, Kellan, Juno and Oren walk from staff accommodation to work before each shift; confirm normal deliveries reject absent staff, emergency and reserved priority dropoffs remain available. Rook must wait for dispatcher. Check actual four new outfits and Blue Line live records.

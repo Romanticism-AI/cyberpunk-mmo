@@ -2,8 +2,8 @@
 from equipment_art import png,FACES
 import re
 
-ROLES=["MARA","NELA","IVO","TARO","VERA","CLINIC","SIMA","LIO","ROOK","ADA","INES","RUI","NIKA","DANTE","GUARD_NORTH","GUARD_SOUTH","GUARD_EAST","GUARD_WEST","BRONCE","DRAZIC","COBRE","TIZA","SELENE","MORROW","AGUJA","VELO","TRAUMA"]
-VARIANTS=[["fixer","violet","skin2",0],["market","amber","skin1",1],["food","cream","skin3",2],["mechanic","amber","skin2",3],["civic","teal","skin1",4],["clinic","teal","skin3",5],["worker","rust","skin3",6],["worker","green","skin1",7],["courier","amber","skin2",8],["courier","green","skin3",9],["civil","violet","skin1",10],["civil","blue","skin2",11],["civil","rust","skin3",12],["civil","green","skin1",13],["guard","amber","skin2",14],["guard","amber","skin1",15],["guard","amber","skin3",16],["guard","amber","skin2",17],["salvage","amber","skin3",18],["salvage","rust","skin1",19],["salvage","amber","skin2",20],["salvage","cream","skin3",21],["chemical","violet","skin1",22],["chemical","green","skin2",23],["chemical","violet","skin3",24],["chemical","teal","skin1",25],["trauma","red","skin2",26]]
+ROLES=["MARA","NELA","IVO","TARO","VERA","CLINIC","SIMA","LIO","ROOK","ADA","INES","RUI","NIKA","DANTE","GUARD_NORTH","GUARD_SOUTH","GUARD_EAST","GUARD_WEST","BRONCE","DRAZIC","COBRE","TIZA","SELENE","MORROW","AGUJA","VELO","TRAUMA","WATER_CLERK","DISPATCHER","NIGHT_COOK","CUSTOMS_CLERK"]
+VARIANTS=[["fixer","violet","skin2",0],["market","amber","skin1",1],["food","cream","skin3",2],["mechanic","amber","skin2",3],["civic","teal","skin1",4],["clinic","teal","skin3",5],["worker","rust","skin3",6],["worker","green","skin1",7],["courier","amber","skin2",8],["courier","green","skin3",9],["civil","violet","skin1",10],["civil","blue","skin2",11],["civil","rust","skin3",12],["civil","green","skin1",13],["guard","amber","skin2",14],["guard","amber","skin1",15],["guard","amber","skin3",16],["guard","amber","skin2",17],["salvage","amber","skin3",18],["salvage","rust","skin1",19],["salvage","amber","skin2",20],["salvage","cream","skin3",21],["chemical","violet","skin1",22],["chemical","green","skin2",23],["chemical","violet","skin3",24],["chemical","teal","skin1",25],["trauma","red","skin2",26],["water_clerk","blue","skin1",27],["dispatcher","amber","skin3",28],["night_cook","cream","skin2",29],["customs_clerk","teal","skin1",30]]
 COLORS={"dark":(30,34,43),"steel":(82,96,107),"cream":(199,190,155),"amber":(215,150,56),
 "violet":(153,86,188),"teal":(36,171,163),"rust":(155,78,57),"green":(99,139,80),"blue":(73,113,168),
 "red":(198,47,65),"skin1":(208,161,123),"skin2":(151,104,77),"skin3":(100,70,54),"hair":(44,32,31)}
@@ -25,6 +25,15 @@ def boxes(group,accent,skin,index,phase):
         body.extend([(5,12,12,11,20,15,accent),(5,19,3,6,22,4,accent),(10,19,3,11,22,4,accent)])
     else:
         body.extend([(4,15,3,6,20,4,accent),(10,15,3,12,20,4,accent)])
+    # Four job-specific outfits; different outer silhouettes and functional garments.
+    if group=="water_clerk":
+        body.extend([(3,11,3,5,22,12,"blue"),(11,11,3,13,22,12,"blue"),(4,12,12,12,23,13,"blue"),(6,18,2,10,20,3,"cream"),(4,29,4,12,31,12,"dark")])
+    elif group=="dispatcher":
+        body.extend([(3,15,3,6,22,13,"amber"),(10,15,3,13,22,13,"amber"),(3,28,3,13,30,13,"steel"),(4,30,4,12,32,12,"amber"),(6,12,1,10,15,4,"dark")])
+    elif group=="night_cook":
+        body.extend([(4,10,2,12,21,4,"cream"),(3,19,4,13,22,12,"red"),(4,28,3,12,31,12,"cream"),(5,31,4,11,32,11,"cream"),(6,14,1,10,16,2,"dark")])
+    elif group=="customs_clerk":
+        body.extend([(3,12,3,5,22,13,"dark"),(11,12,3,13,22,13,"dark"),(5,19,2,11,21,4,"teal"),(4,28,3,12,31,12,"dark"),(4,27,2,12,28,4,"teal"),(9,13,1,12,17,3,"cream")])
     # Identity badge varies by role rather than duplicating a faction model.
     for bit in range(5):
         if index & (1<<bit):body.append((5+bit,16,2,6+bit,17,3,accent))

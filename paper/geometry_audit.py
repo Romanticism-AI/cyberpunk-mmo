@@ -80,7 +80,7 @@ def audit(root):
     assert surface>=30000, f"Surface connectivity regression: {surface}"
     routines=(root/"paper/src/main/java/dev/cyberspace/paper/ResidentRoutine.java").read_text(encoding="utf-8")
     roles=re.findall(r'^\s*([A-Z_]+)\("[^"]*","[^"]*",(-?\d+),(\d+),(\d+),(-?\d+),(\d+),(\d+)\)',routines,re.M)
-    assert len(roles)>=27, "Resident roster incomplete"
+    assert len(roles)>=31, "Resident roster incomplete"
     for name,*v in roles:
         for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
             assert point in seen, f"Unreachable {name}: {point}"

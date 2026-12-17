@@ -103,7 +103,7 @@ final class DistrictResidents {
                     else if(staffed(Role.IVO)){clock.flush();civic.citizenMeal(role,tick);}
                 }
                 if(role==Role.ROOK){
-                    if(projectPlan!=null){clock.flush();cooperation.carry(tick,cooperation.transit());}
+                    if(projectPlan!=null){if(cooperation.transit()!=IndustrialCooperation.Transit.WAITING||staffed(Role.DISPATCHER)){clock.flush();cooperation.carry(tick,cooperation.transit());}}
                     else if(economy.rookCargo()){
                         if(plan.destination().equals(ROOK_MARKET)&&staffed(Role.NELA)){clock.flush();economy.deliverRookKit(day);}
                         else if(plan.destination().equals(ROOK_WORKSHOP)){clock.flush();economy.returnRookKit();}

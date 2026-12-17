@@ -37,7 +37,7 @@ def verify():
         if pack.testzip() is not None:raise ValueError("Pack archive")
         if json.loads(pack.read("pack.mcmeta"))["pack"]["pack_format"]!=34:raise ValueError("Wrong pack version")
         models=json.loads(pack.read("assets/minecraft/models/item/paper.json"))["overrides"]
-        if {x["predicate"]["custom_model_data"] for x in models}!={720001,720002,*range(721001,721021),*range(722001,722007),*range(723001,723082),*range(724001,724009),*range(725001,725013),*range(726001,726007)}:raise ValueError("Missing or unexpected model IDs")
+        if {x["predicate"]["custom_model_data"] for x in models}!={720001,720002,*range(721001,721021),*range(722001,722007),*range(723001,723094),*range(724001,724009),*range(725001,725013),*range(726001,726007)}:raise ValueError("Missing or unexpected model IDs")
         for model in models:
             namespace,name=model["model"].split(":",1)
             if f"assets/{namespace}/models/{name}.json" not in pack.namelist():raise ValueError("Unresolved model")

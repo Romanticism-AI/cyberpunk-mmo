@@ -1122,3 +1122,35 @@ fill -20 70 82 -7 70 82 minecraft:dark_oak_planks keep
 setblock -14 69 74 minecraft:lantern[hanging=true] keep
 setblock -14 69 82 minecraft:lantern[hanging=true] keep
 setblock -27 65 96 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"NIGHT KITCHEN"}','{"text":"-12 / 73"}','{"text":"COMEDOR"}','{"text":"CLICK: ROUTE"}']}} replace
+
+# Operator accommodations: small ground-floor staff quarters connected to real work sites.
+# Edda Vale: Blue Line staff rest room, blue work coat and archive supplies.
+setblock 67 65 25 minecraft:blue_bed[facing=east,part=foot] keep
+setblock 68 65 25 minecraft:blue_bed[facing=east,part=head] keep
+setblock 65 65 25 minecraft:barrel keep
+setblock 65 66 25 minecraft:lantern keep
+fill 67 65 29 69 65 29 minecraft:polished_andesite_slab[type=top] keep
+setblock 69 66 29 minecraft:bookshelf keep
+setblock 66 65 29 minecraft:light_blue_carpet keep
+# Kellan Moss: dispatch rest bay, lockers and workwear shelves.
+setblock 105 65 165 minecraft:orange_bed[facing=south,part=foot] keep
+setblock 105 65 166 minecraft:orange_bed[facing=south,part=head] keep
+fill 102 65 165 102 66 167 minecraft:barrel keep
+setblock 103 66 165 minecraft:lantern keep
+fill 108 65 164 110 65 164 minecraft:smooth_stone keep
+setblock 107 64 166 minecraft:orange_concrete replace minecraft:deepslate_tiles
+# Juno Sable: compact kitchen worker dwelling in the adjacent copper hut.
+setblock -36 65 75 minecraft:red_bed[facing=south,part=foot] keep
+setblock -36 65 76 minecraft:red_bed[facing=south,part=head] keep
+setblock -35 65 74 minecraft:barrel keep
+setblock -35 66 74 minecraft:lantern keep
+fill -32 65 74 -31 65 75 minecraft:bookshelf keep
+setblock -34 65 79 minecraft:red_carpet keep
+# Oren Pike: customs barrack with manifest desk and isolated storage.
+setblock 172 65 126 minecraft:cyan_bed[facing=east,part=foot] keep
+setblock 173 65 126 minecraft:cyan_bed[facing=east,part=head] keep
+fill 170 65 126 170 66 129 minecraft:barrel keep
+setblock 171 66 126 minecraft:lantern keep
+fill 178 65 126 180 65 127 minecraft:polished_andesite keep
+setblock 179 66 126 minecraft:lectern[facing=south] keep
+setblock 175 64 129 minecraft:cyan_concrete replace minecraft:deepslate_tiles

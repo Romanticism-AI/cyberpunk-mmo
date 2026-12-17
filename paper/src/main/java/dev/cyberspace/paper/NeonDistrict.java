@@ -488,6 +488,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CLINIC_HALTED");return true;}
         msg(p,"/cyberware | scan | pulse <implante> | consent <matasanos> <implante> | treat <paciente> <token> | revoke");return true;
     }
+    private boolean urbanStaff(UrbanServices.Kind kind){return residents.staffed(ResidentRoutine.operator(kind));}
+    private boolean urbanIntake(UrbanServices.Kind kind){return urbanStaff(kind)||urban.emergency(kind);}
     private void service(Player p,String page){
         if(residents.accessible(p,page))open(p,page);
         else msg(p,"Personal ausente o fuera de turno. Consulta District Link.");
@@ -567,7 +569,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         p.openInventory(q.inventory);
     }
     private void waterProjectOption(Page q,UUID id,int slot,WaterCooperation.Step step,String name,String detail){
-        var quote=waterProject.quote(id,step,0,clock.tick(),day());q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.CHEST,name,detail));if(quote!=null)q.waterQuotes.put(slot,quote);
+        var quote=step==WaterCooperation.Step.PICKUP&&!residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?null:waterProject.quote(id,step,0,clock.tick(),day());q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.CHEST,name,detail));if(quote!=null)q.waterQuotes.put(slot,quote);
     }
     private void open(Player p,String kind){
         UUID id=p.getUniqueId();Page q=new Page(id,kind);
@@ -601,6 +603,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(42,icon(Material.COOKED_BEEF,"Comedor · Ivo","54 / 75","Hambre "+canteen.needs(id).hunger()+"/20 · Sed "+canteen.needs(id).thirst()+"/20"));
             q.inventory.setItem(41,icon(Material.CRAFTING_TABLE,"Mecánica",q.mechanic==null?"Consultar en Taro: 43 / 111":"Orden activa en Taro"));
             q.inventory.setItem(40,icon(Material.PAPER,"Logística",q.cargo==null?"Consultar en Nela: 42 / 75":q.cargo.phase()==1?"Recoger en Nela: 42 / 75":"Entregar a Taro: 37 / 107",q.cargo==null?"Sin reserva":"Lote: "+q.cargo.quantity()));
+        }else if(kind.equals("waterarchive")||kind.equals("watercontrol")){
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,kind.equals("waterarchive")?"Blue Line · Folio 17":"Blue Line · Pressure Log","Registro público de la red · solo lectura"));
+            q.inventory.setItem(20,icon(Material.BOOK,campaign.title(),campaign.progress(),"La red de servicios depende de aportes de carreras distintas."));
+            q.inventory.setItem(22,icon(Material.WATER_BUCKET,"Reserva tratada",store.global("drinking")+" unidades · red comercial","Cargas U02 "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12"));
+            q.inventory.setItem(24,icon(Material.CHEST,"Manifiesto de sustrato",waterProject.status(clock.tick()),"Aduana · Blue Line · U02"));
+            q.inventory.setItem(31,icon(Material.PAPER,"Responsable del turno","Edda Vale · 06–10","Archivo y control públicos, sin pagos ni registros ficticios."));
+            q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));
         }else if(kind.startsWith("containment:")){
             q.containmentState=containment.state();var state=q.containmentState;
             q.inventory.setItem(4,icon(Material.LODESTONE,"Blackwater Works · Q03",containment.status(clock.tick()),"Operación compartida · una por día activo"));
@@ -612,9 +621,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(49,icon(Material.PAPER,"Cerrar"));
         }else if(kind.startsWith("waterproject:")){
             String site=kind.substring(13);
-            q.inventory.setItem(4,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Proyecto cooperativo · sustrato T3 real"));
+            q.inventory.setItem(4,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Proyecto cooperativo · sustrato T3 real",site.equals("depot")?"Oren Pike · "+(residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?"En puesto":"Recepción cerrada"):"Verificación local"));
             if(site.equals("depot")){
-                for(int grade=1;grade<=3;grade++){var offer=waterProject.quote(id,WaterCooperation.Step.SUPPLY,grade,clock.tick(),day());int slot=19+grade;
+                for(int grade=1;grade<=3;grade++){var offer=residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?waterProject.quote(id,WaterCooperation.Step.SUPPLY,grade,clock.tick(),day()):null;int slot=19+grade;
                     q.inventory.setItem(slot,icon(offer==null?Material.BARRIER:Material.BROWN_MUSHROOM,"Depositar sustrato original G"+grade,dev.cyberspace.workshop.PaperDomainAccess.filterPrice(grade)+" cr · Recolector/Comerciante R3"));if(offer!=null)q.waterQuotes.put(slot,offer);}
                 waterProjectOption(q,id,31,WaterCooperation.Step.PICKUP,"Recoger lote sellado","Repartidor R2 · luego Las Agujas");
             }else if(site.equals("inspection"))waterProjectOption(q,id,22,WaterCooperation.Step.INSPECT,"Verificar sello y manifiesto","Luego U02 · sin pago adicional");
@@ -946,12 +955,12 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }
         }else if(kind.startsWith("event:")){
             q.eventKind=UrbanServices.Kind.valueOf(kind.substring(6));var k=q.eventKind;
-            q.eventOffer=urban.quote(id,k,clock.tick(),day());
+            q.eventOffer=urbanIntake(k)?urban.quote(id,k,clock.tick(),day()):null;
             q.priorityOrder=priorities.order(id);
             if(q.priorityOrder!=null&&q.priorityOrder.kind().site==k){var order=q.priorityOrder;q.inventory.setItem(22,icon(Material.GOLD_NUGGET,"Liquidar emergencia · "+order.kind().pay+" cr",order.kind().inputs(),"Cupo extraordinario · solo titular · demanda vigente"));}
-            q.inventory.setItem(4,icon(Material.LODESTONE,k.label,k.area,urban.status(k,clock.tick())));
+            q.inventory.setItem(4,icon(Material.LODESTONE,k.label,k.area,urban.status(k,clock.tick()),ResidentRoutine.operator(k).label+" · "+(urbanStaff(k)?"En puesto":urban.emergency(k)?"Buzón de urgencia":"Fuera del puesto")));
             q.inventory.setItem(13,icon(q.eventOffer==null?Material.BARRIER:Material.PAPER,"Entregar suministro · "+k.pay+" cr",k.input,"Un cupo ordinario · una entrega mundial por día"));
-            if(k==UrbanServices.Kind.INDUSTRY){q.cooperationQuote=cooperation.quote(id,IndustrialCooperation.Step.SUPPLY,clock.tick(),day());q.inventory.setItem(31,icon(q.cooperationQuote==null?Material.BARRIER:Material.CHEST,"Proyecto industrial · aportar lote",cooperation.status(clock.tick()),"2 CH + 1 EL originales · 30 cr","Recolector o comerciante · un cupo · compra definitiva"));}
+            if(k==UrbanServices.Kind.INDUSTRY){q.cooperationQuote=urbanStaff(k)?cooperation.quote(id,IndustrialCooperation.Step.SUPPLY,clock.tick(),day()):null;q.inventory.setItem(31,icon(q.cooperationQuote==null?Material.BARRIER:Material.CHEST,"Proyecto industrial · aportar lote",cooperation.status(clock.tick()),"2 CH + 1 EL originales · 30 cr","Recolector o comerciante · un cupo · compra definitiva"));}
         }else if(kind.equals("housing")){
             int home=housing.home(id),now=Housing.now();q.leaseDue=housing.due(id);
             q.inventory.setItem(4,icon(Material.CYAN_BED,"Vera · Los bloques",home==0?"Sin vivienda":Housing.unit(home).label(),"Entrada "+housing.entry(id)+" cr · renta "+housing.renewal()+" cr","Gracia: 3 días reales"));
@@ -1043,6 +1052,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         Player p=e.getPlayer();if(!admitted(p))return;
         int[] pos={b.getX(),b.getY(),b.getZ()};
         if(!visible(p,pos))return;
+        if(b.getType()==Material.LECTERN&&Arrays.equals(pos,new int[]{46,70,25})){open(p,"waterarchive");return;}
+        if(b.getType()==Material.LECTERN&&Arrays.equals(pos,new int[]{46,75,25})){open(p,"watercontrol");return;}
         if(b.getType()==Material.LODESTONE&&(Arrays.equals(pos,ContainmentOperation.START)||Arrays.equals(pos,ContainmentOperation.CONTROL))){
             if(containment.permitted(p.getUniqueId()))open(p,Arrays.equals(pos,ContainmentOperation.START)?"containment:start":"containment:control");return;
         }
@@ -1209,6 +1220,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("link")&&slot==28){if(containment.permitted(id))wayfinding.select(p,DistrictWayfinding.Destination.BLACKWATER);msg(p,"Q03 · Blackwater Works · "+containment.status(clock.tick())+" · acceso autorizado por U01");return;}
         if(q.kind.equals("link")&&slot==29){msg(p,waterProject.status(clock.tick())+" · Aduana 139/128 · Blue Line 50/26 (agachado) · U02");return;}
         if(q.kind.equals("filter")&&slot==32&&visible(p,FILTER)){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"waterproject:filter");});return;}
+        if(q.kind.equals("waterarchive")||q.kind.equals("watercontrol")){
+            if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});}return;
+        }
         if(q.kind.startsWith("containment:")){
             boolean start=q.kind.equals("containment:start");int[] pos=start?ContainmentOperation.START:ContainmentOperation.CONTROL;
             if(!containment.permitted(id)||!visible(p,pos)||block(pos).getType()!=Material.LODESTONE||slot!=31&&slot!=49)return;
@@ -1220,7 +1234,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             String site=q.kind.substring(13);int[] pos=site.equals("depot")?WaterCooperation.DEPOT:site.equals("inspection")?WaterCooperation.INSPECTION:FILTER;
             if(!visible(p,pos)||block(pos).getType()!=(site.equals("filter")?Material.BLAST_FURNACE:Material.LODESTONE))return;
             q.spent=true;release(id);
-            if(slot!=49)try{clock.flush();boolean ok=waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day());msg(p,ok?"Proyecto actualizado": "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
+            if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day());msg(p,ok?"Proyecto actualizado": "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?(site.equals("filter")?"filter":"link"):q.kind);});return;
         }
         if(q.kind.equals("link")&&slot==30||q.kind.equals("mara")&&slot==43&&residents.accessible(p,"mara")||q.kind.equals("market")&&slot==46&&residents.accessible(p,"market")){
@@ -1441,9 +1455,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                     case OPEN->false;
                 };
             }else if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==21)success=q.chemicalJob==null?q.chemicalOffer&&chemistry.reserve(id,clock.tick(),day(),q.chemicalQuantity):chemistry.finish(id,q.chemicalJob,clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==22)success=chemistry.cancel(id,q.chemicalJob);}
-            else if(eventPage&&slot==31&&q.eventKind==UrbanServices.Kind.INDUSTRY){clock.flush();success=cooperation.settle(id,q.cooperationQuote,clock.tick(),day());}
+            else if(eventPage&&slot==31&&q.eventKind==UrbanServices.Kind.INDUSTRY&&urbanStaff(q.eventKind)){clock.flush();success=cooperation.settle(id,q.cooperationQuote,clock.tick(),day());}
             else if(eventPage&&slot==22){clock.flush();success=priorities.settle(id,q.priorityOrder,PriorityContracts.Kind.valueOf(q.eventKind.name()),clock.tick(),day());}
-            else if(eventPage&&slot==13){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
+            else if(eventPage&&slot==13&&urbanIntake(q.eventKind)){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
             else if(q.kind.equals("housing")){
                 if(q.leases.containsKey(slot)){var offer=q.leases.get(slot);success=builtHomes.contains(offer.unit())&&homeReady(Housing.unit(offer.unit()))&&housing.rent(id,offer,Housing.now());}
                 else if(slot==31)success=housing.renew(id,q.leaseDue,Housing.now());
