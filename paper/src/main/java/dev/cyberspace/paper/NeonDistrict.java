@@ -2087,14 +2087,27 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         lastInjury.put(id,clock.tick());applyNeeds(p);msg(p,"C02 · Recuperación · deuda "+trauma.debt(id)+" cr · hambre y sed conservadas");return true;
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void residentInjury(EntityDamageEvent e){
-        if(e.getEntity() instanceof Player pending&&managed(pending)&&trauma.pending(pending.getUniqueId())!=0){e.setCancelled(true);return;}
+        if(e.getEntity() instanceof Player pending&&pending.getWorld()==world&&
+            (!pending.hasPermission("district.admin")&&!admitted(pending)||managed(pending)&&trauma.pending(pending.getUniqueId())!=0)){
+            e.setCancelled(true);return;
+        }
         if(e.getEntity() instanceof Player p&&admitted(p)){
             if(trauma.grace(p.getUniqueId(),clock.tick())){e.setCancelled(true);return;}
             if(e.getFinalDamage()>0){lastInjury.put(p.getUniqueId(),clock.tick());release(p.getUniqueId());}
         }
     }
     @EventHandler public void regeneration(EntityRegainHealthEvent e){if(e.getEntity() instanceof Player p&&admitted(p))e.setCancelled(true);}
-    @EventHandler public void worldChanged(PlayerChangedWorldEvent e){Player p=e.getPlayer();if(e.getFrom()!=world&&p.getWorld()!=world)return;release(p.getUniqueId());lastInjury.remove(p.getUniqueId());if(p.getWorld()!=world){materialExchange.revoke(p.getUniqueId());wayfinding.clear(p.getUniqueId());flushNeeds(p.getUniqueId());p.setWalkSpeed(.2f);}}
+    private void revokeSessionActions(Player p){
+        UUID id=p.getUniqueId();release(id);clinic.revokeParticipant(id);equipmentExchange.revoke(id);materialExchange.revoke(id);
+        lastInjury.remove(id);wayfinding.clear(id);flushNeeds(id);p.closeInventory();p.setWalkSpeed(.2f);
+    }
+    @EventHandler public void worldChanged(PlayerChangedWorldEvent e){
+        Player p=e.getPlayer();if(e.getFrom()!=world&&p.getWorld()!=world)return;
+        revokeSessionActions(p);
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void modeChanged(PlayerGameModeChangeEvent e){
+        if(e.getPlayer().getWorld()==world)revokeSessionActions(e.getPlayer());
+    }
 
     @EventHandler public void actorInteract(PlayerInteractEntityEvent e){
         if(blackwaterActor!=null&&blackwaterActor.tagged(e.getRightClicked())){e.setCancelled(true);return;}

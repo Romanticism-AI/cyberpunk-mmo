@@ -1,5 +1,4 @@
 package dev.cyberspace.paper;
-import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
@@ -13,7 +12,7 @@ import org.bukkit.event.player.*;
 final class WorldProtection implements Listener{
     private final World world;
     WorldProtection(World world){this.world=world;}
-    private boolean resident(org.bukkit.entity.Player p){return p.getWorld()==world&&p.getGameMode()==GameMode.SURVIVAL&&!p.hasPermission("district.admin");}
+    private boolean resident(org.bukkit.entity.Player p){return p.getWorld()==world&&!p.hasPermission("district.admin");}
     @EventHandler public void protect0(BlockIgniteEvent e){if(e.getBlock().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void protect1(BlockBurnEvent e){if(e.getBlock().getWorld()==world)e.setCancelled(true);}
     @EventHandler public void protect2(BlockSpreadEvent e){if(e.getBlock().getWorld()==world)e.setCancelled(true);}
@@ -44,6 +43,7 @@ final class WorldProtection implements Listener{
     @EventHandler public void spawn(CreatureSpawnEvent e){
         if(e.getLocation().getWorld()==world&&e.getSpawnReason()!=CreatureSpawnEvent.SpawnReason.CUSTOM&&e.getSpawnReason()!=CreatureSpawnEvent.SpawnReason.COMMAND)e.setCancelled(true);
     }
+    @EventHandler(priority=EventPriority.HIGHEST) public void nativeExperience(PlayerExpChangeEvent e){if(resident(e.getPlayer()))e.setAmount(0);}
     @EventHandler(priority=EventPriority.HIGHEST) public void nativeUse(PlayerInteractEvent e){
         if(resident(e.getPlayer())&&(e.getAction()==Action.RIGHT_CLICK_BLOCK||e.getAction()==Action.RIGHT_CLICK_AIR||e.getAction()==Action.PHYSICAL))e.setCancelled(true);
     }
