@@ -1211,8 +1211,8 @@ setblock 109 66 45 minecraft:smithing_table keep
 setblock 110 66 45 minecraft:barrel keep
 setblock 106 65 38 minecraft:lodestone keep
 setblock 106 66 37 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"RELAY EXCHANGE"}','{"text":"MAINTENANCE"}','{"text":"MECHANIC"}','{"text":"CH + EL"}']}} keep
-setblock 103 69 36 minecraft:redstone_lamp[lit=false] keep
-setblock 104 69 36 minecraft:redstone_lamp[lit=false] keep
+setblock 103 69 36 minecraft:redstone_lamp[lit=false] replace
+setblock 104 69 36 minecraft:redstone_lamp[lit=false] replace
 # Switch cabin: lower utilitarian steel enclosure, side access and dedicated test bench.
 fill 116 65 36 123 69 36 minecraft:iron_block keep
 fill 116 65 44 123 69 44 minecraft:iron_block keep

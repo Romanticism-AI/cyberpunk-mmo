@@ -158,6 +158,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         for(int[] p:PLOTS)if(!loaded(p)||block(p).getType()!=Material.COMPOSTER)return false;
         for(var k:Sanitation.Kind.values())if(!cleanupPhysical(k))return false;
         if(!loaded(WaterCooperation.DEPOT)||block(WaterCooperation.DEPOT).getType()!=Material.LODESTONE)return false;
+        for(int[] lamp:new int[][]{{103,69,36},{104,69,36},{119,69,44},{93,90,55}})if(!loaded(lamp)||block(lamp).getType()!=Material.REDSTONE_LAMP)return false;
         for(var site:RelayCommons.Site.values())if(!loaded(site.pos())||block(site.pos()).getType()!=(site==RelayCommons.Site.BOARD?Material.LECTERN:Material.LODESTONE))return false;
         for(int[] pos:List.of(ContainmentOperation.START,ContainmentOperation.CONTROL,BlackwaterBoss.NORTH,BlackwaterBoss.SOUTH))if(!loaded(pos)||block(pos).getType()!=Material.LODESTONE)return false;
         int[] garden={CivicGarden.PLOT.x(),CivicGarden.PLOT.y(),CivicGarden.PLOT.z()};if(!loaded(garden)||block(garden).getType()!=Material.COMPOSTER||!walkable(new int[]{CivicGarden.GARDEN.x(),CivicGarden.GARDEN.y(),CivicGarden.GARDEN.z()})||!walkable(new int[]{CivicGarden.FOOD.x(),CivicGarden.FOOD.y(),CivicGarden.FOOD.z()}))return false;
