@@ -2,10 +2,13 @@ package dev.cyberspace.paper;
 import java.util.*;
 import java.io.IOException;
 import dev.cyberspace.workshop.PaperDomainAccess;
+import static dev.cyberspace.paper.ResidentRoutine.*;
 /** A sealed municipal lot. Goods leave central stock at dispatch, never
  * become player-owned items, and survive expiry in the dispatch queue. */
 final class NightSupply{
     static final int PAY=6,RATION_CAP=12,WATER_CAP=4,WINDOW=11000;
+    private static final UUID SYSTEM=new UUID(0,0);
+    static final Point PICKUP=Role.IVO.work,DESTINATION=Role.NIGHT_COOK.work;
     private final ResidentStore s;private final ResidentEconomy e;
     NightSupply(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     record Lot(int serial,int rations,int water,int deadline){}
@@ -19,7 +22,7 @@ final class NightSupply{
     private boolean eligible(UUID p,int day){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&e.ordinaryAvailable(p,day);}
     Offer quote(UUID p,int tick,int day){
         synchronized(s){
-            if(tick<0||tick>Integer.MAX_VALUE-WINDOW||tick%24000<12000||tick%24000>=18000||!eligible(p,day)||phase()==2||serial()==Integer.MAX_VALUE)return null;
+            if(tick<0||tick>Integer.MAX_VALUE-WINDOW||tick%24000<12000||tick%24000>=18000||!eligible(p,day)||phase()>=2||serial()==Integer.MAX_VALUE)return null;
             int a=phase()==1?r():Math.min(4,Math.min(Math.max(0,s.global("rations")-8),Math.max(0,8-s.global("night_rations"))));
             int b=phase()==1?w():Math.min(2,Math.min(Math.max(0,s.global("drinking")-2),Math.max(0,WATER_CAP-s.global("night_drinking"))));
             if(phase()==0&&(s.global("night_supply_day")>tick/24000||s.global("food_cash")<PAY)||a+b==0)return null;
@@ -54,10 +57,55 @@ final class NightSupply{
     boolean release(UUID p,Lot q)throws IOException{
         synchronized(s){return q!=null&&q.equals(custody(p))&&s.transact(p,Map.of("night_supply_token",q.serial),Map.of("night_supply_token",0),Map.of("night_supply_phase",2,"night_supply_serial",q.serial),Map.of("night_supply_phase",1,"night_supply_due",0));}
     }
+    boolean npcCarrying(){return phase()==3;}
+    private int fallbackRations(){return Math.min(2,Math.min(Math.max(0,s.global("rations")-8),Math.max(0,2-s.global("night_rations"))));}
+    private int fallbackWater(){return Math.min(1,Math.min(Math.max(0,s.global("drinking")-2),Math.max(0,1-s.global("night_drinking"))));}
+    private boolean fallbackNeeded(int tick){
+        return tick>=0&&tick<=Integer.MAX_VALUE-WINDOW&&tick%24000>=15600&&tick%24000<18000&&serial()<Integer.MAX_VALUE&&
+            (phase()==1&&(s.global("night_rations")<=2||s.global("night_drinking")==0)||
+             phase()==0&&s.global("night_supply_day")<=tick/24000&&s.global("food_cash")>=PAY&&fallbackRations()+fallbackWater()>0);
+    }
+    Plan npcPlan(int tick){
+        if(npcCarrying()&&tick<s.global("night_supply_due"))return new Plan(DESTINATION,"Reparto municipal de emergencia",false);
+        if(fallbackNeeded(tick))return new Plan(PICKUP,"Esperar excedente del comedor",false);
+        return null;
+    }
+    /** Runtime calls only after physical arrival and staffed handoff.
+     * Players have the first 4800 active ticks of dispatch exclusively. */
+    boolean npcPickup(int tick)throws IOException{
+        synchronized(s){
+            if(!fallbackNeeded(tick)||tick%24000<16800)return false;
+            int a=phase()==1?r():fallbackRations(),b=phase()==1?w():fallbackWater();
+            int nr=s.global("night_rations"),nw=s.global("night_drinking");
+            if(a+b<=0||nr+a>RATION_CAP||nw+b>WATER_CAP)return false;
+            Map<String,Integer> before=new HashMap<>(Map.of("night_supply_phase",phase(),"night_supply_serial",serial(),"night_supply_rations",r(),"night_supply_water",w()));
+            Map<String,Integer> after=new HashMap<>(Map.of("night_supply_phase",3,"night_supply_serial",serial()+1,"night_supply_rations",a,"night_supply_water",b,"night_supply_due",tick/24000*24000+23000));
+            if(phase()==0){
+                int cash=s.global("food_cash"),rations=s.global("rations"),water=s.global("drinking");
+                before.putAll(Map.of("food_cash",cash,"rations",rations,"drinking",water));
+                after.putAll(Map.of("food_cash",cash-PAY,"rations",rations-a,"drinking",water-b));
+            }
+            return s.transact(SYSTEM,Map.of(),Map.of(),before,after);
+        }
+    }
+    boolean npcDeliver(int tick)throws IOException{
+        synchronized(s){
+            if(!npcCarrying()||!Canteen.nightShift(tick)||tick>=s.global("night_supply_due"))return false;
+            int nr=s.global("night_rations"),nw=s.global("night_drinking");
+            if(nr+r()>RATION_CAP||nw+w()>WATER_CAP)return false;
+            // The reserved wage pays the civilian service (economic sink), not a player.
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("night_supply_phase",3,"night_rations",nr,"night_drinking",nw),
+                Map.of("night_supply_phase",0,"night_supply_rations",0,"night_supply_water",0,"night_supply_due",0,"night_supply_day",tick/24000+1,"night_rations",nr+r(),"night_drinking",nw+w()));
+        }
+    }
     void expire(int tick)throws IOException{
-        if(phase()!=2||tick<s.global("night_supply_due"))return;
+        if(phase()<2||tick<s.global("night_supply_due"))return;
+        if(npcCarrying()){
+            if(!s.transact(SYSTEM,Map.of(),Map.of(),Map.of("night_supply_phase",3),Map.of("night_supply_phase",1,"night_supply_due",0)))throw new IOException("NPC food custody");
+            return;
+        }
         for(UUID p:s.accountsWith("night_supply_token")){Lot lot=custody(p);if(lot!=null){if(!release(p,lot))throw new IOException("Night supply custody");return;}}
         throw new IOException("Night supply owner missing");
     }
-    String status(int tick){return switch(phase()){case 1->"Lote sellado en depósito · espera repartidor";case 2->"Lote en tránsito · entrega 18–23";default->s.global("night_supply_day")>tick/24000?"Reparto liquidado hoy":"Recogida 12–18 · excedente real del comedor";};}
+    String status(int tick){return switch(phase()){case 1->"Lote sellado en depósito · espera repartidor";case 2->"Lote en tránsito · entrega 18–23";case 3->"Lio · reparto municipal de emergencia";default->s.global("night_supply_day")>tick/24000?"Reparto liquidado hoy":"Recogida 12–18 · excedente real del comedor";};}
 }

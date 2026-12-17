@@ -14,7 +14,7 @@ import static dev.cyberspace.paper.ResidentRoutine.*;
  * Offscreen actors are transient; economic custody remains in the resident ledger. */
 final class DistrictResidents {
     private final World world;
-    private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;private final IndustrialCooperation cooperation;
+    private final ResidentEconomy economy;private final CivicGarden civic;private final TerritorialContracts interventions;private final IndustrialCooperation cooperation;private final NightSupply nightSupply;
     private final PatrolSkirmish engagement=new PatrolSkirmish();
     private final NamespacedKey key;private final ResidentArt art;private final ResidentPathing pathing;
     private final Map<Role,Villager> actors=new EnumMap<>(Role.class);
@@ -22,8 +22,8 @@ final class DistrictResidents {
     private final Map<Role,Plan> plans=new EnumMap<>(Role.class);
     private final Map<Role,Integer> retry=new EnumMap<>(Role.class);
     private final Map<Role,Point> movementTarget=new EnumMap<>(Role.class),movementGoal=new EnumMap<>(Role.class);
-    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions,IndustrialCooperation cooperation){
-        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;this.cooperation=cooperation;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);pathing=new ResidentPathing(plugin);
+    DistrictResidents(JavaPlugin plugin,World world,ResidentEconomy economy,CivicGarden civic,TerritorialContracts interventions,IndustrialCooperation cooperation,NightSupply nightSupply){
+        this.world=world;this.economy=economy;this.civic=civic;this.interventions=interventions;this.cooperation=cooperation;this.nightSupply=nightSupply;key=new NamespacedKey(plugin,"district_resident");art=new ResidentArt(plugin);pathing=new ResidentPathing(plugin);
     }
     void configurePaths(java.util.function.Supplier<WalkGraph> graph){pathing.configure(graph);}
     private Location at(Point p){return new Location(world,p.x()+.5,p.y(),p.z()+.5);}
@@ -79,20 +79,22 @@ final class DistrictResidents {
         for(Role role:Role.values()){
             Plan civicPlan=role==Role.ADA?civic.plan(tick):civic.mealPlan(role,tick);
             Plan projectPlan=role==Role.ROOK?cooperation.transportPlan(tick):null;
+            Plan nightPlan=role==Role.LIO?nightSupply.npcPlan(tick):null;
             Plan patrol=FactionPatrols.plan(role,tick,incident);
-            Plan plan=projectPlan!=null?projectPlan:civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
+            Plan plan=nightPlan!=null?nightPlan:projectPlan!=null?projectPlan:civicPlan!=null?civicPlan:patrol!=null?patrol:ResidentRoutine.plan(role,tick,economy.rookCargo(),economy.transferDue(day));
             if(FactionPatrols.patrol(role)&&interventions.injuredUntil(role)>tick){patrol=null;plan=new Plan(role.home,"Recuperación de lesiones",false);}
             plans.put(role,plan);
             Villager v=actors.get(role);
             if(v!=null&&(!v.isValid()||v.isDead()||!near(v.getLocation(),players,64))){remove(role);v=null;}
             if(v!=null&&FactionPatrols.patrol(role)&&(patrol==null||interventions.injuredUntil(role)>tick))v.getEquipment().setItemInMainHand(null);
             if(v==null){
-                boolean custody=role==Role.ROOK&&(economy.rookCargo()||cooperation.pending()&&cooperation.transit()==IndustrialCooperation.Transit.CARRYING)||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
+                boolean custody=role==Role.LIO&&nightSupply.npcCarrying()||role==Role.ROOK&&(economy.rookCargo()||cooperation.pending()&&cooperation.transit()==IndustrialCooperation.Transit.CARRYING)||role==Role.ADA&&(civic.cargo()>0||civic.nutrient()==2);
                 Point origin=role==Role.ROOK&&economy.rookCargo()?ROOK_WORKSHOP:role==Role.ADA&&civicPlan!=null?civic.origin():civicPlan!=null?role.work:plan.destination();
+                if(nightPlan!=null)origin=nightSupply.npcCarrying()?NightSupply.PICKUP:role.work;
                 if(patrol!=null)origin=role.work;
                 if(projectPlan!=null)origin=cooperation.transit()==IndustrialCooperation.Transit.CARRYING?IndustrialCooperation.TERMINAL:role.work;
                 Point pos=last.getOrDefault(role,origin);
-                if(!custody&&civicPlan==null&&patrol==null&&projectPlan==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
+                if(!custody&&civicPlan==null&&patrol==null&&projectPlan==null&&nightPlan==null&&(!safe(pos)||!near(at(pos),players,56)))pos=plan.destination();
                 if(!safe(pos)||!near(at(pos),players,56))continue;
                 v=spawn(role,pos);actors.put(role,v);
             }
@@ -104,6 +106,11 @@ final class DistrictResidents {
                     if(role==Role.ADA){var task=civic.task(tick);if(task==CivicGarden.Task.PLANT||task==CivicGarden.Task.HARVEST||task==CivicGarden.Task.PICKUP&&staffed(Role.NELA)||task==CivicGarden.Task.DELIVER&&staffed(Role.IVO)){clock.flush();civic.act(task,tick);}}
                     else if(staffed(Role.IVO)){clock.flush();civic.citizenMeal(role,tick);}
                 }
+                if(role==Role.LIO&&nightPlan!=null){
+                    if(nightSupply.npcCarrying()){
+                        if(staffed(Role.NIGHT_COOK)){clock.flush();nightSupply.npcDeliver(tick);}
+                    }else if(staffed(Role.IVO)){clock.flush();nightSupply.npcPickup(tick);}
+                }
                 if(role==Role.ROOK){
                     if(projectPlan!=null){if(cooperation.transit()!=IndustrialCooperation.Transit.WAITING||staffed(Role.DISPATCHER)){clock.flush();cooperation.carry(tick,cooperation.transit());}}
                     else if(economy.rookCargo()){
@@ -113,7 +120,7 @@ final class DistrictResidents {
                 }
                 continue;
             }
-            v.customName(Component.text(role.label+" · En camino"));
+            v.customName(Component.text(role.label+(role==Role.LIO&&nightSupply.npcCarrying()?" · Transportando víveres":" · En camino")));
             Point goal=plan.destination();
             Point prior=movementTarget.get(role);
             boolean changed=!goal.equals(movementGoal.get(role));
