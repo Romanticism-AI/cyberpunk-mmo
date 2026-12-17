@@ -506,6 +506,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         lines.add("Si cambia el lote, debe confirmar de nuevo");return icon(recipe==null?Material.BARRIER:Material.CRAFTING_TABLE,(premium?"Acabado premium · ":"Completar ")+order.weapon().label,lines.toArray(String[]::new));
     }
     private ItemStack modelIcon(int model,String name,String... lore){return DistrictArt.apply(icon(Material.PAPER,name,lore),model);}
+    private ItemStack materialIcon(String key,String name,String... lore){int model=MaterialArt.model(key);return model==0?icon(Material.PAPER,name,lore):modelIcon(model,name,lore);}
+    private ItemStack materialOffer(String key,boolean available,String name,String... lore){return available?materialIcon(key,name,lore):icon(Material.BARRIER,name,lore);}
     private static final class Page implements InventoryHolder {
         final UUID player;final String kind;final long expiry=System.nanoTime()+30_000_000_000L;
         final Map<Integer,ResidentEconomy.Quote> quotes=new HashMap<>();
@@ -553,7 +555,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         for(String key:IndustrialMaterials.keys(family)){
             int selected=draft.getOrDefault(key,0),held=store.get(id,key);
             q.materialMinus.put(slot,key);q.inventory.setItem(slot++,icon(Material.RED_STAINED_GLASS_PANE,"−1 · "+resourceLabel(key)));
-            q.inventory.setItem(slot++,icon(Material.PAPER,resourceLabel(key),"Elegidos "+selected+" / "+held));
+            q.inventory.setItem(slot++,materialIcon(key,resourceLabel(key),"Elegidos "+selected+" / "+held));
             q.materialPlus.put(slot,key);q.inventory.setItem(slot++,icon(Material.LIME_STAINED_GLASS_PANE,"+1 · "+resourceLabel(key)));
         }
         int ch=draft.entrySet().stream().filter(r->r.getKey().startsWith("scrap")).mapToInt(Map.Entry::getValue).sum(),el=draft.entrySet().stream().filter(r->r.getKey().startsWith("component")).mapToInt(Map.Entry::getValue).sum();
@@ -654,7 +656,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 for(var action:AdvancedMarket.Action.values()){
                     var quote=advancedMarket.quote(id,d,grade,action);
                     int price=action==AdvancedMarket.Action.BUY?AdvancedMarket.ask(d,grade):AdvancedMarket.bid(d,grade);
-                    q.inventory.setItem(i,icon(quote==null?Material.BARRIER:advancedMarker(d),(action==AdvancedMarket.Action.BUY?"Comprar ":action==AdvancedMarket.Action.SELL?"Vender original ":"Revender ")+AdvancedRecovery.label(d.item(grade)),price+" cr · 1 unidad","Stock "+advancedMarket.stock(d,grade)+" · familia "+advancedMarket.total(d)+"/"+AdvancedMarket.capacity(d)));
+                    q.inventory.setItem(i,materialOffer(action==AdvancedMarket.Action.BUY||action!=AdvancedMarket.Action.SELL?d.item(grade)+"_retail":d.item(grade),quote!=null,(action==AdvancedMarket.Action.BUY?"Comprar ":action==AdvancedMarket.Action.SELL?"Vender original ":"Revender ")+AdvancedRecovery.label(d.item(grade)),price+" cr · 1 unidad","Stock "+advancedMarket.stock(d,grade)+" · familia "+advancedMarket.total(d)+"/"+AdvancedMarket.capacity(d)));
                     if(quote!=null)q.advancedQuotes.put(i,quote);i++;
                 }
             }
@@ -675,7 +677,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                     q.advancedWorkshop?"Fabricar o reparar":advanced.equipped(id)==t?"Equipada":advanced.owns(id,t)?"Equipar":"Sin fabricar"));
             }
             if(!q.advancedWorkshop)q.inventory.setItem(22,icon(Material.PAPER,"Desequipar herramienta avanzada"));
-            int j=27;for(var d:AdvancedRecovery.Deposit.values())q.inventory.setItem(j++,icon(advancedMarker(d),d.label,
+            int j=27;for(var d:AdvancedRecovery.Deposit.values())q.inventory.setItem(j++,materialIcon(d.item(1),d.label,
                 "Stock "+advanced.stock(d)+"/"+d.cap,"Ubicación "+d.x+", "+d.y+", "+d.z,
                 "Estándar "+store.get(id,d.item(1))+" · Selecto "+store.get(id,d.item(2))+" · Superior "+store.get(id,d.item(3))));
         }else if(kind.equals("trauma")){
@@ -744,28 +746,28 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(offset<0||offset>=keys.size())return;
             q.inventory.setItem(4,icon(Material.CHEST,"Inventario · página "+(page+1),economy.used(id)+"/"+economy.capacity(id)+" espacios","Solo lectura · intercambia en servicios autorizados"));
             for(int i=offset;i<Math.min(keys.size(),offset+36);i++){
-                String k=keys.get(i);int held=store.get(id,k);q.inventory.setItem(9+i-offset,icon(held>0?Material.PAPER:Material.GRAY_DYE,resourceLabel(k),"Cantidad "+held));
+                String k=keys.get(i);int held=store.get(id,k);q.inventory.setItem(9+i-offset,materialIcon(k,resourceLabel(k),"Cantidad "+held));
             }
             if(page>0)q.inventory.setItem(48,icon(Material.PAPER,"Anterior"));
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a mochila"));
             if(offset+36<keys.size())q.inventory.setItem(50,icon(Material.PAPER,"Siguiente"));
         }else if(kind.equals("bag")){
             int i=10;for(var m:ResidentEconomy.Material.values()){
-                q.inventory.setItem(i++,icon(m.electronic?Material.REDSTONE:Material.RAW_IRON,m.label,
+                q.inventory.setItem(i++,materialIcon(m.key,m.label,
                     "Extracción original: "+economy.count(id,m,false),"Reventa: "+economy.count(id,m,true)));
             }
             q.inventory.setItem(4,icon(Material.CHEST,"Espacios",economy.used(id)+"/"+economy.capacity(id),"Registro virtual del servidor; no es un cofre vanilla"));
-            q.inventory.setItem(14,icon(Material.RABBIT,"Cuerpos de rata",Integer.toString(sewer.count(id,"rat_body"))));
-            q.inventory.setItem(15,icon(Material.BROWN_DYE,"Heces de rata · T1",Integer.toString(sewer.count(id,"rat_dung"))));
-            q.inventory.setItem(16,icon(Material.PHANTOM_MEMBRANE,"Fauna T2/T3","Cuerpos "+store.get(id,"bat_body")+" · Carne "+store.get(id,"bat_meat"),"Guano limpio "+store.get(id,"guano_clean")+" · contaminado "+store.get(id,"guano_dirty"),"Carne mutante "+store.get(id,"mutant_meat")));
-            q.inventory.setItem(24,icon(Material.GLASS_BOTTLE,"Botellas vacías",Integer.toString(utility.count(id,"bottle"))));
-            q.inventory.setItem(25,icon(Material.POTION,"Agua estancada · beber",Integer.toString(utility.count(id,"raw_water")),"65% malestar · 25% veneno"));
-            q.inventory.setItem(26,icon(Material.POTION,"Agua tratada · beber",Integer.toString(utility.count(id,"clean_water")),"+8 sed"));
-            q.inventory.setItem(30,icon(Material.BEETROOT_SEEDS,"Semillas de remolacha",Integer.toString(utility.count(id,"seed"))));
-            q.inventory.setItem(31,icon(Material.HONEY_BOTTLE,"Sueros de crecimiento","T1 "+utility.count(id,"serum")+" · T2 "+utility.count(id,"serum_t2")+" · T3 "+utility.count(id,"serum_t3")));
-            q.inventory.setItem(32,icon(Material.BEETROOT,"Remolachas limpias","Estándar "+utility.count(id,"beet1"),"Seleccionadas "+utility.count(id,"beet2"),"Superiores "+utility.count(id,"beet3")));
-            q.inventory.setItem(33,icon(Material.WHEAT_SEEDS,"Semillas de grano",Integer.toString(utility.count(id,"grain_seed"))));
-            int gslot=34;for(String family:List.of("grain","fortified","flour"))q.inventory.setItem(gslot++,icon(Material.WHEAT,resourceLabel(family+"1").split(" · ")[0],"Estándar "+store.get(id,family+"1"),"Seleccionado "+store.get(id,family+"2"),"Superior "+store.get(id,family+"3")));
+            q.inventory.setItem(14,materialIcon("rat_body","Cuerpos de rata",Integer.toString(sewer.count(id,"rat_body"))));
+            q.inventory.setItem(15,materialIcon("rat_dung","Heces de rata · T1",Integer.toString(sewer.count(id,"rat_dung"))));
+            q.inventory.setItem(16,materialIcon("bat_body","Fauna T2/T3","Cuerpos "+store.get(id,"bat_body")+" · Carne "+store.get(id,"bat_meat"),"Guano limpio "+store.get(id,"guano_clean")+" · contaminado "+store.get(id,"guano_dirty"),"Carne mutante "+store.get(id,"mutant_meat")));
+            q.inventory.setItem(24,materialIcon("bottle","Botellas vacías",Integer.toString(utility.count(id,"bottle"))));
+            q.inventory.setItem(25,materialIcon("raw_water","Agua estancada · beber",Integer.toString(utility.count(id,"raw_water")),"65% malestar · 25% veneno"));
+            q.inventory.setItem(26,materialIcon("clean_water","Agua tratada · beber",Integer.toString(utility.count(id,"clean_water")),"+8 sed"));
+            q.inventory.setItem(30,materialIcon("seed","Semillas de remolacha",Integer.toString(utility.count(id,"seed"))));
+            q.inventory.setItem(31,materialIcon("serum","Sueros de crecimiento","T1 "+utility.count(id,"serum")+" · T2 "+utility.count(id,"serum_t2")+" · T3 "+utility.count(id,"serum_t3")));
+            q.inventory.setItem(32,materialIcon("beet1","Remolachas limpias","Estándar "+utility.count(id,"beet1"),"Seleccionadas "+utility.count(id,"beet2"),"Superiores "+utility.count(id,"beet3")));
+            q.inventory.setItem(33,materialIcon("grain_seed","Semillas de grano",Integer.toString(utility.count(id,"grain_seed"))));
+            int gslot=34;for(String family:List.of("grain","fortified","flour"))q.inventory.setItem(gslot++,materialIcon(family+"1",resourceLabel(family+"1").split(" · ")[0],"Estándar "+store.get(id,family+"1"),"Seleccionado "+store.get(id,family+"2"),"Superior "+store.get(id,family+"3")));
             q.inventory.setItem(40,icon(Material.CHEST,"Inventario completo","Ver originales, comprados y recursos de todos los tiers"));
             q.inventory.setItem(23,icon(Material.IRON_PICKAXE,"Herramientas y recursos T2–T3","Abrir /district recovery"));
             q.inventory.setItem(22,modelIcon(DistrictArt.wrench(),"Llave de desmontaje",q.toolOwned?"Durabilidad "+q.toolDur+"/80":"Fabricar en Taro",economy.wrenchEquipped(id)?"Equipada · clic para retirar":"Clic para equipar"));
@@ -812,21 +814,21 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }}q.inventory.setItem(49,icon(Material.PAPER,"Volver a Mara"));
         }else if(kind.equals("market")){
             q.inventory.setItem(4,icon(Material.GOLD_NUGGET,"Nela · caja",economy.treasury()+" cr","Saldo personal "+economy.credits(id)));
-            q.civicSupply=civic.quote(id,clock.tick());q.inventory.setItem(45,icon(q.civicSupply==null?Material.BARRIER:Material.BROWN_DYE,"Guano limpio · huerto vecinal","20 cr · solo escasez crítica y presupuesto","Ada recoge el nutriente en Nela"));
+            q.civicSupply=civic.quote(id,clock.tick());q.inventory.setItem(45,materialOffer("guano_clean",q.civicSupply!=null,"Guano limpio · huerto vecinal","20 cr · solo escasez crítica y presupuesto","Ada recoge el nutriente en Nela"));
             q.inventory.setItem(46,icon(Material.COMPOSTER,"Limpieza del mercado","Encargos de sanidad"));
             q.inventory.setItem(43,icon(Material.RAW_IRON,"Mercado T2","Materiales por calidad y procedencia"));q.inventory.setItem(44,icon(Material.REDSTONE,"Mercado T3","Materiales industriales y sustrato"));
             int row=0;for(var m:ResidentEconomy.Material.values()){
                 int start=10+row*9;Material icon=m.electronic?Material.REDSTONE:Material.RAW_IRON;
-                q.inventory.setItem(start-1,icon(icon,m.label,"Stock "+economy.stock(m)+"/"+m.limit,"Compra NPC "+m.bid()+" / venta NPC "+m.ask()));
+                q.inventory.setItem(start-1,materialIcon(m.key,m.label,"Stock "+economy.stock(m)+"/"+m.limit,"Compra NPC "+m.bid()+" / venta NPC "+m.ask()));
                 int slot=start;
                 for(boolean buy:new boolean[]{false,true})for(int qty:new int[]{1,3}){
                     boolean retail=buy;
                     var quote=economy.quote(id,m,buy,retail,qty);
-                    q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:icon,(buy?"Comprar ":"Vender original ")+qty,m.label,quote==null?"Sin requisitos":quote.total()+" cr"));
+                    q.inventory.setItem(slot,materialOffer(buy?m.bought():m.key,quote!=null,(buy?"Comprar ":"Vender original ")+qty,m.label,quote==null?"Sin requisitos":quote.total()+" cr"));
                     if(quote!=null)q.quotes.put(slot,quote);slot++;
                 }
                 var resold=economy.quote(id,m,false,true,1);
-                q.inventory.setItem(slot,icon(resold==null?Material.BARRIER:icon,"Revender 1",m.label,resold==null?"Sin requisitos":resold.total()+" cr"));
+                q.inventory.setItem(slot,materialOffer(m.bought(),resold!=null,"Revender 1",m.label,resold==null?"Sin requisitos":resold.total()+" cr"));
                 if(resold!=null)q.quotes.put(slot,resold);
                 var procurement=economy.procurement(id,m,day(),clock.day());
                 if(procurement!=null){
@@ -979,8 +981,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             int i=0;var keys=Housing.resources();int offset=kind.equals("stash")?0:24*(Integer.parseInt(kind.substring(5))-1);
             for(String k:keys.subList(offset,Math.min(keys.size(),offset+24))){
                 int a=i*2,b=a+1;
-                q.inventory.setItem(a,icon(Material.CHEST,"Guardar · "+resourceLabel(k),"Mochila "+housing.carried(id,k),"Hasta 64 unidades"));
-                q.inventory.setItem(b,icon(Material.BARREL,"Retirar · "+resourceLabel(k),"Stash "+housing.stored(id,k),"Hasta 64 unidades"));
+                q.inventory.setItem(a,materialIcon(k,"Guardar · "+resourceLabel(k),"Mochila "+housing.carried(id,k),"Hasta 64 unidades"));
+                q.inventory.setItem(b,materialIcon(k,"Retirar · "+resourceLabel(k),"Stash "+housing.stored(id,k),"Hasta 64 unidades"));
                 var deposit=housing.transferQuote(id,q.stashUnit,k,true,Housing.now());
                 var withdraw=housing.transferQuote(id,q.stashUnit,k,false,Housing.now());
                 if(deposit!=null)q.stashTransfers.put(a,deposit);if(withdraw!=null)q.stashTransfers.put(b,withdraw);i++;

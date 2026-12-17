@@ -248,3 +248,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Operational venue personnel and records
 - Four unique staff residents with local furnished ground-floor accommodation, pre-shift travel, work and closure. Normal event deliveries and industrial supply require arrived operator; emergency water and priority deposit remain available without staff. Rook waits for dispatcher; East Customs deposits/pickup require Oren. No new economic mint or NPC inventory. Staff models use distinct job silhouettes, 12 new poses, total 31 residents/147 IDs. Upper-floor Blue Line lecterns read real campaign and utility/project state, no simulated rewards. Test schedule boundaries and physical work/home graph. Native pathing and client visual validation pending.
+
+## Material visual identity
+- Added original 64 RGBA sprites and models for the complete material key registry; distinct silhouettes for metal, circuits, substrate, fauna, crops, bottles, serums and cells. Same family uses consistent tier/grade/provenance markings; automated check rejects duplicate sprite bytes and verifies complete Housing.resources coverage and fixed IDs. Menus replace generic icons where meaningful, unavailable offers retain barrier. Source editable, no upstream license dependency, no gameplay changes. Visual review in client pending.
