@@ -991,6 +991,10 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(30,materialIcon("seed","Semillas de remolacha",Integer.toString(utility.count(id,"seed"))));
             q.inventory.setItem(31,materialIcon("serum","Sueros de crecimiento","T1 "+utility.count(id,"serum")+" · T2 "+utility.count(id,"serum_t2")+" · T3 "+utility.count(id,"serum_t3")));
             q.inventory.setItem(32,materialIcon("beet1","Remolachas limpias","Estándar "+utility.count(id,"beet1"),"Seleccionadas "+utility.count(id,"beet2"),"Superiores "+utility.count(id,"beet3")));
+            for(int grade=1;grade<=3;grade++){
+                String key="beet"+grade;
+                q.inventory.setItem(36+grade,materialIcon(key,"Comer · "+resourceLabel(key),"En mochila "+utility.count(id,key),"Consume 1 · +2 hambre · sin pago ni XP"));
+            }
             q.inventory.setItem(33,materialIcon("grain_seed","Semillas de grano",Integer.toString(utility.count(id,"grain_seed"))));
             int gslot=34;for(String family:List.of("grain","fortified","flour"))q.inventory.setItem(gslot++,materialIcon(family+"1",resourceLabel(family+"1").split(" · ")[0],"Estándar "+store.get(id,family+"1"),"Seleccionado "+store.get(id,family+"2"),"Superior "+store.get(id,family+"3")));
             q.inventory.setItem(40,icon(Material.CHEST,"Inventario completo","Ver originales, comprados y recursos de todos los tiers"));
@@ -1846,6 +1850,14 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("bag")&&slot==22){
             q.spent=true;release(id);
             try{if(q.toolDur==economy.wrenchDurability(id))economy.toggleWrench(id);}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
+            Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"bag");});return;
+        }
+        if(q.kind.equals("bag")&&slot>=37&&slot<=39){
+            q.spent=true;flushNeeds(id);if(!bound)return;
+            try{
+                boolean ok=canteen.eatProduce(id,slot-36);if(ok)applyNeeds(p);
+                msg(p,ok?"Remolacha consumida · +2 hambre":"Sin cosecha de esta calidad o hambre completa");
+            }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"bag");});return;
         }
         if(q.kind.equals("bag")&&(slot==25||slot==26)){

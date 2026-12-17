@@ -107,6 +107,19 @@ public final class Canteen {
             return new Drink(done,done&&sick,done&&poison);
         }
     }
+    /** One clean harvested vegetable is edible without a staffed vendor.
+     * Grade changes its commercial value, not the basic nutrition. */
+    public boolean eatProduce(UUID p,int grade)throws IOException{
+        synchronized(s){
+            if(grade<1||grade>3)return false;
+            Needs n=needs(p);if(n.hunger==20)return false;
+            String key="beet"+grade;
+            Map<String,Integer> before=new HashMap<>(expected(p,n)),after=new HashMap<>();
+            if(!e.extraExchange(p,Map.of(key,-1),before,after))return false;
+            after.putAll(fields(new Needs(n.thirst,Math.min(20,n.hunger+2),n.exertion,0)));
+            return s.transact(p,before,after,Map.of(),Map.of());
+        }
+    }
     public record Kitchen(int serial,int ready,int due){}
     public Kitchen job(UUID p){return s.get(p,"kitchen_phase")==0?null:new Kitchen(s.get(p,"kitchen_serial"),s.get(p,"kitchen_ready"),s.get(p,"kitchen_due"));}
     public boolean offer(UUID p,int day,int tick){
