@@ -35,7 +35,8 @@ final class DistrictWayfinding {
         BLACKWATER("Blackwater · contención",88,50,116),
         BLACKWATER_CONTROL("Blackwater · depurador",120,50,118),
         RELAY_EXCHANGE("Relay Commons · Exchange",106,65,38),
-        RELAY_SWITCH("Relay Commons · Switch Cabin",120,65,40),RELAY_ANTENNA("Relay Commons · Antenna",95,80,54),
+        RELAY_SWITCH("Relay Commons · Switch Cabin",120,65,40),
+        RELAY_ANTENNA("Relay Commons · Antenna",95,80,54),
         RELAY_BOARD("Relay Commons · Dispatch Board",106,65,54);
         final String label;final Point point;
         Destination(String label,int x,int y,int z){this.label=label;point=new Point(x,y,z);}

@@ -79,7 +79,7 @@ def audit(root,atlas_path=None):
     surface=sum(y==65 for x,y,z in seen)
     assert surface>=30000, f"Surface connectivity regression: {surface}"
     routines=(root/"paper/src/main/java/dev/cyberspace/paper/ResidentRoutine.java").read_text(encoding="utf-8")
-    roles=re.findall(r'^\s*([A-Z_]+)\("[^"]*","[^"]*",(-?\d+),(\d+),(\d+),(-?\d+),(\d+),(\d+)\)',routines,re.M)
+    roles=re.findall(r'\b([A-Z_]+)\("[^"]*","[^"]*",(-?\d+),(\d+),(\d+),(-?\d+),(\d+),(\d+)\)',routines,re.M)
     assert len(roles)>=31, "Resident roster incomplete"
     for name,*v in roles:
         for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
@@ -116,7 +116,7 @@ def audit(root,atlas_path=None):
         assert (x,y,z) in seen and block(x,y-1,z)!="ladder",f"Unreachable discovery floor {name}"
     navigation=(root/"paper/src/main/java/dev/cyberspace/paper/DistrictWayfinding.java").read_text(encoding="utf-8")
     destinations=re.findall(r'^\s*([A-Z_]+)\("[^"]*",\s*(-?\d+),\s*(\d+),\s*(-?\d+)\)',navigation,re.M)
-    assert len(destinations)>=32,"Navigation roster incomplete"
+    assert len(destinations)>=33,"Navigation roster incomplete"
     for name,*v in destinations:
         x,y,z=map(int,v)
         assert any((x+dx,y+dy,z+dz) in seen for dx in range(-2,3) for dy in range(-2,3) for dz in range(-2,3) if dx*dx+dy*dy+dz*dz<=4),f"Unreachable destination {name}"
