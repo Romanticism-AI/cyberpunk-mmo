@@ -5,6 +5,7 @@ package dev.cyberspace.paper;
 final class DistrictWayfinding {
     record Point(int x,int y,int z){}
     enum Destination {
+        CROSSROADS("Central Crossroads",48,65,96),
         MARA("Mara · encargos",48,65,70),
         NELA("Nela · mercado",42,65,76),
         IVO("Ivo · comedor",54,65,76),

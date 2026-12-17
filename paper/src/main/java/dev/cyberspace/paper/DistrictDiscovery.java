@@ -6,10 +6,10 @@ import dev.cyberspace.workshop.PaperDomainAccess;
  * Only the physical runtime adapter may feed continuous local observations. */
 final class DistrictDiscovery {
     enum Landmark{
-        CROSSROADS("Central Crossroads",48,65,96,1,12,DistrictWayfinding.Destination.MARA,"El cruce conecta los talleres y el mercado con las vías de las facciones."),
+        CROSSROADS("Central Crossroads",48,65,96,1,12,DistrictWayfinding.Destination.CROSSROADS,"El cruce conecta los talleres y el mercado con las vías de las facciones."),
         GARDEN("Civic Garden",59,65,77,1,12,DistrictWayfinding.Destination.GARDEN,"El cultivo vecinal convierte residuos recuperados en abastecimiento real."),
         TRAUMA("Trauma Bay",55,65,83,1,12,DistrictWayfinding.Destination.TRAUMA,"La clínica de evacuación recibe a los residentes heridos."),
-        SEWER("U01 Access",90,65,121,1,16,DistrictWayfinding.Destination.SEWER,"La escalera conduce a la red de residuos y hábitats subterráneos."),
+        SEWER("U01 Access",89,65,121,1,16,DistrictWayfinding.Destination.SEWER,"La escalera conduce a la red de residuos y hábitats subterráneos."),
         ARCHIVE("Blue Line Archive",46,70,27,1,16,DistrictWayfinding.Destination.WATER_ARCHIVE,"Los archivos conservan los registros de abastecimiento del Folio 17."),
         CONTROL("Blue Line Control",46,75,27,1,16,DistrictWayfinding.Destination.WATER_CONTROL,"La sala elevada registra el estado de presión y filtración de U02."),
         FOUNDRY("Foundry Dispatch",84,65,160,1,12,DistrictWayfinding.Destination.INDUSTRY,"Las expediciones industriales trasladan repuestos reales al taller."),

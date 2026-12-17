@@ -112,7 +112,8 @@ def audit(root):
     discoveries=re.findall(r'^\s*([A-Z_]+)\("[^"]*",(-?\d+),(\d+),(-?\d+),\d+,\d+,DistrictWayfinding',discovery,re.M)
     assert len(discoveries)==12,"Discovery roster incomplete"
     for name,*v in discoveries:
-        assert tuple(map(int,v)) in seen,f"Unreachable discovery {name}"
+        x,y,z=map(int,v)
+        assert (x,y,z) in seen and block(x,y-1,z)!="ladder",f"Unreachable discovery floor {name}"
     navigation=(root/"paper/src/main/java/dev/cyberspace/paper/DistrictWayfinding.java").read_text(encoding="utf-8")
     destinations=re.findall(r'^\s*([A-Z_]+)\("[^"]*",\s*(-?\d+),\s*(\d+),\s*(-?\d+)\)',navigation,re.M)
     assert len(destinations)>=24,"Navigation roster incomplete"
