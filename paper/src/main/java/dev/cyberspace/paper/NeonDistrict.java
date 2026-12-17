@@ -22,7 +22,8 @@ import dev.cyberspace.cyberware.Cyberware;
 import dev.cyberspace.paper.ResidentEconomy.Career;
 
 /** Canonical Paper runtime; all item quantities and economy remain in the resident ledger. */
-public final class NeonDistrict extends JavaPlugin implements Listener {
+// MockBukkit 4.0 subclasses the plugin in its test class loader.
+public class NeonDistrict extends JavaPlugin implements Listener {
     private World world;
     private ResidentStore store;
     private ResidentEconomy economy;
