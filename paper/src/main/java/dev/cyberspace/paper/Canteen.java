@@ -24,6 +24,7 @@ public final class Canteen {
     public int nightProtein(){return s.global("night_protein");}
     int rationsAt(int tick){return nightShift(tick)?nightRations():rations();}
     int proteinAt(int tick){return nightShift(tick)?nightProtein():protein();}
+    private boolean batchFits(int tick){return nightShift(tick)?nightRations()+NightSupply.incomingRations(s)+2<=NightSupply.RATION_CAP:rations()<=28;}
     public record Needs(int thirst,int hunger,int exertion,int foodTime){}
     public Needs needs(UUID p){
         if(s.get(p,"needs_init")==0)return new Needs(20,20,0,0);
@@ -149,7 +150,7 @@ public final class Canteen {
     public boolean offer(UUID p,int day,int tick){
         boolean night=nightShift(tick),shift=tick>=0&&tick%24000>=6000&&tick%24000<18000;
         return tick>=0&&tick<=Integer.MAX_VALUE-2400&&(shift||night&&nightRations()<=CRITICAL_RATIONS&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK)&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
-            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rationsAt(tick)<=18&&proteinAt(tick)>=2&&cash()>=4;
+            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rationsAt(tick)<=18&&batchFits(tick)&&proteinAt(tick)>=2&&cash()>=4;
     }
     public boolean reserve(UUID p,int day,int tick)throws IOException{
         synchronized(s){
@@ -165,7 +166,7 @@ public final class Canteen {
     }
     public boolean finish(UUID p,Kitchen j,int day,int tick)throws IOException{
         synchronized(s){
-            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rationsAt(tick)>(nightShift(tick)?10:28)||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4||
+            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||!batchFits(tick)||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4||
                 batches(tick)>=MAX_BATCHES||s.global("kitchen_phase_done")>tick/6000&&!surge(p,tick))return false;
             int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rationsAt(tick);
             String rk=nightShift(tick)?"night_rations":"rations";
@@ -196,7 +197,42 @@ public final class Canteen {
                 Map.of("kitchen_reserved",1,pk,protein,"food_cash",cash),Map.of("kitchen_reserved",0,pk,protein+2,"food_cash",cash+4));
         }
     }
-    public void expire(int tick)throws IOException{for(UUID p:s.accountsWith("kitchen_phase")){Kitchen j=job(p);if(j!=null&&tick>=j.due)cancel(p,j);}}
+    /** Late-shift civilian safety net, using the same escrow and production cap.
+     * A staffed counter invokes this; no offline or player-owned payout. */
+    boolean civilianCook(int tick)throws IOException{
+        synchronized(s){
+            if(tick<0||tick>Integer.MAX_VALUE-24000)return false;
+            boolean night=nightShift(tick);int hour=tick%24000,site=night?2:1;
+            int end=tick/24000*24000+(night?23000:18000),ready=s.global("civilian_kitchen_ready");
+            String pk=night?"night_protein":"protein",rk=night?"night_rations":"rations";
+            String marker=night?"civilian_night_cook_day":"civilian_central_cook_day";
+            if(ready!=0){
+                if(s.global("civilian_kitchen_site")!=site||tick<ready||tick>=s.global("civilian_kitchen_due")||!batchFits(tick))return false;
+                int r=rationsAt(tick),waste=s.global("organic_waste");
+                Map<String,Integer> before=new HashMap<>(Map.of("kitchen_reserved",1,"civilian_kitchen_ready",ready,"civilian_kitchen_site",site,rk,r,marker,s.global(marker),"organic_waste",waste));
+                Map<String,Integer> after=new HashMap<>(Map.of("kitchen_reserved",0,"civilian_kitchen_ready",0,"civilian_kitchen_site",0,"civilian_kitchen_due",0,rk,r+2,marker,tick/24000+1,"organic_waste",Math.min(12,waste+1),"kitchen_phase_done",tick/6000+1,"ration_batch_phase",tick/6000+1));
+                after.put("ration_batch_count",batches(tick)+1);after.put("ration_batch_next",tick+BATCH_REST);
+                return s.transact(SYSTEM,Map.of(),Map.of(),before,after);
+            }
+            if(hour<(night?22000:16800)||tick+100>=end||s.global(marker)>tick/24000||rationsAt(tick)>4||!batchFits(tick)||proteinAt(tick)<2||cash()<4||
+                s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0||batches(tick)>=MAX_BATCHES||
+                s.global("kitchen_phase_done")>tick/6000&&(batches(tick)==0||tick<s.global("ration_batch_next")))return false;
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("kitchen_reserved",0,"civilian_kitchen_ready",0,pk,proteinAt(tick),"food_cash",cash()),
+                Map.of("kitchen_reserved",1,"civilian_kitchen_ready",tick+100,"civilian_kitchen_site",site,"civilian_kitchen_due",end,pk,proteinAt(tick)-2,"food_cash",cash()-4));
+        }
+    }
+    private void expireCivilian(int tick)throws IOException{
+        synchronized(s){
+            int ready=s.global("civilian_kitchen_ready"),due=s.global("civilian_kitchen_due"),site=s.global("civilian_kitchen_site");
+            if(ready==0||tick<due)return;
+            String pk=site==2?"night_protein":"protein";int raw=s.global(pk),cash=cash();
+            if(raw>(site==2?10:22)||cash>Integer.MAX_VALUE-4||
+                !s.transact(SYSTEM,Map.of(),Map.of(),Map.of("kitchen_reserved",1,"civilian_kitchen_ready",ready,pk,raw,"food_cash",cash),
+                    Map.of("kitchen_reserved",0,"civilian_kitchen_ready",0,"civilian_kitchen_site",0,"civilian_kitchen_due",0,pk,raw+2,"food_cash",cash+4)))
+                throw new IOException("Civilian kitchen escrow");
+        }
+    }
+    public void expire(int tick)throws IOException{expireCivilian(tick);for(UUID p:s.accountsWith("kitchen_phase")){Kitchen j=job(p);if(j!=null&&tick>=j.due)cancel(p,j);}}
     /** External food allocation and paid raw imports. No free finished meals. */
     public boolean restock(int day)throws IOException{
         synchronized(s){

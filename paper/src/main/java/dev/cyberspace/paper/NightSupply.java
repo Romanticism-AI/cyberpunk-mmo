@@ -18,6 +18,7 @@ final class NightSupply{
     private int w(){return s.global("night_supply_water");}
     private int phase(){return s.global("night_supply_phase");}
     Lot custody(UUID p){return phase()==2&&serial()>0&&s.get(p,"night_supply_token")==serial()?new Lot(serial(),r(),w(),s.global("night_supply_due")):null;}
+    static int incomingRations(ResidentStore s){return s.global("night_supply_phase")==0?0:s.global("night_supply_rations");}
     static int escrow(ResidentStore s){return s.global("night_supply_phase")==0?0:PAY;}
     private boolean eligible(UUID p,int day){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&e.ordinaryAvailable(p,day);}
     Offer quote(UUID p,int tick,int day){
