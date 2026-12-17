@@ -81,9 +81,23 @@ def audit(root,atlas_path=None):
     routines=(root/"paper/src/main/java/dev/cyberspace/paper/ResidentRoutine.java").read_text(encoding="utf-8")
     roles=re.findall(r'\b([A-Z_]+)\("[^"]*","[^"]*",(-?\d+),(\d+),(\d+),(-?\d+),(\d+),(\d+)\)',routines,re.M)
     assert len(roles)>=31, "Resident roster incomplete"
+    # Walking residents use the public street floor only; general player
+    # reachability through stairs or a restricted territory is insufficient.
+    public={start};pending=deque([start])
+    while pending:
+        x,y,z=pending.popleft()
+        for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+            p=(x+dx,y,z+dz)
+            if p in public or (105<=p[0]<128 and 87<=p[2]<112) or not can(*p):continue
+            public.add(p);pending.append(p)
+    assert len(public)>=30000,"Public surface disconnected"
     for name,*v in roles:
         for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
             assert point in seen, f"Unreachable {name}: {point}"
+            if point[1]==65:assert point in public,f"Unreachable public resident route {name}: {point}"
+    for p in ((84,65,160),(48,65,109),(43,65,77),(50,65,109),(59,65,77),(54,65,78)):
+        assert p in public,f"Disconnected public custody endpoint: {p}"
+    print(f"ND_PAPER_PUBLIC_STREET_PASS cells={len(public)}")
     waypoints={"sewer":(86,58,117),"deep":(79,50,116),"deep_exit":(89,58,120),"ladder":(90,65,121),"garden":(59,65,77),"food_delivery":(54,65,78),"market_delivery":(43,65,77),"ada":(50,65,109),"yard_exit":(102,65,97),"trauma":(55,65,83),"municipal_pickup":(84,65,160),"municipal_delivery":(48,65,109)}
     for point in ((88,50,116),(120,50,118),(113,50,113),(119,50,120)):
         assert block(*point)=="lodestone",f"Missing Blackwater console {point}"

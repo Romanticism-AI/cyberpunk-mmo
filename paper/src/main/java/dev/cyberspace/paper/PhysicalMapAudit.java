@@ -49,8 +49,15 @@ final class PhysicalMapAudit {
         WalkGraph g=new WalkGraph(X,Y,Z,W,H,D,cells);g.explore(new WalkGraph.Point(48,65,96),65);
         List<String> missing=new ArrayList<>();
         if(g.surface()<30000)missing.add("surface>=30000");
-        for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work))
-            if(!g.reached(new WalkGraph.Point(point.x(),point.y(),point.z())))missing.add(role.name()+":"+point);
+        Set<WalkGraph.Point> street=ResidentRoute.connected(g,new WalkGraph.Point(48,65,96));
+        if(street.size()<30000)missing.add("public_street>=30000");
+        for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work)){
+            var p=ResidentRoute.point(point);
+            if(!g.reached(p))missing.add(role.name()+":"+point);
+            if(point.y()==65&&!street.contains(p))missing.add("public_route:"+role.name()+":"+point);
+        }
+        for(var p:List.of(new WalkGraph.Point(84,65,160),new WalkGraph.Point(48,65,109),new WalkGraph.Point(43,65,77),new WalkGraph.Point(50,65,109),new WalkGraph.Point(59,65,77),new WalkGraph.Point(54,65,78)))
+            if(!street.contains(p))missing.add("public_custody:"+p);
         for(int i=Housing.FIRST;i<=Housing.LAST;i++){var p=Housing.unit(i).entrance();if(!g.reached(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("home:"+i);}
         for(var landmark:DistrictDiscovery.Landmark.values())if(!g.reached(new WalkGraph.Point(landmark.x,landmark.y,landmark.z)))missing.add("discovery:"+landmark.name());
         for(var dest:DistrictWayfinding.Destination.values()){var p=dest.point;if(!g.near(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("landmark:"+dest.name());}

@@ -286,3 +286,5 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Resident route segmentation
 - Surface NPC travel (including Rook, venue operators and civic workers) can reuse audited geometry as public-floor-only paths. Compute one bounded route asynchronously, then follow at most eight collinear cells per native pathfinder request. Destination change, despawn and map re-audit invalidate cache; drift triggers replanning; no movement through unloaded target, no teleports. Native collision still authoritative, direct path fallback if no graph route. Final physical arrival remains required for all goods transfers. Tests corner handling, detours, restricted/vertical cells, bounded segments.
+
+- Public street connectivity audit now runs both on authored commands and actual loaded-world snapshots. Every surface resident home/work and six custody endpoints must belong to the public Y65 component. Fail closed on disconnected shifts, independent of broader player multilevel connectivity. Graph connectivity is not a native AI guarantee.

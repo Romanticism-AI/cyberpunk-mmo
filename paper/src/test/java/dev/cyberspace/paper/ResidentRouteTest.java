@@ -19,6 +19,9 @@ public final class ResidentRouteTest{
   var g=new WalkGraph(0,64,20,w,h,d,cells);
   var found=ResidentRoute.search(g,new ResidentRoutine.Point(1,65,21),new ResidentRoutine.Point(18,65,21));
   check(!found.isEmpty()&&found.contains(new Point(9,65,28))&&found.stream().allMatch(p->p.y()==65));
+  Set<Point> reachable=ResidentRoute.connected(g,new Point(1,65,21));
+  check(reachable.size()==w*d-8&&reachable.contains(new Point(18,65,21))&&!reachable.contains(new Point(9,65,21)));
+  check(ResidentRoute.connected(g,new Point(9,65,21)).isEmpty());
   System.out.println("ND_PAPER_RESIDENT_ROUTE_PASS");
  }
 }
