@@ -16,9 +16,9 @@ final class DistrictWayfinding {
         AGUJAS("Las Agujas",48,65,16),
         DRENAJE("Drenaje Sur",48,65,184),
         ADUANA("Aduana Este",156,65,144),
-        WATER("Terminal de agua",50,65,16),
-        INDUSTRY("Terminal industrial",50,65,184),
-        FOOD("Terminal nocturno",-28,65,96),
+        WATER("Blue Line Water Office",50,65,26),
+        INDUSTRY("Foundry Dispatch",85,65,159),
+        FOOD("The Night Kitchen",-12,65,73),
         SEWER("Entrada U01",90,65,121),
         FILTER("U02 · Biofiltro",74,58,121),
         LAB("U02 · Laboratorio",76,58,119),
@@ -28,7 +28,9 @@ final class DistrictWayfinding {
         GARDEN("Huerto vecinal",59,65,77),
         MARKET_WASTE("Contenedor comercial",36,65,80),
         INCIDENT_WASTE("Contenedor municipal",33,65,102),
-        WATER_DEPOT("Aduana · depósito del biofiltro",139,65,128);
+        WATER_DEPOT("Aduana · depósito del biofiltro",139,65,128),
+        WATER_ARCHIVE("Blue Line · archivo",46,70,27),
+        WATER_CONTROL("Blue Line · control",46,75,27);
         final String label;final Point point;
         Destination(String label,int x,int y,int z){this.label=label;point=new Point(x,y,z);}
     }

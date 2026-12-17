@@ -57,3 +57,5 @@ The work directory must not exist. It builds all four layers on an isolated loop
 - After pact and real filter demand, use three qualified accounts to supply original substrate at Aduana, collect/inspect at Las Agujas (sneak click water terminal), deliver and install at U02. Verify persistent custody, expiry/reassignment, real wages and finite charges, physical depot approach, and no free water.
 
 - Confirm territorial agent warning, dodge via distance/cover, reload, recovery and owner-only damage with two clients. Verify new faction silhouettes and weapons follow hitboxes, patrols disarm after incident, no orphan displays on unload. Observe Trauma grace protection.
+
+- New map: check Blue Line Water Office (50/26; seal via sneak click; archive/control/maintenance floors), Foundry Dispatch (85/159; Rook pickup 84/160) and Night Kitchen (-12/73). Old street terminals only select navigation. Confirm regular/priority contracts and both cooperative projects use the new locations; inspect the actual furnishings and ladder in two clients.

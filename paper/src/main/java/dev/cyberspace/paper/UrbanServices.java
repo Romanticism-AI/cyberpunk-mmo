@@ -6,9 +6,9 @@ import dev.cyberspace.workshop.PaperDomainAccess;
 /** Timed, finite public procurement, settled against the same stock and ordinary job quota. */
 public final class UrbanServices{
     public enum Kind{
-        WATER("Turno de agua","Las Agujas",50,65,16,6000,10000,10,"2 aguas tratadas"),
-        INDUSTRY("Repuestos del turno","Drenaje Sur",50,65,184,12000,17000,36,"2 CH + 1 EL originales T1"),
-        FOOD("Abastecimiento nocturno","La Fosa",-28,65,96,18000,23000,12,"2 cuerpos de rata originales");
+        WATER("Turno de agua","Las Agujas · Blue Line Water Office",50,65,26,6000,10000,10,"2 aguas tratadas"),
+        INDUSTRY("Repuestos del turno","Drenaje Sur · Foundry Dispatch",85,65,159,12000,17000,36,"2 CH + 1 EL originales T1"),
+        FOOD("Abastecimiento nocturno","La Fosa · The Night Kitchen",-12,65,73,18000,23000,12,"2 cuerpos de rata originales");
         public final String label,area,input;public final int x,y,z,start,end,pay;
         Kind(String label,String area,int x,int y,int z,int start,int end,int pay,String input){this.label=label;this.area=area;this.x=x;this.y=y;this.z=z;this.start=start;this.end=end;this.pay=pay;this.input=input;}
         public int[] pos(){return new int[]{x,y,z};}

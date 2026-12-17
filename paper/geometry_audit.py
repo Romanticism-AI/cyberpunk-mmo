@@ -84,7 +84,12 @@ def audit(root):
     for name,*v in roles:
         for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
             assert point in seen, f"Unreachable {name}: {point}"
-    waypoints={"sewer":(86,58,117),"deep":(79,50,116),"deep_exit":(89,58,120),"ladder":(90,65,121),"garden":(59,65,77),"food_delivery":(54,65,78),"market_delivery":(43,65,77),"ada":(50,65,109),"yard_exit":(102,65,97),"trauma":(55,65,83),"municipal_pickup":(48,65,184),"municipal_delivery":(48,65,109)}
+    waypoints={"sewer":(86,58,117),"deep":(79,50,116),"deep_exit":(89,58,120),"ladder":(90,65,121),"garden":(59,65,77),"food_delivery":(54,65,78),"market_delivery":(43,65,77),"ada":(50,65,109),"yard_exit":(102,65,97),"trauma":(55,65,83),"municipal_pickup":(84,65,160),"municipal_delivery":(48,65,109)}
+    interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
+    for name,(terminal,approach) in interiors.items():
+        assert block(*terminal)=="lodestone" and approach in seen,f"Unreachable interior {name}"
+    for point in ((46,70,27),(46,75,27),(46,80,27)):
+        assert point in seen,f"Unreachable Blue Line floor {point}"
     assert block(139,65,128)=="lodestone" and (139,65,129) in seen,"Unreachable water project depot"
     for point in ((36,65,80),(33,65,102)):
         assert block(*point)=="composter", f"Missing cleanup site: {point}"

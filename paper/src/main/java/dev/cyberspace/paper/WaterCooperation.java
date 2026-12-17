@@ -7,7 +7,7 @@ import static dev.cyberspace.paper.ResidentEconomy.Career.*;
  * No new potable water or infinite filtration charges. */
 final class WaterCooperation {
     static final int COURIER_PAY=8,INSTALL_PAY=10,EXPIRY=48000;
-    static final int[] DEPOT={139,65,128},INSPECTION={50,65,16};
+    static final int[] DEPOT={139,65,128},INSPECTION=UrbanServices.Kind.WATER.pos();
     enum Step { SUPPLY,PICKUP,INSPECT,DELIVER,INSTALL }
     enum Phase { EMPTY,STORED,CARRYING,INSPECTED,DELIVERED }
     record Quote(UUID player,Step step,int serial,int grade,int day){}

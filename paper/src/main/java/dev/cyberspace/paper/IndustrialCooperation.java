@@ -11,7 +11,7 @@ final class IndustrialCooperation {
     static final int SUPPLY_PAY=30,ASSEMBLY_PAY=14,DELAY=120;
     enum Step { SUPPLY, ASSEMBLE }
     enum Transit { WAITING, CARRYING, DELIVERED }
-    static final ResidentRoutine.Point TERMINAL=new ResidentRoutine.Point(48,65,184), BENCH=ResidentRoutine.ROOK_WORKSHOP;
+    static final ResidentRoutine.Point TERMINAL=new ResidentRoutine.Point(84,65,160), BENCH=ResidentRoutine.ROOK_WORKSHOP;
     private static final UUID SYSTEM=new UUID(0,0);
     record Quote(UUID player,Step step,int serial,int districtDay){}
     private final ResidentStore s;private final ResidentEconomy e;

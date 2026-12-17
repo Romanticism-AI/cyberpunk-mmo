@@ -1027,3 +1027,98 @@ fill 141 66 126 144 66 126 minecraft:weathered_cut_copper keep
 setblock 139 64 131 minecraft:yellow_concrete replace minecraft:deepslate_tiles
 setblock 139 64 132 minecraft:yellow_concrete replace minecraft:deepslate_tiles
 setblock 139 64 133 minecraft:yellow_concrete replace minecraft:deepslate_tiles
+
+# Interior retrofit: Blue Line Water Office. Public counter, secure tanks, archive and control rooms.
+# Preserve the original shell and ground-level approach; put the actual service indoors.
+fill 40 64 25 53 64 29 minecraft:polished_andesite replace minecraft:deepslate_tiles
+fill 45 64 25 47 64 29 minecraft:light_blue_concrete replace minecraft:polished_andesite
+setblock 50 65 26 minecraft:lodestone keep
+fill 49 65 25 53 65 25 minecraft:smooth_quartz keep
+fill 51 65 27 53 65 27 minecraft:polished_blackstone_slab[type=top] keep
+fill 51 66 25 53 66 25 minecraft:cyan_stained_glass keep
+setblock 52 65 26 minecraft:cauldron keep
+setblock 53 65 26 minecraft:cauldron keep
+setblock 49 66 25 minecraft:sea_lantern keep
+setblock 50 66 25 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"BLUE LINE"}','{"text":"WATER OFFICE"}','{"text":"06-10 / URGENCIAS"}','{"text":"SELLO: AGACHADO"}']}} keep
+# Independent maintenance ladder, continuous wall support and open floor penetrations.
+setblock 39 69 25 minecraft:air replace
+setblock 39 74 25 minecraft:air replace
+setblock 39 79 25 minecraft:air replace
+fill 39 65 25 39 80 25 minecraft:ladder[facing=east] keep
+# Archive and control: low cabinets, public benches, readable signage, illuminated aisles.
+fill 41 70 25 44 71 25 minecraft:bookshelf keep
+fill 49 70 25 53 70 25 minecraft:barrel keep
+setblock 46 70 25 minecraft:lectern[facing=south] keep
+fill 45 70 27 48 70 27 minecraft:light_blue_carpet keep
+fill 50 70 29 53 70 29 minecraft:polished_andesite_stairs[facing=north] keep
+setblock 43 73 28 minecraft:sea_lantern keep
+setblock 51 73 28 minecraft:sea_lantern keep
+setblock 46 71 25 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"WATER ARCHIVE"}','{"text":"FOLIO 17"}','{"text":"PUBLIC RECORDS"}','{"text":""}']}} keep
+fill 41 75 25 44 75 26 minecraft:polished_blackstone keep
+fill 41 76 25 44 76 25 minecraft:light_blue_stained_glass keep
+fill 49 75 25 53 75 26 minecraft:iron_block keep
+fill 49 76 25 53 76 25 minecraft:cyan_stained_glass keep
+fill 45 75 27 48 75 27 minecraft:cyan_carpet keep
+setblock 43 78 28 minecraft:sea_lantern keep
+setblock 51 78 28 minecraft:sea_lantern keep
+setblock 46 75 25 minecraft:lectern[facing=south] keep
+setblock 46 76 25 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"CONTROL ROOM"}','{"text":"U02 NETWORK"}','{"text":"PRESSURE LOG"}','{"text":""}']}} keep
+fill 41 80 25 53 80 25 minecraft:iron_block keep
+fill 41 81 25 53 81 25 minecraft:chain[axis=x] keep
+setblock 46 82 27 minecraft:sea_lantern keep
+# Old street marker is now a public wayfinding post, not a second service.
+setblock 51 65 16 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"BLUE LINE"}','{"text":"WATER OFFICE"}','{"text":"50 / 26"}','{"text":"CLICK: ROUTE"}']}} replace
+# Foundry Dispatch. Wide loading lane, distinct heavy tooling, sorting cages and actual Rook pickup.
+fill 63 64 153 90 64 171 minecraft:polished_deepslate replace minecraft:deepslate_tiles
+fill 74 64 154 78 64 172 minecraft:gray_concrete replace minecraft:polished_deepslate
+fill 74 64 154 74 64 172 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 78 64 154 78 64 172 minecraft:yellow_concrete replace minecraft:gray_concrete
+fill 64 65 155 69 65 157 minecraft:iron_block keep
+fill 64 66 155 69 66 155 minecraft:blast_furnace[facing=south] keep
+fill 65 67 155 68 67 155 minecraft:polished_deepslate keep
+fill 66 68 155 67 74 155 minecraft:deepslate_bricks keep
+fill 64 65 162 69 66 164 minecraft:barrel keep
+fill 64 65 169 69 65 170 minecraft:smooth_stone keep
+setblock 65 66 169 minecraft:stonecutter[facing=south] keep
+setblock 67 66 169 minecraft:anvil[facing=east] keep
+setblock 69 66 169 minecraft:smithing_table keep
+fill 81 65 154 90 65 156 minecraft:barrel keep
+fill 81 66 154 90 66 154 minecraft:barrel keep
+fill 81 67 154 90 67 154 minecraft:iron_bars keep
+fill 88 65 162 90 66 169 minecraft:iron_block keep
+fill 88 67 162 90 67 162 minecraft:chain[axis=x] keep
+fill 81 65 164 85 65 166 minecraft:weathered_cut_copper keep
+fill 81 66 164 85 66 164 minecraft:barrel keep
+setblock 85 65 159 minecraft:lodestone keep
+setblock 85 66 158 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"FOUNDRY DISPATCH"}','{"text":"12-17"}','{"text":"CH / EL"}','{"text":"ROOK PICKUP"}']}} keep
+fill 72 71 155 72 71 169 minecraft:polished_blackstone keep
+fill 80 71 155 80 71 169 minecraft:polished_blackstone keep
+fill 72 71 156 80 71 156 minecraft:iron_block keep
+fill 72 71 168 80 71 168 minecraft:iron_block keep
+setblock 76 70 156 minecraft:sea_lantern keep
+setblock 76 70 168 minecraft:sea_lantern keep
+fill 82 64 159 84 64 161 minecraft:orange_concrete replace minecraft:polished_deepslate
+setblock 51 65 184 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"FOUNDRY DISPATCH"}','{"text":"85 / 159"}','{"text":"RECEPCION"}','{"text":"CLICK: ROUTE"}']}} replace
+# The Night Kitchen. Separate intake/clean counter, prep benches and seating.
+fill -20 64 72 -7 64 83 minecraft:terracotta replace minecraft:deepslate_tiles
+fill -16 64 72 -13 64 83 minecraft:light_gray_terracotta replace minecraft:terracotta
+fill -20 65 72 -16 65 73 minecraft:polished_blackstone keep
+fill -20 66 72 -19 66 72 minecraft:smoker[facing=south] keep
+setblock -18 66 72 minecraft:cauldron keep
+setblock -17 66 72 minecraft:stonecutter[facing=south] keep
+fill -20 65 76 -18 65 80 minecraft:smooth_stone keep
+fill -20 66 76 -20 66 80 minecraft:barrel keep
+fill -10 65 72 -7 65 73 minecraft:barrel keep
+setblock -12 65 73 minecraft:lodestone keep
+setblock -12 66 72 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"THE NIGHT KITCHEN"}','{"text":"18-23"}','{"text":"INGRESO DE CAZA"}','{"text":"SOLO SUMINISTROS"}']}} keep
+fill -11 65 76 -8 65 76 minecraft:smooth_stone keep
+fill -11 65 75 -8 65 75 minecraft:dark_oak_stairs[facing=south] keep
+fill -11 65 77 -8 65 77 minecraft:dark_oak_stairs[facing=north] keep
+fill -11 65 80 -8 65 80 minecraft:smooth_stone keep
+fill -11 65 79 -8 65 79 minecraft:dark_oak_stairs[facing=south] keep
+fill -11 65 81 -8 65 81 minecraft:dark_oak_stairs[facing=north] keep
+fill -20 70 74 -7 70 74 minecraft:dark_oak_planks keep
+fill -20 70 82 -7 70 82 minecraft:dark_oak_planks keep
+setblock -14 69 74 minecraft:lantern[hanging=true] keep
+setblock -14 69 82 minecraft:lantern[hanging=true] keep
+setblock -27 65 96 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"NIGHT KITCHEN"}','{"text":"-12 / 73"}','{"text":"COMEDOR"}','{"text":"CLICK: ROUTE"}']}} replace

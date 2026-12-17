@@ -236,3 +236,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Runtime physical gate
 - Require authenticated whitelisted test server. Added real chunk-snapshot geometry audit (224 already loaded chunks only, off-thread computation) and mandatory graph evidence for bind. Check >=30k connected surface cells, resident home/work, sixteen apartments, destinations and critical routes, then strict physical marker and full housing/role check. Admin edit invalidates certificate; disabling whitelist closes bind. Snapshot classification is conservative and does not certify human navigation or NPC pathfinder. No native server execution in CI yet.
+
+## Operational urban interiors
+- Reassigned three exterior service terminals into specifically furnished buildings: water office with archive and control floors, industrial dispatch with workbench/sorting/storage/loading lanes, night kitchen with separate intake and dining. Existing contract budgets, schedules, stock and quotas unchanged; water seal and Rook physical custody use new points. Legacy street markers are directions only. Existing shells retained; decorative blocks are protected and not a new item source. Upper floors reached by a continuous maintenance ladder. Static and snapshot tests require the approaches and floors. This is authored block geometry, not a visual client acceptance.

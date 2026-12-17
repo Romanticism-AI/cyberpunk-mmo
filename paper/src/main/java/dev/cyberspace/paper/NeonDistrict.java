@@ -588,7 +588,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(29,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Aduana → Las Agujas → U02"));
             q.inventory.setItem(30,icon(Material.WRITABLE_BOOK,"Encargos de limpieza","Recolector · mercado y consecuencias de incidentes","Consultar ofertas y custodias"));
             q.inventory.setItem(39,icon(Material.COMPASS,"Navegación del distrito","Selecciona un destino público","Rumbo directo · sin teletransporte"));
-            q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial colectivo",cooperation.status(clock.tick()),"Drenaje Sur 50 / 184 → Taro 43 / 111"));
+            q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial colectivo",cooperation.status(clock.tick()),"Foundry Dispatch 85 / 159 → Taro 43 / 111"));
             q.inventory.setItem(46,icon(Material.SHIELD,"Facciones", "Militech "+factions.standing(id,Factions.Side.MILITECH)+" · "+security.affinity(id),"Chatarreros "+factions.score(id,Factions.Side.CHATARREROS),"Quimiobarones "+factions.score(id,Factions.Side.QUIMIOBARONES),"Afiliación: "+(factions.member(id)==null?"Ninguna":factions.member(id).label)));
             int es=47;for(var k:UrbanServices.Kind.values())q.inventory.setItem(es++,icon(Material.PAPER,k.label,k.area+" · "+k.x+" / "+k.z,urban.status(k,clock.tick()),k.input+" · "+k.pay+" cr"));
             q.inventory.setItem(45,icon(Material.CYAN_BED,"Vivienda · Vera",home==0?"Sin unidad":Housing.unit(home).label(),"Recepción 15 / 81","Renta cada 15 días reales"));
@@ -1032,6 +1032,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!p.getInventory().getItemInMainHand().getType().isAir()||recovery.containsKey(p.getUniqueId())||advancedJobs.containsKey(p.getUniqueId())||wildlifeActors.busy(p.getUniqueId())){msg(p,"Necesitas mano vacía y no estar extrayendo");return;}
             try{clock.flush();boolean ok=sanitation.collect(p.getUniqueId(),k,clock.tick(),day());msg(p,ok?"Residuo retirado · +"+k.pay+" cr · quedan "+sanitation.job(k).left():"Sin encargo válido o espacio");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CLEANUP_HALTED");}return;
         }
+        if(b.getType()==Material.LODESTONE){
+            UrbanServices.Kind old=Arrays.equals(pos,new int[]{50,65,16})?UrbanServices.Kind.WATER:Arrays.equals(pos,new int[]{50,65,184})?UrbanServices.Kind.INDUSTRY:Arrays.equals(pos,new int[]{-28,65,96})?UrbanServices.Kind.FOOD:null;
+            if(old!=null){wayfinding.select(p,switch(old){case WATER->DistrictWayfinding.Destination.WATER;case INDUSTRY->DistrictWayfinding.Destination.INDUSTRY;case FOOD->DistrictWayfinding.Destination.FOOD;});msg(p,"Servicio trasladado · "+old.area+" · seguimiento activado");return;}
+        }
         for(var k:UrbanServices.Kind.values())if(Arrays.equals(pos,k.pos())&&b.getType()==Material.LODESTONE){open(p,"event:"+k.name());return;}
         if(Arrays.equals(pos,MARKET)){service(p,"market");return;}
         if(Arrays.equals(pos,TRAUMA)&&b.getType()==Material.LECTERN){open(p,"trauma");return;}
@@ -1182,7 +1186,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!(e.getView().getTopInventory().getHolder() instanceof Page q)||!admitted(p)||!q.player.equals(p.getUniqueId())||
            q.spent||System.nanoTime()>q.expiry||e.getClick()!=ClickType.LEFT)return;
         int slot=e.getRawSlot();UUID id=p.getUniqueId();
-        if(q.kind.equals("link")&&slot==29){msg(p,waterProject.status(clock.tick())+" · Aduana 139/128 · Las Agujas 50/16 (agachado) · U02");return;}
+        if(q.kind.equals("link")&&slot==29){msg(p,waterProject.status(clock.tick())+" · Aduana 139/128 · Blue Line 50/26 (agachado) · U02");return;}
         if(q.kind.equals("filter")&&slot==32&&visible(p,FILTER)){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"waterproject:filter");});return;}
         if(q.kind.startsWith("waterproject:")){
             String site=q.kind.substring(13);int[] pos=site.equals("depot")?WaterCooperation.DEPOT:site.equals("inspection")?WaterCooperation.INSPECTION:FILTER;
