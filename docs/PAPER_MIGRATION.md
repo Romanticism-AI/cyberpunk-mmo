@@ -305,3 +305,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Physical inventory relief and sanitation turnover
 - Existing waste bins expose a separate, confirmed material disposal menu for all 64 carried resource keys, independent of cleanup jobs. Exact quantity/provenance and account-bound serial are revalidated, no tool/weapon/credit/stash or cargo discard, no item drop, no additional source or reward. Route from full inventory. Final paid sanitation unit atomically clears personal and shared claims; completed older claims can be released on monitor without duplicate reward. No new map geometry; live client verification required.
+
+## Runtime access parity
+- Use the public route policy also for current resident position and visible block targets, with continuous coordinate and perimeter checks. Base admission remains separate for housing/territorial return so unauthorized residents cannot evade return or perform a transaction during the ten-tick interval. Revoke temporary clinical/equipment offers on those returns; no added faction penalty. Pure boundary and housing coverage; no client certification.

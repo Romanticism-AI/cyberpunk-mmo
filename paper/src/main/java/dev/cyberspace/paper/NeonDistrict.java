@@ -141,13 +141,18 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!packId.equals(e.getID()))return;
         if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)ready.add(e.getPlayer().getUniqueId());else{ready.remove(e.getPlayer().getUniqueId());if(presentation!=null)presentation.clear(e.getPlayer());release(e.getPlayer().getUniqueId());clinic.revokeParticipant(e.getPlayer().getUniqueId());}
     }
-    private boolean admitted(Player p){return active&&bound&&p!=null&&p.isOnline()&&!p.isDead()&&p.getWorld()==world&&!DistrictSecurity.outside(p.getLocation().getX(),p.getLocation().getY(),p.getLocation().getZ())&&p.getGameMode()==GameMode.SURVIVAL&&ready.contains(p.getUniqueId())&&trauma.pending(p.getUniqueId())==0;}
+    private boolean baseAdmission(Player p){return active&&bound&&p!=null&&p.isOnline()&&!p.isDead()&&p.getWorld()==world&&!DistrictSecurity.outside(p.getLocation().getX(),p.getLocation().getY(),p.getLocation().getZ())&&p.getGameMode()==GameMode.SURVIVAL&&ready.contains(p.getUniqueId())&&trauma.pending(p.getUniqueId())==0;}
+    private boolean admitted(Player p){
+        if(!baseAdmission(p))return false;
+        Location l=p.getLocation();
+        return routePolicy(p).allowedPosition(l.getX(),l.getY(),l.getZ());
+    }
     private Location location(int[] p){return new Location(world,p[0]+.5,p[1]+.5,p[2]+.5);}
     private boolean at(Player p,int[] pos){return p.getWorld()==world&&p.getEyeLocation().distanceSquared(location(pos))<=25;}
     private Block block(int[] pos){return world.getBlockAt(pos[0],pos[1],pos[2]);}
     private boolean loaded(int[] pos){return world.isChunkLoaded(pos[0]>>4,pos[2]>>4);}
     private boolean visible(Player p,int[] pos){
-        if(!loaded(pos)||!at(p,pos))return false;
+        if(!admitted(p)||!routePolicy(p).allowedPosition(pos[0]+.5,pos[1]+.5,pos[2]+.5)||!loaded(pos)||!at(p,pos))return false;
         Location eye=p.getEyeLocation();var direction=location(pos).toVector().subtract(eye.toVector());
         if(direction.lengthSquared()<.001)return true;
         RayTraceResult hit=world.rayTraceBlocks(eye,direction.clone().normalize(),direction.length()+.01,FluidCollisionMode.NEVER,true);
@@ -216,11 +221,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         return true;
     }
     private boolean territorialReturn(Player p){
-        if(!admitted(p))return false;
+        if(!baseAdmission(p))return false;
         Location l=p.getLocation();var zone=DistrictCampaign.zone(l.getX(),l.getY(),l.getZ());
         if(zone==null||campaign.permitted(p.getUniqueId(),zone))return false;
         int[] target=zone.exit();if(!walkable(target))target=new int[]{48,65,96};
-        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());p.closeInventory();
+        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());equipmentExchange.revoke(p.getUniqueId());p.closeInventory();p.leaveVehicle();
         if(!walkable(target)||!p.teleport(new Location(world,target[0]+.5,target[1],target[2]+.5,l.getYaw(),l.getPitch()))){p.kick(Component.text("Retorno territorial no disponible"));return true;}
         p.setFallDistance(0);msg(p,"Acceso restringido · "+campaign.denial(p.getUniqueId(),zone));return true;
     }
@@ -244,14 +249,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(tick-housingWarnings.getOrDefault(id,-100)>=60){housingWarnings.put(id,tick);msg(p,"Acceso privado · "+Housing.unit(unit).label()+" · consulta a Vera");}
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true) public void housingEntry(PlayerMoveEvent e){
-        Player p=e.getPlayer();Location to=e.getTo();if(to==null||!admitted(p)||e.getFrom().getBlockX()==to.getBlockX()&&e.getFrom().getBlockY()==to.getBlockY()&&e.getFrom().getBlockZ()==to.getBlockZ())return;
+        Player p=e.getPlayer();Location to=e.getTo();if(to==null||!baseAdmission(p)||e.getFrom().getBlockX()==to.getBlockX()&&e.getFrom().getBlockY()==to.getBlockY()&&e.getFrom().getBlockZ()==to.getBlockZ())return;
         int unit=deniedHome(p,to);if(unit==0)return;
         if(deniedHome(p,e.getFrom())==0){e.setTo(e.getFrom());housingWarning(p,unit);}
     }
     private boolean housingReturn(Player p){
-        if(!admitted(p))return false;int unit=deniedHome(p,p.getLocation());if(unit==0)return false;
+        if(!baseAdmission(p))return false;int unit=deniedHome(p,p.getLocation());if(unit==0)return false;
         int[] exit=Housing.unit(unit).entrance().coords();if(!walkable(exit))exit=new int[]{48,65,96};
-        release(p.getUniqueId());p.closeInventory();p.leaveVehicle();
+        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());equipmentExchange.revoke(p.getUniqueId());p.closeInventory();p.leaveVehicle();
         if(!walkable(exit)||!p.teleport(new Location(world,exit[0]+.5,exit[1],exit[2]+.5))){p.kick(Component.text("Vera · acceso privado sin punto de retorno"));return true;}
         p.setFallDistance(0);housingWarning(p,unit);return true;
     }
