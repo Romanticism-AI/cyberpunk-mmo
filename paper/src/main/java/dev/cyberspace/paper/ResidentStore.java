@@ -46,6 +46,17 @@ public final class ResidentStore {
         for(var row:worldNext.entrySet())put(copy,"world."+row.getKey(),row.getValue());
         save(copy);return true;
     }
+    /** Atomic settlement of a bounded group, including offline participants. */
+    public synchronized boolean transactGroup(Map<UUID,Map<String,Integer>> expected,Map<UUID,Map<String,Integer>> next,
+            Map<String,Integer> worldExpected,Map<String,Integer> worldNext)throws IOException{
+        if(!expected.keySet().equals(next.keySet())||expected.isEmpty()||expected.size()>400)return false;
+        for(var account:expected.entrySet())for(var entry:account.getValue().entrySet())if(get(account.getKey(),entry.getKey())!=entry.getValue())return false;
+        for(var row:worldExpected.entrySet())if(global(row.getKey())!=row.getValue())return false;
+        Properties copy=new Properties();copy.putAll(state);
+        for(var account:next.entrySet())for(var row:account.getValue().entrySet())put(copy,account.getKey()+"."+row.getKey(),row.getValue());
+        for(var row:worldNext.entrySet())put(copy,"world."+row.getKey(),row.getValue());
+        save(copy);return true;
+    }
     public synchronized boolean transactTimed(UUID id,Map<String,Integer> expected,Map<String,Integer> next,
             Map<String,Integer> worldExpected,Map<String,Integer> worldNext,String clock,long before,long after) throws IOException {
         if(before<0||after<before||timestamp(clock)!=before)return false;

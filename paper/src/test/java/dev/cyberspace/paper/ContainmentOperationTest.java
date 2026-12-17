@@ -11,7 +11,7 @@ public final class ContainmentOperationTest{
   for(UUID p:List.of(a,b,c))check(s.transact(p,Map.of(),Map.of("intro",3,"career",(p.equals(c)?CHEMIST:RECOVERY).ordinal()+1,"profession_xp",3000,"chemistry_training",3,"serum_t2",1,"chemical_affinity",131),Map.of(),Map.of("story_stage",4,"chemical_cash",100)));
   // Use the canonical faction key rather than assuming its spelling.
   for(UUID p:List.of(a,b,c))check(s.transact(p,Map.of(),Map.of(Factions.scoreKey(Factions.Side.QUIMIOBARONES),131),Map.of(),Map.of()));
-  var state=op.state();check(op.start(a,state,6000)&&!op.start(b,state,6000));
+  var state=op.state();check(op.start(a,state,6000)&&!op.start(b,state,6000));check(s.global("bw_escrow")==42&&s.global("chemical_cash")==58);
   int[] slots={0,1,4,5};int[] xs={76,79,96,118};
   for(int i=0;i<slots.length;i++){
     int tick=6200+i*200,slot=slots[i],at=cell(xs[i],116);UUID hunter=i<3?a:b;
@@ -34,10 +34,12 @@ public final class ContainmentOperationTest{
   s=new ResidentStore(file);e=new ResidentEconomy(s);story=new DistrictCampaign(s,e);op=new ContainmentOperation(s,e,story);boss=new BlackwaterBoss(s,op);
   check(boss.state().hp()==80&&boss.valve(a,BlackwaterBoss.Valve.SOUTH,boss.state(),7310)&&boss.hit(a,ready.serial(),999,7320,true)==0);
   check(BlackwaterBoss.defeated(s,ready.serial())&&!op.finish(a,ready,7330,20)&&op.finish(c,ready,7330,20)&&!op.finish(c,ready,7330,20));
-  check(e.credits(c)==18&&s.get(c,"serum_t2")==0&&s.get(c,"bottle")==1&&s.global("chemical_cash")==82&&e.remaining(c,20)==2);
+  check(e.credits(c)==18&&s.get(c,"serum_t2")==0&&s.get(c,"bottle")==1&&s.global("chemical_cash")==58&&e.remaining(c,20)==2);
+  check(e.credits(a)==15&&e.credits(b)==9&&s.global("bw_escrow")==0&&s.get(a,"bw_last_reward")==15&&s.get(b,"bw_last_reward")==9);
   check(s.get(a,"mara_merits")==1&&s.get(b,"mara_merits")==1&&ContainmentOperation.suppressed(s,0,10000)&&!ContainmentOperation.suppressed(s,2,10000));
   check(!op.start(a,op.state(),9000)&&op.start(a,op.state(),30000));
-  op.expire(78000);check(op.state().due()==0&&op.state().mask()==0);
+  check(s.global("chemical_cash")==16&&s.global("bw_escrow")==42);
+  op.expire(78000);check(op.state().due()==0&&op.state().mask()==0&&s.global("chemical_cash")==58&&s.global("bw_escrow")==0);
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_BLACKWATER_PASS");
  }
 }

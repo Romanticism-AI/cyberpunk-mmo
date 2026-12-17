@@ -617,12 +617,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.bossState=blackwater.state();q.inventory.setItem(4,icon(Material.LODESTONE,"Blackwater · válvula "+kind.substring(8),BlackwaterBoss.status(store,q.bossState.serial(),clock.tick()),"Blindaje: dos válvulas opuestas · dos residentes · 12 segundos"));
             q.inventory.setItem(31,icon(Material.LEVER,"Abrir derivación","No elimina materiales ni genera recompensas"));q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));
         }else if(kind.startsWith("containment:")){
-            q.containmentState=containment.state();var state=q.containmentState;
+            q.containmentState=containment.state();q.bossState=blackwater.state();var state=q.containmentState;
             q.inventory.setItem(4,icon(Material.LODESTONE,"Blackwater Works · Q03",containment.status(clock.tick()),"Operación compartida · una por día activo"));
             q.inventory.setItem(20,icon(Material.BONE,"Colonia occidental",ContainmentOperation.west(state.mask())+"/2 bajas válidas"));
             q.inventory.setItem(21,icon(Material.BONE,"Galerías orientales",ContainmentOperation.east(state.mask())+"/2 bajas válidas"));
             q.inventory.setItem(22,icon(Material.PAPER,"Equipo",containment.contributors(state)+"/2 participantes distintos","Solo cuentan bajas reales en cada hábitat"));
-            if(kind.equals("containment:start"))q.inventory.setItem(31,icon(Material.LEVER,"Abrir operación","48 000 ticks activos · sin instancia privada","Primera baja válida por participante: mérito y reputación"));
+            int points=BlackwaterRewards.points(store,state.serial()).getOrDefault(id,0);q.inventory.setItem(24,icon(Material.GOLD_NUGGET,"Participación registrada",points+" puntos · bolsa fija de 24 cr","Daño efectivo y válvulas completadas","Último reparto: "+store.get(id,"bw_last_reward")+" cr"));
+            if(kind.equals("containment:start"))q.inventory.setItem(31,icon(Material.LEVER,"Abrir operación","48 000 ticks activos · sin instancia privada","Reserva química: 42 cr (18 técnico + 24 equipo)","Primera baja válida por participante: mérito y reputación"));
             else if(BlackwaterBoss.defeated(store,state.serial()))q.inventory.setItem(31,icon(Material.BREWING_STAND,"Sellar depurador","Alquimista R3 acreditado · 1 suero T2","18 cr del presupuesto químico · 1 cupo","Pausa de reaparición de los ejemplares eliminados: 5 min activos"));
             if(kind.equals("containment:control")&&!BlackwaterBoss.defeated(store,state.serial()))q.inventory.setItem(31,icon(Material.IRON_BLOCK,"Activar núcleo BW-03","2 bajas por galería · dos participantes","Dos residentes presentes para infligir daño · dos válvulas al 66% y 33%"));
             q.inventory.setItem(49,icon(Material.PAPER,"Cerrar"));
@@ -1241,7 +1242,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             boolean start=q.kind.equals("containment:start");int[] pos=start?ContainmentOperation.START:ContainmentOperation.CONTROL;
             if(!containment.permitted(id)||!visible(p,pos)||block(pos).getType()!=Material.LODESTONE||slot!=31&&slot!=49)return;
             q.spent=true;release(id);
-            if(slot==31)try{clock.flush();boolean ok=start?containment.start(id,q.containmentState,clock.tick()):(BlackwaterBoss.defeated(store,q.containmentState.serial())?containment.finish(id,q.containmentState,clock.tick(),day()):blackwater.activate(id,q.containmentState,clock.tick()));msg(p,ok?"Operación actualizada":"Faltan requisitos, presupuesto o estado actualizado");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CONTAINMENT_HALTED");}
+            if(slot==31)try{clock.flush();boolean ok=start?containment.start(id,q.containmentState,clock.tick()):(q.bossState.equals(blackwater.state())&&(q.bossState.serial()==q.containmentState.serial()&&q.bossState.hp()==0&&q.bossState.unlock()==2?containment.finish(id,q.containmentState,clock.tick(),day()):blackwater.activate(id,q.containmentState,clock.tick())));msg(p,ok?"Operación actualizada":"Faltan requisitos, presupuesto o estado actualizado");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_CONTAINMENT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory){if(slot==49)p.closeInventory();else open(p,q.kind);}});return;
         }
         if(q.kind.startsWith("waterproject:")){

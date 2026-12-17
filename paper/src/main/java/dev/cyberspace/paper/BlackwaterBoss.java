@@ -34,7 +34,8 @@ final class BlackwaterBoss {
             State b=state();if(!running(tick)||!operation.permitted(p)||b.serial!=serial||damage2<=0||!teamPresent||shield(b))return -1;
             int hp=Math.max(floor(b.unlock),b.hp-Math.min(b.hp,damage2));
             if(hp==b.hp)return -1;
-            return s.transact(p,Map.of(),Map.of(),Map.of("bw_boss_active",b.serial,"bw_boss_hp",b.hp,"bw_boss_unlock",b.unlock),Map.of("bw_boss_hp",hp))?hp:-1;
+            Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();BlackwaterRewards.contribute(s,p,serial,b.hp-hp,before,after);
+            return s.transact(p,before,after,Map.of("bw_boss_active",b.serial,"bw_boss_hp",b.hp,"bw_boss_unlock",b.unlock),Map.of("bw_boss_hp",hp))?hp:-1;
         }
     }
     /** First valve records a serial-bound owner token. Second valve requires a
@@ -47,7 +48,12 @@ final class BlackwaterBoss {
             boolean window=b.valve!=0&&tick<b.valveDue;
             if(window){
                 if(mark==b.valve||s.get(p,"bw_valve_serial")==b.serial&&s.get(p,"bw_valve_stage")==token&&s.get(p,"bw_valve_owner_due")==b.valveDue)return false;
-                return s.transact(p,Map.of(),Map.of(),Map.of("bw_boss_active",b.serial,"bw_boss_unlock",b.unlock,"bw_valve_side",b.valve,"bw_valve_due",b.valveDue),Map.of("bw_boss_unlock",b.unlock+1,"bw_valve_side",0,"bw_valve_due",0));
+                UUID first=s.accountsWith("bw_valve_owner_due").stream().filter(id->s.get(id,"bw_valve_serial")==b.serial&&s.get(id,"bw_valve_stage")==token&&s.get(id,"bw_valve_owner_due")==b.valveDue).findFirst().orElse(null);
+                if(first==null||first.equals(p))return false;
+                Map<String,Integer> pb=new HashMap<>(),pa=new HashMap<>(),fb=new HashMap<>(),fa=new HashMap<>();
+                BlackwaterRewards.contribute(s,p,b.serial,BlackwaterRewards.VALVE_POINTS,pb,pa);
+                BlackwaterRewards.contribute(s,first,b.serial,BlackwaterRewards.VALVE_POINTS,fb,fa);
+                return s.transactPair(p,pb,pa,first,fb,fa,Map.of("bw_boss_active",b.serial,"bw_boss_unlock",b.unlock,"bw_valve_side",b.valve,"bw_valve_due",b.valveDue),Map.of("bw_boss_unlock",b.unlock+1,"bw_valve_side",0,"bw_valve_due",0));
             }
             return s.transact(p,Map.of(),Map.of("bw_valve_serial",b.serial,"bw_valve_stage",token,"bw_valve_owner_due",tick+VALVE_WINDOW),Map.of("bw_boss_active",b.serial,"bw_boss_unlock",b.unlock,"bw_valve_side",b.valve,"bw_valve_due",b.valveDue),Map.of("bw_valve_side",mark,"bw_valve_due",tick+VALVE_WINDOW));
         }

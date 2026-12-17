@@ -44,9 +44,10 @@ public final class TerritorialContracts {
         int n=s.global("incident_side");return n>=1&&n<=Sponsor.values().length&&Sponsor.values()[n-1].side==side&&s.global("incident_reserved")==1?s.global("incident_goods"):0;
     }
     static int cashHeadroom(ResidentStore s,Factions.Side side){
-        int n=s.global("incident_side");return n>=1&&n<=Sponsor.values().length&&Sponsor.values()[n-1].side==side&&s.global("incident_reserved")==1?SALE:0;
+        int n=s.global("incident_side");int reserved=n>=1&&n<=Sponsor.values().length&&Sponsor.values()[n-1].side==side&&s.global("incident_reserved")==1?SALE:0;
+        return reserved+(side==Factions.Side.QUIMIOBARONES?s.global("bw_escrow"):0);
     }
-    private boolean funded(Sponsor a){return s.global(a.cash)>=PAY&&s.global(a.cash)<=Integer.MAX_VALUE-(SALE-PAY)-(a==Sponsor.CHEMICAL?3*s.global("chemical_reserved"):0)&&s.global(a.stock)>=a.goods+1;}
+    private boolean funded(Sponsor a){return s.global(a.cash)>=PAY&&s.global(a.cash)<=Integer.MAX_VALUE-(SALE-PAY)-(a==Sponsor.CHEMICAL?3*s.global("chemical_reserved")+s.global("bw_escrow"):0)&&s.global(a.stock)>=a.goods+1;}
     public boolean publish(int tick)throws IOException{
         synchronized(s){
             if(tick<0||tick>Integer.MAX_VALUE-CombatRules.CONTRACT_TICKS-CombatRules.REST_TICKS||story.stage()!=DistrictCampaign.Stage.OPEN||

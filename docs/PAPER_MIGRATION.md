@@ -254,3 +254,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## BW-03 final encounter
 - Containment now requires durable boss activation after four habitat-specific deaths, two present players for damage, thresholds with two distinct-account opposite valve windows, death before final serum seal. Health and valve deadline serial-bound, duplicate and expiry tested, no reward mint. Fixed attack telegraphs and shield/attack/idle original models, no native combat AI. Live range, hitbox, visuals, damage balance and performance pending.
+
+## Funded Blackwater settlement
+- Reserve 42 cr at start. 24 fixed combat pool proportional to effective damage and 20 points per successful valve operator; pay all participants atomically with the 18 cr technician wage, no offline forfeiture. Stale boss/control UI cannot switch activation into serum consumption. Expiry refunds escrow. Chemical revenue and territorial checks reserve headroom. Deterministic integer split, restart, repeated valve/settlement, reward conservation and refund tests. No new material rewards.
