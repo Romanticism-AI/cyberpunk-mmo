@@ -34,7 +34,7 @@ public final class ResidentRoutine {
         VELO("Elias «Velo» Korr","",22,65,112,19,65,103),
         TRAUMA("Trauma Team · Operador C02","",55,65,83,55,65,83),
         WATER_CLERK("Edda Vale","event:WATER",66,65,27,49,65,27),
-        DISPATCHER("Kellan Moss","event:INDUSTRY",107,65,166,84,65,158),
+        DISPATCHER("Kellan Moss","event:INDUSTRY",107,65,166,86,65,159),
         NIGHT_COOK("Juno Sable","event:FOOD",-34,65,77,-13,65,74),
         CUSTOMS_CLERK("Oren Pike","waterproject:depot",175,65,129,138,65,129);
         public final String label,page;
