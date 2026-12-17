@@ -1187,7 +1187,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             var ratIcon=icon(q.ratSale==null?Material.BARRIER:Material.RABBIT,"Vender cuerpo de rata · 4 cr","Despensa "+sewer.pantry()+" · carne cruda "+sewer.raw());
             q.inventory.setItem(23,q.ratSale==null?ratIcon:DistrictArt.apply(ratIcon,DistrictArt.CUTTING_BOARD));
             q.kitchenOffer=canteen.offer(id,day(),clock.tick());
-            var kitchenIcon=icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario");
+            var kitchenIcon=icon(q.kitchen!=null||q.kitchenOffer?Material.FURNACE:Material.BARRIER,q.kitchen==null?"Preparar dos raciones":"Finalizar pedido","2 proteínas del comedor · 4 cr","Un cupo ordinario",
+                "Lotes de este medio turno "+canteen.batches(clock.tick())+"/"+Canteen.MAX_BATCHES,
+                canteen.rations()<=Canteen.CRITICAL_RATIONS?"Escasez: lotes adicionales para cocineros · descanso 30 s":"Turno normal · 1 lote");
             q.inventory.setItem(30,q.kitchen!=null||q.kitchenOffer?DistrictArt.apply(kitchenIcon,DistrictArt.COOKING_POT):kitchenIcon);
             if(q.kitchen!=null)q.inventory.setItem(31,icon(Material.BARRIER,"Cancelar pedido"));
         }else if(kind.equals("water")){
@@ -1920,7 +1922,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.spent=true;release(id);
             if(slot!=49)try{clock.flush();boolean ok=false;if(q.flourQuotes.containsKey(slot))ok=utility.sellFlour(id,q.flourQuotes.get(slot),day());
                 else if(slot==22)ok=q.pizzaJob==null?q.pizzaOffer&&pizza.reserve(id,clock.tick(),day()):pizza.finish(id,q.pizzaJob,clock.tick(),day());
-                else if(slot==23)ok=pizza.cancel(id,q.pizzaJob);else if(slot==24){flushNeeds(id);ok=pizza.eat(id,q.pizzaMeal);if(ok)applyNeeds(p);}msg(p,ok?"Operación registrada":"Oferta modificada o sin requisitos");
+                else if(slot==23)ok=pizza.cancel(id,q.pizzaJob);else if(slot==24){flushNeeds(id);if(!bound)return;ok=pizza.eat(id,q.pizzaMeal);if(ok)applyNeeds(p);}msg(p,ok?"Operación registrada":"Oferta modificada o sin requisitos");
             }catch(IOException ex){bound=false;}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?"food":"grainfood");});return;
         }
@@ -2019,7 +2021,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 else if(slot==25)success=sewer.sell(id,q.ratLot,day());
                 else if(slot==40){clock.flush();success=utility.finishFresh(id,q.freshOrder,clock.tick(),day());}
                 else if(slot==42){flushNeeds(id);if(!bound)return;clock.flush();success=civic.serve(id,q.civicRelief,clock.tick());if(success)applyNeeds(p);}
-                else if(slot==39){flushNeeds(id);success=biology.settle(id,q.bioQuotes.get(slot),clock.tick(),day());if(success)applyNeeds(p);}
+                else if(slot==39){flushNeeds(id);if(!bound)return;success=biology.settle(id,q.bioQuotes.get(slot),clock.tick(),day());if(success)applyNeeds(p);}
                 else if(slot==24||slot==26)success=utility.buyKit(id,q.kitStock,q.kitBalance,slot==26);
                 else if(q.freshSales.containsKey(slot))success=utility.sellFresh(id,q.freshSales.get(slot));
             }else if(utilityPage){

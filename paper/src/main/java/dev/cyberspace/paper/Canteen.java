@@ -122,9 +122,15 @@ public final class Canteen {
     }
     public record Kitchen(int serial,int ready,int due){}
     public Kitchen job(UUID p){return s.get(p,"kitchen_phase")==0?null:new Kitchen(s.get(p,"kitchen_serial"),s.get(p,"kitchen_ready"),s.get(p,"kitchen_due"));}
+    static final int CRITICAL_RATIONS=8, MAX_BATCHES=3, BATCH_REST=600;
+    int batches(int tick){return s.global("ration_batch_phase")==tick/6000+1?s.global("ration_batch_count"):0;}
+    boolean surge(UUID p,int tick){
+        return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK&&rations()<=CRITICAL_RATIONS&&
+            batches(tick)>0&&batches(tick)<MAX_BATCHES&&tick>=s.global("ration_batch_next");
+    }
     public boolean offer(UUID p,int day,int tick){
-        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
-            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&s.global("kitchen_phase_done")<=tick/6000&&rations()<=18&&protein()>=2&&cash()>=4;
+        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&tick%24000>=6000&&tick%24000<18000&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
+            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rations()<=18&&protein()>=2&&cash()>=4;
     }
     public boolean reserve(UUID p,int day,int tick)throws IOException{
         synchronized(s){
@@ -138,7 +144,8 @@ public final class Canteen {
     }
     public boolean finish(UUID p,Kitchen j,int day,int tick)throws IOException{
         synchronized(s){
-            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rations()>28||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4)return false;
+            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rations()>28||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4||
+                batches(tick)>=MAX_BATCHES||s.global("kitchen_phase_done")>tick/6000&&!surge(p,tick))return false;
             int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rations();
             Map<String,Integer> prev=new HashMap<>(Map.of("kitchen_phase",1,"kitchen_serial",j.serial,"credits",balance,"xp",xp,"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0,"credits",balance+4,"xp",PaperDomainAccess.jobXp(xp,55,1),"quota_day",Math.max(old,day),"ordinary",(day>old?0:ordinary)+1));
@@ -151,8 +158,10 @@ public final class Canteen {
                 next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
                 DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.COOK,prev,next);
             }
-            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste")),
-                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1)));
+            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste"),
+                    "ration_batch_phase",s.global("ration_batch_phase"),"ration_batch_count",s.global("ration_batch_count"),"ration_batch_next",s.global("ration_batch_next")),
+                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1),
+                    "ration_batch_phase",tick/6000+1,"ration_batch_count",batches(tick)+1,"ration_batch_next",tick+BATCH_REST));
         }
     }
     public boolean cancel(UUID p,Kitchen j)throws IOException{

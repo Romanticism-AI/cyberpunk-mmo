@@ -25,7 +25,7 @@ final class WorkBoard {
         out.add(new Entry("Montaje de kit",kit!=null?(tick>=kit.ready()?"Listo · ":"En preparación · ")+seconds(kit.deadline(),tick):"14 cr · 1 cupo · requiere stock y oficio compatible",
             kit!=null?State.RESERVED:!shift?State.CLOSED:e.mechanicOffer(p,day,tick)?State.READY:State.PREPARE,TARO));
         var kitchen=food.job(p);
-        out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · depende de proteína y demanda",
+        out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · lotes "+food.batches(tick)+"/"+Canteen.MAX_BATCHES+" · "+(food.rations()<=Canteen.CRITICAL_RATIONS?"escasez":"turno normal"),
             kitchen!=null?State.RESERVED:!shift?State.CLOSED:food.offer(p,day,tick)?State.READY:State.PREPARE,IVO));
         var pizzaJob=pizza.job(p);
         if(pizzaJob!=null||e.career(p)==ResidentEconomy.Career.COOK)
