@@ -91,3 +91,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Open collective campaign guide from District Link. Verify registered sites/careers and actionable physical routes; return the relay lot to Nela before delivery and test stale token/3-minute expiry. No progression without three distinct careers.
 
 - Observe Rook travelling Foundry → Taro and all four venue workers at opening/closing. Surface movement uses audited short native paths, never teleportation. Confirm blocked/unloaded paths wait and actual final arrival is required for transfer. Measure server performance with multiple residents in view; upper-floor AI remains a separate playtest.
+
+- Q03 mutant test: approach a mutant, observe 2-second bite circle, step outside it or behind cover; verify no instant native contact damage, no hit outside gallery, and no hit during Trauma grace. Confirm health/corpse state persists and actual kills still advance containment. Values are provisional.

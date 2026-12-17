@@ -24,6 +24,8 @@ final class WildlifeActors {
     private final World world;private final Wildlife wild;private final NamespacedKey key;
     private final Map<Slot,LivingEntity> animals=new HashMap<>();
     private final FaunaArt fauna;
+    private final Map<Slot,MutantAttack> attacks=new HashMap<>();
+    private LivingEntity striking;private Player victim;
     private final Map<Mark,Visual> piles=new HashMap<>();
     private final Map<UUID,Gathering> gathering=new HashMap<>();
     WildlifeActors(JavaPlugin plugin,World world,Wildlife wild){this.world=world;this.wild=wild;key=new NamespacedKey(plugin,"wildlife");fauna=new FaunaArt(plugin);}
@@ -43,7 +45,7 @@ final class WildlifeActors {
         for(int i=0;i<8&&habitat(p,t);i++,p.subtract(0,1,0))if(safe(p,t,true))return p;
         return null;
     }
-    private void remove(Slot slot){LivingEntity a=animals.remove(slot);if(a!=null&&a.isValid())a.remove();}
+    private void remove(Slot slot){attacks.remove(slot);LivingEntity a=animals.remove(slot);if(a!=null&&a.isValid())a.remove();}
     private void remove(Mark mark){Visual v=piles.remove(mark);if(v!=null){v.hit.remove();v.display.remove();}}
     void release(UUID p){gathering.remove(p);}
     boolean busy(UUID p){return gathering.containsKey(p);}
@@ -55,7 +57,10 @@ final class WildlifeActors {
         return p.getWorld()==world&&habitat(p.getLocation(),type)&&habitat(target.getLocation(),type)&&wild.permitted(p.getUniqueId(),type)&&p.getEyeLocation().distanceSquared(target.getLocation().add(0,.2,0))<=range*range&&p.hasLineOfSight(target);
     }
     boolean target(Player p,Entity target,double range){Slot slot=slot(target);return slot!=null&&target.isValid()&&near(p,target,slot.type,range);}
-    boolean hostile(Entity attacker,Player p){Slot slot=slot(attacker);return slot!=null&&slot.type==MUTANT&&near(p,attacker,MUTANT,3);}
+    boolean hostile(Entity attacker,Player p){return attacker==striking&&p==victim&&attacker!=null&&near(p,attacker,MUTANT,4);}
+    double damage(){return MutantAttack.DAMAGE;}
+    private static MutantAttack.Point point(Location p){return new MutantAttack.Point(p.getX(),p.getY(),p.getZ());}
+    private boolean territory(Slot slot,Location p){return habitat(p,MUTANT)&&MutantAttack.territory(slot.id,point(at(DEEP[slot.id])),point(p));}
     boolean hit(Player p,Entity target,double damage,double range,int tick,int day)throws IOException{
         Slot slot=slot(target);if(slot==null||!target(p,target,range)||damage<=0||!Double.isFinite(damage))return false;
         LivingEntity a=animals.get(slot);if(a.getNoDamageTicks()>0)return false;
@@ -78,7 +83,7 @@ final class WildlifeActors {
         gathering.put(p.getUniqueId(),new Gathering(m,v.pile,tick+duration,skilled,p.getInventory().getHeldItemSlot()));
         p.sendActionBar(Component.text("Recuperando recurso · "+duration/20+" s"));
     }
-    void tick(int tick,int day,Predicate<Player> admitted,Predicate<Player> hand)throws IOException{
+    void tick(int tick,int day,Predicate<Player> admitted,Predicate<Player> hand,Predicate<Player> vulnerable)throws IOException{
         int livingMutants=0;
         for(Wildlife.Species t:Wildlife.Species.values()){
             List<Player> present=world.getPlayers().stream().filter(p->admitted.test(p)&&habitat(p.getLocation(),t)&&wild.permitted(p.getUniqueId(),t)).toList();
@@ -89,14 +94,13 @@ final class WildlifeActors {
                     Location home=at(t==BAT?ROOSTS[i]:DEEP[i]);
                     if(safe(home,t,t==MUTANT)&&present.stream().noneMatch(p->p.getLocation().distanceSquared(home)<9)&&wild.admit(t,i,tick,java.util.concurrent.ThreadLocalRandom.current().nextInt(1201))){
                         Wildlife.Animal state=wild.animal(t,i);
-                        a=t==BAT?world.spawn(home,Bat.class,b->{b.setAwake(true);}):world.spawn(home,Silverfish.class,b->{b.setRemoveWhenFarAway(false);});
+                        a=t==BAT?world.spawn(home,Bat.class,b->{b.setAwake(true);}):world.spawn(home,Silverfish.class,b->{b.setRemoveWhenFarAway(false);b.setCanPickupItems(false);b.setCollidable(false);Bukkit.getMobGoals().removeAllGoals(b);});
                         tag(a,t.name()+i);a.customName(Component.text(t==BAT?"Murciélago U01":"Rata mutante"));a.setCustomNameVisible(t==MUTANT);a.setSilent(true);
                         var health=a.getAttribute(Attribute.GENERIC_MAX_HEALTH);if(health!=null)health.setBaseValue(t.hp2/2.0);a.setHealth(state.health()/2.0);animals.put(slot,a);
                     }
                 }
                 if(a!=null){
-                    if(t==MUTANT){livingMutants++;Silverfish mutant=(Silverfish)a;Location pos=a.getLocation();
-                        Player nearest=present.stream().filter(p->p.getLocation().distanceSquared(pos)<100&&p.hasLineOfSight(mutant)).min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(pos))).orElse(null);mutant.setTarget(nearest);
+                    if(t==MUTANT){livingMutants++;mutantTick(slot,(Silverfish)a,present,tick,vulnerable);
                     }else{
                         Location ground=floor(a.getLocation(),BAT);
                         if(ground!=null&&wild.guano(i)==null)wild.produceGuano(i,wild.animal(t,i).generation(),tick,cell(ground),java.util.concurrent.ThreadLocalRandom.current().nextInt(1201));
@@ -115,6 +119,36 @@ final class WildlifeActors {
             if(wild.collect(id,g.mark.slot.type,g.mark.slot.id,g.pile,g.mark.guano,g.skilled,tick,day)){remove(g.mark);p.sendActionBar(Component.text("Recurso recuperado"));}
             else p.sendActionBar(Component.text("Sin capacidad, prioridad ajena o herramienta no válida"));
         }
+    }
+    private void mutantTick(Slot slot,Silverfish mutant,List<Player> present,int tick,Predicate<Player> vulnerable){
+        Location pos=mutant.getLocation(),home=at(DEEP[slot.id]);
+        boolean local=territory(slot,pos);
+        Player nearest=local?present.stream().filter(vulnerable).filter(p->territory(slot,p.getLocation())&&p.getLocation().distanceSquared(pos)<100&&p.hasLineOfSight(mutant))
+            .min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(pos))).orElse(null):null;
+        var pattern=attacks.computeIfAbsent(slot,k->new MutantAttack());
+        // Preserve a committed warning if the victim dodges; damage checks the
+        // fixed circle rather than a homing target.
+        var frame=pattern.tick(tick,local,point(pos),nearest!=null&&nearest.getLocation().distanceSquared(pos)<=4);
+        if(frame!=null){
+            mutant.getPathfinder().stopPathfinding();mutant.setAI(false);
+            mutant.customName(Component.text(frame.impact()?"Rata mutante · impacto":"Rata mutante · ¡MORDIDA!"));
+            var centre=frame.centre();
+            for(int i=0;i<12;i++){
+                double angle=i*Math.PI/6;
+                Location mark=new Location(world,centre.x()+Math.cos(angle)*MutantAttack.RADIUS,centre.y()+.1,centre.z()+Math.sin(angle)*MutantAttack.RADIUS);
+                if(loaded(mark))world.spawnParticle(frame.impact()?Particle.CRIT:Particle.DUST,mark,1,0,0,0,0,frame.impact()?null:new Particle.DustOptions(Color.fromRGB(206,105,49),.8f));
+            }
+            if(frame.impact())for(Player p:present){
+                if(!vulnerable.test(p)||!territory(slot,p.getLocation())||!MutantAttack.inside(frame,point(p.getLocation()))||!near(p,mutant,MUTANT,4))continue;
+                striking=mutant;victim=p;try{p.damage(MutantAttack.DAMAGE,mutant);}finally{striking=null;victim=null;}
+            }
+            return;
+        }
+        mutant.customName(Component.text("Rata mutante · "+wild.animal(MUTANT,slot.id).health()/2.0+" VIT"));
+        Location goal=nearest==null?home:nearest.getLocation();
+        if(!loaded(goal)||pos.distanceSquared(goal)<.7){mutant.getPathfinder().stopPathfinding();mutant.setAI(false);return;}
+        mutant.setAI(true);
+        if(!mutant.getPathfinder().moveTo(goal,.85)){mutant.getPathfinder().stopPathfinding();mutant.setAI(false);}
     }
     private void sync(Mark mark,Wildlife.Pile pile,int tick,List<Player> present)throws IOException{
         if(pile!=null&&tick>=pile.expiry()){wild.expire(mark.slot.type,mark.slot.id,mark.guano,tick);pile=null;}
