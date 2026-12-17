@@ -1,5 +1,9 @@
 name: ND Paper headless acceptance
 on:
+  workflow_run:
+    workflows: ["ND Paper migration QA"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       accept_eula:
@@ -18,13 +22,30 @@ concurrency:
   cancel-in-progress: false
 jobs:
   smoke:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.accept_eula == true }}
+    # Automatic runs require explicit repository-owner opt-in, never an implicit EULA acceptance.
+    if: >-
+      ${{ !github.event.repository.private &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.accept_eula == true) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.ND_HEADLESS_ACCEPT_EULA == 'true' && vars.ND_HEADLESS_PAPER_BUILD != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Record exact validated commit
+        id: source
+        env:
+          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_COMMIT"
+          echo "commit=$actual" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,7 +54,8 @@ jobs:
           cache-dependency-path: paper/pom.xml
       - name: Resolve exact Paper build and verify integrity
         env:
-          PAPER_BUILD: ${{ inputs.paper_build }}
+          PAPER_BUILD: ${{ inputs.paper_build || vars.ND_HEADLESS_PAPER_BUILD }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           set -euo pipefail
           [[ "$PAPER_BUILD" =~ ^[1-9][0-9]{0,8}$ ]] || { echo 'Expected positive build number'; exit 1; }
@@ -49,12 +71,15 @@ jobs:
           [[ "$URL" == "https://fill-data.papermc.io/v1/objects/$SHA/paper-1.21.1-$PAPER_BUILD.jar" ]]
           curl --fail --silent --show-error --retry 2 --max-time 180 -A "$UA" "$URL" -o headless-input/paper.jar
           printf '%s  %s\n' "$SHA" headless-input/paper.jar | sha256sum -c -
-          jq -n --arg commit "$GITHUB_SHA" --arg build "$PAPER_BUILD" --arg sha256 "$SHA" \
+          jq -n --arg commit "$SOURCE_COMMIT" --arg build "$PAPER_BUILD" --arg sha256 "$SHA" \
             '{source_commit:$commit,minecraft:"1.21.1",paper_build:$build,server_sha256:$sha256}' > headless-evidence/server-build.json
           printf 'eula=true\n' > headless-input/eula.txt
       - name: Build and test exact source revision
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           set -euo pipefail
+          export GITHUB_SHA="$SOURCE_COMMIT"
           python3 tools/run_core_tests.py
           python3 paper/prepare.py
           python3 paper/test_domain.py
@@ -79,7 +104,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nd-headless-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          name: nd-headless-evidence-${{ steps.source.outputs.commit }}-${{ github.run_attempt }}
           path: headless-evidence/
           if-no-files-found: warn
           retention-days: 14
