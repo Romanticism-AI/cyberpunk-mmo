@@ -78,6 +78,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private boolean bound,active;
     private PhysicalMapAudit physicalAudit;
     private final Set<UUID> ready=new HashSet<>();
+    private final Map<UUID,Long> packPending=new HashMap<>();
+    private boolean mayLogin(Player p){return AdmissionPolicy.mayLogin(p.hasPermission("district.admin"),active,bound,Bukkit.getServer().hasWhitelist());}
+    private void closeAdmission(){
+        for(Player p:List.copyOf(Bukkit.getOnlinePlayers()))if(!mayLogin(p))p.kick(Component.text("Distrito en mantenimiento · no hay sesión jugable."));
+    }
     private record Node(String id,int[] pos,ResidentEconomy.Material material,Material marker,int duration){}
     private static Node node(String id,int x,int y,int z,boolean electronics){
         return new Node(id,new int[]{x,y,z},electronics?ResidentEconomy.Material.COMPONENT:ResidentEconomy.Material.SCRAP,
@@ -94,6 +99,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private static final int[][] PLOTS={{86,58,116},{88,58,116},{76,58,121},{78,58,121}};
     private static final int[] MILL={80,58,121};
     @Override public void onEnable(){
+        // Installed only on the dedicated district server; guard even if initialization aborts.
+        Bukkit.getPluginManager().registerEvents(new Listener(){
+            @EventHandler(priority=EventPriority.HIGHEST) public void login(PlayerLoginEvent e){
+                if(e.getResult()==PlayerLoginEvent.Result.ALLOWED&&!mayLogin(e.getPlayer()))
+                    e.disallow(PlayerLoginEvent.Result.KICK_OTHER,"Distrito en mantenimiento");
+            }
+        },this);
+        closeAdmission();
         saveDefaultConfig();
         if(!getConfig().getBoolean("enabled")){getLogger().info("ND_PAPER_DISABLED");return;}
         world=Bukkit.getWorld(getConfig().getString("world","nd_paper"));
@@ -125,21 +138,45 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(clock!=null)try{clock.flush();}catch(IOException e){getLogger().severe("Clock flush failed");}
         if(canteen!=null)try{flushNeedsGroup(List.copyOf(needsBatch.keySet()));}catch(IOException e){getLogger().severe("ND_PAPER_NEEDS_SHUTDOWN_FAILED");}
         for(Player p:world==null?List.<Player>of():world.getPlayers())p.setWalkSpeed(.2f);
-        recovery.clear();advancedJobs.clear();reserved.clear();ready.clear();active=false;
+        recovery.clear();advancedJobs.clear();reserved.clear();ready.clear();packPending.clear();active=false;bound=false;closeAdmission();
     }
-    private void request(Player p){if(presentation!=null)presentation.clear(p);ready.remove(p.getUniqueId());p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);}
+    private void request(Player p){
+        if(presentation!=null)presentation.clear(p);
+        UUID id=p.getUniqueId();ready.remove(id);packPending.put(id,System.nanoTime());
+        p.setResourcePack(packId,url,hash,Component.text("NEON DISTRICT"),true);
+    }
     @EventHandler public void join(PlayerJoinEvent e){
         Player p=e.getPlayer();
-        if(!bound&&!p.hasPermission("district.admin")){
+        if(!mayLogin(p)){
             p.kick(Component.text("Distrito en mantenimiento · espera a que se complete la auditoría."));
             return;
         }
         request(p);
     }
-    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();if(discovery!=null)discovery.clear(id);wayfinding.clear(id);if(implantDisplays!=null)implantDisplays.clear(id);ready.remove(id);housingWarnings.remove(id);lastInjury.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
+    @EventHandler public void quit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();if(discovery!=null)discovery.clear(id);wayfinding.clear(id);if(implantDisplays!=null)implantDisplays.clear(id);ready.remove(id);packPending.remove(id);housingWarnings.remove(id);lastInjury.remove(id);release(id);clinic.revokeParticipant(id);if(equipmentExchange!=null)equipmentExchange.revoke(id);flushNeeds(id);e.getPlayer().setWalkSpeed(.2f);}
     @EventHandler public void pack(PlayerResourcePackStatusEvent e){
         if(!packId.equals(e.getID()))return;
-        if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)ready.add(e.getPlayer().getUniqueId());else{ready.remove(e.getPlayer().getUniqueId());if(presentation!=null)presentation.clear(e.getPlayer());release(e.getPlayer().getUniqueId());clinic.revokeParticipant(e.getPlayer().getUniqueId());}
+        Player p=e.getPlayer();UUID id=p.getUniqueId();var state=AdmissionPolicy.packState(e.getStatus().name());
+        if(state==AdmissionPolicy.PackState.WAIT)return;
+        if(state==AdmissionPolicy.PackState.READY){if(packPending.remove(id)!=null)ready.add(id);return;}
+        packPending.remove(id);ready.remove(id);if(presentation!=null)presentation.clear(p);
+        release(id);clinic.revokeParticipant(id);equipmentExchange.revoke(id);p.closeInventory();flushNeeds(id);
+        if(!p.hasPermission("district.admin"))p.kick(Component.text("No se pudo cargar el paquete obligatorio de Neon District."));
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void waitForPack(PlayerMoveEvent e){
+        Player p=e.getPlayer();Location to=e.getTo();
+        if(p.hasPermission("district.admin")||ready.contains(p.getUniqueId())||to==null)return;
+        Location from=e.getFrom();
+        if(from.getX()!=to.getX()||from.getY()!=to.getY()||from.getZ()!=to.getZ()||from.getWorld()!=to.getWorld()){
+            Location hold=from.clone();hold.setYaw(to.getYaw());hold.setPitch(to.getPitch());e.setTo(hold);
+        }
+    }
+    private void packTimeouts(){
+        long now=System.nanoTime();
+        for(var row:List.copyOf(packPending.entrySet()))if(AdmissionPolicy.expired(row.getValue(),now)){
+            packPending.remove(row.getKey());Player p=Bukkit.getPlayer(row.getKey());
+            if(p!=null&&!p.hasPermission("district.admin"))p.kick(Component.text("Tiempo de carga del paquete agotado · vuelve a conectar."));
+        }
     }
     private boolean baseAdmission(Player p){return active&&bound&&p!=null&&p.isOnline()&&!p.isDead()&&p.getWorld()==world&&!DistrictSecurity.outside(p.getLocation().getX(),p.getLocation().getY(),p.getLocation().getZ())&&p.getGameMode()==GameMode.SURVIVAL&&ready.contains(p.getUniqueId())&&trauma.pending(p.getUniqueId())==0;}
     private boolean admitted(Player p){
@@ -195,7 +232,10 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(builtHomes.size()!=Housing.LAST-Housing.FIRST+1)return false;
         for(var role:ResidentRoutine.Role.values())for(var point:List.of(role.home,role.work))if(!walkable(new int[]{point.x(),point.y(),point.z()}))return false;
         // The real vanilla spawn must be on an audited public street, not in the void/flat terrain.
-        if(!world.setSpawnLocation(48,65,96))return false;
+        if(!walkable(new int[]{48,65,96}))return false;
+        Location spawn=world.getSpawnLocation();
+        if((spawn.getBlockX()!=48||spawn.getBlockY()!=65||spawn.getBlockZ()!=96)&&!world.setSpawnLocation(48,65,96))return false;
+        if(!world.setGameRule(GameRule.SPAWN_RADIUS,0))return false;
         bound=true;return true;
     }
     private Material advancedMarker(AdvancedRecovery.Deposit d){return d.family.equals("scrap")?Material.RAW_IRON_BLOCK:d.family.equals("component")?Material.REDSTONE_BLOCK:Material.BROWN_MUSHROOM_BLOCK;}
@@ -213,7 +253,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!walkable(target)){p.kick(Component.text("Distrito no disponible: punto seguro sin cargar"));return true;}
         try{if(crossing){clock.flush();security.record(p.getUniqueId(),clock.tick());}}
         catch(IOException ex){bound=false;p.kick(Component.text("Registro de seguridad no disponible"));return true;}
-        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());p.closeInventory();p.leaveVehicle();
+        release(p.getUniqueId());clinic.revokeParticipant(p.getUniqueId());equipmentExchange.revoke(p.getUniqueId());p.closeInventory();p.leaveVehicle();
         Location dest=new Location(world,target[0]+.5,target[1],target[2]+.5,l.getYaw(),l.getPitch());
         if(!p.teleport(dest)){p.kick(Component.text("No se pudo efectuar el retorno de seguridad"));return true;}
         p.setFallDistance(0);
@@ -1311,6 +1351,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         wayfinding.tick(this::admitted);
         if(presentation!=null)for(Player p:Bukkit.getOnlinePlayers())presentation.sync(p);
         if(!Bukkit.getServer().hasWhitelist())bound=false;
+        packTimeouts();
         if(!active||!bound){
             // Release transient claims immediately and prevent vanilla play while the ledger is suspended.
             for(Player p:List.copyOf(Bukkit.getOnlinePlayers()))if(!p.hasPermission("district.admin")){

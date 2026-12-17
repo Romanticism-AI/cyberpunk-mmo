@@ -311,3 +311,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Persistence scaling
 - Indexed positive account fields replace repeated scans of all properties, with immutable result snapshots and index updates only after atomic file replacement. Startup refuses malformed/negative account values; world timestamps retain long range. Online survival batches commit up to 400 residents in one snapshot, preserving sprint/needs formulas, with successful groups removed only after durability. Focus and neural state pruning uses a resident ID set. Regression includes 100 residents, failure injection and restart. No live throughput claim; synchronous disk write remains a production bottleneck to measure.
+
+## Dedicated-server admission lifecycle
+- Register the login gate before config or ledger initialization, including disabled construction mode. Preserve upstream whitelist/authentication rejection. Non-admins cannot enter a suspended world; pack pending permits looking only and has a 120s monotonic timeout, with failure revoking temporary offers and admission. Zero spawn radius keeps the audited public spawn exact, including rebinding an already configured spawn. Pure policy tests cover the full gate truth table and resource-pack outcomes; actual Paper client handshake remains pending.
