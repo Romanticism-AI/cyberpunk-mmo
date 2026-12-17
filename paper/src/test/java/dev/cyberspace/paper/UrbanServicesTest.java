@@ -18,7 +18,7 @@ public final class UrbanServicesTest{
         var industry=u.quote(a,INDUSTRY,12000,20);
         check(industry!=null&&u.settle(a,industry,12001,20)&&e.workshopStock()==6&&e.workshopComponents()==3&&e.workshopCash()==564);
         var food=u.quote(a,FOOD,18000,20);
-        check(food!=null&&u.settle(a,food,18001,20)&&e.remaining(a,20)==0&&e.credits(a)==58&&s.global("rat_pantry")==2&&c.cash()==78);
+        check(food!=null&&u.settle(a,food,18001,20)&&e.remaining(a,20)==0&&e.credits(a)==58&&s.global("night_rat_pantry")==2&&c.cash()==78);
         check(u.quote(a,WATER,30000,20)==null);
         check(DistrictSecurity.horizontal(-64,0)&&!DistrictSecurity.horizontal(192,223)&&!DistrictSecurity.outside(48,58,121));
         check(DistrictSecurity.crossing(193,65,144)&&DistrictSecurity.nearest(193,144)==DistrictSecurity.Gate.EAST&&!DistrictSecurity.crossing(48,40,100));

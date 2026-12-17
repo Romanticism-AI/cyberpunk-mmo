@@ -14,7 +14,7 @@ public final class PizzaKitchen{
     public record Job(int serial,int ready,int due){}
     public Job job(UUID p){return s.get(p,"pizza_phase")==0?null:new Job(s.get(p,"pizza_serial"),s.get(p,"pizza_ready"),s.get(p,"pizza_due"));}
     public static int reservedGoods(ResidentStore s){return s.global("pizza_reserved")==1?s.global("pizza_goods"):0;}
-    public static int cashHeadroom(ResidentStore s){return 4*s.global("kitchen_reserved")+3*s.global("pizza_reserved");}
+    public static int cashHeadroom(ResidentStore s){return 4*s.global("kitchen_reserved")+3*s.global("pizza_reserved")+NightSupply.escrow(s);}
     private boolean inputs(){return stock()<4&&flour()>=1&&s.global("protein")>=2&&s.global("rations")>=12;}
     public boolean offer(UUID p,int tick,int day){
         return tick>=0&&tick<=Integer.MAX_VALUE-2400&&tick%24000>=6000&&tick%24000<18000&&new ProfessionalSpecialization(s,e).has(p,ProfessionalSpecialization.Node.COOK_SUPPLY)&&e.ordinaryAvailable(p,day)&&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&s.global("kitchen_phase_done")<=tick/6000&&inputs()&&s.global("food_cash")>=3;

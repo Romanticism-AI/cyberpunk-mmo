@@ -90,17 +90,20 @@ public final class SewerFood {
         }
     }
     /** Two distinct stages: butchery then sanitation/energy. One operation per 100 active ticks. */
-    public boolean process(int tick)throws IOException{
+    public boolean process(int tick)throws IOException{return processAt(tick,false);}
+    public boolean processNight(int tick)throws IOException{return Canteen.nightShift(tick)&&processAt(tick,true);}
+    private boolean processAt(int tick,boolean night)throws IOException{
         synchronized(s){
             int before=s.global("food_process_due"),phase=tick/6000;
             if(tick<before||tick<0||tick>Integer.MAX_VALUE-100||(s.global("kitchen_reserved")!=0||s.global("pizza_reserved")!=0))return false;
             int last=s.global("food_process_phase"),count=last==phase?s.global("food_process_count"):0;
             if(count>=8)return false;
-            int bodies=pantry(),raw=raw(),cash=s.global("food_cash"),protein=s.global("protein");
+            String bk=night?"night_rat_pantry":"rat_pantry",rk=night?"night_raw_meat":"raw_meat",pk=night?"night_protein":"protein";
+            int bodies=s.global(bk),raw=s.global(rk),cash=s.global("food_cash"),protein=s.global(pk);
             boolean butcher=bodies>0;
-            if(protein>=24||!butcher&&(raw==0||cash<1))return false;
-            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of("rat_pantry",bodies,"raw_meat",raw,"food_cash",cash,"protein",protein,"food_process_due",before,"food_process_phase",last,"food_process_count",s.global("food_process_count")),
-                Map.of("rat_pantry",bodies-(butcher?1:0),"raw_meat",raw+(butcher?1:-1),"food_cash",cash-(butcher?0:1),"protein",protein+(butcher?0:1),"food_process_due",tick+100,"food_process_phase",phase,"food_process_count",count+1));
+            if(protein>=(night?12:24)||!butcher&&(raw==0||cash<1))return false;
+            return s.transact(SYSTEM,Map.of(),Map.of(),Map.of(bk,bodies,rk,raw,"food_cash",cash,pk,protein,"food_process_due",before,"food_process_phase",last,"food_process_count",s.global("food_process_count")),
+                Map.of(bk,bodies-(butcher?1:0),rk,raw+(butcher?1:-1),"food_cash",cash-(butcher?0:1),pk,protein+(butcher?0:1),"food_process_due",tick+100,"food_process_phase",phase,"food_process_count",count+1));
         }
     }
 }

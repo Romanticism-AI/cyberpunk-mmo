@@ -27,7 +27,7 @@ public final class PriorityContracts {
         return switch(k){
             case WATER -> s.global("drinking")<=2;
             case INDUSTRY -> (e.workshopStock()<=2||e.workshopComponents()==0)&&e.workshopStock()+s.global("cargo_reserved")+2*s.global("mechanic_reserved")+3<=12&&e.workshopComponents()+s.global("mechanic_reserved")+1<=6;
-            case FOOD -> s.global("rations")<=4&&s.global("protein")<=2&&s.global("rat_pantry")+s.global("raw_meat")<=2;
+            case FOOD -> s.global("night_rations")<=4&&s.global("night_protein")<=2&&s.global("night_rat_pantry")+s.global("night_raw_meat")<=2;
         };
     }
     public boolean funded(Kind k){return s.global(k.budget())>=k.pay;}
@@ -92,7 +92,7 @@ public final class PriorityContracts {
             switch(site){
                 case WATER -> {if(!consume(p,"clean_water",4,prev,next))return false;stock("drinking",4,wb,wa);}
                 case INDUSTRY -> {if(!consume(p,"scrap",3,prev,next)||!consume(p,"component",1,prev,next))return false;stock("workshop_scrap",3,wb,wa);stock("workshop_component",1,wb,wa);}
-                case FOOD -> {if(!consume(p,"rat_body",4,prev,next))return false;stock("rat_pantry",4,wb,wa);}
+                case FOOD -> {if(!consume(p,"rat_body",4,prev,next))return false;stock("night_rat_pantry",4,wb,wa);}
             }
             if(e.career(p)==ResidentEconomy.Career.LOGISTICS)e.addProfessionTier(p,day,80,2,prev,next);
             e.recordJob(p,prev,next);

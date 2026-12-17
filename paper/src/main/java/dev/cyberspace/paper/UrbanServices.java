@@ -23,7 +23,7 @@ public final class UrbanServices{
         return s.global(budget(k))>=k.pay&&switch(k){
             case WATER -> s.global("drinking")<=8;
             case INDUSTRY -> (ch<=6||el<=2)&&ch+cargo+2*mechanic+2<=12&&el+mechanic+1<=6;
-            case FOOD -> (s.global("rations")<=12||s.global("rat_pantry")<=2)&&s.global("rat_pantry")+s.global("raw_meat")+2<=6;
+            case FOOD -> s.global("night_rations")<=8&&s.global("night_protein")<=8&&s.global("night_rat_pantry")+s.global("night_raw_meat")+2<=6;
         };
     }
     public boolean emergency(Kind k){return k==Kind.WATER&&s.global("drinking")<=2;}
@@ -60,7 +60,7 @@ public final class UrbanServices{
             switch(k){
                 case WATER->{consume(p,"clean_water",2,prev,next);stock("drinking",2,worldBefore,worldAfter);}
                 case INDUSTRY->{consume(p,"scrap",2,prev,next);consume(p,"component",1,prev,next);stock("workshop_scrap",2,worldBefore,worldAfter);stock("workshop_component",1,worldBefore,worldAfter);}
-                case FOOD->{consume(p,"rat_body",2,prev,next);stock("rat_pantry",2,worldBefore,worldAfter);}
+                case FOOD->{consume(p,"rat_body",2,prev,next);stock("night_rat_pantry",2,worldBefore,worldAfter);}
             }
             if(k==Kind.FOOD&&e.career(p)==ResidentEconomy.Career.COOK||k!=Kind.FOOD&&e.career(p)==ResidentEconomy.Career.LOGISTICS)
                 e.addProfession(p,today,k==Kind.INDUSTRY?48:32,prev,next);

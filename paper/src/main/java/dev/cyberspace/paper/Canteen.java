@@ -19,6 +19,11 @@ public final class Canteen {
     public int rations(){return s.global("rations");}
     public int protein(){return s.global("protein");}
     public int waterStock(){return s.global("drinking");}
+    public int nightRations(){return s.global("night_rations");}
+    public int nightWater(){return s.global("night_drinking");}
+    public int nightProtein(){return s.global("night_protein");}
+    int rationsAt(int tick){return nightShift(tick)?nightRations():rations();}
+    int proteinAt(int tick){return nightShift(tick)?nightProtein():protein();}
     public record Needs(int thirst,int hunger,int exertion,int foodTime){}
     public Needs needs(UUID p){
         if(s.get(p,"needs_init")==0)return new Needs(20,20,0,0);
@@ -51,10 +56,11 @@ public final class Canteen {
         }
     }
     public enum Purchase{RATION,WATER,RELIEF,FRESH}
-    public record Quote(Purchase type,int credits,int cash,int rations,int water,int fresh,Needs needs,int day,boolean food,boolean drink,boolean returnBottle){}
-    public Quote quote(UUID p,Purchase type,int day){
+    public record Quote(Purchase type,int credits,int cash,int rations,int water,int fresh,Needs needs,int day,boolean food,boolean drink,boolean returnBottle,boolean night){}
+    public Quote quote(UUID p,Purchase type,int day){return quoteAt(p,type,day,false);}
+    private Quote quoteAt(UUID p,Purchase type,int day,boolean night){
         synchronized(s){
-            Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=rations(),w=waterStock(),fresh=s.global("fresh_meal");
+            Needs n=needs(p);int balance=e.credits(p),cash=cash(),r=night?nightRations():rations(),w=night?nightWater():waterStock(),fresh=night?0:s.global("fresh_meal");
             if(type==null||day<0||day==Integer.MAX_VALUE)return null;
             if(type==Purchase.RATION&&(n.hunger==20||r<1||balance<5||cash>Integer.MAX_VALUE-5-PizzaKitchen.cashHeadroom(s)))return null;
             if(type==Purchase.WATER&&(n.thirst==20||w<1||balance<7||cash>Integer.MAX_VALUE-7-PizzaKitchen.cashHeadroom(s)))return null;
@@ -64,13 +70,14 @@ public final class Canteen {
             if(type==Purchase.FRESH&&(n.hunger==20||fresh<1||balance<27||cash>Integer.MAX_VALUE-27-PizzaKitchen.cashHeadroom(s)))return null;
             // Imported potable water is a sealed unit. Its empty container
             // can enter the reuse loop, only if the resident has room.
-            return new Quote(type,balance,cash,r,w,fresh,n,day,food,drink,drink&&e.fitsExtra(p,"bottle",1));
+            return new Quote(type,balance,cash,r,w,fresh,n,day,food,drink,drink&&e.fitsExtra(p,"bottle",1),night);
         }
     }
-    public boolean consume(UUID p,Quote q,int day)throws IOException{
+    public boolean consume(UUID p,Quote q,int day)throws IOException{return consumeAt(p,q,day,false);}
+    private boolean consumeAt(UUID p,Quote q,int day,boolean night)throws IOException{
         synchronized(s){
-            if(q==null)return false;
-            Quote current=quote(p,q.type,day);
+            if(q==null||q.night!=night)return false;
+            Quote current=quoteAt(p,q.type,day,night);
             if(current==null||q.credits!=current.credits||q.cash!=current.cash||q.rations!=current.rations||q.water!=current.water||q.fresh!=current.fresh||q.day!=current.day||
                 q.needs.thirst!=current.needs.thirst||q.needs.hunger!=current.needs.hunger||
                 q.food!=current.food||q.drink!=current.drink||q.returnBottle!=current.returnBottle)return false;
@@ -83,8 +90,11 @@ public final class Canteen {
             prev.put("credits",q.credits);after.put("credits",q.credits-cost);
             if(q.returnBottle&&!e.extraExchange(p,Map.of("bottle",1),prev,after))return false;
             if(q.type==Purchase.RELIEF){prev.put("relief_day",s.get(p,"relief_day"));after.put("relief_day",day+1);}
-            return s.transact(p,prev,after,Map.of("food_cash",q.cash,"rations",q.rations,"drinking",q.water,"fresh_meal",q.fresh),
-                Map.of("food_cash",q.cash+cost,"rations",q.rations-(food&&!fresh?1:0),"drinking",q.water-(drink?1:0),"fresh_meal",q.fresh-(fresh?1:0)));
+            String rk=night?"night_rations":"rations",wk=night?"night_drinking":"drinking";
+            Map<String,Integer> wb=new HashMap<>(Map.of("food_cash",q.cash,rk,q.rations,wk,q.water));
+            Map<String,Integer> wa=new HashMap<>(Map.of("food_cash",q.cash+cost,rk,q.rations-(food&&!fresh?1:0),wk,q.water-(drink?1:0)));
+            if(!night){wb.put("fresh_meal",q.fresh);wa.put("fresh_meal",q.fresh-(fresh?1:0));}
+            return s.transact(p,prev,after,wb,wa);
         }
     }
     /** Bottle exchange and survival state commit together, no native item cloning. */
@@ -125,38 +135,40 @@ public final class Canteen {
     static final int CRITICAL_RATIONS=8, MAX_BATCHES=3, BATCH_REST=600;
     int batches(int tick){return s.global("ration_batch_phase")==tick/6000+1?s.global("ration_batch_count"):0;}
     boolean surge(UUID p,int tick){
-        return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK&&rations()<=CRITICAL_RATIONS&&
+        return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK&&rationsAt(tick)<=CRITICAL_RATIONS&&
             batches(tick)>0&&batches(tick)<MAX_BATCHES&&tick>=s.global("ration_batch_next");
     }
     static boolean nightShift(int tick){return tick>=0&&UrbanServices.Kind.FOOD.regular(tick);}
     public Quote nightQuote(UUID p,Purchase type,int tick){
         if(!nightShift(tick)||type==Purchase.FRESH)return null;
-        return quote(p,type,tick/24000);
+        return quoteAt(p,type,tick/24000,true);
     }
     public boolean consumeNight(UUID p,Quote q,int tick)throws IOException{
-        synchronized(s){return q!=null&&nightQuote(p,q.type,tick)!=null&&consume(p,q,tick/24000);}
+        synchronized(s){return q!=null&&nightQuote(p,q.type,tick)!=null&&consumeAt(p,q,tick/24000,true);}
     }
     public boolean offer(UUID p,int day,int tick){
         boolean night=nightShift(tick),shift=tick>=0&&tick%24000>=6000&&tick%24000<18000;
-        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&(shift||night&&rations()<=CRITICAL_RATIONS&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK)&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
-            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rations()<=18&&protein()>=2&&cash()>=4;
+        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&(shift||night&&nightRations()<=CRITICAL_RATIONS&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK)&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
+            &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rationsAt(tick)<=18&&proteinAt(tick)>=2&&cash()>=4;
     }
     public boolean reserve(UUID p,int day,int tick)throws IOException{
         synchronized(s){
             if(!offer(p,day,tick))return false;
-            int serial=s.get(p,"kitchen_serial"),protein=protein(),cash=cash(),due=Math.min(tick+2400,(tick/6000+1)*6000);
+            String pk=nightShift(tick)?"night_protein":"protein";
+            int serial=s.get(p,"kitchen_serial"),protein=s.global(pk),cash=cash(),due=Math.min(tick+2400,(tick/6000+1)*6000);
             if(nightShift(tick))due=Math.min(due,tick/24000*24000+UrbanServices.Kind.FOOD.end);
             int duration=new ProfessionalSpecialization(s,e).cookTicks(p,100);
             if(serial==Integer.MAX_VALUE||due<=tick+duration)return false;
             return s.transact(p,Map.of("kitchen_phase",0,"kitchen_serial",serial),Map.of("kitchen_phase",1,"kitchen_serial",serial+1,"kitchen_ready",tick+duration,"kitchen_due",due),
-                Map.of("kitchen_reserved",0,"protein",protein,"food_cash",cash),Map.of("kitchen_reserved",1,"protein",protein-2,"food_cash",cash-4));
+                Map.of("kitchen_reserved",0,pk,protein,"food_cash",cash),Map.of("kitchen_reserved",1,pk,protein-2,"food_cash",cash-4));
         }
     }
     public boolean finish(UUID p,Kitchen j,int day,int tick)throws IOException{
         synchronized(s){
-            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rations()>28||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4||
+            if(j==null||!j.equals(job(p))||tick<j.ready||tick>=j.due||e.remaining(p,day)==0||rationsAt(tick)>(nightShift(tick)?10:28)||s.global("kitchen_reserved")!=1||e.credits(p)>Integer.MAX_VALUE-4||
                 batches(tick)>=MAX_BATCHES||s.global("kitchen_phase_done")>tick/6000&&!surge(p,tick))return false;
-            int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rations();
+            int old=s.get(p,"quota_day"),ordinary=s.get(p,"ordinary"),xp=e.xp(p),balance=e.credits(p),r=rationsAt(tick);
+            String rk=nightShift(tick)?"night_rations":"rations";
             Map<String,Integer> prev=new HashMap<>(Map.of("kitchen_phase",1,"kitchen_serial",j.serial,"credits",balance,"xp",xp,"quota_day",old,"ordinary",ordinary));
             Map<String,Integer> next=new HashMap<>(Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0,"credits",balance+4,"xp",PaperDomainAccess.jobXp(xp,55,1),"quota_day",Math.max(old,day),"ordinary",(day>old?0:ordinary)+1));
             e.recordJob(p,prev,next);
@@ -168,19 +180,20 @@ public final class Canteen {
                 next.put("profession_xp",v[0]);next.put("profession_today",v[1]);next.put("profession_day",v[2]);
                 DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.COOK,prev,next);
             }
-            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,"rations",r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste"),
+            return s.transact(p,prev,next,Map.of("kitchen_reserved",1,rk,r,"kitchen_phase_done",s.global("kitchen_phase_done"),"organic_waste",s.global("organic_waste"),
                     "ration_batch_phase",s.global("ration_batch_phase"),"ration_batch_count",s.global("ration_batch_count"),"ration_batch_next",s.global("ration_batch_next")),
-                Map.of("kitchen_reserved",0,"rations",r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1),
+                Map.of("kitchen_reserved",0,rk,r+2,"kitchen_phase_done",tick/6000+1,"organic_waste",Math.min(12,s.global("organic_waste")+1),
                     "ration_batch_phase",tick/6000+1,"ration_batch_count",batches(tick)+1,"ration_batch_next",tick+BATCH_REST));
         }
     }
     public boolean cancel(UUID p,Kitchen j)throws IOException{
         synchronized(s){
             if(j==null||!j.equals(job(p)))return false;
-            int cash=cash(),protein=protein();
-            if(protein>22||cash>Integer.MAX_VALUE-4||s.global("kitchen_reserved")!=1)throw new IOException("Kitchen escrow");
+            String pk=nightShift(j.ready())?"night_protein":"protein";
+            int cash=cash(),protein=s.global(pk);
+            if(protein>(nightShift(j.ready())?10:22)||cash>Integer.MAX_VALUE-4||s.global("kitchen_reserved")!=1)throw new IOException("Kitchen escrow");
             return s.transact(p,Map.of("kitchen_phase",1,"kitchen_serial",j.serial),Map.of("kitchen_phase",0,"kitchen_ready",0,"kitchen_due",0),
-                Map.of("kitchen_reserved",1,"protein",protein,"food_cash",cash),Map.of("kitchen_reserved",0,"protein",protein+2,"food_cash",cash+4));
+                Map.of("kitchen_reserved",1,pk,protein,"food_cash",cash),Map.of("kitchen_reserved",0,pk,protein+2,"food_cash",cash+4));
         }
     }
     public void expire(int tick)throws IOException{for(UUID p:s.accountsWith("kitchen_phase")){Kitchen j=job(p);if(j!=null&&tick>=j.due)cancel(p,j);}}
