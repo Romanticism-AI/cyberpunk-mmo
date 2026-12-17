@@ -13,13 +13,13 @@ import org.joml.Vector3f;
 /** Nonpersistent visual overlays. Native living entities retain AI, collision and authorization.
  * Displays are never loot and never participate in combat or pathfinding. */
 final class FaunaArt {
-    static final int RAT=722001,MUTANT=722002,DUNG=722003,GUANO=722004,BAT_BODY=722005,MUTANT_BODY=722006,BW_CORE=722007,BW_SHIELDED=722008,BW_WARNING=722009;
+    static final int RAT=722001,MUTANT=722002,DUNG=722003,GUANO=722004,BAT_BODY=722005,MUTANT_BODY=722006,BW_CORE=722007,BW_SHIELDED=722008,BW_WARNING=722009,SPORE_MUTANT=722010;
     private record Projection(LivingEntity actor,ItemDisplay display){}
     private final Map<UUID,Projection> visuals=new HashMap<>();
     private final NamespacedKey key;
     FaunaArt(JavaPlugin plugin){key=new NamespacedKey(plugin,"fauna_projection");}
     static ItemStack model(int id){
-        if(id<RAT||id>BW_WARNING)throw new IllegalArgumentException("Fauna model");
+        if(id<RAT||id>SPORE_MUTANT)throw new IllegalArgumentException("Fauna model");
         ItemStack item=new ItemStack(Material.PAPER);var meta=item.getItemMeta();
         meta.setCustomModelData(id);item.setItemMeta(meta);return item;
     }
@@ -34,11 +34,12 @@ final class FaunaArt {
         if(p.actor.isValid())p.actor.setInvisible(false);
     }
     void close(){for(UUID id:List.copyOf(visuals.keySet()))remove(id);}
-    void sync(Collection<? extends LivingEntity> actors,int model,float scale){
+    void sync(Collection<? extends LivingEntity> actors,int model,float scale){sync(actors,a->model,scale);}
+    void sync(Collection<? extends LivingEntity> actors,java.util.function.ToIntFunction<LivingEntity> models,float scale){
         Set<UUID> alive=new HashSet<>();
         for(LivingEntity a:actors){
             if(!a.isValid()||a.isDead()||!loaded(a.getLocation()))continue;
-            UUID id=a.getUniqueId();alive.add(id);
+            int model=models.applyAsInt(a);UUID id=a.getUniqueId();alive.add(id);
             Location pos=at(a,scale);
             Projection old=visuals.get(id);
             if(old!=null&&(!old.display.isValid()||old.display.getWorld()!=a.getWorld())){remove(id);old=null;}

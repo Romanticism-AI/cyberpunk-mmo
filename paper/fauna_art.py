@@ -3,7 +3,7 @@ from equipment_art import png,FACES
 
 PALETTE={"fur":(84,72,64),"belly":(128,107,90),"nose":(162,96,94),"eye":(34,24,29),
          "mutant":(72,91,73),"spine":(112,146,96),"glow":(166,227,79),
-         "wing":(56,46,67),"dung":(72,46,29),"guano":(125,118,103)}
+         "spore":(186,172,73),"sac":(101,128,61),"wing":(56,46,67),"dung":(72,46,29),"guano":(125,118,103)}
 # Local coordinates. The living rat and mutant face negative Z.
 RAT=[
  (4,4,5,12,10,13,"fur"),(5,3,6,11,5,12,"belly"),(5,5,1,11,10,6,"fur"),
@@ -38,7 +38,8 @@ CORE=[(2,0,2,14,2,14,"fur"),(3,2,3,13,5,13,"mutant"),(4,5,4,12,11,12,"mutant"),
 MODELS.extend([
  ("BW_CORE",722007,"bw_core",CORE),
  ("BW_SHIELDED",722008,"bw_shielded",CORE+[(2,4,2,4,13,14,"wing"),(12,4,2,14,13,14,"wing"),(4,4,2,12,7,4,"wing"),(4,10,2,12,13,4,"wing")]),
- ("BW_WARNING",722009,"bw_warning",CORE+[(1,8,4,3,12,12,"spine"),(13,8,4,15,12,12,"spine"),(3,11,2,5,15,5,"glow"),(11,11,2,13,15,5,"glow")])
+ ("BW_WARNING",722009,"bw_warning",CORE+[(1,8,4,3,12,12,"spine"),(13,8,4,15,12,12,"spine"),(3,11,2,5,15,5,"glow"),(11,11,2,13,15,5,"glow")]),
+ ("SPORE_MUTANT",722010,"spore_mutant",[(3,3,4,13,9,13,"mutant"),(4,4,0,12,9,6,"mutant"),(5,4,0,11,6,2,"belly"),(3,7,2,4,9,4,"spore"),(12,7,2,13,9,4,"spore"),(2,8,5,7,13,10,"sac"),(9,8,5,14,13,10,"sac"),(3,12,6,6,14,9,"spore"),(10,12,6,13,14,9,"spore"),(6,9,9,10,15,14,"sac"),(7,14,10,9,16,13,"spore"),(3,1,4,6,4,7,"fur"),(10,1,4,13,4,7,"fur"),(3,1,10,6,4,13,"fur"),(10,1,10,13,4,13,"fur"),(6,3,12,10,6,16,"mutant")])
 ])
 def append_fauna(out,overrides,js,root):
     java=(root/"src/main/java/dev/cyberspace/paper/FaunaArt.java").read_text(encoding="utf-8")
@@ -53,4 +54,4 @@ def append_fauna(out,overrides,js,root):
             "textures":{k:"cyberspace:item/fauna/"+k for k in PALETTE},"elements":elements,
             "display":{"fixed":{"scale":[1,1,1]},"gui":{"rotation":[30,145,0],"scale":[.85,.85,.85]}}})
         overrides.append({"predicate":{"custom_model_data":mid},"model":"cyberspace:item/fauna/"+name})
-    assert len({row[1] for row in MODELS})==9
+    assert len({row[1] for row in MODELS})==10

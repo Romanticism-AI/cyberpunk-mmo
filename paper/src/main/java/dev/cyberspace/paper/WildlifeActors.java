@@ -25,7 +25,7 @@ final class WildlifeActors {
     private final Map<Slot,LivingEntity> animals=new HashMap<>();
     private final FaunaArt fauna;
     private final Map<Slot,MutantAttack> attacks=new HashMap<>();
-    private LivingEntity striking;private Player victim;
+    private LivingEntity striking;private Player victim;private double strikeDamage;
     private final Map<Mark,Visual> piles=new HashMap<>();
     private final Map<UUID,Gathering> gathering=new HashMap<>();
     WildlifeActors(JavaPlugin plugin,World world,Wildlife wild){this.world=world;this.wild=wild;key=new NamespacedKey(plugin,"wildlife");fauna=new FaunaArt(plugin);}
@@ -49,7 +49,7 @@ final class WildlifeActors {
     private void remove(Mark mark){Visual v=piles.remove(mark);if(v!=null){v.hit.remove();v.display.remove();}}
     void release(UUID p){gathering.remove(p);}
     boolean busy(UUID p){return gathering.containsKey(p);}
-    void visualTick(){fauna.sync(animals.entrySet().stream().filter(e->e.getKey().type==MUTANT).map(Map.Entry::getValue).toList(),FaunaArt.MUTANT,.67f);}
+    void visualTick(){fauna.sync(animals.entrySet().stream().filter(e->e.getKey().type==MUTANT).map(Map.Entry::getValue).toList(),a->{Slot s=slot(a);return s!=null&&s.id>=4?FaunaArt.SPORE_MUTANT:FaunaArt.MUTANT;},.67f);}
     void close(){fauna.close();for(var slot:List.copyOf(animals.keySet()))remove(slot);for(var mark:List.copyOf(piles.keySet()))remove(mark);gathering.clear();}
     private Slot slot(Entity target){for(var row:animals.entrySet())if(row.getValue()==target)return row.getKey();return null;}
     private Mark mark(Entity target){for(var row:piles.entrySet())if(row.getValue().hit==target)return row.getKey();return null;}
@@ -57,8 +57,8 @@ final class WildlifeActors {
         return p.getWorld()==world&&habitat(p.getLocation(),type)&&habitat(target.getLocation(),type)&&wild.permitted(p.getUniqueId(),type)&&p.getEyeLocation().distanceSquared(target.getLocation().add(0,.2,0))<=range*range&&p.hasLineOfSight(target);
     }
     boolean target(Player p,Entity target,double range){Slot slot=slot(target);return slot!=null&&target.isValid()&&near(p,target,slot.type,range);}
-    boolean hostile(Entity attacker,Player p){return attacker==striking&&p==victim&&attacker!=null&&near(p,attacker,MUTANT,4);}
-    double damage(){return MutantAttack.DAMAGE;}
+    boolean hostile(Entity attacker,Player p){return attacker==striking&&p==victim&&attacker!=null&&near(p,attacker,MUTANT,9);}
+    double damage(){return strikeDamage;}
     private static MutantAttack.Point point(Location p){return new MutantAttack.Point(p.getX(),p.getY(),p.getZ());}
     private boolean territory(Slot slot,Location p){return habitat(p,MUTANT)&&MutantAttack.territory(slot.id,point(at(DEEP[slot.id])),point(p));}
     boolean hit(Player p,Entity target,double damage,double range,int tick,int day)throws IOException{
@@ -95,7 +95,7 @@ final class WildlifeActors {
                     if(safe(home,t,t==MUTANT)&&present.stream().noneMatch(p->p.getLocation().distanceSquared(home)<9)&&wild.admit(t,i,tick,java.util.concurrent.ThreadLocalRandom.current().nextInt(1201))){
                         Wildlife.Animal state=wild.animal(t,i);
                         a=t==BAT?world.spawn(home,Bat.class,b->{b.setAwake(true);}):world.spawn(home,Silverfish.class,b->{b.setRemoveWhenFarAway(false);b.setCanPickupItems(false);b.setCollidable(false);Bukkit.getMobGoals().removeAllGoals(b);});
-                        tag(a,t.name()+i);a.customName(Component.text(t==BAT?"Murciélago U01":"Rata mutante"));a.setCustomNameVisible(t==MUTANT);a.setSilent(true);
+                        tag(a,t.name()+i);a.customName(Component.text(t==BAT?"Murciélago U01":MutantAttack.kind(i).label));a.setCustomNameVisible(t==MUTANT);a.setSilent(true);
                         var health=a.getAttribute(Attribute.GENERIC_MAX_HEALTH);if(health!=null)health.setBaseValue(t.hp2/2.0);a.setHealth(state.health()/2.0);animals.put(slot,a);
                     }
                 }
@@ -125,28 +125,28 @@ final class WildlifeActors {
         boolean local=territory(slot,pos);
         Player nearest=local?present.stream().filter(vulnerable).filter(p->territory(slot,p.getLocation())&&p.getLocation().distanceSquared(pos)<100&&p.hasLineOfSight(mutant))
             .min(Comparator.comparingDouble(p->p.getLocation().distanceSquared(pos))).orElse(null):null;
-        var pattern=attacks.computeIfAbsent(slot,k->new MutantAttack());
+        var kind=MutantAttack.kind(slot.id);var pattern=attacks.computeIfAbsent(slot,k->new MutantAttack(kind));
         // Preserve a committed warning if the victim dodges; damage checks the
         // fixed circle rather than a homing target.
-        var frame=pattern.tick(tick,local,point(pos),nearest!=null&&nearest.getLocation().distanceSquared(pos)<=4);
+        var frame=pattern.tick(tick,local,point(pos),nearest==null?null:point(nearest.getLocation()));
         if(frame!=null){
             mutant.getPathfinder().stopPathfinding();mutant.setAI(false);
-            mutant.customName(Component.text(frame.impact()?"Rata mutante · impacto":"Rata mutante · ¡MORDIDA!"));
+            mutant.customName(Component.text(kind.label+(frame.impact()?" · impacto":kind==MutantAttack.Kind.BITE?" · ¡MORDIDA!":" · ¡ESPORAS!")));
             var centre=frame.centre();
             for(int i=0;i<12;i++){
                 double angle=i*Math.PI/6;
-                Location mark=new Location(world,centre.x()+Math.cos(angle)*MutantAttack.RADIUS,centre.y()+.1,centre.z()+Math.sin(angle)*MutantAttack.RADIUS);
-                if(loaded(mark))world.spawnParticle(frame.impact()?Particle.CRIT:Particle.DUST,mark,1,0,0,0,0,frame.impact()?null:new Particle.DustOptions(Color.fromRGB(206,105,49),.8f));
+                Location mark=new Location(world,centre.x()+Math.cos(angle)*kind.radius,centre.y()+.1,centre.z()+Math.sin(angle)*kind.radius);
+                if(loaded(mark))world.spawnParticle(frame.impact()?Particle.CRIT:Particle.DUST,mark,1,0,0,0,0,frame.impact()?null:new Particle.DustOptions(kind==MutantAttack.Kind.BITE?Color.fromRGB(206,105,49):Color.fromRGB(132,199,74),.8f));
             }
             if(frame.impact())for(Player p:present){
-                if(!vulnerable.test(p)||!territory(slot,p.getLocation())||!MutantAttack.inside(frame,point(p.getLocation()))||!near(p,mutant,MUTANT,4))continue;
-                striking=mutant;victim=p;try{p.damage(MutantAttack.DAMAGE,mutant);}finally{striking=null;victim=null;}
+                if(!vulnerable.test(p)||!territory(slot,p.getLocation())||!MutantAttack.inside(frame,point(p.getLocation()))||!near(p,mutant,MUTANT,9))continue;
+                striking=mutant;victim=p;strikeDamage=kind.damage;try{p.damage(strikeDamage,mutant);}finally{striking=null;victim=null;strikeDamage=0;}
             }
             return;
         }
-        mutant.customName(Component.text("Rata mutante · "+wild.animal(MUTANT,slot.id).health()/2.0+" VIT"));
+        mutant.customName(Component.text(kind.label+" · "+wild.animal(MUTANT,slot.id).health()/2.0+" VIT"));
         Location goal=nearest==null?home:nearest.getLocation();
-        if(!loaded(goal)||pos.distanceSquared(goal)<.7){mutant.getPathfinder().stopPathfinding();mutant.setAI(false);return;}
+        if(!loaded(goal)||pos.distanceSquared(goal)<.7||nearest!=null&&kind==MutantAttack.Kind.SPORE&&pos.distanceSquared(goal)<=16){mutant.getPathfinder().stopPathfinding();mutant.setAI(false);return;}
         mutant.setAI(true);
         if(!mutant.getPathfinder().moveTo(goal,.85)){mutant.getPathfinder().stopPathfinding();mutant.setAI(false);}
     }
