@@ -325,3 +325,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Clinical cooperation enforcement
 - Neural installs (hands_civil/os_deck) now use the same required player-operator gate as advanced implants. The clinic GUI lists physically present qualified matasanos, previews the exact cost and issues short-lived consent with clickable treatment/revoke actions. Commands and atomic pair settlement unchanged. Basic NPC installation and paid removal preserved. Tests cover rejection of direct neural surgery and stale consent.
+
+## Bukkit API integration test layer
+- Pin MockBukkit 4.0.0 and JUnit in test scope only. The API suite exercises actual plugin lifecycle and event dispatch for the disabled construction gate and protected map, without Minecraft binaries, authentication, real players or EULA acceptance. Maven and CI require non-skipped test results; no production dependency on MockBukkit.
