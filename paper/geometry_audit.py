@@ -108,6 +108,11 @@ def audit(root):
         for z in (95,97):waypoints[f"patrol_{x}_{z}"]=(x,65,z)
     for name,point in waypoints.items():
         assert point in seen,f"Unreachable {name}: {point}"
+    discovery=(root/"paper/src/main/java/dev/cyberspace/paper/DistrictDiscovery.java").read_text(encoding="utf-8")
+    discoveries=re.findall(r'^\s*([A-Z_]+)\("[^"]*",(-?\d+),(\d+),(-?\d+),\d+,\d+,DistrictWayfinding',discovery,re.M)
+    assert len(discoveries)==12,"Discovery roster incomplete"
+    for name,*v in discoveries:
+        assert tuple(map(int,v)) in seen,f"Unreachable discovery {name}"
     navigation=(root/"paper/src/main/java/dev/cyberspace/paper/DistrictWayfinding.java").read_text(encoding="utf-8")
     destinations=re.findall(r'^\s*([A-Z_]+)\("[^"]*",\s*(-?\d+),\s*(\d+),\s*(-?\d+)\)',navigation,re.M)
     assert len(destinations)>=24,"Navigation roster incomplete"

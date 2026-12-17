@@ -271,3 +271,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 - Infill of previously unbuilt north-central strip: public north/south/east connectors, distinct exchange hall, switch cabin, vertical antenna tower, sheltered telemetry court. Maintenance consumes real original materials and market cash, mechanic + logistics R2, serial-bound two physical tests and one-day expiry, 2-day power; read-only real stock and service status, cosmetic lamps. No artificial resource faucet. Static geometry and restart/stale/custody/payment tests; no client approval claimed.
 
 - Relay custody recovery: serial and lease token bind both physical tests to one courier for 90 active seconds. Replacement is allowed only after expiration; previous courier cannot settle. Dispatch board offers route links only while powered. Regression covers takeover, stale state, no extra payment and material exhaustion.
+
+## District Atlas
+- 12 authored POIs with real physical points, 40-tick continuous local observation, no wall/other-floor discovery, no unauthorized deep discovery. Unique persistent record plus bounded character XP in one transaction, no currency or repeatable reward. Read-only journal collection and route links; exact points audited in static and physical graph. Test interruption/restart/duplicate and XP conservation. Client presentation pending.
