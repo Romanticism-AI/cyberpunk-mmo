@@ -67,3 +67,5 @@ The work directory must not exist. It builds all four layers on an isolated loop
 - Observe Edda, Kellan, Juno and Oren walk from staff accommodation to work before each shift; confirm normal deliveries reject absent staff, emergency and reserved priority dropoffs remain available. Rook must wait for dispatcher. Check actual four new outfits and Blue Line live records.
 
 - Compare material sprites in full bag, stash, market, manual crafting and recovery pages. Verify each family, tier bars, grade dots and retail tag match the exact ledger key/lore; unavailable offers remain barriers and carriers never become spendable items.
+
+- BW-03: activate at scrubber after four qualified kills. Two admitted players in chamber, 120 VIT initial. Damage stops at 80 and 40; opposite valves with distinct accounts in 12s; stale/expired windows and restart tested. Dodge sweep/spore circles, then chemist seals as before. Confirm no native drops and no duplicate wage. Inspect three boss states in client.

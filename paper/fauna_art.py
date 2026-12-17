@@ -29,6 +29,17 @@ MODELS=[
      (2,5,4,5,7,8,"fur"),(11,5,4,14,7,8,"fur"),(2,5,9,5,7,13,"fur"),(11,5,9,14,7,13,"fur"),
      (6,9,6,10,12,8,"spine"),(6,8,9,10,11,11,"spine"),(6,5,12,10,7,16,"mutant")])
 ]
+# BW-03: fixed biotech scrubber, roots around the metal frame, tank/core and
+# ribbed armour. Warning and shield silhouettes differ, not just a recolour.
+CORE=[(2,0,2,14,2,14,"fur"),(3,2,3,13,5,13,"mutant"),(4,5,4,12,11,12,"mutant"),
+      (5,7,2,11,12,5,"spine"),(6,7,1,10,10,3,"glow"),(3,5,5,5,10,11,"spine"),
+      (11,5,5,13,10,11,"spine"),(5,11,5,11,15,11,"wing"),(6,12,6,10,16,10,"glow"),
+      (1,1,4,5,3,7,"mutant"),(11,1,9,15,3,12,"mutant"),(4,1,11,7,3,15,"mutant")]
+MODELS.extend([
+ ("BW_CORE",722007,"bw_core",CORE),
+ ("BW_SHIELDED",722008,"bw_shielded",CORE+[(2,4,2,4,13,14,"wing"),(12,4,2,14,13,14,"wing"),(4,4,2,12,7,4,"wing"),(4,10,2,12,13,4,"wing")]),
+ ("BW_WARNING",722009,"bw_warning",CORE+[(1,8,4,3,12,12,"spine"),(13,8,4,15,12,12,"spine"),(3,11,2,5,15,5,"glow"),(11,11,2,13,15,5,"glow")])
+])
 def append_fauna(out,overrides,js,root):
     java=(root/"src/main/java/dev/cyberspace/paper/FaunaArt.java").read_text(encoding="utf-8")
     for key,rgb in PALETTE.items():out["assets/cyberspace/textures/item/fauna/"+key+".png"]=png(rgb)
@@ -42,4 +53,4 @@ def append_fauna(out,overrides,js,root):
             "textures":{k:"cyberspace:item/fauna/"+k for k in PALETTE},"elements":elements,
             "display":{"fixed":{"scale":[1,1,1]},"gui":{"rotation":[30,145,0],"scale":[.85,.85,.85]}}})
         overrides.append({"predicate":{"custom_model_data":mid},"model":"cyberspace:item/fauna/"+name})
-    assert len({row[1] for row in MODELS})==6
+    assert len({row[1] for row in MODELS})==9

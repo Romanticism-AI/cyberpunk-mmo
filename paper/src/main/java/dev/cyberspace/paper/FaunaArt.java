@@ -13,13 +13,13 @@ import org.joml.Vector3f;
 /** Nonpersistent visual overlays. Native living entities retain AI, collision and authorization.
  * Displays are never loot and never participate in combat or pathfinding. */
 final class FaunaArt {
-    static final int RAT=722001,MUTANT=722002,DUNG=722003,GUANO=722004,BAT_BODY=722005,MUTANT_BODY=722006;
+    static final int RAT=722001,MUTANT=722002,DUNG=722003,GUANO=722004,BAT_BODY=722005,MUTANT_BODY=722006,BW_CORE=722007,BW_SHIELDED=722008,BW_WARNING=722009;
     private record Projection(LivingEntity actor,ItemDisplay display){}
     private final Map<UUID,Projection> visuals=new HashMap<>();
     private final NamespacedKey key;
     FaunaArt(JavaPlugin plugin){key=new NamespacedKey(plugin,"fauna_projection");}
     static ItemStack model(int id){
-        if(id<RAT||id>MUTANT_BODY)throw new IllegalArgumentException("Fauna model");
+        if(id<RAT||id>BW_WARNING)throw new IllegalArgumentException("Fauna model");
         ItemStack item=new ItemStack(Material.PAPER);var meta=item.getItemMeta();
         meta.setCustomModelData(id);item.setItemMeta(meta);return item;
     }
@@ -52,6 +52,7 @@ final class FaunaArt {
                 });
                 old=new Projection(a,display);visuals.put(id,old);
             }
+            if(old.display.getItemStack().getItemMeta().getCustomModelData()!=model)old.display.setItemStack(model(model));
             if(!old.display.teleport(pos)){remove(id);continue;}
             a.setInvisible(true);
         }

@@ -17,13 +17,13 @@ final class ContainmentOperation {
     int contributors(State q){int n=0;for(UUID p:s.accountsWith("containment_proof"))if(s.get(p,"containment_proof")==q.serial)n++;return n;}
     boolean permitted(UUID p){return e.intro(p)==ResidentEconomy.CLAIMED&&story.permitted(p,DistrictCampaign.Zone.DEEP);}
     String status(int tick){
-        var q=state();if(q.due>tick)return "Colonia "+west(q.mask)+"/2 · galerías "+east(q.mask)+"/2 · participantes "+contributors(q)+"/2";
+        var q=state();if(q.due>tick)return "Colonia "+west(q.mask)+"/2 · galerías "+east(q.mask)+"/2 · participantes "+contributors(q)+"/2 · "+BlackwaterBoss.status(s,q.serial,tick);
         return q.suppressedUntil>tick?"Contención activa · regeneración limitada":q.startedDay>tick/24000?"Turno ya utilizado":"Disponible · operación de equipo";
     }
     boolean start(UUID p,State expected,int tick)throws IOException{
         synchronized(s){
             State q=state();if(expected==null||!expected.equals(q)||!permitted(p)||tick<0||tick>Integer.MAX_VALUE-DURATION||q.due!=0||q.startedDay>tick/24000||q.serial==Integer.MAX_VALUE||q.suppressedUntil>tick||s.global("chemical_cash")<WAGE)return false;
-            return s.transact(p,Map.of(),Map.of(),Map.of("containment_serial",q.serial,"containment_due",0,"containment_day",q.startedDay,"containment_mask",q.mask),Map.of("containment_serial",q.serial+1,"containment_due",tick+DURATION,"containment_day",tick/24000+1,"containment_mask",0));
+            return s.transact(p,Map.of(),Map.of(),Map.of("containment_serial",q.serial,"containment_due",0,"containment_day",q.startedDay,"containment_mask",q.mask),Map.of("containment_serial",q.serial+1,"containment_due",tick+DURATION,"containment_day",tick/24000+1,"containment_mask",0,"bw_boss_hp",0,"bw_boss_active",0,"bw_boss_unlock",0,"bw_valve_side",0,"bw_valve_due",0));
         }
     }
     /** Called only inside the real lethal wildlife strike. No standalone proof command.
@@ -42,7 +42,7 @@ final class ContainmentOperation {
     boolean finish(UUID p,State expected,int tick,int today)throws IOException{
         synchronized(s){
             State q=state();int cash=s.global("chemical_cash"),balance=e.credits(p);
-            if(expected==null||!expected.equals(q)||!permitted(p)||tick<0||tick>Integer.MAX_VALUE-SUPPRESSION||tick>=q.due||west(q.mask)<2||east(q.mask)<2||contributors(q)<2||today<0||e.career(p)!=ResidentEconomy.Career.CHEMIST||e.rank(p)<3||s.get(p,"chemistry_training")!=3||!e.ordinaryAvailable(p,today)||cash<WAGE||balance>Integer.MAX_VALUE-WAGE)return false;
+            if(expected==null||!expected.equals(q)||!permitted(p)||tick<0||tick>Integer.MAX_VALUE-SUPPRESSION||tick>=q.due||west(q.mask)<2||east(q.mask)<2||contributors(q)<2||!BlackwaterBoss.defeated(s,q.serial)||today<0||e.career(p)!=ResidentEconomy.Career.CHEMIST||e.rank(p)<3||s.get(p,"chemistry_training")!=3||!e.ordinaryAvailable(p,today)||cash<WAGE||balance>Integer.MAX_VALUE-WAGE)return false;
             Map<String,Integer>b=new HashMap<>(),a=new HashMap<>();
             if(!e.extraExchange(p,Map.of("serum_t2",-1,"bottle",1),b,a))return false;
             int old=s.get(p,"quota_day"),used=s.get(p,"ordinary");

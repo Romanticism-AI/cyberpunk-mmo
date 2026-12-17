@@ -85,9 +85,9 @@ def audit(root):
         for point in (tuple(map(int,v[:3])),tuple(map(int,v[3:]))):
             assert point in seen, f"Unreachable {name}: {point}"
     waypoints={"sewer":(86,58,117),"deep":(79,50,116),"deep_exit":(89,58,120),"ladder":(90,65,121),"garden":(59,65,77),"food_delivery":(54,65,78),"market_delivery":(43,65,77),"ada":(50,65,109),"yard_exit":(102,65,97),"trauma":(55,65,83),"municipal_pickup":(84,65,160),"municipal_delivery":(48,65,109)}
-    for point in ((88,50,116),(120,50,118)):
+    for point in ((88,50,116),(120,50,118),(113,50,113),(119,50,120)):
         assert block(*point)=="lodestone",f"Missing Blackwater console {point}"
-    for point in ((89,50,116),(96,50,116),(102,50,119),(107,50,114),(112,50,116),(118,50,119),(119,50,118)):
+    for point in ((89,50,116),(96,50,116),(102,50,119),(107,50,114),(112,50,116),(118,50,119),(119,50,118),(116,50,117),(113,50,114),(119,50,119)):
         assert point in seen,f"Unreachable Blackwater chamber {point}"
     interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
     for name,(terminal,approach) in interiors.items():

@@ -251,3 +251,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Material visual identity
 - Added original 64 RGBA sprites and models for the complete material key registry; distinct silhouettes for metal, circuits, substrate, fauna, crops, bottles, serums and cells. Same family uses consistent tier/grade/provenance markings; automated check rejects duplicate sprite bytes and verifies complete Housing.resources coverage and fixed IDs. Menus replace generic icons where meaningful, unavailable offers retain barrier. Source editable, no upstream license dependency, no gameplay changes. Visual review in client pending.
+
+## BW-03 final encounter
+- Containment now requires durable boss activation after four habitat-specific deaths, two present players for damage, thresholds with two distinct-account opposite valve windows, death before final serum seal. Health and valve deadline serial-bound, duplicate and expiry tested, no reward mint. Fixed attack telegraphs and shield/attack/idle original models, no native combat AI. Live range, hitbox, visuals, damage balance and performance pending.

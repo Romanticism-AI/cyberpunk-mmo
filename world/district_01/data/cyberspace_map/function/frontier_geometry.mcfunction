@@ -172,3 +172,13 @@ setblock 88 50 116 minecraft:lodestone keep
 setblock 88 51 116 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"BLACKWATER"}','{"text":"CONTAINMENT"}','{"text":"TEAM OPERATION"}','{"text":"Q03"}']}} keep
 setblock 120 50 118 minecraft:lodestone keep
 setblock 121 52 118 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"SCRUBBER"}','{"text":"CHEMIST R3"}','{"text":"SERUM T2"}','{"text":"LOCAL CONTROL"}']}} keep
+
+# BW-03 fixed organism socket, alternating amber/green control stations.
+fill 115 49 116 117 49 118 minecraft:polished_blackstone replace minecraft:polished_deepslate
+setblock 116 49 117 minecraft:crying_obsidian replace
+setblock 113 50 113 minecraft:lodestone keep
+setblock 119 50 120 minecraft:lodestone keep
+setblock 113 51 113 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"NORTH BYPASS"}','{"text":"BW-03"}','{"text":"TWO OPERATORS"}','{"text":"12s"}']}} keep
+setblock 119 51 120 minecraft:oak_sign[rotation=12]{front_text:{messages:['{"text":"SOUTH BYPASS"}','{"text":"BW-03"}','{"text":"TWO OPERATORS"}','{"text":"12s"}']}} keep
+fill 113 49 114 113 49 116 minecraft:yellow_concrete replace minecraft:polished_deepslate
+fill 119 49 117 119 49 119 minecraft:lime_concrete replace minecraft:polished_deepslate
