@@ -85,7 +85,7 @@ class Server:
 
 def verify_runtime_log(path):
     # A successful console command must not mask asynchronous plugin errors.
-    fatal=re.compile(r"ND_PAPER_[A-Z_]*(?:HALTED|FAILED|CONFIG_REJECTED)|Could not pass event .*NeonDistrict|Task #\\d+ for NeonDistrict .*generated an exception|Error occurred while (?:enabling|disabling) NeonDistrict|Clock flush failed",re.I)
+    fatal=re.compile(r"ND_PAPER_[A-Z_]*(?:HALTED|FAILED|CONFIG_REJECTED)|Could not pass event .*NeonDistrict|Task #[0-9]+ for NeonDistrict .*generated an exception|Error occurred while (?:enabling|disabling) NeonDistrict|Clock flush failed",re.I)
     with path.open(encoding="utf-8") as stream:
         for line in stream:
             if fatal.search(line):raise RuntimeError("Plugin runtime error: "+line.strip())
