@@ -7,11 +7,12 @@ import org.bukkit.plugin.java.JavaPlugin;
  * thread. Graph computation runs off the server tick; never forces chunks. */
 final class PhysicalMapAudit {
     static final int X=-64,Y=46,Z=0,W=256,H=64,D=224;
-    record Result(boolean pass,int cells,int surface,List<String> missing){}
+    record Result(boolean pass,int cells,int surface,List<String> missing,WalkGraph graph){}
     private final JavaPlugin plugin;private final World world;private long epoch;private boolean busy;private Result result;
     PhysicalMapAudit(JavaPlugin plugin,World world){this.plugin=plugin;this.world=world;}
     void invalidate(){epoch++;result=null;busy=false;}
     boolean passed(){return result!=null&&result.pass();}
+    WalkGraph graph(){return passed()?result.graph:null;}
     String status(){return busy?"RUNNING":result==null?"NOT_RUN":result.pass()?"PASS":"FAIL";}
     private static byte classify(Material m){
         String n=m.name();
@@ -30,7 +31,7 @@ final class PhysicalMapAudit {
         long run=++epoch;busy=true;result=null;
         Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
             Result r;
-            try{r=compute(chunks,material);}catch(RuntimeException ex){r=new Result(false,0,0,List.of("Snapshot analysis: "+ex.getClass().getSimpleName()));}
+            try{r=compute(chunks,material);}catch(RuntimeException ex){r=new Result(false,0,0,List.of("Snapshot analysis: "+ex.getClass().getSimpleName()),null);}
             Result finalResult=r;
             Bukkit.getScheduler().runTask(plugin,()->{
                 if(epoch!=run)return;
@@ -54,6 +55,6 @@ final class PhysicalMapAudit {
         for(var dest:DistrictWayfinding.Destination.values()){var p=dest.point;if(!g.near(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("landmark:"+dest.name());}
         for(var p:List.of(new WalkGraph.Point(79,50,116),new WalkGraph.Point(89,58,120),new WalkGraph.Point(48,65,109),new WalkGraph.Point(84,65,160),new WalkGraph.Point(139,65,129),new WalkGraph.Point(50,65,27),new WalkGraph.Point(-12,65,74),new WalkGraph.Point(46,70,27),new WalkGraph.Point(46,75,27),new WalkGraph.Point(46,80,27),new WalkGraph.Point(89,50,116),new WalkGraph.Point(96,50,116),new WalkGraph.Point(102,50,119),new WalkGraph.Point(107,50,114),new WalkGraph.Point(112,50,116),new WalkGraph.Point(118,50,119),new WalkGraph.Point(119,50,118)))
             if(!g.reached(p))missing.add("route:"+p);
-        return new Result(missing.isEmpty(),g.count(),g.surface(),List.copyOf(missing));
+        return new Result(missing.isEmpty(),g.count(),g.surface(),List.copyOf(missing),missing.isEmpty()?g:null);
     }
 }

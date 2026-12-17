@@ -37,6 +37,46 @@ final class WalkGraph {
             for(int dy:new int[]{-1,1})if(cell(x,y,z)==LADDER||cell(x,y+dy,z)==LADDER)tail=add(queue,tail,x,y+dy,z);
         }
     }
+    private Point point(int i){return new Point(i%w+x0,i/(w*d)+y0,i/w%d+z0);}
+    private int routeAdd(int[] queue,int[] parent,int tail,int from,int x,int y,int z,java.util.function.Predicate<Point> allowed){
+        if(tail>=queue.length||!walk(x,y,z))return tail;
+        int i=index(x,y,z);
+        if(parent[i]!=0||!allowed.test(new Point(x,y,z)))return tail;
+        parent[i]=from+1;queue[tail++]=i;return tail;
+    }
+    /** Bounded independent search on the immutable audited cell types.
+     * No shared exploration state is mutated. A blocked terminal is approached
+     * from a same-floor neighbouring walkable cell, never through its block. */
+    List<Point> route(Point origin,Point destination,java.util.function.Predicate<Point> allowed,int budget){
+        if(origin==null||destination==null||allowed==null||budget<1||!walk(origin.x,origin.y,origin.z)||!allowed.test(origin))return List.of();
+        Set<Integer> goals=new HashSet<>();
+        if(walk(destination.x,destination.y,destination.z)&&allowed.test(destination))goals.add(index(destination.x,destination.y,destination.z));
+        else for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+            Point p=new Point(destination.x+dx,destination.y,destination.z+dz);
+            if(Math.abs(dx)+Math.abs(dz)==1&&walk(p.x,p.y,p.z)&&allowed.test(p))goals.add(index(p.x,p.y,p.z));
+        }
+        if(goals.isEmpty())return List.of();
+        int[] parent=new int[cells.length],queue=new int[Math.min(cells.length,budget)];
+        int start=index(origin.x,origin.y,origin.z),head=0,tail=1;
+        queue[0]=start;parent[start]=start+1;
+        int[] dx={1,-1,0,0},dz={0,0,1,-1};
+        while(head<tail){
+            int i=queue[head++];
+            if(goals.contains(i)){
+                ArrayList<Point> path=new ArrayList<>();
+                for(int at=i;;at=parent[at]-1){path.add(point(at));if(at==start)break;}
+                Collections.reverse(path);return List.copyOf(path);
+            }
+            Point p=point(i);int x=p.x,y=p.y,z=p.z;
+            for(int dir=0;dir<4;dir++)for(int dy=-1;dy<=1;dy++){
+                int a=x+dx[dir],b=y+dy,c=z+dz[dir];
+                if(dy==1&&!free(x,y+2,z)||dy==-1&&!free(a,b+2,c))continue;
+                tail=routeAdd(queue,parent,tail,i,a,b,c,allowed);
+            }
+            for(int dy:new int[]{-1,1})if(cell(x,y,z)==LADDER||cell(x,y+dy,z)==LADDER)tail=routeAdd(queue,parent,tail,i,x,y+dy,z,allowed);
+        }
+        return List.of();
+    }
     int count(){return count;}int surface(){return surface;}
     boolean reached(Point p){return inside(p.x,p.y,p.z)&&visited.get(index(p.x,p.y,p.z));}
     boolean near(Point p){

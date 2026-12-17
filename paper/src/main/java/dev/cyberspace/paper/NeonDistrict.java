@@ -106,7 +106,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);campaign=new DistrictCampaign(store,economy);containment=new ContainmentOperation(store,economy,campaign);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);sanitation=new Sanitation(store,economy);waterProject=new WaterCooperation(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
-        active=true;physicalAudit=new PhysicalMapAudit(this,world);implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
+        active=true;physicalAudit=new PhysicalMapAudit(this,world);wayfinding.configure(this,physicalAudit::graph,this::routePolicy,this::admitted);implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
         Bukkit.getPluginManager().registerEvents(this,this);Bukkit.getPluginManager().registerEvents(new WorldProtection(world),this);Bukkit.getPluginManager().registerEvents(presentation,this);
         Bukkit.getScheduler().runTaskTimer(this,this::tick,10L,10L);
         Bukkit.getScheduler().runTaskTimer(this,()->{if(active&&bound){sewerActors.visualTick();wildlifeActors.visualTick();residents.visualTick();interventionActors.visualTick();precisionFeedback();implantDisplays.sync(world.getPlayers().stream().filter(this::admitted).toList(),clinic);}},2L,2L);
@@ -283,6 +283,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(args.length==1&&args[0].equals("recovery")){open(p,"advanced");return true;}
         open(p,args.length==1&&args[0].equals("bag")?"bag":"link");return true;
     }
+    private PublicRoutePolicy routePolicy(Player p){UUID id=p.getUniqueId();int home=housing.home(id);return new PublicRoutePolicy(campaign.permitted(id,DistrictCampaign.Zone.YARD),campaign.permitted(id,DistrictCampaign.Zone.DEEP),housing.access(id,home,Housing.now())?home:0);}
     private boolean workshopPresence(Player p){return admitted(p)&&clock.workHours()&&residents.accessible(p,"workshop");}
     private boolean exchangeCommand(Player p,String[] args){
         UUID id=p.getUniqueId();
@@ -631,8 +632,11 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(q.cleanupClaim!=null){var k=q.cleanupClaim.kind();q.inventory.setItem(31,icon(Material.CHEST,"Custodia activa · "+k.label,"Recoge con mano vacía · "+k.x+" / "+k.z));q.inventory.setItem(32,icon(Material.BARRIER,"Cerrar o abandonar encargo","Conserva pagos ya cobrados; libera residuos restantes"));}
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
         }else if(kind.equals("route")){
-            q.inventory.setItem(4,icon(Material.COMPASS,"District Link · navegación","Rumbo a puntos públicos · no es una ruta sin obstáculos"));
-            int slot=9;for(var dest:DistrictWayfinding.Destination.values()){q.destinations.put(slot,dest);q.inventory.setItem(slot++,icon(Material.MAP,dest.label,dest.point.x()+" / "+dest.point.y()+" / "+dest.point.z(),"Activar seguimiento"));}
+            q.inventory.setItem(4,icon(Material.COMPASS,"District Link · navegación","Ruta por geometría auditada · respeta permisos","No sustituye colisiones reales ni autorización"));
+            int slot=9;var policy=routePolicy(p);for(var dest:DistrictWayfinding.Destination.values()){
+                var point=dest.point;if(!policy.allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))continue;
+                q.destinations.put(slot,dest);q.inventory.setItem(slot++,icon(Material.MAP,dest.label,point.x()+" / "+point.y()+" / "+point.z(),"Activar seguimiento"));
+            }
             q.inventory.setItem(48,icon(Material.BARRIER,"Desactivar seguimiento"));q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
         }else if(kind.equals("advancedmarket2")||kind.equals("advancedmarket3")){
             int tier=kind.endsWith("2")?2:3;
@@ -1202,7 +1206,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!(e.getView().getTopInventory().getHolder() instanceof Page q)||!admitted(p)||!q.player.equals(p.getUniqueId())||
            q.spent||System.nanoTime()>q.expiry||e.getClick()!=ClickType.LEFT)return;
         int slot=e.getRawSlot();UUID id=p.getUniqueId();
-        if(q.kind.equals("link")&&slot==28){msg(p,"Q03 · Blackwater Works · "+containment.status(clock.tick())+" · acceso autorizado por U01");return;}
+        if(q.kind.equals("link")&&slot==28){if(containment.permitted(id))wayfinding.select(p,DistrictWayfinding.Destination.BLACKWATER);msg(p,"Q03 · Blackwater Works · "+containment.status(clock.tick())+" · acceso autorizado por U01");return;}
         if(q.kind.equals("link")&&slot==29){msg(p,waterProject.status(clock.tick())+" · Aduana 139/128 · Blue Line 50/26 (agachado) · U02");return;}
         if(q.kind.equals("filter")&&slot==32&&visible(p,FILTER)){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"waterproject:filter");});return;}
         if(q.kind.startsWith("containment:")){

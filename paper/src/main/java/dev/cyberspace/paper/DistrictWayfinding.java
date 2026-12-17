@@ -30,7 +30,9 @@ final class DistrictWayfinding {
         INCIDENT_WASTE("Contenedor municipal",33,65,102),
         WATER_DEPOT("Aduana · depósito del biofiltro",139,65,128),
         WATER_ARCHIVE("Blue Line · archivo",46,70,27),
-        WATER_CONTROL("Blue Line · control",46,75,27);
+        WATER_CONTROL("Blue Line · control",46,75,27),
+        BLACKWATER("Blackwater · contención",88,50,116),
+        BLACKWATER_CONTROL("Blackwater · depurador",120,50,118);
         final String label;final Point point;
         Destination(String label,int x,int y,int z){this.label=label;point=new Point(x,y,z);}
     }
@@ -39,13 +41,20 @@ final class DistrictWayfinding {
     static Hint hint(Destination target,double x,double y,double z){
         Point next=target.point;String instruction=target.label;boolean finalLeg=true;
         double shaft=Math.hypot(x-90.5,z-121.5);
-        if(y<57){next=SEWER;instruction=shaft<=3?"Sube por la escalera a U01":"Regresa a la escalera profunda";finalLeg=false;}
+        boolean blueLine=x>=38&&x<56&&z>=24&&z<31;
+        if(y>=64&&target.point.y>=70&&target.point.x==46&&target.point.z==27&&Math.abs(y-target.point.y)>1){
+            next=blueLine?new Point(39,(Math.hypot(x-39.5,z-25.5)<=2?target.point.y:(int)y),25):new Point(46,65,31);instruction="Blue Line · escalera interior";finalLeg=false;
+        }else if(blueLine&&y>=69&&target.point.y<69){next=new Point(39,Math.hypot(x-39.5,z-25.5)<=2?65:(int)y,25);instruction="Blue Line · baja a recepción";finalLeg=false;}
+        else if(y<57&&target.point.y>=57){next=SEWER;instruction=shaft<=3?"Sube por la escalera a U01":"Regresa a la escalera profunda";finalLeg=false;}
+        else if(y>=57&&y<64&&target.point.y<57){next=new Point(90,shaft<=3?50:58,121);instruction="Desciende a Blackwater";finalLeg=false;}
         else if(y<64&&target.point.y>=64){next=shaft<=3?SURFACE:SEWER;instruction=shaft<=3?"Sube a superficie":"Busca la escalera de salida";finalLeg=false;}
         else if(y>=64&&target.point.y<64){next=shaft<=3?SEWER:SURFACE;instruction=shaft<=3?"Desciende a U01":"Busca la entrada U01";finalLeg=false;}
         double dx=next.x+.5-x,dz=next.z+.5-z,dy=next.y-y,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        return new Hint(next,instruction,finalLeg&&dist<=4,(int)Math.ceil(dist),bearing(dx,dy,dz));
+    }
+    static String bearing(double dx,double dy,double dz){
         String[] directions={"N","NE","E","SE","S","SO","O","NO"};
-        String bearing=Math.hypot(dx,dz)<2?(dy>1?"ARRIBA":dy<-1?"ABAJO":"CERCA"):directions[Math.floorMod((int)Math.round(Math.toDegrees(Math.atan2(dx,-dz))/45),8)];
-        return new Hint(next,instruction,finalLeg&&dist<=4,(int)Math.ceil(dist),bearing);
+        return Math.hypot(dx,dz)<.9?(dy>.5?"ARRIBA":dy<-.5?"ABAJO":"CERCA"):directions[Math.floorMod((int)Math.round(Math.toDegrees(Math.atan2(dx,-dz))/45),8)];
     }
     private DistrictWayfinding(){}
 }
