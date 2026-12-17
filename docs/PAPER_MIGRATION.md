@@ -269,3 +269,5 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Relay Commons
 - Infill of previously unbuilt north-central strip: public north/south/east connectors, distinct exchange hall, switch cabin, vertical antenna tower, sheltered telemetry court. Maintenance consumes real original materials and market cash, mechanic + logistics R2, serial-bound two physical tests and one-day expiry, 2-day power; read-only real stock and service status, cosmetic lamps. No artificial resource faucet. Static geometry and restart/stale/custody/payment tests; no client approval claimed.
+
+- Relay custody recovery: serial and lease token bind both physical tests to one courier for 90 active seconds. Replacement is allowed only after expiration; previous courier cannot settle. Dispatch board offers route links only while powered. Regression covers takeover, stale state, no extra payment and material exhaustion.

@@ -619,9 +619,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                     q.inventory.setItem(20,icon(Material.CHEST,"Mercado · lectura",economy.stock(ResidentEconomy.Material.SCRAP)+" CH · "+economy.stock(ResidentEconomy.Material.COMPONENT)+" EL","Caja "+economy.treasury()+" cr"));
                     q.inventory.setItem(22,icon(Material.WATER_BUCKET,"Agua y alimentos",store.global("drinking")+" aguas tratadas · "+store.global("rations")+" raciones"));
                     q.inventory.setItem(24,icon(Material.CRAFTING_TABLE,"Taller",economy.workshopStock()+" CH · "+economy.workshopComponents()+" EL","Kits "+store.global("workshop_kits")));
-                    int i=28;for(var k:UrbanServices.Kind.values())q.inventory.setItem(i++,icon(Material.PAPER,k.label,urban.status(k,clock.tick())));
+                    int i=28;for(var k:UrbanServices.Kind.values()){q.destinations.put(i,switch(k){case WATER->DistrictWayfinding.Destination.WATER;case INDUSTRY->DistrictWayfinding.Destination.INDUSTRY;case FOOD->DistrictWayfinding.Destination.FOOD;});q.inventory.setItem(i++,icon(Material.PAPER,k.label,urban.status(k,clock.tick()),"Clic: seguir destino"));}
                 }else q.inventory.setItem(22,icon(Material.BARRIER,"Sin señal","Restaura el intercambiador y prueba ambos circuitos"));
-            }else q.inventory.setItem(31,icon(Material.LEVER,site==RelayCommons.Site.EXCHANGE?"Instalar repuestos":site==RelayCommons.Site.SWITCH?"Registrar prueba A":"Registrar prueba B",site==RelayCommons.Site.EXCHANGE?"Mecánico R2 · 1 CH + 1 EL originales · 30 cr":"Repartidor R2 · mismo residente en A y B",site==RelayCommons.Site.ANTENNA?"10 cr · 1 cupo · activa red 2 días de distrito":"Requiere presencia física"));
+            }else q.inventory.setItem(31,icon(Material.LEVER,site==RelayCommons.Site.EXCHANGE?"Instalar repuestos":site==RelayCommons.Site.SWITCH?"Registrar prueba A":"Registrar prueba B",site==RelayCommons.Site.EXCHANGE?"Mecánico R2 · 1 CH + 1 EL originales · 30 cr":"Repartidor R2 · mismo residente en A y B",site==RelayCommons.Site.ANTENNA?"10 cr · 1 cupo · activa red 2 días de distrito":site==RelayCommons.Site.SWITCH?"Custodia 90 s activos · recuperable al caducar":"Requiere presencia física"));
             q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));
         }else if(kind.equals("journal")){
             var xp=ProgressJournal.character(economy.xp(id));var px=ProgressJournal.profession(economy.professionalXp(id));var today=ProgressJournal.today(store,economy,id,day());
@@ -1278,7 +1278,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("link")&&slot==14){q.spent=true;wayfinding.select(p,DistrictWayfinding.Destination.RELAY_EXCHANGE);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
         if(q.kind.startsWith("relaycommons:")){
             var site=RelayCommons.Site.valueOf(q.kind.substring(13));int[] pos=site.pos();
-            if(!visible(p,pos)||block(pos).getType()!=(site==RelayCommons.Site.BOARD?Material.LECTERN:Material.LODESTONE)||slot!=49&&(slot!=31||site==RelayCommons.Site.BOARD))return;
+            if(!visible(p,pos)||block(pos).getType()!=(site==RelayCommons.Site.BOARD?Material.LECTERN:Material.LODESTONE))return;
+            if(site==RelayCommons.Site.BOARD&&q.destinations.containsKey(slot)&&relayCommons.powered(clock.tick())){q.spent=true;wayfinding.select(p,q.destinations.get(slot));Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
+            if(slot!=49&&(slot!=31||site==RelayCommons.Site.BOARD))return;
             q.spent=true;release(id);
             if(slot==31)try{clock.flush();boolean ok=site==RelayCommons.Site.EXCHANGE?relayCommons.supply(id,q.relayState,clock.tick(),day()):relayCommons.test(id,site,q.relayState,clock.tick(),day());msg(p,ok?"Relay Commons · progreso registrado":"Requisitos, fondos o estado pendiente");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_RELAY_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;

@@ -14,6 +14,9 @@ public final class RelayCommonsTest{
   check(!r.test(other,RelayCommons.Site.ANTENNA,r.state(),6020,20)&&r.test(l,RelayCommons.Site.ANTENNA,r.state(),6020,20));
   check(r.powered(6020)&&e.credits(l)==10&&e.treasury()==360&&e.remaining(l,20)==2&&!r.test(l,RelayCommons.Site.ANTENNA,r.state(),6030,20));
   check(!r.supply(m,r.state(),30000,21)&&!r.powered(54020)&&r.supply(m,r.state(),55000,21));
+  check(r.test(l,RelayCommons.Site.SWITCH,r.state(),56000,21));
+  var stale=r.state();check(!r.test(other,RelayCommons.Site.SWITCH,stale,57799,21)&&r.test(other,RelayCommons.Site.SWITCH,stale,57800,21));
+  check(!r.test(l,RelayCommons.Site.ANTENNA,r.state(),57801,21)&&!r.test(other,RelayCommons.Site.ANTENNA,stale,57801,21));
   check(!r.test(l,RelayCommons.Site.SWITCH,r.state(),79000,21)&&!r.supply(m,r.state(),79000,22));
   check(s.transact(m,Map.of("scrap",0,"component",0),Map.of("scrap",1,"component",1),Map.of(),Map.of())&&r.supply(m,r.state(),79000,22));
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_RELAY_COMMONS_PASS");
