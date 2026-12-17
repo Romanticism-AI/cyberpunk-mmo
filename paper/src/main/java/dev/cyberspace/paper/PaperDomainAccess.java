@@ -2,6 +2,13 @@ package dev.cyberspace.workshop;
 public final class PaperDomainAccess {
     private PaperDomainAccess(){}
     public static int level(int xp){return DistrictBalance.level(xp);}
+    public static int levelFloor(int xp){return DistrictBalance.threshold(level(xp));}
+    public static int nextLevel(int xp){return DistrictBalance.threshold(Math.min(DistrictBalance.MAX_LEVEL,level(xp)+1));}
+    public static int maxLevel(){return DistrictBalance.MAX_LEVEL;}
+    public static int practiceCap(int xp){return DistrictBalance.practiceCap(level(xp));}
+    public static int rankFloor(int xp){return DistrictBalance.professionThreshold(rank(xp));}
+    public static int nextRank(int xp){return DistrictBalance.professionThreshold(Math.min(5,rank(xp)+1));}
+    public static int professionDaily(int xp){return DistrictBalance.professionDaily(rank(xp));}
     public static int recoveryYield(int roll){return ResourceYield.roll(ResourceYield.Family.SCRAP,1,1,0,false,roll);}
     public static int bid(boolean component){return DistrictBalance.resourceValue(component?1:0,1,1);}
     public static int rank(int xp){return DistrictBalance.professionRank(xp);}

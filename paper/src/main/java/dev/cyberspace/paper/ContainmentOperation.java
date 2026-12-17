@@ -64,6 +64,8 @@ final class ContainmentOperation {
                 mb.put("credits",credits);ma.put("credits",base+pay);
                 mb.put("bw_last_paid",s.get(member,"bw_last_paid"));ma.put("bw_last_paid",q.serial);
                 mb.put("bw_last_reward",s.get(member,"bw_last_reward"));ma.put("bw_last_reward",pay);
+                BlackwaterRewards.mastery(s,member,q.serial,today,mb,ma);
+                if(!member.equals(p))e.addPracticeTier(member,today,Math.min(100,20+points.get(member)/2),3,mb,ma);
                 refunded-=pay;
             }
             if(cash>Integer.MAX_VALUE-refunded)throw new IOException("Containment escrow headroom");

@@ -29,12 +29,12 @@ final class BlackwaterBoss {
             return s.transact(p,Map.of(),Map.of(),Map.of("bw_boss_active",0,"bw_boss_hp",0,"containment_serial",q.serial(),"containment_due",q.due()),Map.of("bw_boss_active",q.serial(),"bw_boss_hp",HP2));
         }
     }
-    int hit(UUID p,int serial,int damage2,int tick,boolean teamPresent)throws IOException{
+    int hit(UUID p,int serial,int damage2,int tick,boolean teamPresent,dev.cyberspace.core.CombatRules.Family family)throws IOException{
         synchronized(s){
-            State b=state();if(!running(tick)||!operation.permitted(p)||b.serial!=serial||damage2<=0||!teamPresent||shield(b))return -1;
+            State b=state();if(!running(tick)||!operation.permitted(p)||b.serial!=serial||damage2<=0||family==null||!teamPresent||shield(b))return -1;
             int hp=Math.max(floor(b.unlock),b.hp-Math.min(b.hp,damage2));
             if(hp==b.hp)return -1;
-            Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();BlackwaterRewards.contribute(s,p,serial,b.hp-hp,before,after);
+            Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();BlackwaterRewards.contribute(s,p,serial,b.hp-hp,before,after);BlackwaterRewards.damageFamily(s,p,serial,family,b.hp-hp,before,after);
             return s.transact(p,before,after,Map.of("bw_boss_active",b.serial,"bw_boss_hp",b.hp,"bw_boss_unlock",b.unlock),Map.of("bw_boss_hp",hp))?hp:-1;
         }
     }

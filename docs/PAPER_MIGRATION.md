@@ -257,3 +257,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Funded Blackwater settlement
 - Reserve 42 cr at start. 24 fixed combat pool proportional to effective damage and 20 points per successful valve operator; pay all participants atomically with the 18 cr technician wage, no offline forfeiture. Stale boss/control UI cannot switch activation into serum consumption. Expiry refunds escrow. Chemical revenue and territorial checks reserve headroom. Deterministic integer split, restart, repeated valve/settlement, reward conservation and refund tests. No new material rewards.
+
+## Raid progression
+- Effective BW-03 damage is tracked per logical family alongside the same transaction; after successful seal, dominant family with >=40 half-HP damage grants one mastery per real UTC day. Other contributors receive bounded T3 practice XP using original cap (sealing chemist receives its job XP instead). No changes to blueprint faction intervention standing. All settle with the funded group transaction. Canonical level/rank threshold accessors exposed for progression UI.

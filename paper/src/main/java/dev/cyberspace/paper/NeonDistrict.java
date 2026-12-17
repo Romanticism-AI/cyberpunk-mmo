@@ -348,7 +348,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private void applyHunt(Player p,Entity target,double damage,double range,int tick)throws IOException{
         if(target!=null&&sewerActors.target(p,target,range))sewerActors.hit(p,target,damage,range,tick,day(),this::admitted);
         else if(target!=null&&wildlifeActors.target(p,target,range))wildlifeActors.hit(p,target,damage,range,tick,day());
-        else if(target!=null&&blackwaterActor.target(p,target,range,tick))blackwaterActor.hit(p,target,damage,range,tick,a->admitted(a)&&!trauma.grace(a.getUniqueId(),tick));
+        else if(target!=null&&blackwaterActor.target(p,target,range,tick)){var w=equipment.equipped(p.getUniqueId());blackwaterActor.hit(p,target,damage,range,tick,a->admitted(a)&&!trauma.grace(a.getUniqueId(),tick),w==null?dev.cyberspace.core.CombatRules.Family.BLUNT:w.family);}
         else if(target!=null&&interventionActors.target(p,target,range,tick)){var w=equipment.equipped(p.getUniqueId());interventionActors.hit(p,target,damage,range,w==null?dev.cyberspace.core.CombatRules.Family.BLUNT:w.family,tick,day());}
     }
     private void trackNeural(Player p){
@@ -622,7 +622,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(20,icon(Material.BONE,"Colonia occidental",ContainmentOperation.west(state.mask())+"/2 bajas válidas"));
             q.inventory.setItem(21,icon(Material.BONE,"Galerías orientales",ContainmentOperation.east(state.mask())+"/2 bajas válidas"));
             q.inventory.setItem(22,icon(Material.PAPER,"Equipo",containment.contributors(state)+"/2 participantes distintos","Solo cuentan bajas reales en cada hábitat"));
-            int points=BlackwaterRewards.points(store,state.serial()).getOrDefault(id,0);q.inventory.setItem(24,icon(Material.GOLD_NUGGET,"Participación registrada",points+" puntos · bolsa fija de 24 cr","Daño efectivo y válvulas completadas","Último reparto: "+store.get(id,"bw_last_reward")+" cr"));
+            int points=BlackwaterRewards.points(store,state.serial()).getOrDefault(id,0);q.inventory.setItem(24,icon(Material.GOLD_NUGGET,"Participación registrada",points+" puntos · bolsa fija de 24 cr","Daño efectivo y válvulas completadas","XP de práctica T3 · familiaridad por daño real","Último reparto: "+store.get(id,"bw_last_reward")+" cr"));
             if(kind.equals("containment:start"))q.inventory.setItem(31,icon(Material.LEVER,"Abrir operación","48 000 ticks activos · sin instancia privada","Reserva química: 42 cr (18 técnico + 24 equipo)","Primera baja válida por participante: mérito y reputación"));
             else if(BlackwaterBoss.defeated(store,state.serial()))q.inventory.setItem(31,icon(Material.BREWING_STAND,"Sellar depurador","Alquimista R3 acreditado · 1 suero T2","18 cr del presupuesto químico · 1 cupo","Pausa de reaparición de los ejemplares eliminados: 5 min activos"));
             if(kind.equals("containment:control")&&!BlackwaterBoss.defeated(store,state.serial()))q.inventory.setItem(31,icon(Material.IRON_BLOCK,"Activar núcleo BW-03","2 bajas por galería · dos participantes","Dos residentes presentes para infligir daño · dos válvulas al 66% y 33%"));

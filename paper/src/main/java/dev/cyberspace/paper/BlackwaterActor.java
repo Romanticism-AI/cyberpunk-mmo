@@ -32,10 +32,10 @@ final class BlackwaterActor {
         var b=boss.state();int model=BlackwaterBoss.shield(b)?FaunaArt.BW_SHIELDED:frame!=null?FaunaArt.BW_WARNING:FaunaArt.BW_CORE;
         art.sync(List.of(actor),model,1.75f);
     }
-    boolean hit(Player p,Entity e,double amount,double range,int tick,Predicate<Player> admitted)throws IOException{
+    boolean hit(Player p,Entity e,double amount,double range,int tick,Predicate<Player> admitted,dev.cyberspace.core.CombatRules.Family family)throws IOException{
         if(!target(p,e,range,tick)||!Double.isFinite(amount)||amount<=0)return false;
         long players=world.getPlayers().stream().filter(admitted).filter(this::eligible).count();
-        int hp=boss.hit(p.getUniqueId(),serial,(int)Math.min(Integer.MAX_VALUE,Math.max(1,Math.round(amount*2))),tick,players>=2);
+        int hp=boss.hit(p.getUniqueId(),serial,(int)Math.min(Integer.MAX_VALUE,Math.max(1,Math.round(amount*2))),tick,players>=2,family);
         if(hp<0){p.sendActionBar(Component.text(players<2?"Blackwater · requiere dos residentes presentes":"Núcleo blindado · acciona ambas válvulas"));return false;}
         if(hp==0){close();p.sendActionBar(Component.text("Blackwater · núcleo neutralizado · sella el depurador"));}else actor.setHealth(hp/2.0);
         return true;
