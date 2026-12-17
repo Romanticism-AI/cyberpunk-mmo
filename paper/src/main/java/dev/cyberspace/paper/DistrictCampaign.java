@@ -108,7 +108,7 @@ public final class DistrictCampaign {
     }
     public static Zone zone(double x,double y,double z){
         if(x>=105&&x<128&&y>=64&&y<80&&z>=87&&z<112)return Zone.YARD;
-        if(x>=70&&x<92&&y>=48&&y<57&&z>=110&&z<125)return Zone.DEEP;
+        if(x>=70&&x<124&&y>=48&&y<57&&z>=110&&z<125)return Zone.DEEP;
         return null;
     }
     public String denial(UUID p,Zone zone){

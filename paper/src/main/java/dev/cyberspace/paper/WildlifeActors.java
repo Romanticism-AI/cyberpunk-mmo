@@ -16,7 +16,7 @@ import static dev.cyberspace.paper.Wildlife.Species.*;
  * interactions resolve against persistent serials, never native entity loot. */
 final class WildlifeActors {
     private static final int[][] ROOSTS={{76,62,112},{80,62,113},{84,62,115},{86,62,119},{89,62,117},{89,62,112}};
-    private static final int[][] DEEP={{76,50,114},{79,50,116},{74,50,119},{72,50,115},{76,50,118},{78,50,121},{79,50,112},{73,50,122}};
+    private static final int[][] DEEP={{76,50,114},{79,50,116},{74,50,119},{72,50,115},{96,50,116},{102,50,119},{112,50,116},{118,50,119}};
     private record Slot(Wildlife.Species type,int id){}
     private record Mark(Slot slot,boolean guano){}
     private record Visual(Interaction hit,ItemDisplay display,Wildlife.Pile pile){}

@@ -116,3 +116,59 @@ setblock 85 53 115 minecraft:green_stained_glass keep
 setblock 85 54 115 minecraft:sea_lantern keep
 setblock 88 50 119 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"Q03"}','{"text":"ZONA PROFUNDA"}','{"text":"QUIMIOBARONES"}','{"text":"NO BEBER"}']}} keep
 tellraw @s {"text":"S03/Q03 construidos. Con el resto del mapa completo, ejecuta district audit y district bind.","color":"aqua"}
+
+# Q03 / Blackwater Works: connected containment galleries beneath the eastern road.
+# Retain old laboratory and ladder support; open a single controlled passage.
+fill 91 50 117 91 53 119 minecraft:air replace minecraft:deepslate_bricks
+fill 92 49 110 123 49 124 minecraft:deepslate_tiles keep
+fill 92 50 110 123 56 110 minecraft:deepslate_bricks keep
+fill 92 50 124 123 56 124 minecraft:deepslate_bricks keep
+fill 123 50 111 123 56 123 minecraft:deepslate_bricks keep
+fill 92 50 111 92 56 116 minecraft:deepslate_bricks keep
+fill 92 50 120 92 56 123 minecraft:deepslate_bricks keep
+fill 92 56 111 122 56 123 minecraft:deepslate_bricks keep
+# Chamber A: sediment gallery, wide dry service aisles with broken clarifier vats.
+fill 93 49 117 105 49 119 minecraft:cracked_deepslate_bricks replace minecraft:deepslate_tiles
+fill 94 50 112 98 50 114 minecraft:polished_blackstone keep
+fill 94 51 112 98 51 112 minecraft:weathered_cut_copper keep
+fill 94 51 114 98 51 114 minecraft:weathered_cut_copper keep
+fill 94 51 113 94 51 113 minecraft:weathered_cut_copper keep
+fill 98 51 113 98 51 113 minecraft:weathered_cut_copper keep
+fill 95 51 113 97 51 113 minecraft:lime_stained_glass keep
+fill 94 50 121 99 50 122 minecraft:cracked_deepslate_bricks keep
+fill 95 51 121 97 51 121 minecraft:moss_block keep
+setblock 97 52 121 minecraft:brown_mushroom keep
+fill 101 50 111 104 50 112 minecraft:oxidized_cut_copper keep
+fill 102 51 111 103 53 111 minecraft:oxidized_cut_copper keep
+fill 102 54 111 104 54 116 minecraft:oxidized_cut_copper keep
+setblock 104 54 115 minecraft:shroomlight keep
+setblock 95 54 118 minecraft:sea_lantern keep
+setblock 100 54 118 minecraft:shroomlight keep
+# Thick separation with an offset access lane; no straight shot from entry to inner console.
+fill 106 50 111 106 55 123 minecraft:reinforced_deepslate keep
+fill 106 50 113 106 53 115 minecraft:air replace minecraft:reinforced_deepslate
+fill 105 54 113 107 54 115 minecraft:polished_blackstone keep
+setblock 105 53 114 minecraft:sea_lantern keep
+setblock 107 53 114 minecraft:sea_lantern keep
+fill 108 50 116 110 54 122 minecraft:deepslate_bricks keep
+fill 109 51 116 110 51 116 minecraft:green_stained_glass replace minecraft:deepslate_bricks
+# Chamber B: failed biological scrubbers and control gantry.
+fill 113 49 112 120 49 122 minecraft:polished_deepslate replace minecraft:deepslate_tiles
+fill 114 50 111 119 50 112 minecraft:iron_block keep
+fill 114 51 111 119 51 111 minecraft:green_stained_glass keep
+fill 115 52 111 118 53 111 minecraft:oxidized_cut_copper keep
+fill 114 50 121 119 50 122 minecraft:polished_blackstone keep
+fill 114 51 122 119 51 122 minecraft:green_stained_glass keep
+setblock 116 52 122 minecraft:shroomlight keep
+fill 121 50 113 122 50 120 minecraft:polished_blackstone keep
+fill 121 51 113 122 51 113 minecraft:oxidized_cut_copper keep
+fill 121 51 120 122 51 120 minecraft:oxidized_cut_copper keep
+fill 114 54 114 120 54 114 minecraft:chain[axis=x] keep
+fill 114 54 120 120 54 120 minecraft:chain[axis=x] keep
+setblock 114 53 117 minecraft:sea_lantern keep
+setblock 120 53 117 minecraft:sea_lantern keep
+# Actual expedition consoles. Existing deep access remains faction-gated.
+setblock 88 50 116 minecraft:lodestone keep
+setblock 88 51 116 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"BLACKWATER"}','{"text":"CONTAINMENT"}','{"text":"TEAM OPERATION"}','{"text":"Q03"}']}} keep
+setblock 120 50 118 minecraft:lodestone keep
+setblock 121 52 118 minecraft:oak_sign[rotation=4]{front_text:{messages:['{"text":"SCRUBBER"}','{"text":"CHEMIST R3"}','{"text":"SERUM T2"}','{"text":"LOCAL CONTROL"}']}} keep

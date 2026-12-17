@@ -37,6 +37,7 @@ public final class Wildlife {
             Animal a=animal(t,i);String global="wild_arrival_"+t.name();int next=s.global(global);
             if(tick<0||tick>Integer.MAX_VALUE-6000||roll<0||roll>1200||tick<next)return false;
             if(a.health>0)return s.transact(SYSTEM,Map.of(),Map.of(),Map.of(global,next),Map.of(global,tick+200));
+            if(t==Species.MUTANT&&ContainmentOperation.suppressed(s,i,tick))return false;
             if(tick<a.vacancy||corpse(t,i)!=null||a.generation==Integer.MAX_VALUE)return false;
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of(k(t,i,"generation"),a.generation,k(t,i,"health"),0,global,next),
                 Map.of(k(t,i,"generation"),a.generation+1,k(t,i,"health"),t.hp2,k(t,i,"due"),tick+1800+roll,global,tick+200));
@@ -45,7 +46,7 @@ public final class Wildlife {
     public int strike(UUID p,Species t,int i,int generation,int damage2,int tick,int cell)throws IOException{
         synchronized(s){
             Animal a=animal(t,i);
-            if(!permitted(p,t)||a.generation!=generation||a.health<=0||damage2<=0||tick<0||tick>Integer.MAX_VALUE-6000||cell<=0||cell>8192)return -1;
+            if(!permitted(p,t)||a.generation!=generation||a.health<=0||damage2<=0||tick<0||tick>Integer.MAX_VALUE-6000||cell<=0||cell>16384)return -1;
             int hp=Math.max(0,a.health-damage2);
             Map<String,Integer> wb=new HashMap<>(Map.of(k(t,i,"health"),a.health,k(t,i,"generation"),generation)),wa=new HashMap<>(Map.of(k(t,i,"health"),hp));
             Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
@@ -54,6 +55,7 @@ public final class Wildlife {
                 wb.put(k(t,i,"corpse_cell"),0);
                 wa.putAll(Map.of(k(t,i,"corpse_cell"),cell,k(t,i,"corpse_serial"),generation,k(t,i,"corpse_expiry"),tick+3600,k(t,i,"corpse_priority"),tick+400,k(t,i,"vacancy"),tick+t.vacancy));
                 String owner=k(t,i,"claim");before.put(owner,s.get(p,owner));after.put(owner,generation);
+                if(t==Species.MUTANT)ContainmentOperation.credit(s,p,i,cell,tick,before,after,wb,wa);
             }
             return s.transact(p,before,after,wb,wa)?hp:-1;
         }
@@ -61,7 +63,7 @@ public final class Wildlife {
     public boolean produceGuano(int slot,int generation,int tick,int cell,int roll)throws IOException{
         synchronized(s){
             Species t=Species.BAT;Animal a=animal(t,slot);int serial=get(t,slot,"guano_serial");
-            if(a.health<=0||a.generation!=generation||tick<a.due||tick>Integer.MAX_VALUE-6000||cell<=0||cell>8192||roll<0||roll>1200||guano(slot)!=null||serial==Integer.MAX_VALUE)return false;
+            if(a.health<=0||a.generation!=generation||tick<a.due||tick>Integer.MAX_VALUE-6000||cell<=0||cell>16384||roll<0||roll>1200||guano(slot)!=null||serial==Integer.MAX_VALUE)return false;
             for(int i=0;i<t.cap;i++){Pile p=guano(i);if(p!=null&&p.cell==cell)return false;}
             return s.transact(SYSTEM,Map.of(),Map.of(),Map.of(k(t,slot,"guano_cell"),0,k(t,slot,"due"),a.due,k(t,slot,"guano_serial"),serial),
                 Map.of(k(t,slot,"guano_cell"),cell,k(t,slot,"due"),tick+1800+roll,k(t,slot,"guano_serial"),serial+1,k(t,slot,"guano_expiry"),tick+6000));
