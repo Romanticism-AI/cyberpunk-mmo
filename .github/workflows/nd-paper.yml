@@ -27,6 +27,10 @@ jobs:
         run: python3 tools/run_core_tests.py
       - name: Stage portable rules and world
         run: python3 paper/prepare.py
+      - name: Validate offline atlas script syntax
+        run: |
+          python3 -c 'import re,pathlib; s=pathlib.Path("paper/target/district-atlas.html").read_text(); pathlib.Path("paper/target/atlas-check.js").write_text(re.findall(r"<script>(.*?)</script>",s,re.S)[0])'
+          node --check paper/target/atlas-check.js
       - name: Test ledger and campaign without external dependencies
         run: python3 paper/test_domain.py
       - name: Compile Paper runtime

@@ -74,7 +74,7 @@ def build(root,output,block,can,seen,bounds,names):
     discoveries=re.findall(r'^\s*([A-Z_]+)\("([^"]*)",(-?\d+),(\d+),(-?\d+),\d+,\d+,DistrictWayfinding\.Destination\.[A-Z_]+,"([^"]*)"\)',(src/"DistrictDiscovery.java").read_text(encoding="utf-8"),re.M)
     markers=[{"id":key,"label":label,"x":int(x),"y":int(y),"z":int(z),"type":"service"} for key,label,x,y,z in destinations]
     markers.extend({"id":"atlas_"+key,"label":label,"x":int(x),"y":int(y),"z":int(z),"type":"discovery","lore":lore} for key,label,x,y,z,lore in discoveries)
-    assert len(discoveries)==12 and len(destinations)>=32
+    assert len(discoveries)==12 and len(destinations)>=32, (len(discoveries),len(destinations))
     assert len({m["id"] for m in markers})==len(markers)
     assert all(x0<=m["x"]<x0+w and z0<=m["z"]<z0+d for m in markers)
     commit=os.environ.get("GITHUB_SHA","local")

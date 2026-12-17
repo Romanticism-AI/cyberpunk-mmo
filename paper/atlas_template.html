@@ -69,7 +69,8 @@ function draw(){
  ctx.font="11px system-ui";ctx.fillStyle="#c3cdd0";ctx.fillText("N ↑",14,20);ctx.fillText("X →   Z ↓",14,36);
  if($("pins").checked){
   let used=[];
-  const markers=visibleMarkers().sort((a,b)=>(a.id===selected?-1:b.id===selected?1:a.type==="service"?-1:1));
+  const rank=m=>m.id===selected?0:m.type==="service"?1:2;
+  const markers=visibleMarkers().sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
   for(const m of markers){let [x,z]=mapPoint(m);if(x<-10||z<-10||x>canvas.clientWidth+10||z>canvas.clientHeight+10)continue;
    let active=m.id===selected;ctx.fillStyle=active?"#fff0bc":m.type==="discovery"?"#8cd4d2":"#e7b35d";ctx.strokeStyle="#11191f";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,z,active?6:3.8,0,Math.PI*2);ctx.fill();ctx.stroke();
    if(!active&&scale<3.2)continue;
