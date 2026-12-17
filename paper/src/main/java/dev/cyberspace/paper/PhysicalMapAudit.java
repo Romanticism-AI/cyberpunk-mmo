@@ -21,10 +21,17 @@ final class PhysicalMapAudit {
         if(m.isSolid()&&!n.equals("IRON_BARS")&&!n.equals("CHAIN")&&!n.contains("FENCE")&&!n.endsWith("_WALL")&&!n.endsWith("_DOOR")&&!n.endsWith("_TRAPDOOR"))return WalkGraph.FLOOR;
         return WalkGraph.BLOCKED;
     }
+    boolean allLoaded(){
+        for(int cx=0;cx<W/16;cx++)for(int cz=0;cz<D/16;cz++)
+            if(!world.isChunkLoaded(X/16+cx,Z/16+cz))return false;
+        return true;
+    }
     String start(Consumer<String> report){
         if(busy)return "Physical audit already running";
+        // Even a refused fresh audit must revoke the old certification.
+        invalidate();
         int nx=W/16,nz=D/16;
-        for(int cx=0;cx<nx;cx++)for(int cz=0;cz<nz;cz++)if(!world.isChunkLoaded(X/16+cx,Z/16+cz))return "Audit refused: load all 224 district chunks";
+        if(!allLoaded())return "Audit refused: load all 224 district chunks";
         ChunkSnapshot[] chunks=new ChunkSnapshot[nx*nz];
         for(int cx=0;cx<nx;cx++)for(int cz=0;cz<nz;cz++)chunks[cz*nx+cx]=world.getChunkAt(X/16+cx,Z/16+cz).getChunkSnapshot(false,false,false);
         byte[] material=new byte[Material.values().length];for(Material m:Material.values())if(!m.isLegacy())material[m.ordinal()]=classify(m);

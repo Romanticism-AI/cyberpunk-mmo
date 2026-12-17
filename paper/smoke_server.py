@@ -39,6 +39,7 @@ def verify(bundle):
 class Server:
     def __init__(self,java,root,memory,log):
         self.lines=queue.Queue()
+        self.log=log
         self.p=subprocess.Popen([java,"-Xms512M",f"-Xmx{memory}M","-jar","paper.jar","nogui"],
             cwd=root,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
             text=True,encoding="utf-8",errors="replace",bufsize=1)
@@ -79,6 +80,15 @@ class Server:
                 raise RuntimeError("Server required forced shutdown")
         self.reader.join(timeout=10)
         if self.p.returncode!=0:raise RuntimeError("Server exit code "+str(self.p.returncode))
+        if self.reader.is_alive():raise RuntimeError("Log reader did not finish")
+        verify_runtime_log(self.log)
+
+def verify_runtime_log(path):
+    # A successful console command must not mask asynchronous plugin errors.
+    fatal=re.compile(r"ND_PAPER_[A-Z_]*(?:HALTED|FAILED|CONFIG_REJECTED)|Could not pass event .*NeonDistrict|Task #\\d+ for NeonDistrict .*generated an exception|Error occurred while (?:enabling|disabling) NeonDistrict|Clock flush failed",re.I)
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if fatal.search(line):raise RuntimeError("Plugin runtime error: "+line.strip())
 
 def port():
     with socket.socket() as sock:
@@ -145,6 +155,7 @@ def smoke(args,manifest):
             record(server.expect(r"Done \(",300))
             server.chunks()
             certify(server,record)
+            exercise_revocation(server,record)
             server.send("forceload remove all")
         finally:server.close()
         # A successful first bind cannot be inherited by a restarted process.
@@ -173,6 +184,31 @@ def certify(server,record):
     record(server.expect(r"ND_PAPER_BIND_PASS",60,fail=r"Bind refused"))
     server.send("district status")
     record(server.expect(r"active=true bound=true packReady=0 physicalAudit=PASS",60))
+
+def exercise_revocation(server,record):
+    # Isolated world only: a missing physical marker must deny a new bind even
+    # when the previous graph audit passed. Restore it before further tests.
+    server.send("setblock 48 65 69 minecraft:air")
+    record(server.say_check("if block 48 65 69 minecraft:air","ND_SMOKE_MARKER_REMOVED"))
+    server.send("district bind")
+    record(server.expect(r"Bind refused",60,fail=r"ND_PAPER_BIND_PASS"))
+    server.send("setblock 48 65 69 minecraft:lodestone")
+    record(server.say_check("if block 48 65 69 minecraft:lodestone","ND_SMOKE_MARKER_RESTORED"))
+    server.send("whitelist off")
+    # The maintenance tick must revoke the graph, not merely the bound flag.
+    deadline=time.monotonic()+30
+    while True:
+        server.send("district status")
+        status=server.expect(r"active=true bound=(?:true|false) packReady=0 physicalAudit=(?:PASS|NOT_RUN|RUNNING|FAIL)",10)
+        if "bound=false" in status and "physicalAudit=NOT_RUN" in status:
+            record(status);break
+        if time.monotonic()>=deadline:raise RuntimeError("Whitelist removal did not revoke audit")
+        time.sleep(.5)
+    server.send("whitelist on")
+    server.send("district bind")
+    record(server.expect(r"Bind refused",60,fail=r"ND_PAPER_BIND_PASS"))
+    certify(server,record)
+    record("ND_SMOKE_REVOCATION_PASS")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

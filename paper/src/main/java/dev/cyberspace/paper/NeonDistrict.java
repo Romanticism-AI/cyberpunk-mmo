@@ -201,7 +201,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(blackwaterActor!=null)blackwaterActor.close();if(interventionActors!=null)interventionActors.close();
         if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();
         if(clinic!=null)clinic.expire(0,id->false);
-        if(!active||!Bukkit.getServer().hasWhitelist()||physicalAudit==null||!physicalAudit.passed()||!loaded(TRAUMA)||block(TRAUMA).getType()!=Material.LECTERN||!walkable(TRAUMA_BAY)||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
+        if(!active||!Bukkit.getServer().hasWhitelist()||physicalAudit==null||!physicalAudit.passed()||!physicalAudit.allLoaded()||!loaded(TRAUMA)||block(TRAUMA).getType()!=Material.LECTERN||!walkable(TRAUMA_BAY)||!loaded(MARA)||block(MARA).getType()!=Material.LODESTONE||
            !loaded(MARKET)||block(MARKET).getType()!=Material.WAXED_CUT_COPPER||!loaded(WORKSHOP)||block(WORKSHOP).getType()!=Material.OAK_SIGN||!loaded(FOOD)||block(FOOD).getType()!=Material.HAY_BLOCK||!loaded(CLINIC)||block(CLINIC).getType()!=Material.SMITHING_TABLE)return false;
         for(int[] p:LANDMARKS)if(!loaded(p)||!block(p).isEmpty()||!block(new int[]{p[0],p[1]-1,p[2]}).getType().isSolid())return false;
         for(Node n:NODES)if(!loaded(n.pos)||block(n.pos).getType()!=n.marker)return false;
@@ -1482,7 +1482,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
     private void tick(){
         wayfinding.tick(this::admitted);
         if(presentation!=null)for(Player p:Bukkit.getOnlinePlayers())presentation.sync(p);
-        if(!Bukkit.getServer().hasWhitelist())bound=false;
+        if(!Bukkit.getServer().hasWhitelist()){
+            bound=false;if(physicalAudit!=null)physicalAudit.invalidate();
+        }
         packTimeouts();
         if(!active||!bound){
             // Release transient claims immediately and prevent vanilla play while the ledger is suspended.
@@ -1490,6 +1492,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 release(p.getUniqueId());p.kick(Component.text("Distrito en mantenimiento · vuelve después de la auditoría."));
             }
             recovery.clear();advancedJobs.clear();reserved.clear();
+            if(clinic!=null)clinic.expire(0,id->false);
             if(discovery!=null)discovery.clear();focusStates.clear();neuralLocks.clear();if(equipmentExchange!=null)equipmentExchange.clear();if(materialExchange!=null)materialExchange.clear();if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();if(sewerActors!=null)sewerActors.close();if(wildlifeActors!=null)wildlifeActors.close();if(blackwaterActor!=null)blackwaterActor.close();if(interventionActors!=null)interventionActors.close();return;}
         try{
             for(Player p:Bukkit.getOnlinePlayers())if(!arriveTrauma(p)&&!securityReturn(p)&&!housingReturn(p))territorialReturn(p);
