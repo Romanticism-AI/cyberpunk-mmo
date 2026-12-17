@@ -263,3 +263,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Resident journal
 - Read-only progress UI backed by original character/profession thresholds and UTC ledger; shows exact next XP, remaining daily practice/full-rate professional XP, ordinary/extraordinary quotas, tier milestones, access denial, real outstanding jobs and cooperative state. Clickable legal navigation to physical service, no remote transactions. Tests thresholds and UTC rollover. Existing balance curve unchanged.
+
+## Professional balance correction
+- Ripperdoc stock delivery is a genuine funded purchase, not unpaid donation: basic 36 cr against original input bid 30 cr, 40 nominal professional XP. Neural/advanced supplies preserve prices and add tier-appropriate 60/90 XP and real campaign proof. Cooperative neural treatment now requires correct operator level/rank and credits tier-correct practice/profession XP. Existing basic NPC installation retained. Stock, cash, consent and daily professional soft thresholds still authoritative. Logistics large lots use T2 professional XP consistent with character activity. No speculative blanket price/XP changes. Domain regressions added.

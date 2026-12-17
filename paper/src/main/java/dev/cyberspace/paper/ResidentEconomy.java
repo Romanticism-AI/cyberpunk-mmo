@@ -286,7 +286,7 @@ public final class ResidentEconomy {
                 "quota_day",day(p,day),"ordinary",(day>old?0:ordinary)+1,"xp",PaperDomainAccess.jobXp(xp(p),n>=4?110:60,n>=4?2:1)));
             if(intro(p)==ACTIVE){prev.put("intro",ACTIVE);next.put("intro",READY);}
             recordJob(p,prev,next);
-            if(career(p)==Career.LOGISTICS){addProfession(p,day,Math.min(136,20*n+new ProfessionalSpecialization(store,this).logisticsXp(p)),prev,next);DistrictCampaign.proof(store,this,p,Career.LOGISTICS,prev,next);}
+            if(career(p)==Career.LOGISTICS){addProfessionTier(p,day,Math.min(136,20*n+new ProfessionalSpecialization(store,this).logisticsXp(p)),n>=4?2:1,prev,next);DistrictCampaign.proof(store,this,p,Career.LOGISTICS,prev,next);}
             return store.transact(p,prev,next,Map.of("workshop_scrap",stock,"cargo_reserved",reserved,"market_budget",merchant),
                 Map.of("workshop_scrap",stock+n,"cargo_reserved",reserved-n,"market_budget",merchant+6*n));
         }

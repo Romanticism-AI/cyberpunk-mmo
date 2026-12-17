@@ -1031,7 +1031,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var part=Cyberware.find(partId).orElseThrow();
                 boolean installed=profile.installed().containsValue(partId);
                 var quote=clinic.quote(id,partId,installed,clock.tick());
-                q.inventory.setItem(i,modelIcon(ImplantArt.model(partId),part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),"ID "+partId,kind.equals("profile")?(installed&&partId.equals("eye_scrap")?"/cyberware scan":installed&&Clinic.advancedPart(partId)&&part.ability()!=Cyberware.Ability.NONE?"/cyberware pulse "+partId:"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":quote.replace()?"Sustituir ":"Instalar ")+quote.cost()+" cr",Clinic.advancedPart(partId)&&!installed?"Requiere consentimiento a matasanos R4 especializado":""));
+                q.inventory.setItem(i,modelIcon(ImplantArt.model(partId),part.label(),installed?"Instalado":"Stock "+clinic.stock(partId),"Capacidad "+part.capacity(),part.tradeoff(),"ID "+partId,kind.equals("profile")?(installed&&partId.equals("eye_scrap")?"/cyberware scan":installed&&Clinic.advancedPart(partId)&&part.ability()!=Cyberware.Ability.NONE?"/cyberware pulse "+partId:"Operación en clínica"):quote==null?"Sin requisitos":(installed?"Retirar ":quote.replace()?"Sustituir ":"Instalar ")+quote.cost()+" cr",Clinic.advancedPart(partId)&&!installed?"Requiere consentimiento a matasanos R4 especializado":clinic.neuralPart(partId)?"Operación cooperativa: N"+(partId.equals("os_deck")?12:6)+"/R"+Clinic.activityTier(partId):""));
                 if(quote!=null&&kind.equals("clinic")&&(!Clinic.advancedPart(partId)||installed))q.implants.put(i,quote);i++;
             }
             if(kind.equals("clinic")){
@@ -1046,7 +1046,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                         int ps=26;for(var perk:ClinicalSpecialization.Node.values()){q.clinicalPerks.put(ps,perk);q.inventory.setItem(ps++,icon(clinicalSpecialization.has(id,perk)?Material.ENCHANTED_BOOK:clinicalSpecialization.canUnlock(id,perk)?Material.BOOK:Material.BARRIER,perk.label,perk.description,"R"+perk.rank+" · puntos "+clinicalSpecialization.points(id)));}
                         int k=36;for(String partId:Clinic.AVAILABLE){
                             var recipe=clinic.advancedRecipe(partId);
-                            q.inventory.setItem(k,icon(Material.CRAFTING_TABLE,"Abastecer "+partId,recipe!=null?"2 CH + 1 EL · T2+ "+recipe.advancedCH()+" CH / "+recipe.advancedEL()+" EL · R4 precisión":clinic.neuralPart(partId)?(partId.equals("os_deck")?"2 CH T2+ + 1 EL T2+ · N12/R3":"2 CH + 1 EL T2+ · N6/R2"):"2 CH + 1 EL originales",recipe!=null?recipe.pay()+" cr de caja clínica":clinic.neuralPart(partId)?clinic.procurementPay(partId)+" cr de caja clínica":"Donación","Sin XP adicional · stock "+clinic.stock(partId)+"/2"));
+                            q.inventory.setItem(k,icon(Material.CRAFTING_TABLE,"Abastecer "+partId,recipe!=null?"2 CH + 1 EL · T2+ "+recipe.advancedCH()+" CH / "+recipe.advancedEL()+" EL · R4 precisión":clinic.neuralPart(partId)?(partId.equals("os_deck")?"2 CH T2+ + 1 EL T2+ · N12/R3":"2 CH + 1 EL T2+ · N6/R2"):"2 CH + 1 EL originales",recipe!=null?recipe.pay()+" cr de caja clínica":clinic.procurementPay(partId)+" cr de caja clínica","XP profesional nominal "+Clinic.supplyXp(partId)+" · T"+Clinic.activityTier(partId)+" · stock "+clinic.stock(partId)+"/2"));
                             q.clinicalSupply.put(k,partId+":"+clinic.stock(partId));k++;
                         }
                     }
@@ -1561,7 +1561,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(q.implants.containsKey(slot)){release(id);clock.flush();success=clinic.operate(id,q.implants.get(slot),clock.tick());if(success)applyNeeds(p);}
                 else if(q.clinicalPractice.containsKey(slot)){String[] offer=q.clinicalPractice.get(slot).split(":");success=clinic.practice(id,offer[0],q.clinicalTraining,Integer.parseInt(offer[1]),day());}
                 else if(q.clinicalPerks.containsKey(slot))success=clinicalSpecialization.unlock(id,q.clinicalPerks.get(slot));
-                else if(q.clinicalSupply.containsKey(slot)){String[] offer=q.clinicalSupply.get(slot).split(":");success=clinic.supply(id,offer[0],Integer.parseInt(offer[1]));}
+                else if(q.clinicalSupply.containsKey(slot)){String[] offer=q.clinicalSupply.get(slot).split(":");success=clinic.supply(id,offer[0],Integer.parseInt(offer[1]),day());}
                 else if(p.hasPermission("district.admin")&&q.fabrication.containsKey(slot)){String[] offer=q.fabrication.get(slot).split(":");success=clinic.fabricate(offer[0],Integer.parseInt(offer[1]),q.workCash,q.workEl);}
             }
         }catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_LEDGER_HALTED");}

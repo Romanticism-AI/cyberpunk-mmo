@@ -27,7 +27,8 @@ public final class ClinicalCoopTest{
         ResidentStore ss=new ResidentStore(file);ResidentEconomy ee=new ResidentEconomy(ss);Clinic cc=new Clinic(ss,ee);
         check(cc.profile(patient).readyAt()==7400&&!cc.activateScan(patient,7399)&&cc.qualified(doctor));
         check(cc.activateScan(patient,7400)&&cc.profile(patient).readyAt()==7800);
-        check(cc.supply(doctor,"eye_scrap",0)&&cc.stock("eye_scrap")==1);
+        int beforeSupply=ee.professionalXp(doctor);check(cc.supply(doctor,"eye_scrap",0,20)&&cc.stock("eye_scrap")==1&&!cc.supply(doctor,"eye_scrap",0,20));
+        check(ee.credits(doctor)==59&&ss.global("clinic_cash")==56&&ee.professionalXp(doctor)==beforeSupply+40);
         var removal=cc.quote(patient,"eye_scrap",true,7800);check(removal!=null&&!cc.operate(other,removal,7800)&&cc.operate(patient,removal,7800));
         check(cc.profile(patient).used()==0&&cc.profile(patient).readyAt()==7800&&ee.credits(patient)==170);
         check(!ss.transactPair(doctor,Map.of("credits",999),Map.of("credits",1),patient,Map.of(),Map.of("credits",0),Map.of(),Map.of())&&ee.credits(patient)==170);

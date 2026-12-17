@@ -37,7 +37,14 @@ public final class Clinic {
         return s.get(p,"faction_member")==side.ordinal()+1&&Factions.score(s,p,side)>=60&&
             (conflict==0||conflict<=TerritorialContracts.Sponsor.values().length&&TerritorialContracts.Sponsor.values()[conflict-1].side==side);
     }
-    public boolean qualifiedFor(UUID p,String id){return qualified(p)&&(!advancedPart(id)||new ClinicalSpecialization(s,e).has(p,ClinicalSpecialization.Node.PRECISION));}
+    public static int activityTier(String id){return advancedPart(id)||"os_deck".equals(id)?3:"hands_civil".equals(id)?2:1;}
+    public static int supplyXp(String id){return switch(activityTier(id)){case 1->40;case 2->60;default->90;};}
+    public boolean qualifiedFor(UUID p,String id){
+        if(!qualified(p)||!AVAILABLE.contains(id))return false;
+        if(advancedPart(id))return new ClinicalSpecialization(s,e).has(p,ClinicalSpecialization.Node.PRECISION);
+        if(neuralPart(id)){int tier=activityTier(id);return e.rank(p)>=tier&&RulesBridge.level(e.xp(p))>=(tier==2?6:12);}
+        return true;
+    }
     public record Quote(UUID patient,String id,boolean remove,int previous,int revision,int stock,int cost,int balance,int clinicCash){public boolean replace(){return !remove&&previous!=0;}}
     public Quote quote(UUID p,String id,boolean remove){return quote(p,id,remove,0);}
     public Quote quote(UUID p,String id,boolean remove,int tick){
@@ -86,13 +93,14 @@ public final class Clinic {
         }
     }
     public boolean neuralPart(String id){return "hands_civil".equals(id)||"os_deck".equals(id);}
-    public int procurementPay(String id){return "hands_civil".equals(id)?48:"os_deck".equals(id)?80:0;}
-    private boolean supplyNeural(UUID p,String id,int expectedStock)throws IOException{
+    public int procurementPay(String id){return "hands_civil".equals(id)?48:"os_deck".equals(id)?80:AVAILABLE.contains(id)&&!advancedPart(id)?36:0;}
+    private boolean supplyNeural(UUID p,String id,int expectedStock,int day)throws IOException{
         int stock=stock(id),cash=s.global("clinic_cash"),pay=procurementPay(id),balance=e.credits(p),rank="os_deck".equals(id)?3:2;
         if(!qualified(p)||e.rank(p)<rank||RulesBridge.level(e.xp(p))<(rank==3?12:6)||stock!=expectedStock||stock>=2||cash<pay||balance>Integer.MAX_VALUE-pay)return false;
         Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
         if(!IndustrialMaterials.take(s,p,"scrap",2,rank==3?2:0,0,before,after)||!IndustrialMaterials.take(s,p,"component",1,1,0,before,after))return false;
         before.put("credits",balance);after.put("credits",balance+pay);
+        e.addProfessionTier(p,day,supplyXp(id),activityTier(id),before,after);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RIPPERDOC,before,after);
         return s.transact(p,before,after,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-pay));
     }
     public record AdvancedRecipe(int pay,int advancedCH,int advancedEL){}
@@ -104,22 +112,27 @@ public final class Clinic {
             case "circulatory_chem"->new AdvancedRecipe(98,2,1);default->null;
         };
     }
-    private boolean supplyAdvanced(UUID p,String id,int expectedStock)throws IOException{
+    private boolean supplyAdvanced(UUID p,String id,int expectedStock,int day)throws IOException{
         AdvancedRecipe recipe=advancedRecipe(id);int stock=stock(id),cash=s.global("clinic_cash"),balance=e.credits(p);
         if(recipe==null||!qualifiedFor(p,id)||stock!=expectedStock||stock>=2||cash<recipe.pay||balance>Integer.MAX_VALUE-recipe.pay)return false;
         Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
         if(!IndustrialMaterials.take(s,p,"scrap",2,recipe.advancedCH,0,before,after)||!IndustrialMaterials.take(s,p,"component",1,recipe.advancedEL,0,before,after))return false;
         before.put("credits",balance);after.put("credits",balance+recipe.pay);
+        e.addProfessionTier(p,day,supplyXp(id),activityTier(id),before,after);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RIPPERDOC,before,after);
         return s.transact(p,before,after,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-recipe.pay));
     }
-    /** Qualified clinicians donate additional original materials; no repeat practice XP. */
-    public boolean supply(UUID p,String id,int expectedStock)throws IOException{
+    /** Actual stock growth only. The basic 36-credit purchase is a 6-credit
+     * margin over 30 credits of original materials, not a free salary. */
+    public boolean supply(UUID p,String id,int expectedStock,int day)throws IOException{
         synchronized(s){
-            if(advancedPart(id))return supplyAdvanced(p,id,expectedStock);
-            if(neuralPart(id))return supplyNeural(p,id,expectedStock);
-            int stock=stock(id),ch=e.count(p,ResidentEconomy.Material.SCRAP,false),el=e.count(p,ResidentEconomy.Material.COMPONENT,false);
-            if(!qualified(p)||!AVAILABLE.contains(id)||stock!=expectedStock||stock>=2||ch<2||el<1)return false;
-            return s.transact(p,Map.of("scrap",ch,"component",el),Map.of("scrap",ch-2,"component",el-1),Map.of(stockKey(id),stock),Map.of(stockKey(id),stock+1));
+            if(day<0||!AVAILABLE.contains(id))return false;
+            if(advancedPart(id))return supplyAdvanced(p,id,expectedStock,day);
+            if(neuralPart(id))return supplyNeural(p,id,expectedStock,day);
+            int stock=stock(id),ch=e.count(p,ResidentEconomy.Material.SCRAP,false),el=e.count(p,ResidentEconomy.Material.COMPONENT,false),cash=s.global("clinic_cash"),balance=e.credits(p),pay=procurementPay(id);
+            if(!qualified(p)||stock!=expectedStock||stock>=2||ch<2||el<1||cash<pay||balance>Integer.MAX_VALUE-pay)return false;
+            Map<String,Integer>b=new HashMap<>(Map.of("scrap",ch,"component",el,"credits",balance)),a=new HashMap<>(Map.of("scrap",ch-2,"component",el-1,"credits",balance+pay));
+            e.addProfessionTier(p,day,supplyXp(id),1,b,a);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RIPPERDOC,b,a);
+            return s.transact(p,b,a,Map.of(stockKey(id),stock,"clinic_cash",cash),Map.of(stockKey(id),stock+1,"clinic_cash",cash-pay));
         }
     }
     public record Consent(UUID operator,Quote quote,int expires,UUID token){}
@@ -143,7 +156,7 @@ public final class Clinic {
             ClinicalSpecialization specialization=new ClinicalSpecialization(s,e);int fee=specialization.fee(operator,q.cost),balance=e.credits(operator);
             if(balance>Integer.MAX_VALUE-fee)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance+fee));
-            e.addProfessionTier(operator,day,48+4*specialization.xp(operator),advancedPart(q.id)?3:1,prev,next);e.addPractice(operator,day,5,prev,next);DistrictCampaign.proof(s,e,operator,ResidentEconomy.Career.RIPPERDOC,prev,next);
+            int tier=activityTier(q.id);e.addProfessionTier(operator,day,48+16*(tier-1)+4*specialization.xp(operator),tier,prev,next);e.addPracticeTier(operator,day,5,tier,prev,next);DistrictCampaign.proof(s,e,operator,ResidentEconomy.Career.RIPPERDOC,prev,next);
             boolean ok=s.transactPair(patient,patientBefore(q),patientAfter(q),operator,prev,next,stockBefore(q),stockAfter(q,fee));
             if(ok)revokeParticipant(patient);
             return ok;
