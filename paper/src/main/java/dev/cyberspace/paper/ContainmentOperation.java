@@ -54,7 +54,7 @@ final class ContainmentOperation {
             a.putAll(Map.of("credits",balance+WAGE,"quota_day",Math.max(today,old),"ordinary",(today>old?0:used)+1,"xp",PaperDomainAccess.jobXp(e.xp(p),80,3)));
             e.recordJob(p,b,a);e.addProfessionTier(p,today,72,3,b,a);Factions.award(s,p,Factions.Side.QUIMIOBARONES,6,tick/24000,b,a);
             Map<UUID,Map<String,Integer>> before=new HashMap<>(),after=new HashMap<>();
-            before.put(p,b);after.put(p,a);
+            before.put(p,b);after.put(p,a);FieldGuide.credit(s,p,FieldGuide.Entry.CORE,b,a);
             Map<UUID,Integer> points=BlackwaterRewards.points(s,q.serial),shares=BlackwaterRewards.shares(points);
             int refunded=BlackwaterRewards.POOL;
             for(var entry:shares.entrySet()){
@@ -66,6 +66,7 @@ final class ContainmentOperation {
                 mb.put("bw_last_reward",s.get(member,"bw_last_reward"));ma.put("bw_last_reward",pay);
                 BlackwaterRewards.mastery(s,member,q.serial,today,mb,ma);
                 if(!member.equals(p))e.addPracticeTier(member,today,Math.min(100,20+points.get(member)/2),3,mb,ma);
+                if(!member.equals(p))FieldGuide.credit(s,member,FieldGuide.Entry.CORE,mb,ma);
                 refunded-=pay;
             }
             if(cash>Integer.MAX_VALUE-refunded)throw new IOException("Containment escrow headroom");

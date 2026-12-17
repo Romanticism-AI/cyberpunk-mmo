@@ -631,6 +631,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 if(objective.available())q.destinations.put(i,objective.destination());i++;
             }
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
+        }else if(kind.equals("fieldguide")){
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Registro de fauna",FieldGuide.recorded(store,id)+"/"+FieldGuide.Entry.values().length+" expedientes con participación","Información pública · sin recompensa por consultar"));
+            int i=20;for(var entry:FieldGuide.Entry.values()){
+                int count=FieldGuide.count(store,id,entry);boolean permit=entry.tier<3||campaign.permitted(id,DistrictCampaign.Zone.DEEP);
+                String[] lore={entry.habitat,"T"+entry.tier+" · "+entry.hp2/2.0+" VIT",entry.behavior,entry.recovery,"Participaciones verificadas: "+count,permit?"Clic: ruta física":"Acceso territorial pendiente"};
+                q.inventory.setItem(i,modelIcon(entry.model,entry.label,lore));if(permit)q.destinations.put(i,entry.destination);i++;
+            }
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver al diario"));
         }else if(kind.equals("discoveries")){
             int count=discovery.count(id);q.inventory.setItem(4,icon(Material.MAP,"District Atlas",count+"/"+DistrictDiscovery.Landmark.values().length+" descubrimientos","Permanece 2 s junto a un punto de interés","XP única · sin recompensa monetaria"));
             int slot=10;for(var l:DistrictDiscovery.Landmark.values()){
@@ -661,6 +669,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(37,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Clic: seguir depósito"));q.destinations.put(37,DistrictWayfinding.Destination.WATER_DEPOT);
             q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial",cooperation.status(clock.tick()),"Clic: seguir recepción"));q.destinations.put(38,DistrictWayfinding.Destination.INDUSTRY);
             q.inventory.setItem(39,icon(Material.IRON_BARS,"Blackwater Works",containment.status(clock.tick()),campaign.permitted(id,DistrictCampaign.Zone.DEEP)?"Clic: seguir contención":"Requiere autorización"));if(campaign.permitted(id,DistrictCampaign.Zone.DEEP))q.destinations.put(39,DistrictWayfinding.Destination.BLACKWATER);
+            q.inventory.setItem(42,icon(Material.WRITABLE_BOOK,"Registro de fauna",FieldGuide.recorded(store,id)+"/"+FieldGuide.Entry.values().length+" expedientes con participación","Comportamiento, hábitat, recuperación y bajas verificadas"));
             q.inventory.setItem(41,icon(Material.MAP,"District Atlas",discovery.count(id)+"/"+DistrictDiscovery.Landmark.values().length+" descubrimientos","Lugares, historia y seguimiento"));
             q.inventory.setItem(40,icon(Material.IRON_SWORD,"Familiaridad de combate",Arrays.stream(dev.cyberspace.core.CombatRules.Family.values()).map(v->v.name()+": "+store.get(id,"mastery_"+v.name())).toArray(String[]::new)));
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
@@ -1389,10 +1398,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("link")&&slot==13||q.kind.equals("journal")&&(slot==49||slot==50)){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("journal")&&slot==49?"link":"journal");});return;
         }
+        if(q.kind.equals("journal")&&slot==42||q.kind.equals("fieldguide")&&slot==49){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("journal")?"fieldguide":"journal");});return;
+        }
         if(q.kind.equals("journal")&&slot==41||q.kind.equals("discoveries")&&slot==49){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("journal")?"discoveries":"journal");});return;
         }
-        if(q.kind.equals("journal")||q.kind.equals("discoveries")){
+        if(q.kind.equals("journal")||q.kind.equals("discoveries")||q.kind.equals("fieldguide")){
             var dest=q.destinations.get(slot);if(dest==null)return;
             var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z()))){msg(p,"Acceso restringido");return;}
             q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;

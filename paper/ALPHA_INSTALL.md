@@ -97,3 +97,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Two players damage one mutant or bat, with one landing only the final hit. Confirm corpse priority follows highest damage, combat XP requires at least 25%, total nominal pool remains 16/4, and repeated/restarted entities do not duplicate XP. Collection still requires the correct profession tool where applicable.
 
 - Compare west Mordedores and east Portaesporas in Q03. Spores warn at the initial target position for 3 seconds, radius 1.8, damage 3, recovery 4 seconds; cover or relocation avoids impact. Confirm separate models and no added population/loot.
+
+- Open resident journal → Registro de fauna. Verify five entries and counter increments only on successful rat hunt, qualifying bat/mutant contribution or sealed BW-03 operation. Confirm reload persistence and restricted Q03 navigation. Reading creates no rewards.

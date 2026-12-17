@@ -38,7 +38,7 @@ public final class SewerFood {
             if(generation<=0||generation==Integer.MAX_VALUE||generation!=generation(slot)||tick<respawn(slot)||tick<0||tick>Integer.MAX_VALUE-1200||!e.fitsExtra(p,"rat_body",1))return false;
             int held=count(p,"rat_body");
             Map<String,Integer> prev=new HashMap<>(Map.of("rat_body",held)),next=new HashMap<>(Map.of("rat_body",held+1));
-            e.addPractice(p,day,2,prev,next);
+            e.addPractice(p,day,2,prev,next);FieldGuide.credit(s,p,FieldGuide.Entry.RAT,prev,next);
             // A kill consumes its generation immediately, before the entity is removed.
             return s.transact(p,prev,next,Map.of(key(slot,"generation"),generation,key(slot,"respawn"),respawn(slot),key(slot,"dung_due"),due(slot)),
                 Map.of(key(slot,"generation"),generation+1,key(slot,"respawn"),tick+1200,key(slot,"dung_due"),0));

@@ -74,7 +74,8 @@ public final class Wildlife {
                 int nominal=HuntParticipation.practice(t,entry.getValue());
                 if(nominal<=0)continue;
                 UUID member=entry.getKey();
-                e.addPracticeTier(member,day,nominal,t==Species.BAT?2:3,groupBefore.computeIfAbsent(member,id->new HashMap<>()),groupAfter.computeIfAbsent(member,id->new HashMap<>()));
+                var mb=groupBefore.computeIfAbsent(member,id->new HashMap<>());var ma=groupAfter.computeIfAbsent(member,id->new HashMap<>());
+                e.addPracticeTier(member,day,nominal,t==Species.BAT?2:3,mb,ma);FieldGuide.credit(s,member,FieldGuide.species(t,i),mb,ma);
             }
             if(t==Species.MUTANT)ContainmentOperation.credit(s,p,i,cell,tick,before,after,wb,wa);
             return s.transactGroup(groupBefore,groupAfter,wb,wa)?0:-1;

@@ -25,6 +25,7 @@ public final class WildlifeTest {
   ss=new ResidentStore(file);ee=new ResidentEconomy(ss);cc=new DistrictCampaign(ss,ee);ww=new Wildlife(ss,ee,new AdvancedRecovery(ss,ee,cc),cc);
   check(ww.strike(q,BAT,0,g,999,4020,100,20)==0&&ww.strike(q,BAT,0,g,999,4021,100,20)==-1);
   check(ee.xp(p)==xp+2&&ee.xp(q)==qx+1);
+  check(FieldGuide.count(ss,p,FieldGuide.Entry.BAT)==2&&FieldGuide.count(ss,q,FieldGuide.Entry.BAT)==1);
   var split=ww.corpse(BAT,0);check(!ww.collect(q,BAT,0,split,false,false,4021,20)&&ww.collect(p,BAT,0,split,false,false,4021,20));
   check(ww.admit(BAT,0,4820,0)&&ww.strike(q,BAT,0,g+1,6,4820,100,21)==0);
   check(ww.collect(q,BAT,0,ww.corpse(BAT,0),false,false,4821,21));

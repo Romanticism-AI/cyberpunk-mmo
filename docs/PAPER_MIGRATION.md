@@ -294,3 +294,5 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 - Fauna damage participation: generation-bound effective damage recorded on every hit. Atomic death settles bounded proportional practice and highest-damage corpse priority, with deterministic ties, no last-hit theft and no duplicate XP/materials. Existing corpse extraction, daily cap and containment proof remain authoritative. Values provisional.
 
 - Eastern spore phenotype replaces half the identical mutant behavior; no additional slots, drops or spawns. Fixed target-position cloud, visible green warning, separate radius/damage/recovery and ranged movement preference. Original model uses raised spore sacs, differentiated from spines. Tests nonhoming cloud and variant mapping. Existing west/east containment proof preserved.
+
+- Resident field guide: five authored fauna records with persistent, transaction-bound participation counters, actual habitat navigation and tool requirements. Counters advance on real kills/qualified contribution or successful containment seal, no reward for reading and no retroactive invented history.
