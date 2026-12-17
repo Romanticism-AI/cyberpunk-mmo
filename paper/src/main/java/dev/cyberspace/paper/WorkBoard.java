@@ -10,17 +10,23 @@ final class WorkBoard {
     private final UrbanServices urban;private final PriorityContracts priority;private final ChemicalWorks chemical;
     private final DistrictCampaign campaign;private final Sanitation cleanup;
     private final PizzaKitchen pizza;private final Clinic clinic;private final IndustrialCooperation industry;
-    private final WaterCooperation water;private final RelayCommons relay;private final ContainmentOperation containment;
+    private final WaterCooperation water;private final RelayCommons relay;private final ContainmentOperation containment;private final NightSupply nightSupply;
     WorkBoard(ResidentEconomy e,Canteen food,UtilityService utility,UrbanServices urban,PriorityContracts priority,ChemicalWorks chemical,DistrictCampaign campaign,Sanitation cleanup,
-        PizzaKitchen pizza,Clinic clinic,IndustrialCooperation industry,WaterCooperation water,RelayCommons relay,ContainmentOperation containment){
+        PizzaKitchen pizza,Clinic clinic,IndustrialCooperation industry,WaterCooperation water,RelayCommons relay,ContainmentOperation containment,NightSupply nightSupply){
         this.e=e;this.food=food;this.utility=utility;this.urban=urban;this.priority=priority;this.chemical=chemical;this.campaign=campaign;this.cleanup=cleanup;
-        this.pizza=pizza;this.clinic=clinic;this.industry=industry;this.water=water;this.relay=relay;this.containment=containment;
+        this.pizza=pizza;this.clinic=clinic;this.industry=industry;this.water=water;this.relay=relay;this.containment=containment;this.nightSupply=nightSupply;
     }
     List<Entry> entries(UUID p,int tick,int day){
         List<Entry> out=new ArrayList<>();boolean shift=tick%24000>=6000&&tick%24000<18000;
         var cargo=e.delivery(p);int qty=e.deliveryOffer(p,day);
         out.add(new Entry("Transporte de mercancía",cargo!=null?"Custodia "+cargo.quantity()+" CH · "+seconds(cargo.deadline(),tick):qty>0?qty+" CH · "+(20+5*qty)+" cr · 1 cupo":"Sin lote, caja o cupo disponible",
             cargo!=null?State.RESERVED:!shift?State.CLOSED:qty>0?State.READY:State.PREPARE,cargo!=null&&cargo.phase()==2?TARO:NELA));
+        var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
+        if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){
+            out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · entrega 18–23":
+                nightOffer!=null?nightOffer.rations()+" raciones + "+nightOffer.water()+" aguas · 6 cr · 1 cupo":nightSupply.status(tick),
+                nightLot!=null?State.RESERVED:nightOffer!=null?State.READY:tick%24000>=12000&&tick%24000<18000?State.PREPARE:State.CLOSED,nightLot!=null?FOOD:IVO));
+        }
         var kit=e.mechanic(p);
         out.add(new Entry("Montaje de kit",kit!=null?(tick>=kit.ready()?"Listo · ":"En preparación · ")+seconds(kit.deadline(),tick):"14 cr · 1 cupo · requiere stock y oficio compatible",
             kit!=null?State.RESERVED:!shift?State.CLOSED:e.mechanicOffer(p,day,tick)?State.READY:State.PREPARE,TARO));

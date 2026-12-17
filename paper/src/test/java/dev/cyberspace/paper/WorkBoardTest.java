@@ -17,7 +17,7 @@ public final class WorkBoardTest{
         RelayCommons relay=new RelayCommons(s,e,campaign);WaterCooperation water=new WaterCooperation(s,e);
         IndustrialCooperation industry=new IndustrialCooperation(s,e);Clinic clinic=new Clinic(s,e);
         WorkBoard board=new WorkBoard(e,food,utility,new UrbanServices(s,e),new PriorityContracts(s,e),new ChemicalWorks(s,e),campaign,new Sanitation(s,e),
-            new PizzaKitchen(s,e),clinic,industry,water,relay,new ContainmentOperation(s,e,campaign));
+            new PizzaKitchen(s,e),clinic,industry,water,relay,new ContainmentOperation(s,e,campaign),new NightSupply(s,e));
         UUID m=UUID.randomUUID(),l=UUID.randomUUID(),doc=UUID.randomUUID();
         resident(s,e,m,MECHANIC);resident(s,e,l,LOGISTICS);resident(s,e,doc,RIPPERDOC);
         check(find(board,doc,"Acreditación clínica",6000).destination()==CLINIC);
@@ -38,6 +38,14 @@ public final class WorkBoardTest{
         check(find(board,l,"Deuda bajo el asfalto",6300).state()==WorkBoard.State.RESERVED&&find(board,l,"Deuda bajo el asfalto",6300).destination()==WATER);
         check(s.transact(l,Map.of(),Map.of(),Map.of(),Map.of("water_project_phase",WaterCooperation.Phase.INSPECTED.ordinal())));
         check(find(board,l,"Deuda bajo el asfalto",6400).destination()==FILTER);
+        // A sealed shipment has priority over ordinary offers and routes to La Fosa.
+        NightSupply ns=new NightSupply(s,e);int shipmentTick=12000;
+        check(find(board,l,"Reparto a La Fosa",shipmentTick).state()==WorkBoard.State.READY);
+        check(ns.pickup(l,ns.quote(l,shipmentTick,20),shipmentTick,20));
+        var shipment=find(board,l,"Reparto a La Fosa",shipmentTick+1);
+        check(shipment.state()==WorkBoard.State.RESERVED&&shipment.destination()==FOOD);
+        check(e.deliveryOffer(l,20)==0&&!e.ordinaryAvailable(l,20));
+        check(ns.release(l,ns.custody(l)));
         byte[] before=Files.readAllBytes(file);
         for(UUID p:List.of(m,l,doc))for(int tick:List.of(6000,10000,18000)){
             var entries=board.entries(p,tick,20);check(entries.size()<=36&&entries.stream().map(WorkBoard.Entry::label).distinct().count()==entries.size());

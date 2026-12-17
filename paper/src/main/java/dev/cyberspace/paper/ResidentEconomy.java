@@ -177,7 +177,7 @@ public final class ResidentEconomy {
     public record Procurement(Material material,int quantity,int total,int stock,int day,int cash,int held,int credits){}
     public Procurement procurement(UUID p,Material m,int realDay,int districtDay){
         synchronized(store){
-            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||career(p)!=Career.TRADER||remaining(p,realDay)==0||districtDay<0)return null;
+            if(!ordinaryAvailable(p,realDay)||career(p)!=Career.TRADER||districtDay<0)return null;
             int last=store.global("procure_"+m.key);
             if(last>districtDay)return null; // stored day + 1, so zero means never settled
             int stock=stock(m),qty=Math.min(m.electronic?2:3,(m.electronic?4:8)-stock);
@@ -240,7 +240,7 @@ public final class ResidentEconomy {
     }
     public int deliveryOffer(UUID p,int day){
         synchronized(store){
-            if(chemicalBusy(p)||kitchen(p)||delivery(p)!=null||mechanic(p)!=null||remaining(p,day)==0)return 0;
+            if(!ordinaryAvailable(p,day))return 0;
             int cap=career(p)==Career.LOGISTICS?Math.min(8,(rank(p)>=5?6:rank(p)>=3?5:4)+new ProfessionalSpecialization(store,this).cargoBonus(p)):2;
             int n=Math.max(0,Math.min(cap,Math.min(stock(Material.SCRAP),8-workshopStock()-store.global("cargo_reserved")-2*store.global("mechanic_reserved"))));
             while(n>0&&workshopCash()<20+11*n)n--;
@@ -310,8 +310,8 @@ public final class ResidentEconomy {
     }
     public boolean mechanicOffer(UUID p,int day,int tick){
         synchronized(store){
-            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&
-                (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&remaining(p,day)>0&&
+            return tick>=0&&tick<=Integer.MAX_VALUE-24000&&ordinaryAvailable(p,day)&&
+                (career(p)==Career.MECHANIC||intro(p)!=CLAIMED)&&
                 store.global("mechanic_reserved")==0&&store.global("gear_reserved")==0&&store.global("mechanic_day")<=tick/24000&&
                 workshopStock()>=2&&workshopComponents()>=1&&workshopKits()+(rookCargo()?1:0)<6&&workshopCash()>=14;
         }

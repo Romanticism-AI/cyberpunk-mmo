@@ -5,7 +5,7 @@ import dev.cyberspace.workshop.PaperDomainAccess;
 /** A sealed municipal lot. Goods leave central stock at dispatch, never
  * become player-owned items, and survive expiry in the dispatch queue. */
 final class NightSupply{
-    static final int PAY=6,RATION_CAP=12,WATER_CAP=4,WINDOW=6000;
+    static final int PAY=6,RATION_CAP=12,WATER_CAP=4,WINDOW=11000;
     private final ResidentStore s;private final ResidentEconomy e;
     NightSupply(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
     record Lot(int serial,int rations,int water,int deadline){}
@@ -31,7 +31,7 @@ final class NightSupply{
             if(q==null||!q.equals(quote(p,tick,day)))return false;
             int a=q.rations,b=q.water,old=serial(),next=old+1;
             Map<String,Integer> wb=new HashMap<>(Map.of("night_supply_phase",phase(),"night_supply_serial",old,"night_supply_rations",r(),"night_supply_water",w()));
-            Map<String,Integer> wa=new HashMap<>(Map.of("night_supply_phase",2,"night_supply_serial",next,"night_supply_rations",a,"night_supply_water",b,"night_supply_due",Math.min(tick/24000*24000+23000,tick+WINDOW+5000)));
+            Map<String,Integer> wa=new HashMap<>(Map.of("night_supply_phase",2,"night_supply_serial",next,"night_supply_rations",a,"night_supply_water",b,"night_supply_due",tick/24000*24000+23000));
             if(phase()==0){int cash=s.global("food_cash"),rations=s.global("rations"),water=s.global("drinking");
                 wb.putAll(Map.of("food_cash",cash,"rations",rations,"drinking",water));
                 wa.putAll(Map.of("food_cash",cash-PAY,"rations",rations-a,"drinking",water-b));}
@@ -40,7 +40,7 @@ final class NightSupply{
     }
     boolean deliver(UUID p,Lot q,int tick,int day)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(custody(p))||tick>=q.deadline||!Canteen.nightShift(tick)||e.remaining(p,day)==0||e.credits(p)>Integer.MAX_VALUE-PAY)return false;
+            if(q==null||!q.equals(custody(p))||tick>=q.deadline||!Canteen.nightShift(tick)||e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.LOGISTICS||e.remaining(p,day)==0||e.credits(p)>Integer.MAX_VALUE-PAY)return false;
             int nr=s.global("night_rations"),nw=s.global("night_drinking");
             if(nr+q.rations>RATION_CAP||nw+q.water>WATER_CAP)return false;
             int old=s.get(p,"quota_day"),used=s.get(p,"ordinary"),balance=e.credits(p);

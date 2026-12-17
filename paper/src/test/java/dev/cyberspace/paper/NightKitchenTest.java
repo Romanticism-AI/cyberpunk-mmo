@@ -13,7 +13,7 @@ public final class NightKitchenTest{
         check(s.transact(other,Map.of(),Map.of("intro",3,"credits",20),Map.of(),Map.of())&&e.choose(other,RECOVERY));
         // Isolated local inventory fixture; no night access to central stock.
         check(c.nightWater()==0&&c.nightRations()==0&&c.nightProtein()==0);
-        check(s.transact(cook,Map.of(),Map.of(),Map.of(),Map.of("night_drinking",4,"night_rations",20,"night_protein",4)));
+        check(s.transact(cook,Map.of(),Map.of(),Map.of(),Map.of("night_drinking",4,"night_rations",10,"night_protein",4)));
         c.advance(other,60,60);
         check(c.nightQuote(other,Canteen.Purchase.WATER,17999)==null&&c.nightQuote(other,Canteen.Purchase.FRESH,18000)==null);
         var water=c.nightQuote(other,Canteen.Purchase.WATER,18000);

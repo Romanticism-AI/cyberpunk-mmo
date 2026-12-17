@@ -10,9 +10,10 @@ public final class NightSupplyTest{
     ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);NightSupply supply=new NightSupply(s,e);
     UUID a=UUID.randomUUID(),b=UUID.randomUUID();
     for(UUID p:List.of(a,b))check(s.transact(p,Map.of(),Map.of("intro",3),Map.of(),Map.of())&&e.choose(p,LOGISTICS));
-    check(supply.quote(a,11999,20)==null&&c.nightRations()==0&&c.nightWater()==0);
+    check(supply.quote(a,Integer.MAX_VALUE-6000,20)==null&&supply.quote(a,11999,20)==null&&c.nightRations()==0&&c.nightWater()==0);
     var offer=supply.quote(a,12000,20);check(offer!=null&&offer.rations()==4&&offer.water()==2&&supply.pickup(a,offer,12000,20));
     var lot=supply.custody(a);check(lot!=null&&c.rations()==16&&c.waterStock()==2&&c.cash()==94&&NightSupply.escrow(s)==6&&!e.ordinaryAvailable(a,20));
+    check(e.deliveryOffer(a,20)==0&&!e.reserveDelivery(a,4,20,13000));
     check(!supply.deliver(a,lot,17999,20)&&!supply.deliver(b,lot,18000,20)&&supply.quote(b,13000,20)==null);
     check(supply.release(a,lot)&&!supply.release(a,lot)&&e.ordinaryAvailable(a,20));
     check(c.rations()==16&&c.waterStock()==2&&c.cash()==94);
