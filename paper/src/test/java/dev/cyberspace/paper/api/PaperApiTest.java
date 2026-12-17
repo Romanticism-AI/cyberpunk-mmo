@@ -23,7 +23,7 @@ class PaperApiTest {
         assertFalse(plugin.getConfig().getBoolean("enabled"));
         assertTrue(server.dispatchCommand(server.getConsoleSender(),"district status"));
         var p=new PlayerMock(server,"ResidentTest",UUID.randomUUID());
-        p.setOp(false);
+        var permissions=p.addAttachment(plugin,"district.admin",false);
         var ip=InetAddress.getLoopbackAddress();
         var event=new PlayerLoginEvent(p,"localhost",ip);
         server.getPluginManager().callEvent(event);
@@ -32,7 +32,8 @@ class PaperApiTest {
         upstream.disallow(PlayerLoginEvent.Result.KICK_WHITELIST,"Not whitelisted");
         server.getPluginManager().callEvent(upstream);
         assertEquals(PlayerLoginEvent.Result.KICK_WHITELIST,upstream.getResult());
-        p.setOp(true);
+        permissions.setPermission("district.admin",true);
+        assertTrue(p.hasPermission("district.admin"));
         var admin=new PlayerLoginEvent(p,"localhost",ip);
         server.getPluginManager().callEvent(admin);
         assertEquals(PlayerLoginEvent.Result.ALLOWED,admin.getResult());
