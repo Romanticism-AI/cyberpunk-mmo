@@ -128,14 +128,24 @@ public final class Canteen {
         return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK&&rations()<=CRITICAL_RATIONS&&
             batches(tick)>0&&batches(tick)<MAX_BATCHES&&tick>=s.global("ration_batch_next");
     }
+    static boolean nightShift(int tick){return tick>=0&&UrbanServices.Kind.FOOD.regular(tick);}
+    public Quote nightQuote(UUID p,Purchase type,int tick){
+        if(!nightShift(tick)||type==Purchase.FRESH)return null;
+        return quote(p,type,tick/24000);
+    }
+    public boolean consumeNight(UUID p,Quote q,int tick)throws IOException{
+        synchronized(s){return q!=null&&nightQuote(p,q.type,tick)!=null&&consume(p,q,tick/24000);}
+    }
     public boolean offer(UUID p,int day,int tick){
-        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&tick%24000>=6000&&tick%24000<18000&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
+        boolean night=nightShift(tick),shift=tick>=0&&tick%24000>=6000&&tick%24000<18000;
+        return tick>=0&&tick<=Integer.MAX_VALUE-2400&&(shift||night&&rations()<=CRITICAL_RATIONS&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.COOK)&&e.ordinaryAvailable(p,day)&&(e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)==ResidentEconomy.Career.COOK)
             &&s.global("kitchen_reserved")==0&&s.global("pizza_reserved")==0&&(s.global("kitchen_phase_done")<=tick/6000||surge(p,tick))&&rations()<=18&&protein()>=2&&cash()>=4;
     }
     public boolean reserve(UUID p,int day,int tick)throws IOException{
         synchronized(s){
             if(!offer(p,day,tick))return false;
             int serial=s.get(p,"kitchen_serial"),protein=protein(),cash=cash(),due=Math.min(tick+2400,(tick/6000+1)*6000);
+            if(nightShift(tick))due=Math.min(due,tick/24000*24000+UrbanServices.Kind.FOOD.end);
             int duration=new ProfessionalSpecialization(s,e).cookTicks(p,100);
             if(serial==Integer.MAX_VALUE||due<=tick+duration)return false;
             return s.transact(p,Map.of("kitchen_phase",0,"kitchen_serial",serial),Map.of("kitchen_phase",1,"kitchen_serial",serial+1,"kitchen_ready",tick+duration,"kitchen_due",due),

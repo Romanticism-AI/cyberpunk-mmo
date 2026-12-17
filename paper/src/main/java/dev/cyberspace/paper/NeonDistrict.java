@@ -1251,6 +1251,22 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(4,icon(Material.LODESTONE,k.label,k.area,urban.status(k,clock.tick()),ResidentRoutine.operator(k).label+" · "+(urbanStaff(k)?"En puesto":urban.emergency(k)?"Buzón de urgencia":"Fuera del puesto")));
             q.inventory.setItem(13,icon(q.eventOffer==null?Material.BARRIER:Material.PAPER,"Entregar suministro · "+k.pay+" cr",k.input,"Un cupo ordinario · una entrega mundial por día"));
             if(k==UrbanServices.Kind.INDUSTRY){q.cooperationQuote=urbanStaff(k)?cooperation.quote(id,IndustrialCooperation.Step.SUPPLY,clock.tick(),day()):null;q.inventory.setItem(31,icon(q.cooperationQuote==null?Material.BARRIER:Material.CHEST,"Proyecto industrial · aportar lote",cooperation.status(clock.tick()),"2 CH + 1 EL originales · 30 cr","Recolector o comerciante · un cupo · compra definitiva"));}
+            if(k==UrbanServices.Kind.FOOD){
+                flushNeeds(id);if(!bound)return;
+                q.inventory.setItem(27,icon(Material.COOKED_BEEF,"The Night Kitchen · 18–23","Despensa municipal compartida · "+canteen.rations()+" raciones · "+canteen.waterStock()+" aguas","No genera existencias · servicio básico nocturno"));
+                boolean staffed=urbanStaff(k)&&Canteen.nightShift(clock.tick());
+                int i=28;for(var type:List.of(Canteen.Purchase.RATION,Canteen.Purchase.WATER,Canteen.Purchase.RELIEF)){
+                    var quote=staffed?canteen.nightQuote(id,type,clock.tick()):null;
+                    q.inventory.setItem(i,icon(quote==null?Material.BARRIER:type==Canteen.Purchase.WATER?Material.POTION:Material.COOKED_BEEF,
+                        switch(type){case RATION->"Ración · 5 cr";case WATER->"Agua · 7 cr";case RELIEF->"Asistencia básica · 0 cr";default->throw new IllegalStateException();},
+                        quote==null?"Sin servicio, stock o requisitos":(quote.food()?"Comida ":"")+(quote.drink()?"Agua":"")));
+                    if(quote!=null)q.meals.put(i,quote);i++;
+                }
+                q.kitchenOffer=staffed&&canteen.offer(id,day(),clock.tick());
+                boolean nightJob=q.kitchen!=null&&Canteen.nightShift(q.kitchen.ready());
+                q.inventory.setItem(31,icon(nightJob||q.kitchenOffer?Material.FURNACE:Material.BARRIER,nightJob?"Finalizar lote nocturno":"Preparar lote nocturno de emergencia","Cocinero · 2 proteínas · 4 cr · 1 cupo","Lotes "+canteen.batches(clock.tick())+"/"+Canteen.MAX_BATCHES));
+                if(nightJob)q.inventory.setItem(32,icon(Material.BARRIER,"Cancelar lote nocturno"));
+            }
         }else if(kind.equals("housing")){
             int home=housing.home(id),now=Housing.now();q.leaseDue=housing.due(id);
             q.inventory.setItem(4,icon(Material.CYAN_BED,"Vera · Los bloques",home==0?"Sin vivienda":Housing.unit(home).label(),"Entrada "+housing.entry(id)+" cr · renta "+housing.renewal()+" cr","Gracia: 3 días reales"));
@@ -1982,6 +1998,12 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                     case OPEN->false;
                 };
             }else if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==21)success=q.chemicalJob==null?q.chemicalOffer&&chemistry.reserve(id,clock.tick(),day(),q.chemicalQuantity):chemistry.finish(id,q.chemicalJob,clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==22)success=chemistry.cancel(id,q.chemicalJob);}
+            else if(eventPage&&q.eventKind==UrbanServices.Kind.FOOD&&slot>=28&&slot<=32&&urbanStaff(q.eventKind)&&Canteen.nightShift(clock.tick())){
+                clock.flush();
+                if(q.meals.containsKey(slot)){flushNeeds(id);if(!bound)return;success=canteen.consumeNight(id,q.meals.get(slot),clock.tick());if(success)applyNeeds(p);}
+                else if(slot==31)success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):Canteen.nightShift(q.kitchen.ready())&&canteen.finish(id,q.kitchen,day(),clock.tick());
+                else if(slot==32&&q.kitchen!=null&&Canteen.nightShift(q.kitchen.ready()))success=canteen.cancel(id,q.kitchen);
+            }
             else if(eventPage&&slot==31&&q.eventKind==UrbanServices.Kind.INDUSTRY&&urbanStaff(q.eventKind)){clock.flush();success=cooperation.settle(id,q.cooperationQuote,clock.tick(),day());}
             else if(eventPage&&slot==22){clock.flush();success=priorities.settle(id,q.priorityOrder,PriorityContracts.Kind.valueOf(q.eventKind.name()),clock.tick(),day());}
             else if(eventPage&&slot==13&&urbanIntake(q.eventKind)){clock.flush();success=urban.settle(id,q.eventOffer,clock.tick(),day());}
@@ -2015,7 +2037,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             else if(q.kind.equals("workshop")&&slot==31)success=economy.sellWorkshopComponent(id,q.workEl,q.workCash,q.heldEl);
             else if(q.kind.equals("food")){
                 if(q.meals.containsKey(slot)){flushNeeds(id);if(!bound)return;clock.flush();success=canteen.consume(id,q.meals.get(slot),clock.day());if(success)applyNeeds(p);}
-                else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):canteen.finish(id,q.kitchen,day(),clock.tick());}
+                else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):!Canteen.nightShift(q.kitchen.ready())&&canteen.finish(id,q.kitchen,day(),clock.tick());}
                 else if(slot==31&&q.kitchen!=null)success=canteen.cancel(id,q.kitchen);
                 else if(slot==23)success=sewer.sell(id,q.ratSale,day());
                 else if(slot==25)success=sewer.sell(id,q.ratLot,day());
