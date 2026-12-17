@@ -661,7 +661,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("waterarchive")||kind.equals("watercontrol")){
             q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,kind.equals("waterarchive")?"Blue Line · Folio 17":"Blue Line · Pressure Log","Registro público de la red · solo lectura"));
             q.inventory.setItem(20,icon(Material.BOOK,campaign.title(),campaign.progress(),"La red de servicios depende de aportes de carreras distintas."));
-            q.inventory.setItem(22,icon(Material.WATER_BUCKET,"Reserva tratada",store.global("drinking")+" unidades · red comercial","Cargas U02 "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12"));
+            q.inventory.setItem(22,icon(Material.WATER_BUCKET,"Reserva tratada",store.global("drinking")+" unidades · red comercial","Cargas U02 "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12","Repuesto: "+(utility.queuedGrade()==0?"ninguno":"G"+utility.queuedGrade())));
             q.inventory.setItem(24,icon(Material.CHEST,"Manifiesto de sustrato",waterProject.status(clock.tick()),"Aduana · Blue Line · U02"));
             q.inventory.setItem(31,icon(Material.PAPER,"Responsable del turno","Edda Vale · 06–10","Archivo y control públicos, sin pagos ni registros ficticios."));
             q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));
@@ -689,7 +689,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }else if(site.equals("inspection"))waterProjectOption(q,id,22,WaterCooperation.Step.INSPECT,"Verificar sello y manifiesto","Luego U02 · sin pago adicional");
             else if(site.equals("filter")){
                 waterProjectOption(q,id,21,WaterCooperation.Step.DELIVER,"Entregar lote verificado","8 cr · cupo ordinario");
-                waterProjectOption(q,id,23,WaterCooperation.Step.INSTALL,"Instalar medio filtrante","Alquimista R3 acreditado · 10 cr · cupo ordinario");
+                waterProjectOption(q,id,23,WaterCooperation.Step.INSTALL,"Instalar medio filtrante","Alquimista R3 acreditado · 10 cr · cupo ordinario · reserva sin desperdicio");
             }
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
         }else if(kind.equals("missions")){
@@ -968,7 +968,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.filterFee=utility.fee();
             q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable"));
             q.inventory.setItem(32,icon(Material.WATER_BUCKET,"Proyecto del biofiltro",waterProject.status(clock.tick())));
-            q.inventory.setItem(4,icon(Material.BREWING_STAND,"Biofiltro","Cargas "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12","Presupuesto "+store.global("utility_cash")+" cr"));
+            q.inventory.setItem(4,icon(Material.BREWING_STAND,"Biofiltro","Cargas "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12","Presupuesto "+store.global("utility_cash")+" cr","Repuesto instalado: "+(utility.queuedGrade()==0?"ninguno":"G"+utility.queuedGrade()+" · cambio al agotar cargas")));
             int slot=20;for(int grade=1;grade<=3;grade++)for(boolean retail:new boolean[]{false,true}){
                 var quote=utility.mediaQuote(id,grade,retail);
                 q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.BROWN_MUSHROOM,"Suministrar sustrato "+grade+(retail?" comprado":" original"),dev.cyberspace.workshop.PaperDomainAccess.filterPrice(grade)+" cr · "+dev.cyberspace.workshop.PaperDomainAccess.filterCharges(grade)+" cargas"));

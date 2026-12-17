@@ -277,3 +277,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Offline construction atlas
 - Generated from the exact resolved four-layer geometry and static graph, not a separate illustrative map. Eight roof/slice views, material palette, hover coordinates, searchable public and discovery markers, pan/zoom and reachability overlay. Standalone HTML with embedded data, no network/dependencies. Added to signed-by-hash handoff; package checks revision, dimensions, row lengths and layer count. No claim of live/client visual fidelity.
+
+## Biofilter installation contention
+- Reserve one installed standby medium if active charges remain; activate it atomically with the actual last filtration, preserve old charges and reset demand only at exchange. No additional standby or routine media purchase while queued. No NPC substitute, no free media or duplicate wage. Test concurrent normal supply while shipment in progress, installation, restart, final-charge exchange and stale settlement.

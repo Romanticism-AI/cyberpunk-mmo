@@ -14,6 +14,7 @@ public final class UtilityService{
     }
     public int count(UUID p,String key){return s.get(p,key);}
     public int training(UUID p){return s.get(p,"chemistry_training");}
+    public int queuedGrade(){return s.global("filter_queued_grade");}
     public int fee(){return PaperDomainAccess.filterFee(s.global("filter_charges"));}
     public int packs(){return s.global("cultivation_packs");}
     public int left(int day){return Math.max(0,32-(s.global("draw_day")==day+1?s.global("draw_count"):0));}
@@ -41,12 +42,14 @@ public final class UtilityService{
     public boolean filter(UUID p,int expectedFee)throws IOException{
         synchronized(s){
             int cost=fee(),cash=s.global("utility_cash"),balance=e.credits(p),charges=s.global("filter_charges"),demand=s.global("filter_demand");
-            if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost)return false;
+            int queued=queuedGrade();if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost||queued>3||queued>0&&charges==0)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-cost));
             if(!e.extraExchange(p,Map.of("raw_water",-1,"clean_water",1),prev,next))return false;
             if(e.career(p)==ResidentEconomy.Career.CHEMIST){int t=training(p);prev.put("chemistry_training",t);next.put("chemistry_training",t|1);}
-            return s.transact(p,prev,next,Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand),
-                Map.of("utility_cash",cash+cost,"filter_charges",Math.max(0,charges-1),"filter_demand",PaperDomainAccess.filterDemand(charges,demand)));
+            boolean exchange=charges==1&&queued>0;
+            return s.transact(p,prev,next,Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",queued),
+                Map.of("utility_cash",cash+cost,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
+                    "filter_demand",exchange?0:PaperDomainAccess.filterDemand(charges,demand),"filter_queued_grade",exchange?0:queued));
         }
     }
     public boolean serum(UUID p,int day)throws IOException{
@@ -63,7 +66,7 @@ public final class UtilityService{
     public MediaQuote mediaQuote(UUID p,int grade,boolean retail){
         synchronized(s){
             // The collective calibration must be installed before routine replacement begins.
-            if(s.global("story_stage")<DistrictCampaign.Stage.PACT.ordinal()||grade<1||grade>3)return null;
+            if(s.global("story_stage")<DistrictCampaign.Stage.PACT.ordinal()||grade<1||grade>3||queuedGrade()!=0)return null;
             String key="substrate_t3_g"+grade+(retail?"_retail":"");
             int held=s.get(p,key),cash=s.global("utility_cash"),balance=e.credits(p),demand=s.global("filter_demand");
             int pay=PaperDomainAccess.filterPrice(grade);
@@ -78,7 +81,7 @@ public final class UtilityService{
             int pay=PaperDomainAccess.filterPrice(q.grade);
             Map<String,Integer> prev=new HashMap<>(Map.of(key,q.held,"credits",q.balance)),next=new HashMap<>(Map.of(key,q.held-1,"credits",q.balance+pay));
             if(!q.retail&&e.career(p)==ResidentEconomy.Career.TRADER)e.addProfessionTier(p,day,30,3,prev,next);
-            return s.transact(p,prev,next,Map.of("utility_cash",q.cash,"filter_charges",0,"filter_demand",q.demand),
+            return s.transact(p,prev,next,Map.of("utility_cash",q.cash,"filter_charges",0,"filter_demand",q.demand,"filter_queued_grade",0),
                 Map.of("utility_cash",q.cash-pay,"filter_charges",PaperDomainAccess.filterCharges(q.grade),"filter_demand",0));
         }
     }

@@ -23,11 +23,11 @@ final class WaterCooperation {
     String status(int tick){
         if(!open())return "Requiere pacto colectivo";
         return switch(phase()){
-            case EMPTY->s.global("water_project_day")>tick/24000?"Proyecto liquidado hoy":"Aduana Este · falta sustrato T3 original y demanda";
+            case EMPTY->s.global("filter_queued_grade")>0?"Repuesto G"+s.global("filter_queued_grade")+" instalado · espera cambio automático":s.global("water_project_day")>tick/24000?"Proyecto liquidado hoy":"Aduana Este · falta sustrato T3 original y demanda";
             case STORED->"Lote sellado en Aduana Este · Repartidor R2";
             case CARRYING->"En custodia · inspección en Las Agujas";
             case INSPECTED->"Sello verificado · entregar en U02";
-            case DELIVERED->s.global("filter_charges")>0?"U02 · espera agotar reserva actual":"U02 · Alquimista R3 acreditado";
+            case DELIVERED->"U02 · Alquimista R3 acreditado · instalación sin perder cargas";
         };
     }
     Quote quote(UUID p,Step step,int requestedGrade,int tick,int today){
@@ -36,7 +36,7 @@ final class WaterCooperation {
             var role=e.career(p);int funds=s.global("utility_cash"),g=grade();Phase phase=phase();
             if(step==Step.SUPPLY){
                 int pay=PaperDomainAccess.filterPrice(requestedGrade);
-                if(phase!=Phase.EMPTY||serial()==Integer.MAX_VALUE||s.global("water_project_day")>tick/24000||!shift(tick)||requestedGrade<1||requestedGrade>3||
+                if(phase!=Phase.EMPTY||s.global("filter_queued_grade")!=0||serial()==Integer.MAX_VALUE||s.global("water_project_day")>tick/24000||!shift(tick)||requestedGrade<1||requestedGrade>3||
                     role!=RECOVERY&&role!=TRADER||e.rank(p)<3||!e.ordinaryAvailable(p,today)||s.get(p,"substrate_t3_g"+requestedGrade)<1||
                     funds<COURIER_PAY+INSTALL_PAY||!PaperDomainAccess.filterMayBuy(s.global("filter_charges"),s.global("filter_demand"),funds-COURIER_PAY-INSTALL_PAY,requestedGrade)||
                     e.credits(p)>Integer.MAX_VALUE-pay)return null;
@@ -49,7 +49,7 @@ final class WaterCooperation {
                 case INSPECT->phase==Phase.CARRYING&&logistics&&claimant(p,tick);
                 case DELIVER->phase==Phase.INSPECTED&&logistics&&claimant(p,tick)&&e.ordinaryAvailable(p,today)&&e.credits(p)<=Integer.MAX_VALUE-COURIER_PAY&&s.global("water_project_wage")==COURIER_PAY+INSTALL_PAY;
                 case INSTALL->phase==Phase.DELIVERED&&role==CHEMIST&&e.rank(p)>=3&&s.get(p,"chemistry_training")==3&&s.get(p,"water_project_courier")!=serial()&&
-                    e.ordinaryAvailable(p,today)&&s.global("filter_charges")==0&&s.global("water_project_wage")==INSTALL_PAY&&e.credits(p)<=Integer.MAX_VALUE-INSTALL_PAY;
+                    e.ordinaryAvailable(p,today)&&s.global("filter_queued_grade")==0&&s.global("water_project_wage")==INSTALL_PAY&&e.credits(p)<=Integer.MAX_VALUE-INSTALL_PAY;
                 default->false;
             };
             return ok?new Quote(p,step,serial(),g,tick/24000):null;
@@ -74,7 +74,14 @@ final class WaterCooperation {
                 case PICKUP->{a.put("water_project_custody",serial());wa.putAll(Map.of("water_project_phase",Phase.CARRYING.ordinal(),"water_project_due",tick+EXPIRY));}
                 case INSPECT->{b.put("water_project_custody",serial());wa.put("water_project_phase",Phase.INSPECTED.ordinal());}
                 case DELIVER->{b.put("water_project_custody",serial());a.put("water_project_custody",0);a.put("water_project_courier",serial());reward(p,day,COURIER_PAY,72,b,a);wb.put("water_project_wage",COURIER_PAY+INSTALL_PAY);wa.putAll(Map.of("water_project_phase",Phase.DELIVERED.ordinal(),"water_project_due",0,"water_project_wage",INSTALL_PAY));}
-                case INSTALL->{reward(p,day,INSTALL_PAY,96,b,a);wb.putAll(Map.of("water_project_wage",INSTALL_PAY,"filter_charges",0,"filter_demand",s.global("filter_demand")));wa.putAll(Map.of("water_project_phase",0,"water_project_grade",0,"water_project_wage",0,"water_project_day",tick/24000+1,"filter_charges",PaperDomainAccess.filterCharges(q.grade),"filter_demand",0));}
+                case INSTALL->{
+                    reward(p,day,INSTALL_PAY,96,b,a);
+                    int charges=s.global("filter_charges"),demand=s.global("filter_demand");
+                    wb.putAll(Map.of("water_project_wage",INSTALL_PAY,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",0));
+                    wa.putAll(Map.of("water_project_phase",0,"water_project_grade",0,"water_project_wage",0,"water_project_day",tick/24000+1,
+                        "filter_charges",charges==0?PaperDomainAccess.filterCharges(q.grade):charges,
+                        "filter_demand",charges==0?0:demand,"filter_queued_grade",charges==0?0:q.grade));
+                }
             }
             return s.transact(p,b,a,wb,wa);
         }
