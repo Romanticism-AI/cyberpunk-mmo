@@ -1163,7 +1163,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             for(var type:Canteen.Purchase.values()){
                 var quote=canteen.quote(id,type,clock.day());
                 q.inventory.setItem(i,icon(type==Canteen.Purchase.RATION?Material.COOKED_BEEF:type==Canteen.Purchase.WATER?Material.POTION:Material.BREAD,
-                    switch(type){case RATION->"Comer perrito sintético · 5 cr";case WATER->"Beber agua potable · 7 cr";case RELIEF->"Asistencia básica · 0 cr";case FRESH->"Plato fresco · 27 cr";},quote==null?"Requisitos no satisfechos":"Consumir en el comedor"));
+                    switch(type){case RATION->"Comer perrito sintético · 5 cr";case WATER->"Beber agua potable · 7 cr";case RELIEF->"Asistencia básica · 0 cr";case FRESH->"Plato fresco · 27 cr";},
+                    quote==null?"Requisitos no satisfechos":(quote.food()?"Comida ":"")+(quote.drink()?"Agua":""),
+                    quote!=null&&quote.drink()?(quote.returnBottle()?"Incluye botella vacía reutilizable":"Sin espacio · envase se descarta"):"Consumir en el comedor"));
                 if(quote!=null)q.meals.put(i,quote);i++;
             }
             q.kitStock=utility.packs();q.kitBalance=economy.credits(id);
