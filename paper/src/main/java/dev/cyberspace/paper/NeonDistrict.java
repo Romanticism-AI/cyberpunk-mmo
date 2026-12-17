@@ -60,7 +60,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     private AdvancedRecovery advanced;
     private AdvancedMarket advancedMarket;
     private PriorityContracts priorities;
-    private Sanitation sanitation;private WasteDisposal disposal;
+    private Sanitation sanitation;private WasteDisposal disposal;private WorkBoard workBoard;
     private WaterCooperation waterProject;
     private RelayCommons relayCommons;private DistrictDiscovery discovery;private ContainmentOperation containment;private BlackwaterBoss blackwater;private BlackwaterActor blackwaterActor;
     private TerritorialContracts interventions;
@@ -119,7 +119,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             boolean fresh=!java.nio.file.Files.exists(ledger);
             store=new ResidentStore(ledger);
             if(fresh)new DistrictClock(store).startAtOpening();
-            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);materialExchange=new MaterialExchange(store,economy);campaign=new DistrictCampaign(store,economy);relayCommons=new RelayCommons(store,economy,campaign);discovery=new DistrictDiscovery(store,economy,campaign);containment=new ContainmentOperation(store,economy,campaign);blackwater=new BlackwaterBoss(store,containment);blackwaterActor=new BlackwaterActor(this,world,blackwater,containment);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);sanitation=new Sanitation(store,economy);disposal=new WasteDisposal(store);waterProject=new WaterCooperation(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
+            economy=new ResidentEconomy(store);clock=new DistrictClock(store);canteen=new Canteen(store,economy);clinic=new Clinic(store,economy);trauma=new TraumaService(store,economy);clinicalSpecialization=new ClinicalSpecialization(store,economy);housing=new Housing(store,economy);sewer=new SewerFood(store,economy);utility=new UtilityService(store,economy);civic=new CivicGarden(store,economy);crops=new CropDisplays(this,world,utility,civic,PLOTS);pizza=new PizzaKitchen(store,economy);sewerActors=new SewerActors(this,world,sewer);urban=new UrbanServices(store,economy);cooperation=new IndustrialCooperation(store,economy);security=new DistrictSecurity(store);factions=new Factions(store,economy);chemistry=new ChemicalWorks(store,economy);equipment=new StreetEquipment(store,economy);tuning=new EquipmentTuning(store,economy,equipment);talents=new ResidentTalents(store,economy);professions=new ProfessionalSpecialization(store,economy);equipmentExchange=new EquipmentExchange(store,economy,equipment);materialExchange=new MaterialExchange(store,economy);campaign=new DistrictCampaign(store,economy);relayCommons=new RelayCommons(store,economy,campaign);discovery=new DistrictDiscovery(store,economy,campaign);containment=new ContainmentOperation(store,economy,campaign);blackwater=new BlackwaterBoss(store,containment);blackwaterActor=new BlackwaterActor(this,world,blackwater,containment);advanced=new AdvancedRecovery(store,economy,campaign);advancedMarket=new AdvancedMarket(store,economy);priorities=new PriorityContracts(store,economy);sanitation=new Sanitation(store,economy);disposal=new WasteDisposal(store);workBoard=new WorkBoard(economy,canteen,utility,urban,priorities,chemistry,campaign,sanitation);waterProject=new WaterCooperation(store,economy);interventions=new TerritorialContracts(store,economy,factions,campaign);residents=new DistrictResidents(this,world,economy,civic,interventions,cooperation);interventionActors=new TerritorialActors(this,world,interventions);wildlife=new Wildlife(store,economy,advanced,campaign);biology=new BiologicalCommerce(store,economy);wildlifeActors=new WildlifeActors(this,world,wildlife);
         }catch(Exception e){getLogger().severe("ND_PAPER_CONFIG_REJECTED: "+e.getClass().getSimpleName());return;}
         packId=UUID.nameUUIDFromBytes(("neon-district:"+hash).getBytes(StandardCharsets.UTF_8));
         active=true;physicalAudit=new PhysicalMapAudit(this,world);residents.configurePaths(physicalAudit::graph);wayfinding.configure(this,physicalAudit::graph,this::routePolicy,this::admitted);implantDisplays=new ImplantDisplays(this);depositDisplays=new DepositDisplays(this);presentation=new EquipmentPresentation(this,this::admitted,economy,equipment,advanced);
@@ -336,7 +336,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(args.length==1&&Set.of("fire","reload","effort").contains(args[0]))return combatCommand(p,args[0]);
         if(args.length==1&&args[0].equals("start")){open(p,"onboarding");return true;}
         if(args.length==1&&args[0].equals("journal")){open(p,"journal");return true;}
-        if(args.length==1&&args[0].equals("missions")){open(p,"missions");return true;}
+        if(args.length==1&&args[0].equals("missions")){open(p,"workboard");return true;}
         if(args.length==1&&args[0].equals("route")){open(p,"route");return true;}
         if(args.length==1&&args[0].equals("untrack")){wayfinding.clear(p.getUniqueId());return true;}
         if(args.length==1&&args[0].equals("profession")){open(p,"profession");return true;}
@@ -695,7 +695,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(34,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Campaña compartida · 3 oficios distintos","Clic: próximos objetivos"));
             q.inventory.setItem(29,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Aduana → Las Agujas → U02"));
             q.inventory.setItem(28,icon(Material.IRON_BARS,"Blackwater Works · Q03",containment.status(clock.tick()),"Acceso profundo · pacto y autorización local"));
-            q.inventory.setItem(30,icon(Material.WRITABLE_BOOK,"Encargos de limpieza","Recolector · mercado y consecuencias de incidentes","Consultar ofertas y custodias"));
+            q.inventory.setItem(30,icon(Material.WRITABLE_BOOK,"Tablón de trabajo","Encargos, turnos, demanda y custodias","Consulta desde District Link; liquida en el lugar"));
             q.inventory.setItem(39,icon(Material.COMPASS,"Navegación del distrito","Selecciona un destino público","Rumbo directo · sin teletransporte"));
             q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial colectivo",cooperation.status(clock.tick()),"Foundry Dispatch 85 / 159 → Taro 43 / 111"));
             q.inventory.setItem(46,icon(Material.SHIELD,"Facciones", "Militech "+factions.standing(id,Factions.Side.MILITECH)+" · "+security.affinity(id),"Chatarreros "+factions.score(id,Factions.Side.CHATARREROS),"Quimiobarones "+factions.score(id,Factions.Side.QUIMIOBARONES),"Afiliación: "+(factions.member(id)==null?"Ninguna":factions.member(id).label)));
@@ -814,6 +814,19 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 waterProjectOption(q,id,23,WaterCooperation.Step.INSTALL,"Instalar medio filtrante","Alquimista R3 acreditado · 10 cr · cupo ordinario · reserva sin desperdicio");
             }
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
+        }else if(kind.equals("workboard")){
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Tablón de trabajo · "+clock.hour()+":00","Ordinarios "+economy.remaining(id,day())+"/3 · extraordinario "+priorities.remaining(id,day())+"/1","Consulta informativa · no reserva ni paga a distancia"));
+            int slot=9;for(var item:workBoard.entries(id,clock.tick(),day())){
+                if(slot>=45)break;
+                Material color=switch(item.state()){case READY->Material.LIME_DYE;case RESERVED->Material.GOLD_NUGGET;case PREPARE->Material.PAPER;case CLOSED->Material.GRAY_DYE;};
+                String state=switch(item.state()){case READY->"Requisitos de registro cumplidos";case RESERVED->"Custodia activa";case PREPARE->"Preparar materiales/requisitos";case CLOSED->"Fuera de turno";};
+                var point=item.destination().point;boolean permitted=routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z()));
+                q.inventory.setItem(slot,icon(color,item.label(),state,item.detail(),item.destination().label,permitted?"Clic: seguir ruta · verifica servicio local":"Acceso restringido"));
+                if(permitted)q.destinations.put(slot,item.destination());slot++;
+            }
+            q.inventory.setItem(47,icon(Material.COMPOSTER,"Encargos de sanidad","Consultar reservas y residuos"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
+            q.inventory.setItem(50,icon(Material.COMPASS,"Actualizar"));
         }else if(kind.equals("missions")){
             q.cleanupClaim=sanitation.claim(id);q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Sanidad del distrito","Cada unidad retirada paga desde el fondo reservado","Recolector · sin botín de combate"));
             for(var k:Sanitation.Kind.values()){
@@ -1579,7 +1592,16 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day());msg(p,ok?"Proyecto actualizado": "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?(site.equals("filter")?"filter":"link"):q.kind);});return;
         }
-        if(q.kind.equals("link")&&slot==30||q.kind.equals("mara")&&slot==43&&residents.accessible(p,"mara")||q.kind.equals("market")&&slot==46&&residents.accessible(p,"market")){
+        if(q.kind.equals("link")&&slot==30){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workboard");});return;
+        }
+        if(q.kind.equals("workboard")){
+            if(slot==47||slot==49||slot==50){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==47?"missions":slot==49?"link":"workboard");});return;}
+            var dest=q.destinations.get(slot);if(dest==null)return;
+            var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))return;
+            q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;
+        }
+        if(q.kind.equals("mara")&&slot==43&&residents.accessible(p,"mara")||q.kind.equals("market")&&slot==46&&residents.accessible(p,"market")){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"missions");});return;
         }
         if(q.kind.equals("missions")){

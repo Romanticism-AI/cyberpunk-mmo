@@ -115,3 +115,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Two authenticated residents at Nela: /district tradeoffer <player> scrap 3 18; buyer opens /district trade and explicitly accepts. Check total credits and material conserved; repeat for retail and graded keys. Verify decline, revoke, stale lot, capacity, absent seller, expired offer, disconnect/restart and no NPC stock/XP effect. Third resident must not be able to accept. Market remains available after NPC closes.
 
 - Repeat peer commerce using only GUI: Nela → Comercio entre residentes → Crear oferta → buyer → material → quantity/total price → Enviar oferta → buyer accepts. Change holdings before sending, leave range during draft, try minimum/maximum controls, cancel and confirm no assets are reserved before acceptance.
+
+- /district missions: verify active custody appears first, available offers match local service, closed shifts and missing inputs are shown, and clicking routes without granting or reserving work. Complete the seven-career fresh-world integration with real residents and no admin grants during client acceptance.
