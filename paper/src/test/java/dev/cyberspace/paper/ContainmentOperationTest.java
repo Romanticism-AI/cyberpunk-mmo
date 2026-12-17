@@ -23,16 +23,16 @@ public final class ContainmentOperationTest{
   s=new ResidentStore(file);e=new ResidentEconomy(s);story=new DistrictCampaign(s,e);advanced=new AdvancedRecovery(s,e,story);wild=new Wildlife(s,e,advanced,story);op=new ContainmentOperation(s,e,story);
   var ready=op.state();var boss=new BlackwaterBoss(s,op);
   check(!op.finish(c,ready,7000,20)&&boss.activate(a,ready,7000)&&!boss.activate(a,ready,7000));
-  check(boss.hit(a,ready.serial(),999,7010,false)==-1&&boss.hit(a,ready.serial(),999,7010,true)==160);
-  var first=boss.state();check(BlackwaterBoss.shield(first)&&boss.hit(a,ready.serial(),99,7020,true)==-1);
+  check(boss.hit(a,ready.serial(),999,7010,false,dev.cyberspace.core.CombatRules.Family.SIDEARM)==-1&&boss.hit(a,ready.serial(),999,7010,true,dev.cyberspace.core.CombatRules.Family.SIDEARM)==160);
+  var first=boss.state();check(BlackwaterBoss.shield(first)&&boss.hit(a,ready.serial(),99,7020,true,dev.cyberspace.core.CombatRules.Family.SIDEARM)==-1);
   check(boss.valve(a,BlackwaterBoss.Valve.NORTH,first,7020)&&!boss.valve(a,BlackwaterBoss.Valve.SOUTH,boss.state(),7030));
   check(!boss.valve(b,BlackwaterBoss.Valve.NORTH,boss.state(),7030)&&boss.valve(b,BlackwaterBoss.Valve.SOUTH,boss.state(),7030));
-  check(boss.hit(b,ready.serial(),999,7040,true)==80);
+  check(boss.hit(b,ready.serial(),999,7040,true,dev.cyberspace.core.CombatRules.Family.SIDEARM)==80);
   check(boss.valve(a,BlackwaterBoss.Valve.SOUTH,boss.state(),7050));
   check(boss.valve(b,BlackwaterBoss.Valve.NORTH,boss.state(),7300)); // expired: begins a new window
   check(BlackwaterBoss.shield(boss.state())&&!boss.valve(b,BlackwaterBoss.Valve.SOUTH,boss.state(),7310));
   s=new ResidentStore(file);e=new ResidentEconomy(s);story=new DistrictCampaign(s,e);op=new ContainmentOperation(s,e,story);boss=new BlackwaterBoss(s,op);
-  check(boss.state().hp()==80&&boss.valve(a,BlackwaterBoss.Valve.SOUTH,boss.state(),7310)&&boss.hit(a,ready.serial(),999,7320,true)==0);
+  check(boss.state().hp()==80&&boss.valve(a,BlackwaterBoss.Valve.SOUTH,boss.state(),7310)&&boss.hit(a,ready.serial(),999,7320,true,dev.cyberspace.core.CombatRules.Family.SIDEARM)==0);
   check(BlackwaterBoss.defeated(s,ready.serial())&&!op.finish(a,ready,7330,20)&&op.finish(c,ready,7330,20)&&!op.finish(c,ready,7330,20));
   check(e.credits(c)==18&&s.get(c,"serum_t2")==0&&s.get(c,"bottle")==1&&s.global("chemical_cash")==58&&e.remaining(c,20)==2);
   check(e.credits(a)==15&&e.credits(b)==9&&s.global("bw_escrow")==0&&s.get(a,"bw_last_reward")==15&&s.get(b,"bw_last_reward")==9);
