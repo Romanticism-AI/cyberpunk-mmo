@@ -89,6 +89,10 @@ def audit(root):
         assert block(*point)=="lodestone",f"Missing Blackwater console {point}"
     for point in ((89,50,116),(96,50,116),(102,50,119),(107,50,114),(112,50,116),(118,50,119),(119,50,118),(116,50,117),(113,50,114),(119,50,119)):
         assert point in seen,f"Unreachable Blackwater chamber {point}"
+    for terminal,approach,material in (((106,65,38),(105,65,38),"lodestone"),((120,65,40),(120,65,41),"lodestone"),((95,80,54),(94,80,54),"lodestone"),((106,65,54),(106,65,55),"lectern")):
+        assert block(*terminal)==material and approach in seen,f"Unreachable Relay Commons station {terminal}"
+    for point in ((103,65,35),(103,65,49),(93,65,61),(91,70,53),(91,75,53),(94,80,54),(106,65,55)):
+        assert point in seen,f"Unreachable Relay Commons route {point}"
     interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
     for name,(terminal,approach) in interiors.items():
         assert block(*terminal)=="lodestone" and approach in seen,f"Unreachable interior {name}"

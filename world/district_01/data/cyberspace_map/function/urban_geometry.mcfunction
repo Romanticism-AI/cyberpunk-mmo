@@ -1154,3 +1154,128 @@ setblock 171 66 126 minecraft:lantern keep
 fill 178 65 126 180 65 127 minecraft:polished_andesite keep
 setblock 179 66 126 minecraft:lectern[facing=south] keep
 setblock 175 64 129 minecraft:cyan_concrete replace minecraft:deepslate_tiles
+
+# Relay Commons: former municipal telecommunications exchange. Three distinct
+# functional volumes, protected street connectors and a public service court.
+# Existing narrow north office remains untouched; its south exit meets the new lane.
+fill 86 64 31 127 64 63 minecraft:deepslate_tiles keep
+fill 92 64 61 95 64 65 minecraft:deepslate_tiles keep
+fill 124 64 43 129 64 47 minecraft:deepslate_tiles keep
+fill 100 64 31 106 64 35 minecraft:gray_concrete replace minecraft:deepslate_tiles
+fill 99 64 49 113 64 60 minecraft:polished_andesite replace minecraft:deepslate_tiles
+fill 92 64 61 95 64 63 minecraft:gray_concrete replace minecraft:deepslate_tiles
+fill 114 64 45 127 64 47 minecraft:gray_concrete replace minecraft:deepslate_tiles
+# Main exchange: masonry plinth, pale concrete bands, bronze ribs and recessed cyan windows.
+fill 94 65 36 113 74 36 minecraft:light_gray_concrete keep
+fill 94 65 48 113 74 48 minecraft:light_gray_concrete keep
+fill 94 65 37 94 74 47 minecraft:light_gray_concrete keep
+fill 113 65 37 113 74 47 minecraft:light_gray_concrete keep
+fill 94 65 36 113 66 36 minecraft:polished_deepslate replace minecraft:light_gray_concrete
+fill 94 65 48 113 66 48 minecraft:polished_deepslate replace minecraft:light_gray_concrete
+fill 94 65 37 94 66 47 minecraft:polished_deepslate replace minecraft:light_gray_concrete
+fill 113 65 37 113 66 47 minecraft:polished_deepslate replace minecraft:light_gray_concrete
+fill 101 65 36 106 68 36 minecraft:air replace minecraft:light_gray_concrete
+fill 101 65 36 106 68 36 minecraft:air replace minecraft:polished_deepslate
+fill 101 65 48 106 68 48 minecraft:air replace minecraft:light_gray_concrete
+fill 101 65 48 106 68 48 minecraft:air replace minecraft:polished_deepslate
+fill 97 68 36 99 72 36 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 108 68 36 110 72 36 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 97 68 48 99 72 48 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 108 68 48 110 72 48 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 94 68 39 94 72 44 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 113 68 39 113 72 44 minecraft:cyan_stained_glass replace minecraft:light_gray_concrete
+fill 93 75 35 114 75 49 minecraft:polished_blackstone_bricks keep
+fill 96 76 38 111 76 46 minecraft:weathered_cut_copper keep
+fill 99 77 40 108 77 44 minecraft:polished_deepslate keep
+fill 95 67 37 95 74 37 minecraft:weathered_cut_copper keep
+fill 112 67 37 112 74 37 minecraft:weathered_cut_copper keep
+fill 95 67 47 95 74 47 minecraft:weathered_cut_copper keep
+fill 112 67 47 112 74 47 minecraft:weathered_cut_copper keep
+fill 95 64 37 112 64 47 minecraft:smooth_stone replace minecraft:deepslate_tiles
+fill 102 64 37 105 64 47 minecraft:cyan_terracotta replace minecraft:smooth_stone
+# Server banks: a walk-through aisle, patch panels, cable raceways, repair desk.
+fill 96 65 39 98 67 44 minecraft:polished_blackstone keep
+fill 96 66 39 96 66 44 minecraft:observer[facing=east] keep
+fill 99 65 39 99 67 44 minecraft:iron_bars keep
+fill 109 65 39 111 67 44 minecraft:polished_blackstone keep
+fill 108 66 39 108 66 44 minecraft:iron_block keep
+fill 108 67 39 108 67 44 minecraft:cyan_stained_glass keep
+fill 96 70 39 111 70 39 minecraft:chain[axis=x] keep
+fill 96 70 44 111 70 44 minecraft:chain[axis=x] keep
+setblock 102 74 41 minecraft:sea_lantern keep
+setblock 105 74 41 minecraft:sea_lantern keep
+setblock 102 74 45 minecraft:sea_lantern keep
+setblock 105 74 45 minecraft:sea_lantern keep
+fill 107 65 45 111 65 46 minecraft:polished_andesite keep
+setblock 109 66 45 minecraft:smithing_table keep
+setblock 110 66 45 minecraft:barrel keep
+setblock 106 65 38 minecraft:lodestone keep
+setblock 106 66 37 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"RELAY EXCHANGE"}','{"text":"MAINTENANCE"}','{"text":"MECHANIC"}','{"text":"CH + EL"}']}} keep
+setblock 103 69 36 minecraft:redstone_lamp[lit=false] keep
+setblock 104 69 36 minecraft:redstone_lamp[lit=false] keep
+# Switch cabin: lower utilitarian steel enclosure, side access and dedicated test bench.
+fill 116 65 36 123 69 36 minecraft:iron_block keep
+fill 116 65 44 123 69 44 minecraft:iron_block keep
+fill 116 65 37 116 69 43 minecraft:iron_block keep
+fill 123 65 37 123 69 43 minecraft:iron_block keep
+fill 115 70 35 124 70 45 minecraft:weathered_cut_copper keep
+fill 118 65 44 121 67 44 minecraft:air replace minecraft:iron_block
+fill 117 68 36 122 68 36 minecraft:yellow_stained_glass replace minecraft:iron_block
+fill 117 65 37 118 66 40 minecraft:polished_deepslate keep
+fill 121 65 37 122 66 40 minecraft:polished_deepslate keep
+setblock 118 67 38 minecraft:lever[face=floor,facing=south] keep
+setblock 121 67 38 minecraft:lever[face=floor,facing=south] keep
+setblock 120 65 40 minecraft:lodestone keep
+setblock 120 66 39 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"SWITCH CABIN"}','{"text":"CIRCUIT TEST A"}','{"text":"LOGISTICS"}','{"text":"FIRST CHECK"}']}} keep
+setblock 119 69 41 minecraft:sea_lantern keep
+setblock 119 69 44 minecraft:redstone_lamp[lit=false] replace
+# Antenna tower: concrete core, exposed bracing, usable maintenance levels and roof.
+fill 89 65 51 97 78 51 minecraft:gray_concrete keep
+fill 89 65 60 97 78 60 minecraft:gray_concrete keep
+fill 89 65 52 89 78 59 minecraft:gray_concrete keep
+fill 97 65 52 97 78 59 minecraft:gray_concrete keep
+fill 92 65 60 94 67 60 minecraft:air replace minecraft:gray_concrete
+fill 91 68 51 95 70 51 minecraft:cyan_stained_glass replace minecraft:gray_concrete
+fill 91 73 51 95 75 51 minecraft:cyan_stained_glass replace minecraft:gray_concrete
+fill 97 68 54 97 70 57 minecraft:cyan_stained_glass replace minecraft:gray_concrete
+fill 97 73 54 97 75 57 minecraft:cyan_stained_glass replace minecraft:gray_concrete
+fill 90 69 52 96 69 59 minecraft:polished_andesite keep
+fill 90 74 52 96 74 59 minecraft:polished_andesite keep
+fill 89 79 51 97 79 60 minecraft:polished_deepslate keep
+fill 90 65 53 90 80 53 minecraft:air replace minecraft:polished_andesite
+setblock 90 79 53 minecraft:air replace minecraft:polished_deepslate
+fill 90 65 53 90 80 53 minecraft:ladder[facing=east] keep
+fill 89 80 51 97 80 51 minecraft:iron_bars keep
+fill 89 80 60 97 80 60 minecraft:iron_bars keep
+fill 89 80 52 89 80 59 minecraft:iron_bars keep
+fill 97 80 52 97 80 59 minecraft:iron_bars keep
+fill 93 80 55 93 89 55 minecraft:iron_block keep
+fill 90 86 55 96 86 55 minecraft:iron_bars keep
+fill 93 86 52 93 86 59 minecraft:iron_bars keep
+setblock 93 90 55 minecraft:redstone_lamp[lit=false] keep
+setblock 93 91 55 minecraft:lightning_rod keep
+fill 92 80 56 94 81 57 minecraft:weathered_cut_copper keep
+setblock 95 80 54 minecraft:lodestone keep
+setblock 95 81 55 minecraft:oak_sign[rotation=8]{front_text:{messages:['{"text":"ANTENNA TOWER"}','{"text":"SIGNAL TEST B"}','{"text":"LOGISTICS"}','{"text":"ROOF ACCESS"}']}} keep
+setblock 94 68 56 minecraft:sea_lantern keep
+setblock 94 73 56 minecraft:sea_lantern keep
+setblock 94 78 56 minecraft:sea_lantern keep
+# Public court: shelter, benches, cable trench under glass and the read-only dispatch board.
+fill 100 65 52 100 69 52 minecraft:polished_blackstone keep
+fill 100 65 58 100 69 58 minecraft:polished_blackstone keep
+fill 112 65 52 112 69 52 minecraft:polished_blackstone keep
+fill 112 65 58 112 69 58 minecraft:polished_blackstone keep
+fill 99 70 51 113 70 59 minecraft:weathered_cut_copper keep
+fill 102 70 53 110 70 57 minecraft:cyan_stained_glass replace minecraft:weathered_cut_copper
+fill 103 65 58 108 65 58 minecraft:dark_oak_stairs[facing=north] keep
+fill 104 64 50 107 64 50 minecraft:cyan_stained_glass replace minecraft:polished_andesite
+setblock 106 65 54 minecraft:lectern[facing=south] keep
+setblock 106 66 53 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"RELAY COMMONS"}','{"text":"DISPATCH BOARD"}','{"text":"PUBLIC TELEMETRY"}','{"text":"READ ONLY"}']}} keep
+setblock 101 69 55 minecraft:sea_lantern keep
+setblock 111 69 55 minecraft:sea_lantern keep
+# Safety curbs along the previously empty terrain; routes remain open at exits.
+fill 86 65 32 86 65 60 minecraft:polished_deepslate_wall keep
+fill 87 65 63 91 65 63 minecraft:polished_deepslate_wall keep
+fill 96 65 63 127 65 63 minecraft:polished_deepslate_wall keep
+fill 127 65 32 127 65 42 minecraft:polished_deepslate_wall keep
+fill 127 65 48 127 65 62 minecraft:polished_deepslate_wall keep

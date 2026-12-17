@@ -266,3 +266,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Professional balance correction
 - Ripperdoc stock delivery is a genuine funded purchase, not unpaid donation: basic 36 cr against original input bid 30 cr, 40 nominal professional XP. Neural/advanced supplies preserve prices and add tier-appropriate 60/90 XP and real campaign proof. Cooperative neural treatment now requires correct operator level/rank and credits tier-correct practice/profession XP. Existing basic NPC installation retained. Stock, cash, consent and daily professional soft thresholds still authoritative. Logistics large lots use T2 professional XP consistent with character activity. No speculative blanket price/XP changes. Domain regressions added.
+
+## Relay Commons
+- Infill of previously unbuilt north-central strip: public north/south/east connectors, distinct exchange hall, switch cabin, vertical antenna tower, sheltered telemetry court. Maintenance consumes real original materials and market cash, mechanic + logistics R2, serial-bound two physical tests and one-day expiry, 2-day power; read-only real stock and service status, cosmetic lamps. No artificial resource faucet. Static geometry and restart/stale/custody/payment tests; no client approval claimed.
