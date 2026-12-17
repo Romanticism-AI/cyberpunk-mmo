@@ -11,7 +11,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parent
 TARGET=ROOT/"target"
 DEST=TARGET/"closed-alpha"
-FILES=("neon-district-paper-0.2.0.jar","district-01-paper.zip","nd-paper-pack.zip","nd-paper-pack.sha1")
+FILES=("neon-district-paper-0.2.0.jar","district-01-paper.zip","nd-paper-pack.zip","nd-paper-pack.sha1","district-atlas.html")
 
 def digest(path,kind):
     h=hashlib.new(kind)
@@ -41,6 +41,13 @@ def verify():
         for model in models:
             namespace,name=model["model"].split(":",1)
             if f"assets/{namespace}/models/{name}.json" not in pack.namelist():raise ValueError("Unresolved model")
+    atlas=(TARGET/"district-atlas.html").read_text(encoding="utf-8")
+    match=re.search(r'<script id="payload" type="application/json">(.*?)</script>',atlas,re.S)
+    if not match:raise ValueError("Missing atlas geometry payload")
+    data=json.loads(match.group(1))
+    if data["schema"]!=1 or data["width"]!=256 or data["depth"]!=224 or len(data["layers"])!=8 or data["commit"]!=os.environ.get("GITHUB_SHA","local"):raise ValueError("Atlas revision or dimensions")
+    for layer in data["layers"]:
+        if len(layer["rows"])!=224 or any(sum(r[0] for r in row)!=256 for row in layer["rows"]):raise ValueError("Atlas row geometry")
     return sha
 
 def main():

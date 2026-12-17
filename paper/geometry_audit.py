@@ -12,7 +12,7 @@ X0,Y0,Z0=-64,46,0
 W,H,D=256,64,224
 LAYERS=("geometry","housing_geometry","frontier_geometry","urban_geometry")
 
-def audit(root):
+def audit(root,atlas_path=None):
     names=["air"]
     ids={"air":0}
     cells=array("H",[0])*(W*H*D)
@@ -130,6 +130,9 @@ def audit(root):
         assert door in seen, f"Unreachable housing {unit}: {door}"
         assert block(*bed)=="cyan_bed" and block(bed[0],bed[1],bed[2]-1)=="cyan_bed",f"Missing bed {unit}"
         assert block(*barrel)=="barrel",f"Missing stash {unit}"
+    if atlas_path is not None:
+        from map_atlas import build
+        build(root,atlas_path,block,can,seen,(X0,Y0,Z0,W,H,D),names)
     print(f"ND_PAPER_CONNECTIVITY_PASS cells={len(seen)} surface={surface} resident_points={len(roles)*2} homes=16 waypoints={len(waypoints)}")
 
 if __name__=="__main__":

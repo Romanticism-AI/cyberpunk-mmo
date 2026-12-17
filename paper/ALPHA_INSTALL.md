@@ -83,3 +83,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Relay Commons: visit exchange 106/65/38, cabin 120/65/40, tower roof 95/80/54, board 106/65/54. Verify three street links and ladder access. Mechanic R2 supplies 1 CH+1 EL, logistics R2 completes both tests in sequence; confirm 30/10 cr from market budget, ordinary quota, expiration and live read-only telemetry/lights. No remote payment.
 
 - District Atlas (journal): visit each landmark for 2 seconds, verify subtitle, one-time XP and lore. Test same x/z on wrong floor, obstruction, interruption, repeated visit and unauthorized Q03. Discoveries persist, no credits or profession XP granted.
+
+- Open district-atlas.html offline in a browser. Inspect the roof view, Y65 street, upper floors, Y58 sewers and Y50 Blackwater. Select a location to jump to its floor, toggle audited reachable cells, and inspect material/coordinates under the pointer. The file is generated from the actual authored map commands and hashed in manifest.json; it does not show client textures, live NPCs or prove collision shape/territorial permission.

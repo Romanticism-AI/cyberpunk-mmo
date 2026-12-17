@@ -274,3 +274,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## District Atlas
 - 12 authored POIs with real physical points, 40-tick continuous local observation, no wall/other-floor discovery, no unauthorized deep discovery. Unique persistent record plus bounded character XP in one transaction, no currency or repeatable reward. Read-only journal collection and route links; exact points audited in static and physical graph. Test interruption/restart/duplicate and XP conservation. Client presentation pending.
+
+## Offline construction atlas
+- Generated from the exact resolved four-layer geometry and static graph, not a separate illustrative map. Eight roof/slice views, material palette, hover coordinates, searchable public and discovery markers, pan/zoom and reachability overlay. Standalone HTML with embedded data, no network/dependencies. Added to signed-by-hash handoff; package checks revision, dimensions, row lengths and layer count. No claim of live/client visual fidelity.

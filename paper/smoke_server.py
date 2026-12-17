@@ -13,7 +13,7 @@ import threading
 import time
 
 FILES={"neon-district-paper-0.2.0.jar","district-01-paper.zip","nd-paper-pack.zip",
-       "nd-paper-pack.sha1","ALPHA_INSTALL.md","smoke_server.py"}
+       "nd-paper-pack.sha1","district-atlas.html","ALPHA_INSTALL.md","smoke_server.py"}
 
 def digest(path,algorithm="sha256"):
     h=hashlib.new(algorithm)
