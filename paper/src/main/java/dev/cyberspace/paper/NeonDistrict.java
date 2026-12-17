@@ -538,7 +538,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         TerritorialContracts.Incident interventionOffer;TerritorialContracts.Contract interventionOrder;
         EquipmentTuning.Upgrade upgrade;final Map<Integer,EquipmentTuning.Installation> modules=new HashMap<>();
         StreetEquipment.Order gearOrder;StreetEquipment.Recipe gearRecipe,premiumRecipe,manualRecipe;Map<String,Integer> materialDraft;String materialFamily;final Map<Integer,String> materialPlus=new HashMap<>(),materialMinus=new HashMap<>();final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
-        DistrictCampaign.Stage storyStage;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
+        DistrictCampaign.Stage storyStage;int storyCustody;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
         final Map<Integer,ClinicalSpecialization.Node> clinicalPerks=new HashMap<>();
@@ -599,7 +599,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(37,icon(Material.RED_DYE,"Trauma Team · C02","53 / 84 · servicio 24 h","Deuda "+trauma.debt(id)+" cr · caídas "+trauma.deaths(id),trauma.covered(id,clock.day())?"Cobertura activa":"Sin cobertura",trauma.injured(id,clock.tick())?"Lesión activa":"Sin lesión"));
             q.inventory.setItem(36,icon(Material.BOOK,"Atributos y talentos","Atributos disponibles "+talents.attributePoints(id),"Talentos disponibles "+talents.perkPoints(id)));
             q.inventory.setItem(35,icon(Material.IRON_SWORD,"Equipo y esfuerzo","/district gear","Esfuerzo "+equipment.effort(id,clock.tick())+"/100"));
-            q.inventory.setItem(34,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Campaña compartida · 3 oficios distintos"));
+            q.inventory.setItem(34,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Campaña compartida · 3 oficios distintos","Clic: próximos objetivos"));
             q.inventory.setItem(29,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Aduana → Las Agujas → U02"));
             q.inventory.setItem(28,icon(Material.IRON_BARS,"Blackwater Works · Q03",containment.status(clock.tick()),"Acceso profundo · pacto y autorización local"));
             q.inventory.setItem(30,icon(Material.WRITABLE_BOOK,"Encargos de limpieza","Recolector · mercado y consecuencias de incidentes","Consultar ofertas y custodias"));
@@ -624,6 +624,13 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 }else q.inventory.setItem(22,icon(Material.BARRIER,"Sin señal","Restaura el intercambiador y prueba ambos circuitos"));
             }else q.inventory.setItem(31,icon(Material.LEVER,site==RelayCommons.Site.EXCHANGE?"Instalar repuestos":site==RelayCommons.Site.SWITCH?"Registrar prueba A":"Registrar prueba B",site==RelayCommons.Site.EXCHANGE?"Mecánico R2 · 1 CH + 1 EL originales · 30 cr":"Repartidor R2 · mismo residente en A y B",site==RelayCommons.Site.ANTENNA?"10 cr · 1 cupo · activa red 2 días de distrito":site==RelayCommons.Site.SWITCH?"Custodia 90 s activos · recuperable al caducar":"Requiere presencia física"));
             q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));
+        }else if(kind.equals("campaignguide")){
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,campaign.title(),campaign.progress(),"Progreso colectivo · no se reinicia por jugador"));
+            int i=20;for(var objective:campaign.guide(id,clock.tick())){
+                q.inventory.setItem(i,icon(objective.available()?Material.PAPER:Material.GRAY_DYE,objective.label(),objective.detail(),objective.available()?"Clic: ruta física":"Pendiente de otro paso u oficio"));
+                if(objective.available())q.destinations.put(i,objective.destination());i++;
+            }
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
         }else if(kind.equals("discoveries")){
             int count=discovery.count(id);q.inventory.setItem(4,icon(Material.MAP,"District Atlas",count+"/"+DistrictDiscovery.Landmark.values().length+" descubrimientos","Permanece 2 s junto a un punto de interés","XP única · sin recompensa monetaria"));
             int slot=10;for(var l:DistrictDiscovery.Landmark.values()){
@@ -1092,7 +1099,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(q.storyStage==DistrictCampaign.Stage.SURVEY&&!kind.equals("mara"))q.inventory.setItem(51,icon(Material.PAPER,"Registrar informe"));
             if(q.storyStage==DistrictCampaign.Stage.NETWORK&&kind.equals("mara"))q.inventory.setItem(51,icon(Material.BOOK,"Registrar servicio profesional realizado"));
             if(q.storyStage==DistrictCampaign.Stage.RELAY){
-                if(kind.equals("market")){q.inventory.setItem(51,icon(Material.CHEST,"Depositar lote · 2 CH + 1 EL originales"));q.inventory.setItem(52,icon(Material.PAPER,"Recoger custodia del lote"));}
+                if(kind.equals("market")){q.inventory.setItem(51,icon(Material.CHEST,"Depositar lote · 2 CH + 1 EL originales"));q.inventory.setItem(52,icon(Material.PAPER,"Recoger custodia del lote","3 minutos activos"));q.storyCustody=campaign.custody(id);if(q.storyCustody>0)q.inventory.setItem(53,icon(Material.BARRIER,"Devolver lote sellado","Libera custodia sin perder materiales"));}
                 if(kind.equals("workshop"))q.inventory.setItem(51,icon(Material.CHEST,"Entregar lote de calibración"));
                 if(kind.equals("filter"))q.inventory.setItem(51,icon(Material.REDSTONE,"Instalar reserva de calibración"));
             }
@@ -1371,6 +1378,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             var auto=equipment.recipe(id,q.gearOrder.weapon());Map<String,Integer> draft=auto==null?Map.of():auto.inputs();q.spent=true;
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)openManualRecipe(p,q.gearOrder,draft,"scrap");});return;
         }
+        if(q.kind.equals("link")&&slot==34||q.kind.equals("campaignguide")&&slot==49){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("link")?"campaignguide":"link");});return;
+        }
+        if(q.kind.equals("campaignguide")){
+            var dest=q.destinations.get(slot);if(dest==null||campaign.guide(id,clock.tick()).stream().noneMatch(o->o.available()&&o.destination()==dest))return;
+            var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))return;
+            q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;
+        }
         if(q.kind.equals("link")&&slot==13||q.kind.equals("journal")&&(slot==49||slot==50)){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("journal")&&slot==49?"link":"journal");});return;
         }
@@ -1552,7 +1567,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(!utilityPage&&!eventPage&&!factionPage&&!clock.workHours()){msg(p,"Servicio cerrado · 06–18");return;}
         boolean success=false;
         try{
-            if((slot==51||slot==52)&&q.storyStage==campaign.stage()&&Set.of("market","workshop","filter","mara").contains(q.kind)){
+            if(slot==53&&q.storyStage==DistrictCampaign.Stage.RELAY&&q.kind.equals("market")&&q.storyCustody>0){clock.flush();success=campaign.surrender(id,q.storyCustody);}
+            else if((slot==51||slot==52)&&q.storyStage==campaign.stage()&&Set.of("market","workshop","filter","mara").contains(q.kind)){
                 clock.flush();success=switch(q.storyStage){
                     case SURVEY->slot==51&&!q.kind.equals("mara")&&campaign.report(id,q.kind.equals("market")?DistrictCampaign.Site.MARKET:q.kind.equals("workshop")?DistrictCampaign.Site.WORKSHOP:DistrictCampaign.Site.FILTER);
                     case NETWORK->slot==51&&q.kind.equals("mara")&&campaign.registerWork(id);

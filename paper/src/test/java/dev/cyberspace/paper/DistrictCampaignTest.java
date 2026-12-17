@@ -10,7 +10,7 @@ public final class DistrictCampaignTest{
   for(UUID p:List.of(a,b,c,d))check(s.transact(p,Map.of(),Map.of("intro",3),Map.of(),Map.of()));
   check(e.choose(a,RECOVERY)&&e.choose(b,LOGISTICS)&&e.choose(c,CHEMIST)&&e.choose(d,RECOVERY));
   check(story.report(a,MARKET)&&!story.report(a,WORKSHOP)&&!story.report(d,WORKSHOP)&&story.report(b,WORKSHOP)&&story.report(c,FILTER));
-  check(story.stage()==DistrictCampaign.Stage.NETWORK&&!story.registerWork(a));
+  check(story.stage()==DistrictCampaign.Stage.NETWORK&&!story.registerWork(a)&&story.guide(a,0).getFirst().available());
   // Use real settled operations instead of synthetic proof flags.
   new Canteen(s,e);UtilityService utility=new UtilityService(s,e);UrbanServices urban=new UrbanServices(s,e);
   check(e.recover(a,ResidentEconomy.Material.SCRAP,"story_a",1000,0,20)>0);
@@ -19,10 +19,12 @@ public final class DistrictCampaignTest{
   check(urban.settle(b,urban.quote(b,UrbanServices.Kind.WATER,6000,20),6000,20));
   check(s.transact(c,Map.of(),Map.of("chemistry_training",1,"clean_water",1,"rat_dung",1),Map.of(),Map.of()));
   check(utility.serum(c,20));
-  check(story.registerWork(a)&&!story.registerWork(d)&&story.registerWork(b)&&story.registerWork(c)&&story.stage()==DistrictCampaign.Stage.RELAY);
+  check(story.guide(a,0).get(1).available()&&story.registerWork(a)&&!story.registerWork(d)&&story.registerWork(b)&&story.registerWork(c)&&story.stage()==DistrictCampaign.Stage.RELAY);
   check(s.transact(a,Map.of(),Map.of("scrap",2,"component",1),Map.of(),Map.of()));
   check(story.deposit(a)&&!story.deposit(a)&&!story.pickup(d,10000)&&story.pickup(b,10000));
-  check(!story.deliver(a,10001)&&story.expire(58000)&&!story.deliver(b,58000)&&story.pickup(b,58000)&&story.deliver(b,58001));
+  check(story.custody(b)>0&&story.custody(a)==0&&story.guide(b,10001).stream().anyMatch(o->o.available()&&o.destination()==DistrictWayfinding.Destination.TARO));
+  int token=story.custody(b);check(!story.surrender(a,token)&&story.surrender(b,token)&&!story.surrender(b,token)&&story.pickup(b,10002));
+  check(!story.surrender(b,token)&&!story.deliver(a,10003)&&!story.expire(13601)&&story.expire(13602)&&!story.deliver(b,13602)&&story.pickup(b,13602)&&story.deliver(b,13603));
   check(!story.calibrate(a)&&!story.calibrate(b)&&story.calibrate(c)&&s.global("filter_charges")==4&&story.stage()==DistrictCampaign.Stage.PACT);
   check(story.vote(a,DistrictCampaign.Route.CIVIC)&&!story.vote(d,DistrictCampaign.Route.COMMERCIAL)&&story.vote(b,DistrictCampaign.Route.COMMERCIAL)&&story.vote(c,DistrictCampaign.Route.CIVIC));
   check(story.stage()==DistrictCampaign.Stage.OPEN&&story.route()==DistrictCampaign.Route.CIVIC&&!story.permitted(a,DistrictCampaign.Zone.YARD));

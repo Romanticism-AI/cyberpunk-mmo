@@ -5,6 +5,7 @@ import java.util.*;
 /** Shared, irreversible alpha campaign. One witness per distinct resident AND career.
  * The relay is a single deposited lot; no inventory clone for its courier. */
 public final class DistrictCampaign {
+    public static final int RELAY_CUSTODY=3600;
     public enum Stage { SURVEY,NETWORK,RELAY,PACT,OPEN }
     public enum Site { MARKET,WORKSHOP,FILTER }
     public enum Route { CIVIC,COMMERCIAL }
@@ -31,6 +32,33 @@ public final class DistrictCampaign {
             case PACT->Integer.bitCount(mask("vote"))+"/3 votos";
             case OPEN->"Pacto "+(route()==Route.CIVIC?"vecinal":"comercial");
         };
+    }
+    public record Objective(String label,String detail, DistrictWayfinding.Destination destination,boolean available){}
+    public List<Objective> guide(UUID p,int tick){
+        int c=career(p);if(c==0)return List.of(new Objective("Identidad y oficio","Completa el favor inicial y elige un oficio ante Mara.",DistrictWayfinding.Destination.MARA,true));
+        List<Objective> out=new ArrayList<>();
+        switch(stage()){
+            case SURVEY->{for(Site site:Site.values()){
+                int assigned=s.global("story_site_"+site.name());boolean available=assigned==0&&(mask("survey")&bit(c))==0;
+                var dest=switch(site){case MARKET->DistrictWayfinding.Destination.NELA;case WORKSHOP->DistrictWayfinding.Destination.TARO;case FILTER->DistrictWayfinding.Destination.FILTER;};
+                out.add(new Objective("Informe · "+dest.label,assigned!=0?"Registrado por "+ResidentEconomy.Career.values()[assigned-1].label:available?"Visita y registra el informe.":"Debe contribuir otro oficio.",dest,available));
+            }}
+            case NETWORK->{boolean registered=(mask("work")&bit(c))!=0,proof=s.get(p,"story_work_proof")==c;
+                var career=e.career(p);var dest=switch(career){case RECOVERY->DistrictWayfinding.Destination.SALVAGE;case LOGISTICS,TRADER->DistrictWayfinding.Destination.NELA;case COOK->DistrictWayfinding.Destination.IVO;case MECHANIC->DistrictWayfinding.Destination.TARO;case CHEMIST->DistrictWayfinding.Destination.LAB;case RIPPERDOC->DistrictWayfinding.Destination.CLINIC;};
+                String detail=switch(career){case RECOVERY->"Extrae un depósito real de chatarra o electrónica.";case LOGISTICS->"Completa una entrega de carga o abastecimiento.";case TRADER->"Vende material original al mercado.";case COOK->"Liquida un encargo de cocina.";case MECHANIC->"Completa un kit real o fabrica equipo propio.";case CHEMIST->"Formula suero con materiales reales.";case RIPPERDOC->"Abastece stock clínico o realiza una operación cooperativa." ;};
+                out.add(new Objective("Servicio profesional",registered?"Tu oficio ya ha contribuido.":proof?"Prueba registrada.":detail,dest,!registered&&!proof));
+                out.add(new Objective("Registrar servicio ante Mara",registered?"Ya registrado por tu oficio.":proof?"Presenta la prueba de trabajo.":"Primero realiza el servicio.",DistrictWayfinding.Destination.MARA,!registered&&proof));
+            }
+            case RELAY->{int supplier=s.global("story_supplier"),courier=s.global("story_courier"),delivered=s.global("story_delivered"),due=s.global("story_deadline");
+                out.add(new Objective("Aportar lote",supplier==0?"2 CH + 1 EL originales en Nela.":"Lote ya depositado.",DistrictWayfinding.Destination.NELA,supplier==0));
+                out.add(new Objective("Recoger custodia",supplier==0?"Falta lote.":courier!=0?"Custodia asignada.":supplier==c?"Debe recoger otro oficio.":"Recoge el único lote en Nela.",DistrictWayfinding.Destination.NELA,supplier!=0&&supplier!=c&&courier==0&&delivered==0));
+                out.add(new Objective("Entregar a Taro",delivered==1?"Lote entregado.":custody(p)>0?"Restan "+Math.max(0,(due-tick+19)/20)+" s activos.":"Solo el portador puede entregar.",DistrictWayfinding.Destination.TARO,custody(p)>0&&tick<due));
+                out.add(new Objective("Calibrar U02",delivered==0?"Falta entrega.":c==supplier||c==courier?"Se necesita un tercer oficio.":"Instala el lote en el biofiltro.",DistrictWayfinding.Destination.FILTER,delivered==1&&c!=supplier&&c!=courier));
+            }
+            case PACT->{boolean voted=(mask("vote")&bit(c))!=0;out.add(new Objective("Votar pacto",voted?"Tu oficio ya votó.":"Visita a Mara y elige pacto vecinal o comercial.",DistrictWayfinding.Destination.MARA,!voted));}
+            case OPEN->{for(Zone zone:Zone.values()){String reason=denial(p,zone);out.add(new Objective(zone==Zone.YARD?"S03 · Patio industrial":"Q03 · Blackwater Works",reason==null?"Autorizado · nuevas oportunidades.":reason,zone==Zone.YARD?DistrictWayfinding.Destination.SALVAGE:DistrictWayfinding.Destination.BLACKWATER,reason==null));}}
+        }
+        return List.copyOf(out);
     }
     public String title(){return switch(stage()){case SURVEY->"Folio 17: la factura invisible";case NETWORK->"La red de los invisibles";case RELAY->"Turno de calibración";case PACT->"Un pacto bajo el neón";case OPEN->"La frontera abierta";};}
     private boolean contribute(UUID p,String type,int c,Map<String,Integer> worldBefore,Map<String,Integer> worldAfter,Stage next)throws IOException{
@@ -69,9 +97,9 @@ public final class DistrictCampaign {
     public boolean pickup(UUID p,int tick)throws IOException{
         synchronized(s){
             int c=career(p),supplier=s.global("story_supplier"),serial=s.global("story_relay_serial");
-            if(c==0||stage()!=Stage.RELAY||supplier==0||supplier==c||s.global("story_courier")!=0||s.global("story_delivered")!=0||tick<0||tick>Integer.MAX_VALUE-48000||serial==Integer.MAX_VALUE)return false;
+            if(c==0||stage()!=Stage.RELAY||supplier==0||supplier==c||s.global("story_courier")!=0||s.global("story_delivered")!=0||tick<0||tick>Integer.MAX_VALUE-RELAY_CUSTODY||serial==Integer.MAX_VALUE)return false;
             return s.transact(p,Map.of(),Map.of("story_custody",serial+1),Map.of("story_courier",0,"story_relay_serial",serial),
-                Map.of("story_courier",c,"story_relay_serial",serial+1,"story_deadline",tick+48000));
+                Map.of("story_courier",c,"story_relay_serial",serial+1,"story_deadline",tick+RELAY_CUSTODY));
         }
     }
     public boolean deliver(UUID p,int tick)throws IOException{
@@ -79,6 +107,18 @@ public final class DistrictCampaign {
             int c=career(p),serial=s.global("story_relay_serial");
             if(c==0||stage()!=Stage.RELAY||s.global("story_delivered")!=0||c!=s.global("story_courier")||serial==0||s.get(p,"story_custody")!=serial||tick<0||tick>=s.global("story_deadline"))return false;
             return s.transact(p,Map.of("story_custody",serial),Map.of("story_custody",0),Map.of("story_delivered",0),Map.of("story_delivered",1,"story_deadline",0));
+        }
+    }
+    public int custody(UUID p){
+        int serial=s.global("story_relay_serial");
+        return stage()==Stage.RELAY&&serial>0&&s.global("story_courier")==career(p)&&career(p)>0&&s.global("story_delivered")==0&&s.get(p,"story_custody")==serial?serial:0;
+    }
+    public boolean surrender(UUID p,int expected)throws IOException{
+        synchronized(s){
+            if(expected<=0||custody(p)!=expected)return false;
+            return s.transact(p,Map.of("story_custody",expected),Map.of("story_custody",0),
+                Map.of("story_courier",career(p),"story_relay_serial",expected,"story_deadline",s.global("story_deadline")),
+                Map.of("story_courier",0,"story_deadline",0));
         }
     }
     public boolean expire(int tick)throws IOException{

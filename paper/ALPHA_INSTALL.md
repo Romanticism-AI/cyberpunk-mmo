@@ -87,3 +87,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Open district-atlas.html offline in a browser. Inspect the roof view, Y65 street, upper floors, Y58 sewers and Y50 Blackwater. Select a location to jump to its floor, toggle audited reachable cells, and inspect material/coordinates under the pointer. The file is generated from the actual authored map commands and hashed in manifest.json; it does not show client textures, live NPCs or prove collision shape/territorial permission.
 
 - Test normal substrate supply while cooperative shipment is in transit. Install delivered medium before old charges run out; verify a single standby grade, unchanged active charges, paid chemist only once, no further medium purchases until the queued cartridge activates on the actual final filtration.
+
+- Open collective campaign guide from District Link. Verify registered sites/careers and actionable physical routes; return the relay lot to Nela before delivery and test stale token/3-minute expiry. No progression without three distinct careers.

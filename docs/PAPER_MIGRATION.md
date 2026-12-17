@@ -280,3 +280,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Biofilter installation contention
 - Reserve one installed standby medium if active charges remain; activate it atomically with the actual last filtration, preserve old charges and reset demand only at exchange. No additional standby or routine media purchase while queued. No NPC substitute, no free media or duplicate wage. Test concurrent normal supply while shipment in progress, installation, restart, final-charge exchange and stale settlement.
+
+## Collective campaign availability
+- Read-only per-resident actionable campaign guidance based on canonical stage, site/career mask, real work proof, custody and access. Link opens a route only for current valid objectives; no remote settlement. Relay shipment lease 3600 active ticks, explicit return at staffed market with serial check, no item duplication. Three distinct careers remain mandatory. Tests surrender, stale token, timeout, takeover and genuine work proof.
