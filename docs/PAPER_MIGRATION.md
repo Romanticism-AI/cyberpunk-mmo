@@ -314,3 +314,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Dedicated-server admission lifecycle
 - Register the login gate before config or ledger initialization, including disabled construction mode. Preserve upstream whitelist/authentication rejection. Non-admins cannot enter a suspended world; pack pending permits looking only and has a 120s monotonic timeout, with failure revoking temporary offers and admission. Zero spawn radius keeps the audited public spawn exact, including rebinding an already configured spawn. Pure policy tests cover the full gate truth table and resource-pack outcomes; actual Paper client handshake remains pending.
+
+## Resident-to-resident materials market
+- Public counter supports voluntary atomic material-for-credit settlement, preserving actual resource keys and grades. Initial backpack required for both; 1–64 units and 1–10000 cr total, one outgoing/eight incoming, 60 active seconds. Confirmation displays seller, exact lot and total, with explicit decline and cancel. No NPC stock, payment creation or career XP. Offers transient, revalidated on accept, invalidated by presence or restart. Pure tests cover conservation, stale offers, spoofed recipient, full inventory, spam cap and reload. Client interaction not yet certified.
