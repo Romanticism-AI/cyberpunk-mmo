@@ -1,0 +1,85 @@
+name: ND Paper headless acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      accept_eula:
+        description: 'I have read and accept https://www.minecraft.net/eula for this isolated server test'
+        type: boolean
+        required: true
+        default: false
+      paper_build:
+        description: 'Exact stable Paper 1.21.1 build number (no automatic version changes)'
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: nd-paper-headless
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.accept_eula == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: paper/pom.xml
+      - name: Resolve exact Paper build and verify integrity
+        env:
+          PAPER_BUILD: ${{ inputs.paper_build }}
+        run: |
+          set -euo pipefail
+          [[ "$PAPER_BUILD" =~ ^[1-9][0-9]{0,8}$ ]] || { echo 'Expected positive build number'; exit 1; }
+          mkdir -p headless-input headless-evidence
+          UA="NeonDistrict-QA/1.0 (https://github.com/$GITHUB_REPOSITORY)"
+          curl --fail --silent --show-error --retry 2 --max-time 60 -A "$UA" \
+            "https://fill.papermc.io/v3/projects/paper/versions/1.21.1/builds" > headless-input/builds.json
+          jq -e --argjson id "$PAPER_BUILD" 'first(.[] | select(.id == $id and .channel == "STABLE"))' \
+            headless-input/builds.json > headless-input/build.json
+          URL=$(jq -er '.downloads["server:default"].url' headless-input/build.json)
+          SHA=$(jq -er '.downloads["server:default"].checksums.sha256' headless-input/build.json)
+          [[ "$SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$URL" == "https://fill-data.papermc.io/v1/objects/$SHA/paper-1.21.1-$PAPER_BUILD.jar" ]]
+          curl --fail --silent --show-error --retry 2 --max-time 180 -A "$UA" "$URL" -o headless-input/paper.jar
+          printf '%s  %s\n' "$SHA" headless-input/paper.jar | sha256sum -c -
+          jq -n --arg commit "$GITHUB_SHA" --arg build "$PAPER_BUILD" --arg sha256 "$SHA" \
+            '{source_commit:$commit,minecraft:"1.21.1",paper_build:$build,server_sha256:$sha256}' > headless-evidence/server-build.json
+          printf 'eula=true\n' > headless-input/eula.txt
+      - name: Build and test exact source revision
+        run: |
+          set -euo pipefail
+          python3 tools/run_core_tests.py
+          python3 paper/prepare.py
+          python3 paper/test_domain.py
+          cd paper
+          mvn -B -ntp package
+          python3 build_pack.py
+          python3 package_alpha.py
+      - name: Start isolated server and validate real world
+        run: |
+          set -euo pipefail
+          python3 paper/smoke_server.py --bundle paper/target/closed-alpha \
+            --paper headless-input/paper.jar --eula headless-input/eula.txt \
+            --work headless-world --memory-mib 3072
+      - name: Collect diagnostic evidence only
+        if: always()
+        run: |
+          mkdir -p headless-evidence
+          for file in construction.log runtime.log smoke-report.json; do
+            if [ -f "headless-world/$file" ]; then cp "headless-world/$file" headless-evidence/; fi
+          done
+      - name: Upload evidence (no server jar, world or player data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nd-headless-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          path: headless-evidence/
+          if-no-files-found: warn
+          retention-days: 14

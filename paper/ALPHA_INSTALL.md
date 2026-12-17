@@ -73,3 +73,9 @@ The work directory must not exist. It builds all four layers on an isolated loop
 - Blackwater budget: 42 cr reserved at opening, 18 to sealing chemist, 24 total to actual combat/paired-valve contributors (including offline) at successful seal. On expiry, all unpaid funds refund. Verify balance conservation and stale control menus; no unlimited loot.
 
 - /district journal: verify actual XP/level/rank, UTC quota and soft professional threshold, active reserved work deadlines and legal routes. No menu action should settle an order remotely.
+
+## Optional GitHub-hosted headless acceptance
+
+The manual **ND Paper headless acceptance** workflow builds the selected main revision and boots an isolated Paper 1.21.1 server twice. Review https://www.minecraft.net/eula yourself; dispatch only if you accept it, checking the explicit acceptance input and supplying a stable Paper 1.21.1 build number. The workflow uses the official PaperMC Fill v3 downloads service (https://docs.papermc.io/misc/downloads-service/), verifies the exact requested build and SHA-256, and does not substitute newer Minecraft versions or experimental builds. A rejected or unavailable build fails closed. No EULA acceptance is inferred from compilation or normal CI.
+
+The workflow never opens a public game port, disables RCON and query, uses online mode and an empty whitelist, and publishes diagnostic logs plus build identity and smoke report only. The generated world and downloaded server are not uploaded. Successful headless acceptance demonstrates server boot, datapack construction, physical audit and bind on that exact revision, not player combat, client art, gameplay balance or release approval. Inspect the report's source commit and require a separate client playtest.
