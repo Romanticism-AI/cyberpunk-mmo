@@ -43,21 +43,41 @@ public final class Wildlife {
                 Map.of(k(t,i,"generation"),a.generation+1,k(t,i,"health"),t.hp2,k(t,i,"due"),tick+1800+roll,global,tick+200));
         }
     }
-    public int strike(UUID p,Species t,int i,int generation,int damage2,int tick,int cell)throws IOException{
+    public int strike(UUID p,Species t,int i,int generation,int damage2,int tick,int cell,int day)throws IOException{
         synchronized(s){
             Animal a=animal(t,i);
-            if(!permitted(p,t)||a.generation!=generation||a.health<=0||damage2<=0||tick<0||tick>Integer.MAX_VALUE-6000||cell<=0||cell>16384)return -1;
-            int hp=Math.max(0,a.health-damage2);
+            if(!permitted(p,t)||a.generation!=generation||a.health<=0||damage2<=0||tick<0||tick>Integer.MAX_VALUE-6000||cell<=0||cell>16384||day<0)return -1;
+            int hp=Math.max(0,a.health-damage2);int effective=a.health-hp;
             Map<String,Integer> wb=new HashMap<>(Map.of(k(t,i,"health"),a.health,k(t,i,"generation"),generation)),wa=new HashMap<>(Map.of(k(t,i,"health"),hp));
             Map<String,Integer> before=new HashMap<>(),after=new HashMap<>();
-            if(hp==0){
-                if(corpse(t,i)!=null)return -1;
-                wb.put(k(t,i,"corpse_cell"),0);
-                wa.putAll(Map.of(k(t,i,"corpse_cell"),cell,k(t,i,"corpse_serial"),generation,k(t,i,"corpse_expiry"),tick+3600,k(t,i,"corpse_priority"),tick+400,k(t,i,"vacancy"),tick+t.vacancy));
-                String owner=k(t,i,"claim");before.put(owner,s.get(p,owner));after.put(owner,generation);
-                if(t==Species.MUTANT)ContainmentOperation.credit(s,p,i,cell,tick,before,after,wb,wa);
+            String genKey=k(t,i,"damage_generation"),damageKey=k(t,i,"damage");
+            int oldGen=s.get(p,genKey),oldDamage=s.get(p,damageKey);
+            int total=Math.min(t.hp2,(oldGen==generation?oldDamage:0)+effective);
+            before.put(genKey,oldGen);before.put(damageKey,oldDamage);
+            after.put(genKey,generation);after.put(damageKey,total);
+            if(hp>0)return s.transact(p,before,after,wb,wa)?hp:-1;
+            if(corpse(t,i)!=null)return -1;
+            wb.put(k(t,i,"corpse_cell"),0);
+            wa.putAll(Map.of(k(t,i,"corpse_cell"),cell,k(t,i,"corpse_serial"),generation,k(t,i,"corpse_expiry"),tick+3600,k(t,i,"corpse_priority"),tick+400,k(t,i,"vacancy"),tick+t.vacancy));
+            Map<UUID,Integer> contributions=new TreeMap<>();
+            for(UUID member:s.accountsWith(genKey))if(s.get(member,genKey)==generation&&s.get(member,damageKey)>0)contributions.put(member,s.get(member,damageKey));
+            contributions.put(p,total);
+            // A quarter of the actual health is required for combat practice.
+            // The fixed nominal pool is proportional to health, not multiplied by group size.
+            Map<UUID,Map<String,Integer>> groupBefore=new HashMap<>(),groupAfter=new HashMap<>();
+            groupBefore.put(p,before);groupAfter.put(p,after);
+            UUID claim=HuntParticipation.claim(contributions);
+            String owner=k(t,i,"claim");
+            groupBefore.computeIfAbsent(claim,id->new HashMap<>()).put(owner,s.get(claim,owner));
+            groupAfter.computeIfAbsent(claim,id->new HashMap<>()).put(owner,generation);
+            for(var entry:contributions.entrySet()){
+                int nominal=HuntParticipation.practice(t,entry.getValue());
+                if(nominal<=0)continue;
+                UUID member=entry.getKey();
+                e.addPracticeTier(member,day,nominal,t==Species.BAT?2:3,groupBefore.computeIfAbsent(member,id->new HashMap<>()),groupAfter.computeIfAbsent(member,id->new HashMap<>()));
             }
-            return s.transact(p,before,after,wb,wa)?hp:-1;
+            if(t==Species.MUTANT)ContainmentOperation.credit(s,p,i,cell,tick,before,after,wb,wa);
+            return s.transactGroup(groupBefore,groupAfter,wb,wa)?0:-1;
         }
     }
     public boolean produceGuano(int slot,int generation,int tick,int cell,int roll)throws IOException{

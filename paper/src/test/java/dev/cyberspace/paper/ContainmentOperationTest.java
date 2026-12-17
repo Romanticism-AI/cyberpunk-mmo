@@ -16,7 +16,7 @@ public final class ContainmentOperationTest{
   for(int i=0;i<slots.length;i++){
     int tick=6200+i*200,slot=slots[i],at=cell(xs[i],116);UUID hunter=i<3?a:b;
     check(wild.admit(MUTANT,slot,tick,0));int gen=wild.animal(MUTANT,slot).generation();
-    check(wild.strike(hunter,MUTANT,slot,gen,100,tick,at)==0&&wild.strike(hunter,MUTANT,slot,gen,100,tick,at)==-1);
+    check(wild.strike(hunter,MUTANT,slot,gen,100,tick,at,20)==0&&wild.strike(hunter,MUTANT,slot,gen,100,tick,at,20)==-1);
     if(i==2)check(!op.finish(c,op.state(),tick,20));
   }
   check(ContainmentOperation.west(op.state().mask())==2&&ContainmentOperation.east(op.state().mask())==2&&op.contributors(op.state())==2);
@@ -36,7 +36,7 @@ public final class ContainmentOperationTest{
   check(BlackwaterBoss.defeated(s,ready.serial())&&!op.finish(a,ready,7330,20)&&op.finish(c,ready,7330,20)&&!op.finish(c,ready,7330,20));
   check(e.credits(c)==18&&s.get(c,"serum_t2")==0&&s.get(c,"bottle")==1&&s.global("chemical_cash")==58&&e.remaining(c,20)==2);
   check(e.credits(a)==15&&e.credits(b)==9&&s.global("bw_escrow")==0&&s.get(a,"bw_last_reward")==15&&s.get(b,"bw_last_reward")==9);
-  check(e.xp(a)==100&&e.xp(b)==80&&s.get(a,"mastery_SIDEARM")==1&&s.get(b,"mastery_SIDEARM")==1&&s.get(a,"bw_mastery_day")==21);
+  check(e.xp(a)==120&&e.xp(b)==96&&s.get(a,"mastery_SIDEARM")==1&&s.get(b,"mastery_SIDEARM")==1&&s.get(a,"bw_mastery_day")==21);
   check(s.get(a,"mara_merits")==1&&s.get(b,"mara_merits")==1&&ContainmentOperation.suppressed(s,0,10000)&&!ContainmentOperation.suppressed(s,2,10000));
   check(!op.start(a,op.state(),9000)&&op.start(a,op.state(),30000));
   check(s.global("chemical_cash")==16&&s.global("bw_escrow")==42);

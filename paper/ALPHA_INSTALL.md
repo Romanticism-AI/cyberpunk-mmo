@@ -93,3 +93,5 @@ The workflow never opens a public game port, disables RCON and query, uses onlin
 - Observe Rook travelling Foundry → Taro and all four venue workers at opening/closing. Surface movement uses audited short native paths, never teleportation. Confirm blocked/unloaded paths wait and actual final arrival is required for transfer. Measure server performance with multiple residents in view; upper-floor AI remains a separate playtest.
 
 - Q03 mutant test: approach a mutant, observe 2-second bite circle, step outside it or behind cover; verify no instant native contact damage, no hit outside gallery, and no hit during Trauma grace. Confirm health/corpse state persists and actual kills still advance containment. Values are provisional.
+
+- Two players damage one mutant or bat, with one landing only the final hit. Confirm corpse priority follows highest damage, combat XP requires at least 25%, total nominal pool remains 16/4, and repeated/restarted entities do not duplicate XP. Collection still requires the correct profession tool where applicable.
