@@ -20,6 +20,9 @@ final class WaterCooperation {
     private boolean open(){return s.global("story_stage")==DistrictCampaign.Stage.OPEN.ordinal();}
     private boolean shift(int tick){return tick%24000>=6000&&tick%24000<18000;}
     private boolean claimant(UUID p,int tick){return s.get(p,"water_project_custody")==serial()&&tick<s.global("water_project_due");}
+    boolean hasCustody(UUID p,int tick){
+        synchronized(s){return serial()>0&&(phase()==Phase.CARRYING||phase()==Phase.INSPECTED)&&claimant(p,tick);}
+    }
     String status(int tick){
         if(!open())return "Requiere pacto colectivo";
         return switch(phase()){

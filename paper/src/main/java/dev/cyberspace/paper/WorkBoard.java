@@ -9,8 +9,12 @@ final class WorkBoard {
     private final ResidentEconomy e;private final Canteen food;private final UtilityService utility;
     private final UrbanServices urban;private final PriorityContracts priority;private final ChemicalWorks chemical;
     private final DistrictCampaign campaign;private final Sanitation cleanup;
-    WorkBoard(ResidentEconomy e,Canteen food,UtilityService utility,UrbanServices urban,PriorityContracts priority,ChemicalWorks chemical,DistrictCampaign campaign,Sanitation cleanup){
+    private final PizzaKitchen pizza;private final Clinic clinic;private final IndustrialCooperation industry;
+    private final WaterCooperation water;private final RelayCommons relay;private final ContainmentOperation containment;
+    WorkBoard(ResidentEconomy e,Canteen food,UtilityService utility,UrbanServices urban,PriorityContracts priority,ChemicalWorks chemical,DistrictCampaign campaign,Sanitation cleanup,
+        PizzaKitchen pizza,Clinic clinic,IndustrialCooperation industry,WaterCooperation water,RelayCommons relay,ContainmentOperation containment){
         this.e=e;this.food=food;this.utility=utility;this.urban=urban;this.priority=priority;this.chemical=chemical;this.campaign=campaign;this.cleanup=cleanup;
+        this.pizza=pizza;this.clinic=clinic;this.industry=industry;this.water=water;this.relay=relay;this.containment=containment;
     }
     List<Entry> entries(UUID p,int tick,int day){
         List<Entry> out=new ArrayList<>();boolean shift=tick%24000>=6000&&tick%24000<18000;
@@ -23,6 +27,10 @@ final class WorkBoard {
         var kitchen=food.job(p);
         out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · depende de proteína y demanda",
             kitchen!=null?State.RESERVED:!shift?State.CLOSED:food.offer(p,day,tick)?State.READY:State.PREPARE,IVO));
+        var pizzaJob=pizza.job(p);
+        if(pizzaJob!=null||e.career(p)==ResidentEconomy.Career.COOK)
+            out.add(new Entry("Horno · pizza",pizzaJob!=null?(tick>=pizzaJob.ready()?"Listo · ":"En preparación · ")+seconds(pizzaJob.due(),tick):"3 cr · harina y proteína · especialización de cocina",
+                pizzaJob!=null?State.RESERVED:!shift?State.CLOSED:pizza.offer(p,tick,day)?State.READY:State.PREPARE,IVO));
         var job=chemical.job(p);
         out.add(new Entry("Conversión química",job!=null?"Lote "+job.quantity()+" · "+seconds(job.due(),tick):"Prácticas químicas "+Integer.bitCount(utility.training(p))+"/2 · demanda de Selene",
             job!=null?State.RESERVED:chemical.offer(p,tick,day)?State.READY:State.PREPARE,CHEMICAL));
@@ -50,6 +58,32 @@ final class WorkBoard {
                 own?State.RESERVED:!shift?State.CLOSED:j.left()>0&&j.claimed()==0&&cleanup.eligible(p,kind)&&claim==null?State.READY:State.PREPARE,
                 own?(kind==Sanitation.Kind.MARKET?MARKET_WASTE:INCIDENT_WASTE):kind==Sanitation.Kind.MARKET?NELA:MARA));
         }
+        if(e.career(p)==ResidentEconomy.Career.RIPPERDOC){
+            boolean qualified=clinic.qualified(p);
+            out.add(new Entry(qualified?"Abastecimiento clínico":"Acreditación clínica",qualified?"Implantes, stock y caja clínica · consulta recetas en C01":Integer.bitCount(clinic.training(p))+"/2 prácticas · originales 2 CH + 1 EL",
+                shift?State.PREPARE:State.CLOSED,CLINIC));
+        }
+        var industrialStep=industry.pending()?IndustrialCooperation.Step.ASSEMBLE:IndustrialCooperation.Step.SUPPLY;
+        var industrialQuote=industry.quote(p,industrialStep,tick,day);
+        out.add(new Entry("Cooperación industrial",industry.status(tick)+" · "+(industrialStep==IndustrialCooperation.Step.SUPPLY?"2 CH + 1 EL · 30 cr":"Montaje · 14 cr"),
+            industrialQuote!=null?State.READY:State.PREPARE,industrialStep==IndustrialCooperation.Step.ASSEMBLE?TARO:INDUSTRY));
+        var step=switch(water.phase()){
+            case EMPTY->WaterCooperation.Step.SUPPLY;case STORED->WaterCooperation.Step.PICKUP;
+            case CARRYING->WaterCooperation.Step.INSPECT;case INSPECTED->WaterCooperation.Step.DELIVER;case DELIVERED->WaterCooperation.Step.INSTALL;
+        };
+        boolean waterReady=false;
+        if(step==WaterCooperation.Step.SUPPLY){for(int g=1;g<=3;g++)waterReady|=water.quote(p,step,g,tick,day)!=null;}
+        else waterReady=water.quote(p,step,water.grade(),tick,day)!=null;
+        var waterDest=switch(step){case SUPPLY,PICKUP->WATER_DEPOT;case INSPECT->WATER;case DELIVER,INSTALL->FILTER;};
+        out.add(new Entry("Deuda bajo el asfalto",water.status(tick),water.hasCustody(p,tick)?State.RESERVED:waterReady?State.READY:State.PREPARE,waterDest));
+        var relayState=relay.state();
+        boolean relayCustody=relay.hasCustody(p,tick),relaySupply=relay.canSupply(p,tick,day),relayTest=relay.canTest(p,RelayCommons.Site.SWITCH,tick,day);
+        var relayDest=relayCustody?RELAY_ANTENNA:relayState.due()>tick?RELAY_SWITCH:RELAY_EXCHANGE;
+        if(relay.powered(tick))relayDest=RELAY_BOARD;
+        out.add(new Entry("Relay Commons",relay.status(tick),relayCustody?State.RESERVED:relaySupply||relayTest?State.READY:State.PREPARE,relayDest));
+        boolean deep=campaign.permitted(p,DistrictCampaign.Zone.DEEP);
+        out.add(new Entry("Blackwater Works",deep?containment.status(tick):campaign.denial(p,DistrictCampaign.Zone.DEEP),
+            State.PREPARE,deep?BLACKWATER:MARA));
         var objectives=campaign.guide(p,tick);
         for(var o:objectives)if(o.available())out.add(new Entry(o.label(),o.detail(),State.PREPARE,o.destination()));
         out.sort(Comparator.comparingInt(a->switch(a.state){case RESERVED->0;case READY->1;case PREPARE->2;case CLOSED->3;}));

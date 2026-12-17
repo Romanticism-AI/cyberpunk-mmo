@@ -18,10 +18,25 @@ final class RelayCommons {
     boolean powered(int tick){return tick>=0&&state().poweredUntil>tick;}
     String status(int tick){State q=state();return powered(tick)?"Red activa · "+((q.poweredUntil-tick+19)/20)+" s activos":q.due>tick?(q.tested==0||q.custodyDue<=tick?"Repuestos instalados · prueba A disponible":"Prueba A completa · prueba B en custodia"):"Red fuera de servicio";}
     private boolean eligible(UUID p,ResidentEconomy.Career career,int day){return day>=0&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==career&&e.rank(p)>=2&&e.ordinaryAvailable(p,day)&&campaign.stage().ordinal()>=DistrictCampaign.Stage.NETWORK.ordinal();}
+    boolean canSupply(UUID p,int tick,int day){
+        synchronized(s){
+            State q=state();return eligible(p,ResidentEconomy.Career.MECHANIC,day)&&tick>=0&&tick<=Integer.MAX_VALUE-WINDOW&&q.serial<Integer.MAX_VALUE&&!powered(tick)&&q.due<=tick&&q.startedDay<=tick/24000&&e.treasury()>=SUPPLY_PAY&&e.credits(p)<=Integer.MAX_VALUE-SUPPLY_PAY&&s.get(p,"scrap")>=1&&s.get(p,"component")>=1;
+        }
+    }
+    boolean hasCustody(UUID p,int tick){
+        synchronized(s){State q=state();return q.serial>0&&q.tested==1&&tick<q.due&&tick<q.custodyDue&&s.get(p,"relay_commons_custody")==q.serial&&s.get(p,"relay_commons_token")==q.custodyDue;}
+    }
+    boolean canTest(UUID p,Site site,int tick,int day){
+        synchronized(s){
+            State q=state();if(!eligible(p,ResidentEconomy.Career.LOGISTICS,day)||tick<0||tick>=q.due||tick>Integer.MAX_VALUE-POWER)return false;
+            if(site==Site.SWITCH)return q.tested==0||q.custodyDue<=tick;
+            return site==Site.ANTENNA&&hasCustody(p,tick)&&e.treasury()>=TEST_PAY&&e.credits(p)<=Integer.MAX_VALUE-TEST_PAY;
+        }
+    }
     boolean supply(UUID p,State expected,int tick,int day)throws IOException{
         synchronized(s){
             State q=state();int cash=e.treasury(),balance=e.credits(p),ch=s.get(p,"scrap"),el=s.get(p,"component");
-            if(!q.equals(expected)||!eligible(p,ResidentEconomy.Career.MECHANIC,day)||tick<0||tick>Integer.MAX_VALUE-WINDOW||q.serial==Integer.MAX_VALUE||powered(tick)||q.due>tick||q.startedDay>tick/24000||cash<SUPPLY_PAY||balance>Integer.MAX_VALUE-SUPPLY_PAY||ch<1||el<1)return false;
+            if(!q.equals(expected)||!canSupply(p,tick,day))return false;
             Map<String,Integer>b=new HashMap<>(Map.of("scrap",ch,"component",el)),a=new HashMap<>(Map.of("scrap",ch-1,"component",el-1));
             pay(p,day,SUPPLY_PAY,48,b,a);
             DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.MECHANIC,b,a);
@@ -30,7 +45,7 @@ final class RelayCommons {
     }
     boolean test(UUID p,Site site,State expected,int tick,int day)throws IOException{
         synchronized(s){
-            State q=state();if(!q.equals(expected)||!eligible(p,ResidentEconomy.Career.LOGISTICS,day)||tick<0||tick>=q.due||tick>Integer.MAX_VALUE-POWER)return false;
+            State q=state();if(!q.equals(expected)||!canTest(p,site,tick,day))return false;
             int custody=s.get(p,"relay_commons_custody");
             if(site==Site.SWITCH&&(q.tested==0||q.custodyDue<=tick)){
                 int due=Math.min(q.due,tick+CUSTODY);
