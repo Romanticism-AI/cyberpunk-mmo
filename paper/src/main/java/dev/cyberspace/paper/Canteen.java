@@ -29,13 +29,25 @@ public final class Canteen {
     }
     private Map<String,Integer> fields(Needs n){return Map.of("needs_init",1,"thirst",n.thirst,"hunger",n.hunger,"exertion",n.exertion,"food_time",n.foodTime);}
     /** Caller batches online seconds. Offline time and deaths do not refill meters. */
+    public record Elapsed(int seconds,int sprintSeconds){
+        public Elapsed{if(seconds<=0||seconds>60||sprintSeconds<0||sprintSeconds>seconds)throw new IllegalArgumentException();}
+    }
     public void advance(UUID p,int seconds,int sprintSeconds)throws IOException{
-        if(seconds<=0||seconds>60||sprintSeconds<0||sprintSeconds>seconds)throw new IllegalArgumentException();
+        advanceAll(Map.of(p,new Elapsed(seconds,sprintSeconds)));
+    }
+    /** One atomic snapshot for each bounded group instead of one fsync per resident. */
+    public void advanceAll(Map<UUID,Elapsed> elapsed)throws IOException{
+        if(elapsed.isEmpty())return;
+        if(elapsed.size()>400)throw new IllegalArgumentException("Needs batch size");
         synchronized(s){
-            Needs old=needs(p);
-            int x=old.exertion+seconds+2*sprintSeconds,t=old.foodTime+seconds+2*sprintSeconds;
-            Needs next=new Needs(Math.max(0,old.thirst-x/45),Math.max(0,old.hunger-t/120),x%45,t%120);
-            if(!s.transact(p,expected(p,old),fields(next),Map.of(),Map.of()))throw new IOException("Needs conflict");
+            Map<UUID,Map<String,Integer>> before=new HashMap<>(),after=new HashMap<>();
+            for(var row:elapsed.entrySet()){
+                UUID p=row.getKey();Elapsed time=row.getValue();Needs old=needs(p);
+                int x=old.exertion+time.seconds+2*time.sprintSeconds,t=old.foodTime+time.seconds+2*time.sprintSeconds;
+                Needs next=new Needs(Math.max(0,old.thirst-x/45),Math.max(0,old.hunger-t/120),x%45,t%120);
+                before.put(p,expected(p,old));after.put(p,fields(next));
+            }
+            if(!s.transactGroup(before,after,Map.of(),Map.of()))throw new IOException("Needs conflict");
         }
     }
     public enum Purchase{RATION,WATER,RELIEF,FRESH}

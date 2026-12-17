@@ -123,7 +123,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(residents!=null)residents.close();if(crops!=null)crops.close();if(depositDisplays!=null)depositDisplays.close();if(implantDisplays!=null)implantDisplays.close();
         if(equipmentExchange!=null)equipmentExchange.clear();
         if(clock!=null)try{clock.flush();}catch(IOException e){getLogger().severe("Clock flush failed");}
-        for(UUID id:List.copyOf(needsBatch.keySet()))flushNeeds(id);
+        if(canteen!=null)try{flushNeedsGroup(List.copyOf(needsBatch.keySet()));}catch(IOException e){getLogger().severe("ND_PAPER_NEEDS_SHUTDOWN_FAILED");}
         for(Player p:world==null?List.<Player>of():world.getPlayers())p.setWalkSpeed(.2f);
         recovery.clear();advancedJobs.clear();reserved.clear();ready.clear();active=false;
     }
@@ -1251,8 +1251,18 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
     }
     private void release(UUID p){focusStates.remove(p);neuralLocks.remove(p);if(wildlifeActors!=null)wildlifeActors.release(p);Recovery r=recovery.remove(p);if(r!=null)reserved.remove(r.node.id,p);AdvancedJob a=advancedJobs.remove(p);if(a!=null)reserved.remove("advanced."+a.deposit.name(),p);}
     private void flushNeeds(UUID id){
-        int[] batch=needsBatch.remove(id);
-        if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);}catch(IOException ex){needsBatch.put(id,batch);bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
+        int[] batch=needsBatch.get(id);
+        if(batch!=null&&batch[0]>0)try{canteen.advance(id,batch[0],batch[1]);needsBatch.remove(id);}
+        catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_NEEDS_HALTED");}
+    }
+    private void flushNeedsGroup(Collection<UUID> ids)throws IOException{
+        Map<UUID,Canteen.Elapsed> group=new LinkedHashMap<>();
+        for(UUID id:ids){
+            int[] batch=needsBatch.get(id);if(batch==null||batch[0]<=0)continue;
+            group.put(id,new Canteen.Elapsed(batch[0],batch[1]));
+            if(group.size()==400){canteen.advanceAll(group);group.keySet().forEach(needsBatch::remove);group.clear();}
+        }
+        if(!group.isEmpty()){canteen.advanceAll(group);group.keySet().forEach(needsBatch::remove);}
     }
     private double maxHealth(Player p){var a=p.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH);return a==null?20:a.getValue();}
     private void applyNeeds(Player p){
@@ -1320,8 +1330,9 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!present.isEmpty()){
                 clock.advance(10);
                 for(Player player:present){trackNeural(player);trackFocus(player);}
-                focusStates.keySet().removeIf(id->present.stream().noneMatch(player->player.getUniqueId().equals(id)));
-                neuralLocks.keySet().removeIf(id->present.stream().noneMatch(player->player.getUniqueId().equals(id)));
+                Set<UUID> presentIds=new HashSet<>();for(Player p:present)presentIds.add(p.getUniqueId());
+                focusStates.keySet().retainAll(presentIds);
+                neuralLocks.keySet().retainAll(presentIds);
                 if(clock.tick()%20==0){discoveryTick(present);relayLights();residents.tick(clock,present);crops.tick(clock.tick(),present);}
                 if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());containment.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());}}
                 interventionActors.tick(clock.tick(),present);blackwaterActor.tick(clock.tick(),present,p->!trauma.grace(p.getUniqueId(),clock.tick()));
@@ -1338,9 +1349,18 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
 
             }
             survivalTicks+=10;
-            if(survivalTicks>=20){survivalTicks=0;for(Player p:world.getPlayers())if(admitted(p)){
-                UUID id=p.getUniqueId();if(equipment.reloading(id)&&clock.tick()>=equipment.ready(id)){clock.flush();equipment.finishReload(id,clock.tick());}int[] batch=needsBatch.computeIfAbsent(id,k->new int[2]);batch[0]++;if(p.isSprinting())batch[1]++;
-                if(batch[0]>=10)flushNeeds(id);if(!bound)return;applyNeeds(p);
+            if(survivalTicks>=20){survivalTicks=0;
+                List<Player> survival=world.getPlayers().stream().filter(this::admitted).toList();
+                List<UUID> dueNeeds=new ArrayList<>();
+                for(Player p:survival){
+                    UUID id=p.getUniqueId();int[] batch=needsBatch.computeIfAbsent(id,k->new int[2]);
+                    batch[0]++;if(p.isSprinting())batch[1]++;
+                    if(batch[0]>=10)dueNeeds.add(id);
+                }
+                flushNeedsGroup(dueNeeds);
+                for(Player p:survival)if(admitted(p)){
+                UUID id=p.getUniqueId();if(equipment.reloading(id)&&clock.tick()>=equipment.ready(id)){clock.flush();equipment.finishReload(id,clock.tick());}
+                if(!bound)return;applyNeeds(p);
                 if(clock.tick()%200==0&&!trauma.grace(id,clock.tick())){var needs=canteen.needs(id);if(needs.thirst()==0)p.damage(1);else if(!trauma.injured(id,clock.tick())&&needs.thirst()>=8&&needs.hunger()>=12&&!combatArea(p)&&clock.tick()-lastInjury.getOrDefault(id,0)>=200&&p.getHealth()<maxHealth(p))p.setHealth(Math.min(maxHealth(p),p.getHealth()+1));}
                 if(p.isDead())continue;
                 if(!combatHud(p)&&clock.tick()%200==0&&!recovery.containsKey(id)&&!advancedJobs.containsKey(id)&&!wildlifeActors.busy(id))msg(p,"SED "+canteen.needs(id).thirst()+"/20 · HAMBRE "+canteen.needs(id).hunger()+"/20"+(trauma.injured(id,clock.tick())?" · LESIÓN":""));

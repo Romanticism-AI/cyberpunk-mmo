@@ -308,3 +308,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Runtime access parity
 - Use the public route policy also for current resident position and visible block targets, with continuous coordinate and perimeter checks. Base admission remains separate for housing/territorial return so unauthorized residents cannot evade return or perform a transaction during the ten-tick interval. Revoke temporary clinical/equipment offers on those returns; no added faction penalty. Pure boundary and housing coverage; no client certification.
+
+## Persistence scaling
+- Indexed positive account fields replace repeated scans of all properties, with immutable result snapshots and index updates only after atomic file replacement. Startup refuses malformed/negative account values; world timestamps retain long range. Online survival batches commit up to 400 residents in one snapshot, preserving sprint/needs formulas, with successful groups removed only after durability. Focus and neural state pruning uses a resident ID set. Regression includes 100 residents, failure injection and restart. No live throughput claim; synchronous disk write remains a production bottleneck to measure.
