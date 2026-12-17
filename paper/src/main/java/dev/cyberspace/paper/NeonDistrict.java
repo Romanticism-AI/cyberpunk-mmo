@@ -360,13 +360,23 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             if(!marketPresence(buyer)){msg(p,"El comprador debe estar presente en el mercado");return true;}
             var offer=materialExchange.offer(id,buyer.getUniqueId(),key,amount,price,clock.tick());
             if(offer==null){msg(p,"Oferta no válida · oficio inicial, cantidad, saldo, espacio o límite de ofertas");return true;}
-            buyer.sendMessage(Component.text(p.getName()+" ofrece "+amount+" × "+resourceLabel(key)+" por "+price+" cr en total. ")
-                .append(Component.text("[Revisar / aceptar]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/district trade"))));
-            msg(p,"Oferta enviada · 60 s activos · sin reserva de materiales");return true;
+            notifyMaterialOffer(p,buyer,offer);return true;
         }catch(IllegalArgumentException ex){msg(p,"Cantidad o precio inválido");return true;}
         p.sendMessage(Component.text("/district tradeoffer <jugador> <id material> <cantidad 1–64> <precio total 1–10000> · /district trade · /district traderevoke"));
         return true;
     }
+    private void notifyMaterialOffer(Player seller,Player buyer,MaterialExchange.Offer offer){
+        var q=offer.quote();
+        buyer.sendMessage(Component.text(seller.getName()+" ofrece "+q.quantity()+" × "+resourceLabel(q.key())+" por "+q.price()+" cr en total. ")
+            .append(Component.text("[Revisar / aceptar]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/district trade"))));
+        msg(seller,"Oferta enviada · 60 s activos · sin reserva de materiales");
+    }
+    private List<Player> marketBuyers(Player seller){
+        return world.getPlayers().stream().filter(p->!p.getUniqueId().equals(seller.getUniqueId())&&marketPresence(p)&&economy.intro(p.getUniqueId())==ResidentEconomy.CLAIMED)
+            .sorted(Comparator.comparing(Player::getName,String.CASE_INSENSITIVE_ORDER).thenComparing(Player::getUniqueId)).toList();
+    }
+    private static final Map<Integer,Integer> TRADE_QTY=Map.of(10,-1,11,-8,12,-64,14,1,15,8,16,64);
+    private static final Map<Integer,Integer> TRADE_PRICE=Map.of(19,-1,20,-10,21,-100,22,-1000,24,1,25,10,26,100,27,1000);
     private boolean exchangeCommand(Player p,String[] args){
         UUID id=p.getUniqueId();
         if(args[0].equals("gearrevoke")){equipmentExchange.revoke(id);msg(p,"Oferta revocada");return true;}
@@ -618,6 +628,8 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         StreetEquipment.Order gearOrder;StreetEquipment.Recipe gearRecipe,premiumRecipe,manualRecipe;Map<String,Integer> materialDraft;String materialFamily;final Map<Integer,String> materialPlus=new HashMap<>(),materialMinus=new HashMap<>();final Map<Integer,dev.cyberspace.core.CombatRules.Weapon> gearOffers=new HashMap<>();
         DistrictCampaign.Stage storyStage;int storyCustody;Factions.Side side;ResidentRoutine.Role recruiter;final Map<Integer,Factions.Quote> factionQuotes=new HashMap<>();
         final Map<Integer,MaterialExchange.Offer> tradeAccept=new HashMap<>(),tradeDecline=new HashMap<>();
+        final Map<Integer,UUID> tradeBuyers=new HashMap<>();final Map<Integer,String> tradeLots=new HashMap<>();
+        MaterialExchange.Draft tradeDraft;MaterialExchange.Quote tradePreview;
         final Map<Integer,String> disposalKeys=new HashMap<>();final Map<Integer,WasteDisposal.Quote> disposalQuotes=new HashMap<>();
         final Map<Integer,Housing.Offer> leases=new HashMap<>();final Map<Integer,Housing.Transfer> stashTransfers=new HashMap<>();int leaseDue,stashUnit;
         final Map<Integer,String> fabrication=new HashMap<>();
@@ -1001,6 +1013,46 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
                 var offer=priorities.quote(id,k,clock.tick(),day());q.inventory.setItem(i,icon(offer==null?Material.BARRIER:Material.PAPER,k.site.label,k.inputs(),k.pay+" cr · "+k.site.area,!priorities.critical(k)?"Sin escasez crítica":!priorities.funded(k)?"Sin fondos":"Espera mínima "+((priorities.waitTicks(k,clock.tick())+19)/20)+" s; oferta condicionada a demanda"));
                 if(offer!=null)q.priorityQuotes.put(i,offer);i++;
             }}q.inventory.setItem(49,icon(Material.PAPER,"Volver a Mara"));
+        }else if(kind.startsWith("peerbuyers:")){
+            if(!marketPresence(p)||stage!=ResidentEconomy.CLAIMED)return;
+            int page=Integer.parseInt(kind.substring(11)),offset=page*36;
+            var candidates=marketBuyers(p);
+            q.inventory.setItem(4,icon(Material.GOLD_INGOT,"Seleccionar comprador","Residentes presentes en este mercado","Página "+(page+1)));
+            for(int i=offset;i<Math.min(offset+36,candidates.size());i++){
+                Player buyer=candidates.get(i);int slot=9+i-offset;q.tradeBuyers.put(slot,buyer.getUniqueId());
+                q.inventory.setItem(slot,icon(Material.PLAYER_HEAD,buyer.getName(),"Clic: elegir material"));
+            }
+            if(candidates.isEmpty())q.inventory.setItem(22,icon(Material.BARRIER,"No hay compradores presentes","Invita a otro residente al mercado"));
+            if(page>0)q.inventory.setItem(48,icon(Material.PAPER,"Anterior"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a ofertas"));
+            if(offset+36<candidates.size())q.inventory.setItem(50,icon(Material.PAPER,"Siguiente"));
+        }else if(kind.startsWith("peerlots:")){
+            if(!marketPresence(p)||stage!=ResidentEconomy.CLAIMED)return;
+            String[] parts=kind.split(":");UUID buyerId=UUID.fromString(parts[1]);Player buyer=Bukkit.getPlayer(buyerId);
+            if(!marketPresence(buyer))return;
+            int page=Integer.parseInt(parts[2]),offset=page*36;var keys=Housing.resources();
+            q.inventory.setItem(4,icon(Material.CHEST,"Material para "+buyer.getName(),"Solo lotes en la mochila · conserva origen y grado","Página "+(page+1)));
+            for(int i=offset;i<Math.min(offset+36,keys.size());i++){
+                String key=keys.get(i);int held=store.get(id,key),slot=9+i-offset;
+                if(held>0){q.tradeLots.put(slot,key);q.inventory.setItem(slot,materialIcon(key,resourceLabel(key),"Disponible "+held,"Clic: cantidad y precio"));}
+            }
+            if(page>0)q.inventory.setItem(48,icon(Material.PAPER,"Anterior"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Cambiar comprador"));
+            if(offset+36<keys.size())q.inventory.setItem(50,icon(Material.PAPER,"Siguiente"));
+        }else if(kind.startsWith("peerdraft:")){
+            if(!marketPresence(p)||stage!=ResidentEconomy.CLAIMED)return;
+            String[] parts=kind.split(":");UUID buyerId=UUID.fromString(parts[1]);Player buyer=Bukkit.getPlayer(buyerId);String key=parts[2];
+            if(!marketPresence(buyer)||!Housing.resources().contains(key))return;
+            var draft=new MaterialExchange.Draft(buyerId,key,Integer.parseInt(parts[3]),Integer.parseInt(parts[4]),Integer.parseInt(parts[5]));q.tradeDraft=draft;
+            q.tradePreview=materialExchange.quote(id,buyerId,key,draft.quantity(),draft.price());
+            q.inventory.setItem(4,materialIcon(key,"Oferta a "+buyer.getName(),resourceLabel(key),"En mochila "+store.get(id,key),"Sin reserva ni pago hasta aceptación"));
+            q.inventory.setItem(13,icon(Material.CHEST,"Cantidad "+draft.quantity(),"1–64 unidades"));
+            q.inventory.setItem(23,icon(Material.GOLD_NUGGET,"Precio total "+draft.price()+" cr","No es precio por unidad"));
+            for(var row:TRADE_QTY.entrySet())q.inventory.setItem(row.getKey(),icon(row.getValue()>0?Material.LIME_DYE:Material.RED_DYE,(row.getValue()>0?"+":"")+row.getValue()+" unidades"));
+            for(var row:TRADE_PRICE.entrySet())q.inventory.setItem(row.getKey(),icon(row.getValue()>0?Material.LIME_DYE:Material.RED_DYE,(row.getValue()>0?"+":"")+row.getValue()+" cr al total"));
+            q.inventory.setItem(31,icon(q.tradePreview!=null?Material.EMERALD:Material.BARRIER,"Resumen · "+draft.quantity()+" unidades / "+draft.price()+" cr",q.tradePreview!=null?"Saldo y capacidad suficientes":"Cantidad, saldo o espacio insuficiente"));
+            q.inventory.setItem(40,icon(q.tradePreview!=null?Material.EMERALD:Material.BARRIER,"Enviar oferta","El comprador debe aceptar en 60 s activos"));
+            q.inventory.setItem(49,icon(Material.PAPER,"Cancelar · volver a materiales"));
         }else if(kind.equals("peertrade")){
             if(!marketPresence(p))return;
             q.inventory.setItem(4,icon(Material.GOLD_NUGGET,"Mercado de residentes","Saldo "+economy.credits(id)+" cr · "+economy.used(id)+"/"+economy.capacity(id)+" espacios","Ofertas directas, no afectan stock NPC ni conceden XP"));
@@ -1012,6 +1064,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             }
             var outgoing=materialExchange.outgoing(id,clock.tick());
             if(outgoing!=null){var qout=outgoing.quote();q.inventory.setItem(31,materialIcon(qout.key(),"Oferta enviada",qout.quantity()+" × "+resourceLabel(qout.key()),qout.price()+" cr · "+Math.max(0,(outgoing.expires()-clock.tick()+19)/20)+" s activos"));q.inventory.setItem(32,icon(Material.BARRIER,"Retirar mi oferta"));}
+            q.inventory.setItem(38,icon(Material.EMERALD,"Crear oferta","Selecciona comprador, material, cantidad y precio"));
             q.inventory.setItem(39,icon(Material.BOOK,"Cómo ofrecer","/district tradeoffer jugador id cantidad precio_total","Los IDs aparecen en el inventario completo","1–64 unidades · 1–10000 cr · ambos presentes"));
             q.inventory.setItem(49,icon(Material.BARRIER,"Cerrar"));q.inventory.setItem(50,icon(Material.PAPER,"Actualizar ofertas"));
         }else if(kind.equals("market")){
@@ -1622,8 +1675,43 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("market")&&slot==47&&marketPresence(p)){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(marketPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"peertrade");});return;
         }
+        if(q.kind.startsWith("peerbuyers:")||q.kind.startsWith("peerlots:")||q.kind.startsWith("peerdraft:")){
+            if(!marketPresence(p)||economy.intro(id)!=ResidentEconomy.CLAIMED)return;
+            String dest;String[] parts=q.kind.split(":");
+            if(q.kind.startsWith("peerbuyers:")){
+                int page=Integer.parseInt(parts[1]);
+                if(slot==49)dest="peertrade";
+                else if(slot==48||slot==50){int next=page+(slot==48?-1:1);if(next<0||next*36>=marketBuyers(p).size())return;dest="peerbuyers:"+next;}
+                else if(q.tradeBuyers.containsKey(slot)){
+                    UUID buyer=q.tradeBuyers.get(slot);if(!marketPresence(Bukkit.getPlayer(buyer)))return;dest="peerlots:"+buyer+":0";
+                }else return;
+            }else if(q.kind.startsWith("peerlots:")){
+                UUID buyer=UUID.fromString(parts[1]);int page=Integer.parseInt(parts[2]);
+                if(slot==49)dest="peerbuyers:0";
+                else if(!marketPresence(Bukkit.getPlayer(buyer)))return;
+                else if(slot==48||slot==50){int next=page+(slot==48?-1:1);if(next<0||next*36>=Housing.resources().size())return;dest="peerlots:"+buyer+":"+next;}
+                else if(q.tradeLots.containsKey(slot))dest=new MaterialExchange.Draft(buyer,q.tradeLots.get(slot),1,1,page).view();
+                else return;
+            }else{
+                var draft=q.tradeDraft;if(draft==null)return;
+                Player buyer=Bukkit.getPlayer(draft.buyer());
+                if(slot==49)dest="peerlots:"+draft.buyer()+":"+draft.page();
+                else if(!marketPresence(buyer))return;
+                else if(TRADE_QTY.containsKey(slot)||TRADE_PRICE.containsKey(slot))dest=draft.adjust(TRADE_QTY.getOrDefault(slot,0),TRADE_PRICE.getOrDefault(slot,0),store.get(id,draft.key())).view();
+                else if(slot==40){
+                    var offer=materialExchange.offerExact(q.tradePreview,clock.tick());
+                    if(offer==null){msg(p,"Oferta modificada o no disponible · revisa las condiciones");dest=draft.view();}
+                    else{notifyMaterialOffer(p,buyer,offer);dest="peertrade";}
+                }else return;
+            }
+            q.spent=true;String target=dest;Bukkit.getScheduler().runTask(this,()->{if(marketPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,target);});return;
+        }
         if(q.kind.equals("peertrade")){
             if(!marketPresence(p))return;
+            if(slot==38){
+                if(economy.intro(id)!=ResidentEconomy.CLAIMED){msg(p,"Completa primero la introducción de Mara");return;}
+                q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(marketPresence(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"peerbuyers:0");});return;
+            }
             if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
             if(q.tradeAccept.containsKey(slot)){
                 var offer=q.tradeAccept.get(slot);Player seller=Bukkit.getPlayer(offer.quote().seller());

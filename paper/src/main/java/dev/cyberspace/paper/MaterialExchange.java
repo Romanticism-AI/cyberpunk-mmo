@@ -8,6 +8,14 @@ final class MaterialExchange {
     static final int TTL=1200,MAX_INCOMING=8;
     record Quote(UUID seller,UUID buyer,String key,int quantity,int price,int sellerHeld,int buyerHeld,int sellerBalance,int buyerBalance,int buyerUsed){}
     record Offer(Quote quote,UUID token,int expires){}
+    record Draft(UUID buyer,String key,int quantity,int price,int page){
+        Draft{if(buyer==null||key==null||quantity<1||quantity>64||price<1||price>10000||page<0)throw new IllegalArgumentException("Trade draft");}
+        Draft adjust(int quantityDelta,int priceDelta,int held){
+            int limit=Math.max(1,Math.min(64,held));
+            return new Draft(buyer,key,(int)Math.clamp((long)quantity+quantityDelta,1,limit),(int)Math.clamp((long)price+priceDelta,1,10000),page);
+        }
+        String view(){return "peerdraft:"+buyer+":"+key+":"+quantity+":"+price+":"+page;}
+    }
     private final ResidentStore s;private final ResidentEconomy e;
     private final Map<UUID,Offer> offers=new HashMap<>();
     MaterialExchange(ResidentStore s,ResidentEconomy e){this.s=s;this.e=e;}
@@ -28,6 +36,12 @@ final class MaterialExchange {
             offers.entrySet().removeIf(row->!validTime(row.getValue(),tick));
             if(offers.values().stream().filter(o->o.quote.buyer.equals(buyer)&&!o.quote.seller.equals(seller)).count()>=MAX_INCOMING)return null;
             Offer o=new Offer(q,UUID.randomUUID(),tick+TTL);offers.put(seller,o);return o;
+        }
+    }
+    Offer offerExact(Quote expected,int tick){
+        synchronized(s){
+            if(expected==null||!expected.equals(quote(expected.seller,expected.buyer,expected.key,expected.quantity,expected.price)))return null;
+            return offer(expected.seller,expected.buyer,expected.key,expected.quantity,expected.price,tick);
         }
     }
     private boolean validTime(Offer o,int tick){return tick>=o.expires-TTL&&tick<o.expires;}

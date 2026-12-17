@@ -317,3 +317,5 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Resident-to-resident materials market
 - Public counter supports voluntary atomic material-for-credit settlement, preserving actual resource keys and grades. Initial backpack required for both; 1–64 units and 1–10000 cr total, one outgoing/eight incoming, 60 active seconds. Confirmation displays seller, exact lot and total, with explicit decline and cancel. No NPC stock, payment creation or career XP. Offers transient, revalidated on accept, invalidated by presence or restart. Pure tests cover conservation, stale offers, spoofed recipient, full inventory, spam cap and reload. Client interaction not yet certified.
+
+- Resident market GUI now includes buyer selection, paginated canonical carried lots, bounded quantity/price controls, quote preview and explicit submission; all pages check physical presence. No command required. Draft arithmetic and stale preview tests added. Client layout/interaction pending.

@@ -43,7 +43,12 @@ public final class MaterialExchangeTest{
             UUID seller=new UUID(3,i+1);resident(s,seller,Map.of("scrap",1));check(m.offer(seller,c,"scrap",1,1,3000)!=null);
         }
         check(m.offer(a,c,"scrap",1,1,3000)==null&&m.incoming(c,3000).size()==MaterialExchange.MAX_INCOMING);
-        var pending=m.offer(a,b,"scrap",1,6,3100);
+        var draft=new MaterialExchange.Draft(b,"scrap",1,1,0);
+        check(draft.adjust(-64,-1000,14).equals(draft));
+        var increased=draft.adjust(64,100000,14);check(increased.quantity()==14&&increased.price()==10000&&increased.view().startsWith("peerdraft:"));
+        var preview=m.quote(a,b,"scrap",1,6);
+        check(preview!=null&&s.transact(a,Map.of(),Map.of("scrap",13),Map.of(),Map.of())&&m.offerExact(preview,3099)==null);
+        var pending=m.offerExact(m.quote(a,b,"scrap",1,6),3100);check(pending!=null);
         ResidentStore loaded=new ResidentStore(file);MaterialExchange restored=new MaterialExchange(loaded,new ResidentEconomy(loaded));
         check(!restored.accept(b,pending,3101)&&loaded.get(a,"credits")==43&&loaded.get(b,"credits")==162);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_MATERIAL_EXCHANGE_PASS checks="+checks);
