@@ -14,7 +14,12 @@ public final class SanitationTest{
   check(c.accept(b,c.job(MARKET),7002)&&c.collect(b,MARKET,7003,20)&&e.count(b,ResidentEconomy.Material.SCRAP,false)==1);
   s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Sanitation(s,e);check(c.claim(b)!=null&&c.job(MARKET).left()==1);
   check(c.collect(b,MARKET,7004,20)&&!c.collect(b,MARKET,7005,20)&&e.credits(b)==8&&s.global(MARKET.key("escrow"))==0);
-  check(c.release(b,c.claim(b))&&c.publish(MARKET,2)&&!c.publish(MARKET,2));
+  check(c.claim(b)==null&&c.job(MARKET).claimed()==0&&!c.release(b,null)&&c.publish(MARKET,2)&&!c.publish(MARKET,2));
+  // Legacy already-paid contracts can still hold a claim. Repair on monitor, not a second payout.
+  check(c.accept(b,c.job(MARKET),7500));
+  check(s.transact(b,Map.of(),Map.of(),Map.of(),Map.of(MARKET.key("left"),0,MARKET.key("escrow"),0)));
+  c.monitor(7501,false,false,false);
+  check(c.claim(b)==null&&c.job(MARKET).claimed()==0&&e.credits(b)==8);
   check(c.publish(INCIDENT,3)&&!c.accept(a,c.job(INCIDENT),8000));
   check(s.transact(a,Map.of(),Map.of("profession_xp",3000),Map.of(),Map.of())&&c.accept(a,c.job(INCIDENT),8000));
   check(!c.collect(a,INCIDENT,32000,20));c.monitor(32000,false,false,false);check(c.claim(a)==null&&c.job(INCIDENT).left()==4);

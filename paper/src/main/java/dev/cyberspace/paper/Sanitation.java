@@ -33,7 +33,7 @@ final class Sanitation {
         if(tick<0||tick>Integer.MAX_VALUE-24000)return;
         if(marketStaff&&marketPhysical)publish(Kind.MARKET,tick/24000+1);
         if(incidentPhysical)publish(Kind.INCIDENT,s.global("incident_cleanup_source"));
-        for(UUID p:s.accountsWith("cleanup_kind")){Claim c=claim(p);if(c!=null&&tick>=c.deadline)release(p,c);}
+        for(UUID p:s.accountsWith("cleanup_kind")){Claim c=claim(p);if(c!=null&&(tick>=c.deadline||job(c.kind).left==0))release(p,c);}
     }
     boolean eligible(UUID p,Kind k){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.RECOVERY&&e.rank(p)>=k.rank;}
     boolean accept(UUID p,Job expected,int tick)throws IOException{
@@ -52,9 +52,13 @@ final class Sanitation {
             // One recoverable piece of commercial waste per original source, not incident loot.
             if(k==Kind.MARKET&&j.left==2){int held=e.count(p,ResidentEconomy.Material.SCRAP,false);if(!e.fitsExtra(p,"scrap",1))return false;b.put("scrap",held);a.put("scrap",held+1);}
             e.addPracticeTier(p,day,2,k.rank,b,a);e.addProfessionTier(p,day,j.left==1?(k==Kind.MARKET?8:14):2,k.rank,b,a);
-            if(j.left==1)DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RECOVERY,b,a);
+            boolean last=j.left==1;
+            if(last){
+                DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.RECOVERY,b,a);
+                a.put("cleanup_kind",0);a.put("cleanup_source",0);a.put("cleanup_due",0);
+            }
             return s.transact(p,b,a,Map.of(k.key("left"),j.left,k.key("escrow"),escrow,k.key("claimed"),1),
-                Map.of(k.key("left"),j.left-1,k.key("escrow"),escrow-k.pay));
+                Map.of(k.key("left"),j.left-1,k.key("escrow"),escrow-k.pay,k.key("claimed"),last?0:1));
         }
     }
     boolean release(UUID p,Claim expected)throws IOException{
