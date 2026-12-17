@@ -273,6 +273,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if(c.getName().equals("cyberware")){return cyberCommand(p,args);}
         if(args.length>0&&Set.of("gearoffer","gearaccept","gearrevoke").contains(args[0]))return exchangeCommand(p,args);
         if(args.length==1&&Set.of("fire","reload","effort").contains(args[0]))return combatCommand(p,args[0]);
+        if(args.length==1&&args[0].equals("journal")){open(p,"journal");return true;}
         if(args.length==1&&args[0].equals("missions")){open(p,"missions");return true;}
         if(args.length==1&&args[0].equals("route")){open(p,"route");return true;}
         if(args.length==1&&args[0].equals("untrack")){wayfinding.clear(p.getUniqueId());return true;}
@@ -580,6 +581,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         int stage=economy.intro(id);q.introStage=stage;q.kitchen=canteen.job(id);q.cargo=economy.delivery(id);q.toolOwned=economy.wrenchOwned(id);q.toolDur=economy.wrenchDurability(id);q.mechanic=economy.mechanic(id);
         if(kind.equals("link")){
             q.inventory.setItem(4,icon(Material.COMPASS,"District Link","Nivel "+RulesBridge.level(economy.xp(id)),"Créditos "+economy.credits(id),"Turno "+clock.hour()+":00"));
+            q.inventory.setItem(13,icon(Material.WRITABLE_BOOK,"Diario de residente",ProgressJournal.character(economy.xp(id)).text(),"Progresión, permisos, encargos activos y rutas"));
             q.inventory.setItem(20,icon(Material.MAP,"La Fosa","-30 / 96"));
             q.inventory.setItem(21,icon(Material.MAP,"Las Agujas","48 / 16"));
             q.inventory.setItem(22,icon(Material.MAP,"Drenaje Sur","48 / 184"));
@@ -606,6 +608,31 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(42,icon(Material.COOKED_BEEF,"Comedor · Ivo","54 / 75","Hambre "+canteen.needs(id).hunger()+"/20 · Sed "+canteen.needs(id).thirst()+"/20"));
             q.inventory.setItem(41,icon(Material.CRAFTING_TABLE,"Mecánica",q.mechanic==null?"Consultar en Taro: 43 / 111":"Orden activa en Taro"));
             q.inventory.setItem(40,icon(Material.PAPER,"Logística",q.cargo==null?"Consultar en Nela: 42 / 75":q.cargo.phase()==1?"Recoger en Nela: 42 / 75":"Entregar a Taro: 37 / 107",q.cargo==null?"Sin reserva":"Lote: "+q.cargo.quantity()));
+        }else if(kind.equals("journal")){
+            var xp=ProgressJournal.character(economy.xp(id));var px=ProgressJournal.profession(economy.professionalXp(id));var today=ProgressJournal.today(store,economy,id,day());
+            q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Diario de residente","Nivel "+xp.rank()+" · "+xp.text(),"XP total "+xp.value(),"Oficio y personaje progresan por separado"));
+            q.inventory.setItem(10,icon(Material.EXPERIENCE_BOTTLE,"Práctica de hoy",today.practiceRemaining()+" / "+today.practiceCap()+" XP restantes","Se renueva por día UTC · no por turno del distrito"));
+            q.inventory.setItem(11,icon(Material.BOOK,"Profesión · "+(economy.career(id)==null?"sin elegir":economy.career(id).label),"R"+px.rank()+" · "+px.text(),"XP total "+px.value(),"XP a tasa completa restante "+today.fullRemaining(),"Después: 25% del excedente · no es un bloqueo"));
+            q.inventory.setItem(12,icon(Material.PAPER,"Cupos de encargos",today.ordinary()+"/3 ordinarios · "+priorities.remaining(id,day())+"/1 extraordinario","Se renuevan por día UTC"));
+            q.inventory.setItem(13,icon(Material.GOLD_NUGGET,"Economía personal",economy.credits(id)+" cr",economy.used(id)+"/"+economy.capacity(id)+" espacios","Deuda Trauma "+trauma.debt(id)+" cr"));
+            q.inventory.setItem(14,icon(Material.BOOK,campaign.title(),campaign.progress(),"Campaña de todo el distrito; no se repite por personaje","Seguir a Mara"));q.destinations.put(14,DistrictWayfinding.Destination.MARA);
+            q.inventory.setItem(15,icon(Material.IRON_BARS,"Permiso S03",campaign.permitted(id,DistrictCampaign.Zone.YARD)?"Autorizado":campaign.denial(id,DistrictCampaign.Zone.YARD)));
+            q.inventory.setItem(16,icon(Material.IRON_BARS,"Permiso Q03",campaign.permitted(id,DistrictCampaign.Zone.DEEP)?"Autorizado":campaign.denial(id,DistrictCampaign.Zone.DEEP)));
+            int ms=19;for(var m:ProgressJournal.MILESTONES){
+                q.inventory.setItem(ms++,icon(xp.rank()>=m.level()?Material.EMERALD:Material.GRAY_DYE,"T"+m.tier()+" · "+m.label(),"N"+m.level()+" · R"+m.rank()+" para fabricar","Nivel: "+(xp.rank()>=m.level()?"cumplido":"pendiente")+" · rango: "+(px.rank()>=m.rank()?"cumplido":"pendiente"),m.requirements()));
+            }
+            if(q.cargo!=null){q.inventory.setItem(28,icon(Material.CHEST,"Transporte reservado",q.cargo.quantity()+" CH · "+(q.cargo.phase()==1?"Recoger en Nela":"Entregar a Taro"),"Restan "+Math.max(0,(q.cargo.deadline()-clock.tick()+19)/20)+" s activos","Clic: seguir destino"));q.destinations.put(28,q.cargo.phase()==1?DistrictWayfinding.Destination.NELA:DistrictWayfinding.Destination.TARO);}
+            if(q.mechanic!=null){q.inventory.setItem(29,icon(Material.CRAFTING_TABLE,"Kit en taller",clock.tick()>=q.mechanic.ready()?"Listo":"En preparación","Restan "+Math.max(0,(q.mechanic.deadline()-clock.tick()+19)/20)+" s activos","Clic: seguir a Taro"));q.destinations.put(29,DistrictWayfinding.Destination.TARO);}
+            var gear=equipment.order(id);if(gear!=null){q.inventory.setItem(30,modelIcon(DistrictArt.weapon(gear.weapon()),"Fabricación · "+gear.weapon().label,clock.tick()>=gear.ready()?"Listo":"En preparación","Restan "+Math.max(0,(gear.due()-clock.tick()+19)/20)+" s activos","Clic: seguir a Taro"));q.destinations.put(30,DistrictWayfinding.Destination.TARO);}
+            var urgent=priorities.order(id);if(urgent!=null){q.inventory.setItem(31,icon(Material.GOLD_NUGGET,"Emergencia · "+urgent.kind().site.label,urgent.kind().inputs(),"Restan "+Math.max(0,(urgent.deadline()-clock.tick()+19)/20)+" s activos","Clic: seguir punto de entrega"));q.destinations.put(31,switch(urgent.kind()){case WATER->DistrictWayfinding.Destination.WATER;case INDUSTRY->DistrictWayfinding.Destination.INDUSTRY;case FOOD->DistrictWayfinding.Destination.FOOD;});}
+            if(q.kitchen!=null){q.inventory.setItem(32,icon(Material.COOKED_BEEF,"Encargo de cocina activo","Clic: seguir al comedor de Ivo"));q.destinations.put(32,DistrictWayfinding.Destination.IVO);}
+            if(chemistry.job(id)!=null){q.inventory.setItem(33,icon(Material.BREWING_STAND,"Encargo químico activo","Clic: seguir a Selene"));q.destinations.put(33,DistrictWayfinding.Destination.CHEMICAL);}
+            q.inventory.setItem(37,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Clic: seguir depósito"));q.destinations.put(37,DistrictWayfinding.Destination.WATER_DEPOT);
+            q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial",cooperation.status(clock.tick()),"Clic: seguir recepción"));q.destinations.put(38,DistrictWayfinding.Destination.INDUSTRY);
+            q.inventory.setItem(39,icon(Material.IRON_BARS,"Blackwater Works",containment.status(clock.tick()),campaign.permitted(id,DistrictCampaign.Zone.DEEP)?"Clic: seguir contención":"Requiere autorización"));if(campaign.permitted(id,DistrictCampaign.Zone.DEEP))q.destinations.put(39,DistrictWayfinding.Destination.BLACKWATER);
+            q.inventory.setItem(40,icon(Material.IRON_SWORD,"Familiaridad de combate",Arrays.stream(dev.cyberspace.core.CombatRules.Family.values()).map(v->v.name()+": "+store.get(id,"mastery_"+v.name())).toArray(String[]::new)));
+            q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
+            q.inventory.setItem(50,icon(Material.COMPASS,"Actualizar diario"));
         }else if(kind.equals("waterarchive")||kind.equals("watercontrol")){
             q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,kind.equals("waterarchive")?"Blue Line · Folio 17":"Blue Line · Pressure Log","Registro público de la red · solo lectura"));
             q.inventory.setItem(20,icon(Material.BOOK,campaign.title(),campaign.progress(),"La red de servicios depende de aportes de carreras distintas."));
@@ -697,7 +724,7 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
         }else if(kind.equals("profession")){
             var career=economy.career(id);
-            q.inventory.setItem(4,icon(Material.BOOK,career==null?"Sin oficio":career.label,"Rango "+economy.rank(id),"Puntos "+(career==Career.RIPPERDOC?clinicalSpecialization.points(id):professions.points(id))));
+            q.inventory.setItem(4,icon(Material.BOOK,career==null?"Sin oficio":career.label,"Rango "+economy.rank(id),"Puntos "+(career==Career.RIPPERDOC?clinicalSpecialization.points(id):professions.points(id)),ProgressJournal.profession(economy.professionalXp(id)).text()));
             int slot=19;
             if(career==Career.RIPPERDOC){for(var perk:ClinicalSpecialization.Node.values()){q.clinicalPerks.put(slot,perk);q.inventory.setItem(slot++,icon(clinicalSpecialization.has(id,perk)?Material.ENCHANTED_BOOK:clinicalSpecialization.canUnlock(id,perk)?Material.BOOK:Material.BARRIER,perk.label,perk.description,"R"+perk.rank));}}
             else for(var perk:ProfessionalSpecialization.Node.values())if(perk.career==career){
@@ -1290,6 +1317,14 @@ public final class NeonDistrict extends JavaPlugin implements Listener {
         if((q.kind.equals("workshop")||q.kind.equals("techworkshop"))&&slot==48&&q.gearOrder!=null&&workshopPresence(p)&&economy.career(id)==Career.MECHANIC){
             var auto=equipment.recipe(id,q.gearOrder.weapon());Map<String,Integer> draft=auto==null?Map.of():auto.inputs();q.spent=true;
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)openManualRecipe(p,q.gearOrder,draft,"scrap");});return;
+        }
+        if(q.kind.equals("link")&&slot==13||q.kind.equals("journal")&&(slot==49||slot==50)){
+            q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,q.kind.equals("journal")&&slot==49?"link":"journal");});return;
+        }
+        if(q.kind.equals("journal")){
+            var dest=q.destinations.get(slot);if(dest==null)return;
+            var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z()))){msg(p,"Acceso restringido");return;}
+            q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;
         }
         if(q.kind.equals("route")){
             if(slot==48){wayfinding.clear(id);q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}

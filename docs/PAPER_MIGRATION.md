@@ -260,3 +260,6 @@ Sanitation regression correction: base scrap capacity checked separately from ex
 
 ## Raid progression
 - Effective BW-03 damage is tracked per logical family alongside the same transaction; after successful seal, dominant family with >=40 half-HP damage grants one mastery per real UTC day. Other contributors receive bounded T3 practice XP using original cap (sealing chemist receives its job XP instead). No changes to blueprint faction intervention standing. All settle with the funded group transaction. Canonical level/rank threshold accessors exposed for progression UI.
+
+## Resident journal
+- Read-only progress UI backed by original character/profession thresholds and UTC ledger; shows exact next XP, remaining daily practice/full-rate professional XP, ordinary/extraordinary quotas, tier milestones, access denial, real outstanding jobs and cooperative state. Clickable legal navigation to physical service, no remote transactions. Tests thresholds and UTC rollover. Existing balance curve unchanged.

@@ -71,3 +71,5 @@ The work directory must not exist. It builds all four layers on an isolated loop
 - BW-03: activate at scrubber after four qualified kills. Two admitted players in chamber, 120 VIT initial. Damage stops at 80 and 40; opposite valves with distinct accounts in 12s; stale/expired windows and restart tested. Dodge sweep/spore circles, then chemist seals as before. Confirm no native drops and no duplicate wage. Inspect three boss states in client.
 
 - Blackwater budget: 42 cr reserved at opening, 18 to sealing chemist, 24 total to actual combat/paired-valve contributors (including offline) at successful seal. On expiry, all unpaid funds refund. Verify balance conservation and stale control menus; no unlimited loot.
+
+- /district journal: verify actual XP/level/rank, UTC quota and soft professional threshold, active reserved work deadlines and legal routes. No menu action should settle an order remotely.
