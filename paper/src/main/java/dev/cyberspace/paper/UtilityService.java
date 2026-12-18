@@ -45,7 +45,7 @@ public final class UtilityService{
             // It cannot settle an ordinary job or provide progression.
             if(s.global("aux_pump_day")>day||draws<PUMP_TRIGGER||cash<pay||ch<2||el<1||credits>Integer.MAX_VALUE-pay||
                 e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.MECHANIC||e.kitchen(p)||e.chemicalBusy(p)||
-                e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0)return null;
+                e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"surplus_token")!=0)return null;
             return new PumpQuote(p,day,cash,draws,ch,el,credits,pay,paidJob);
         }
     }

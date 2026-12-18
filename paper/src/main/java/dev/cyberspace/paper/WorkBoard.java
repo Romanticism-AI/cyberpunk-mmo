@@ -21,6 +21,10 @@ final class WorkBoard {
         var cargo=e.delivery(p);int qty=e.deliveryOffer(p,day);
         out.add(new Entry("Transporte de mercancía",cargo!=null?"Custodia "+cargo.quantity()+" CH · "+seconds(cargo.deadline(),tick):qty>0?qty+" CH · "+(20+5*qty)+" cr · 1 cupo":"Sin lote, caja o cupo disponible",
             cargo!=null?State.RESERVED:!shift?State.CLOSED:qty>0?State.READY:State.PREPARE,cargo!=null&&cargo.phase()==2?TARO:NELA));
+        if(e.career(p)==ResidentEconomy.Career.LOGISTICS){
+            var freight=e.surplus();var lot=freight.custody(p);var offer=freight.quote(p,tick);
+            out.add(new Entry("Flete de excedentes a Aduana",lot!=null?"8 CH · 12 cr · "+seconds(lot.due(),tick):freight.status(tick),lot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,lot!=null?WATER_DEPOT:NELA));
+        }
         var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
         if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){
             out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · entrega 18–23":

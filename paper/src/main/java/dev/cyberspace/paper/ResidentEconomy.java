@@ -58,6 +58,7 @@ public final class ResidentEconomy {
     public int professionalXp(UUID p){return store.get(p,"profession_xp");}
     public int rank(UUID p){return PaperDomainAccess.rank(professionalXp(p));}
     public int count(UUID p,Material m,boolean bought){return store.get(p,bought?m.bought():m.key);}
+    public SurplusFreight surplus(){return new SurplusFreight(store,this);}
     public int stock(Material m){return store.global(m.market());}
     public int treasury(){return store.global("market_budget");}
     public int capacity(UUID p){return intro(p)==CLAIMED?18:9;}
@@ -106,7 +107,7 @@ public final class ResidentEconomy {
             Map<String,Integer> prev=new HashMap<>(Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary)),next=new HashMap<>(Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1));
             recordJob(p,prev,next);
             // The onboarding favor is civic work, not a market sale. Overflow is consumed by public repairs.
-            int reserved=store.global("cargo_reserved"),accepted=Math.min(2,Math.max(0,12-s-reserved));
+            int reserved=store.global("cargo_reserved"),accepted=Math.min(2,Math.max(0,12-s-reserved-store.global("surplus_reserved")));
             int repairs=store.global("welcome_repair");
             return store.transact(p,prev,next,
                 Map.of("market_scrap",s,"cargo_reserved",reserved,"welcome_repair",repairs),
@@ -156,7 +157,7 @@ public final class ResidentEconomy {
             if(m==null||(quantity!=1&&quantity!=3)||buy&&!retail)return null;
             int stock=stock(m),cash=treasury(),held=count(p,m,retail),credits=credits(p),total=quantity*(buy?m.ask():m.bid());
             if(buy?(stock<quantity||credits<total||cash>Integer.MAX_VALUE-total-(rookCargo()?32:0)||!fits(p,m,true,quantity)):
-                (held<quantity||stock+(m==Material.SCRAP?store.global("cargo_reserved"):0)>m.limit-quantity||cash<total||credits>Integer.MAX_VALUE-total))return null;
+                (held<quantity||stock+(m==Material.SCRAP?store.global("cargo_reserved")+store.global("surplus_reserved"):0)>m.limit-quantity||cash<total||credits>Integer.MAX_VALUE-total))return null;
             return new Quote(m,buy,retail,quantity,total,stock,cash,held,credits);
         }
     }
@@ -182,7 +183,7 @@ public final class ResidentEconomy {
             if(last>districtDay)return null; // stored day + 1, so zero means never settled
             int stock=stock(m),qty=Math.min(m.electronic?2:3,(m.electronic?4:8)-stock);
             int cash=treasury(),held=count(p,m,false),credits=credits(p),total=qty*m.bid()+2+new ProfessionalSpecialization(store,this).traderMargin(p,qty);
-            if(qty<=0||stock+(m==Material.SCRAP?store.global("cargo_reserved"):0)>m.limit-qty||held<qty||cash<total||credits>Integer.MAX_VALUE-total)return null;
+            if(qty<=0||stock+(m==Material.SCRAP?store.global("cargo_reserved")+store.global("surplus_reserved"):0)>m.limit-qty||held<qty||cash<total||credits>Integer.MAX_VALUE-total)return null;
             return new Procurement(m,qty,total,stock,districtDay,cash,held,credits);
         }
     }
@@ -230,7 +231,7 @@ public final class ResidentEconomy {
     }
     public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0||store.get(p,"pizza_phase")!=0;}
     public boolean chemicalBusy(UUID p){return store.get(p,"chemical_phase")!=0;}
-    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"night_supply_token")==0&&store.get(p,"utility_waste_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
+    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"night_supply_token")==0&&store.get(p,"utility_waste_token")==0&&store.get(p,"surplus_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}
     public int workshopCash(){return store.global("workshop_budget");}
     public record Delivery(int phase,int quantity,int deadline,int serial){}
@@ -272,7 +273,7 @@ public final class ResidentEconomy {
             Delivery d=delivery(p);
             if(d==null||!d.equals(expected))return false;
             int s=stock(Material.SCRAP),cash=workshopCash(),reserved=store.global("cargo_reserved");
-            if(s+d.quantity>Material.SCRAP.limit||reserved<d.quantity||cash>Integer.MAX_VALUE-(20+11*d.quantity))throw new IOException("Cargo conservation failure");
+            if(s+reserved+store.global("surplus_reserved")>Material.SCRAP.limit||reserved<d.quantity||cash>Integer.MAX_VALUE-(20+11*d.quantity))throw new IOException("Cargo conservation failure");
             return store.transact(p,Map.of("cargo_phase",d.phase,"cargo_serial",d.serial),Map.of("cargo_phase",0,"cargo_qty",0,"cargo_due",0),
                 Map.of("market_scrap",s,"workshop_budget",cash,"cargo_reserved",reserved),
                 Map.of("market_scrap",s+d.quantity,"workshop_budget",cash+20+11*d.quantity,"cargo_reserved",reserved-d.quantity));

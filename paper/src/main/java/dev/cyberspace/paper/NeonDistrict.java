@@ -619,7 +619,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep;UtilityService.PumpQuote pump;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;
+        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep;UtilityService.PumpQuote pump;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
         final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
         final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
@@ -826,6 +826,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 for(int grade=1;grade<=3;grade++){var offer=residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?waterProject.quote(id,WaterCooperation.Step.SUPPLY,grade,clock.tick(),day()):null;int slot=19+grade;
                     q.inventory.setItem(slot,icon(offer==null?Material.BARRIER:Material.BROWN_MUSHROOM,"Depositar sustrato original G"+grade,dev.cyberspace.workshop.PaperDomainAccess.filterPrice(grade)+" cr · Recolector/Comerciante R3"));if(offer!=null)q.waterQuotes.put(slot,offer);}
                 waterProjectOption(q,id,31,WaterCooperation.Step.PICKUP,"Recoger lote sellado","Repartidor R2 · luego Las Agujas");
+                q.surplusLot=economy.surplus().custody(id);q.inventory.setItem(33,icon(q.surplusLot!=null&&residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?Material.CHEST:Material.BARRIER,"Liquidar flete comercial","8 CH → comprador exterior · 12 cr al repartidor","Recepción Oren · tránsito mínimo 45 s"));
             }else if(site.equals("inspection"))waterProjectOption(q,id,22,WaterCooperation.Step.INSPECT,"Verificar sello y manifiesto","Luego U02 · sin pago adicional");
             else if(site.equals("filter")){
                 waterProjectOption(q,id,21,WaterCooperation.Step.DELIVER,"Entregar lote verificado","8 cr · cupo ordinario");
@@ -1129,6 +1130,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 }
                 row++;
             }
+            q.surplusOffer=economy.surplus().quote(id,clock.tick());q.surplusLot=economy.surplus().custody(id);
+            q.inventory.setItem(42,icon(q.surplusOffer!=null||q.surplusLot!=null?Material.CHEST:Material.BARRIER,"Flete de excedentes a Aduana","8 CH selladas · 12 cr · sin cupo",economy.surplus().status(clock.tick()),"Comprador exterior · no ocupa mochila"));
+            if(q.surplusLot!=null)q.inventory.setItem(39,icon(Material.BARRIER,"Devolver lote de exportación","Sin salario · reintegra stock"));
             if(q.cargo==null){
                 q.deliveryQty=economy.deliveryOffer(id,day());
                 q.inventory.setItem(40,icon(q.deliveryQty>0?Material.PAPER:Material.BARRIER,"Transporte a Taro","Cantidad "+q.deliveryQty,"Salario "+(q.deliveryQty>0?20+5*q.deliveryQty:0)+" cr","Reserva real de mercancía y presupuesto"));
@@ -1562,7 +1566,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 focusStates.keySet().retainAll(presentIds);
                 neuralLocks.keySet().retainAll(presentIds);
                 if(clock.tick()%20==0){discoveryTick(present);relayLights();residents.tick(clock,present);crops.tick(clock.tick(),present);}
-                if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());utility.waste().expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());nightSupply.expire(clock.tick());containment.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());if(canteen.civilianCookDue(clock.tick())){clock.flush();canteen.civilianCook(clock.tick());}}
+                if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());economy.surplus().expire(clock.tick());utility.waste().expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());nightSupply.expire(clock.tick());containment.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());if(canteen.civilianCookDue(clock.tick())){clock.flush();canteen.civilianCook(clock.tick());}}
                     else if(Canteen.nightShift(clock.tick())&&residents.staffed(ResidentRoutine.Role.NIGHT_COOK)){clock.flush();sewer.processNight(clock.tick());canteen.civilianCook(clock.tick());}}
                 interventionActors.tick(clock.tick(),present);blackwaterActor.tick(clock.tick(),present,p->!trauma.grace(p.getUniqueId(),clock.tick()));
                 if(clock.tick()%20==0){sewerActors.tick(clock.tick(),this::admitted);for(int i=0;i<2;i++)if(sewerActors.nearPlot(location(PLOTS[i])))utility.raid(i,clock.tick());wildlifeActors.tick(clock.tick(),day(),this::admitted,a->presentation.hand(a,PresentationPolicy.ADVANCED),a->admitted(a)&&!trauma.grace(a.getUniqueId(),clock.tick()));}
@@ -1675,7 +1679,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             String site=q.kind.substring(13);int[] pos=site.equals("depot")?WaterCooperation.DEPOT:site.equals("inspection")?WaterCooperation.INSPECTION:FILTER;
             if(!visible(p,pos)||block(pos).getType()!=(site.equals("filter")?Material.BLAST_FURNACE:Material.LODESTONE))return;
             q.spent=true;release(id);
-            if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day());msg(p,ok?"Proyecto actualizado": "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
+            if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&(site.equals("depot")&&slot==33?economy.surplus().deliver(id,q.surplusLot,clock.tick()):waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day()));msg(p,ok?"Proyecto actualizado": "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?(site.equals("filter")?"filter":"link"):q.kind);});return;
         }
         if(q.kind.equals("link")&&slot==30){
@@ -2058,6 +2062,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             }else if(q.quotes.containsKey(slot))success=economy.trade(id,q.quotes.get(slot));
             else if(q.procurements.containsKey(slot)){clock.flush();success=economy.procure(id,q.procurements.get(slot),day(),clock.day());}
             else if(q.kind.equals("market")&&slot==45){clock.flush();success=civic.procure(id,q.civicSupply,clock.tick(),day());}
+            else if(q.kind.equals("market")&&slot==42){clock.flush();success=q.surplusLot==null?economy.surplus().pickup(id,q.surplusOffer,clock.tick()):q.surplusLot.equals(economy.surplus().custody(id));if(success){wayfinding.select(p,DistrictWayfinding.Destination.WATER_DEPOT);msg(p,"Flete sellado · recepción de Aduana Este");}}
+            else if(q.kind.equals("market")&&slot==39){clock.flush();success=economy.surplus().release(id,q.surplusLot);}
             else if(q.kind.equals("market")&&slot==40){clock.flush();
                 success=q.cargo==null?economy.reserveDelivery(id,q.deliveryQty,day(),clock.tick()):economy.pickup(id,q.cargo,clock.tick());
             }else if(q.kind.equals("market")&&slot==41&&q.cargo!=null){clock.flush();success=economy.cancelDelivery(id,q.cargo);}
@@ -2136,6 +2142,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         if((sewerActors!=null&&sewerActors.tagged(e.getEntity()))||(residents!=null&&residents.tagged(e.getEntity()))||(wildlifeActors!=null&&wildlifeActors.tagged(e.getEntity()))||(blackwaterActor!=null&&blackwaterActor.tagged(e.getEntity()))||(interventionActors!=null&&interventionActors.tagged(e.getEntity())))e.setCancelled(true);}
     @EventHandler public void interventionTarget(EntityTargetLivingEntityEvent e){if(interventionActors!=null&&interventionActors.tagged(e.getEntity())&&e.getTarget()!=null&&(!(e.getTarget() instanceof Player p)||!admitted(p)||!interventionActors.allowed(p,clock.tick())||!interventions.mayFight(p.getUniqueId(),clock.tick())))e.setCancelled(true);}
     private void cancelCustody(UUID id)throws IOException{
+        var freight=economy.surplus().custody(id);if(freight!=null&&!economy.surplus().release(id,freight))throw new IOException("Surplus freight custody");
         var waste=utility.waste().claim(id);if(waste!=null&&!utility.waste().release(id,waste))throw new IOException("Utility waste custody");
         var nightLot=nightSupply.custody(id);if(nightLot!=null&&!nightSupply.release(id,nightLot))throw new IOException("Night food custody");
         var delivery=economy.delivery(id);if(delivery!=null&&!economy.cancelDelivery(id,delivery))throw new IOException("Cargo custody");
