@@ -101,6 +101,50 @@ public final class Canteen {
             return s.transact(p,prev,after,wb,wa);
         }
     }
+    /** Public kitchens buy real carried finished food only when their own
+     * shelves are low. Payout is equal to walk-in price and below packed
+     * retail; a buy/resell cycle necessarily loses money. */
+    static final int RATION_SUPPLY_PAY=10,RATION_SUPPLY_RESERVE=30,FOOD_BARTER_LIMIT=2;
+    public record RationSupply(UUID player,boolean night,int day,int held,int stock,int credits,int cash){}
+    public RationSupply rationSupply(UUID p,int tick,boolean night){
+        synchronized(s){
+            if(tick<0||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return null;
+            var role=e.career(p);int held=s.get(p,PACKED_KEY),stock=rationsAt(tick),balance=e.credits(p),cash=cash();
+            if(e.intro(p)!=ResidentEconomy.CLAIMED||(role!=ResidentEconomy.Career.COOK&&role!=ResidentEconomy.Career.TRADER)||held<2||
+                stock>(night?4:8)||!batchFits(tick)||cash<RATION_SUPPLY_RESERVE+RATION_SUPPLY_PAY||balance>Integer.MAX_VALUE-RATION_SUPPLY_PAY)return null;
+            return new RationSupply(p,night,tick/24000,held,stock,balance,cash);
+        }
+    }
+    public boolean supplyRations(UUID p,RationSupply q,int tick,boolean night)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(rationSupply(p,tick,night)))return false;
+            String key=night?"night_rations":"rations";
+            return s.transact(p,Map.of(PACKED_KEY,q.held,"credits",q.credits),Map.of(PACKED_KEY,q.held-2,"credits",q.credits+RATION_SUPPLY_PAY),
+                Map.of(key,q.stock,"food_cash",q.cash),Map.of(key,q.stock+2,"food_cash",q.cash-RATION_SUPPLY_PAY));
+        }
+    }
+    /** Bounded payment in original scrap, never a free ration. The scrap
+     * bid is 6 cr while a walk-in serving costs 5 cr. */
+    public record MealBarter(UUID player,boolean night,int day,int balance,int scrap,int stock,int used,Needs needs){}
+    public MealBarter mealBarter(UUID p,int tick,boolean night){
+        synchronized(s){
+            if(tick<0||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return null;
+            int day=tick/24000,marker=s.get(p,"meal_barter_day"),used=marker==day+1?s.get(p,"meal_barter_count"):0;
+            int balance=e.credits(p),scrap=s.get(p,"scrap"),stock=rationsAt(tick);Needs n=needs(p);
+            if(marker>day+1||used>=FOOD_BARTER_LIMIT||e.intro(p)!=ResidentEconomy.CLAIMED||balance>=5||scrap==0||stock==0||n.hunger==20)return null;
+            return new MealBarter(p,night,day,balance,scrap,stock,used,n);
+        }
+    }
+    public boolean barterMeal(UUID p,MealBarter q,int tick,boolean night)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(mealBarter(p,tick,night)))return false;
+            Map<String,Integer> b=new HashMap<>(expected(p,q.needs)),a=new HashMap<>(fields(new Needs(q.needs.thirst,Math.min(20,q.needs.hunger+RATION_NUTRITION),q.needs.exertion,0)));
+            b.putAll(Map.of("scrap",q.scrap,"credits",q.balance,"meal_barter_day",s.get(p,"meal_barter_day"),"meal_barter_count",s.get(p,"meal_barter_count")));
+            a.putAll(Map.of("scrap",q.scrap-1,"meal_barter_day",q.day+1,"meal_barter_count",q.used+1));
+            String key=night?"night_rations":"rations";
+            return s.transact(p,b,a,Map.of(key,q.stock),Map.of(key,q.stock-1));
+        }
+    }
     /** A paid, portable serving from real counter stock. Two direct takeaways per
      * backpack; the last two servings remain available for on-site consumption.
      * The quoted account, site and district day cannot be substituted. */
