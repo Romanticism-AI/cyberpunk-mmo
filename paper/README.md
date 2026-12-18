@@ -193,3 +193,21 @@ Surplus commerce: if Nela holds at least 22 CH, one claimed logistics worker can
 - **Demand-driven pump parts:** once 16 water draws are observed, a recovery worker or trader may sell 2 original scrap and 1 original electronic component directly to U02 for 30 cr. The utility account reserves another 10 cr for the mechanic, one sealed kit at a time. At 20 draws, the mechanic installs the public kit (rather than paying personally); 24 additional raw-water draws become available, not purified water. Quotas and XP still apply only to ordinary jobs. The funded kit survives restarts and cannot be resold or refunded. A personal-material repair remains available as a fallback.
 
 - **Liquidity fallback:** a resident with insufficient credits may exchange one original scrap (normal bid 6 cr) and one raw-water bottle at U02 for one filtered bottle, at most twice per active district day. The metal is consumed in maintenance, the regular filter cycle/residue still occurs, and no credits or XP are granted. Cash remains the less expensive option; raw water and pump capacity remain finite.
+
+### Earned-resident resilience checkpoint
+
+The controlled four-active-day scenario uses 12 accounts starting with zero wallet credits, staggered actual onboarding, shared recovery cooldowns, real trades, public contracts, private kitchens and cultivation. It does not certify human play, pathfinding, combat time, simultaneous client load or larger population balance. In this fixture the observed change from `bd5b983` to `58e0943` is:
+
+| Metric | Initial diagnostic | Revised |
+|---|---:|---:|
+| Unmet food attempts | 119 | 0 |
+| Unmet water attempts | 148 | 0 |
+| Lowest observed hunger / thirst (of 20) | 0 / 0 | 13 / 13 |
+| Residents ending below 4 cr | 5 | 0 |
+| Pump repairs | 3 | 4 |
+| Final resident cash | 218 | 313 |
+| Actual private rations produced | 52 | 76 |
+
+Revised: 4 freight invoices, 3 publicly procured pump kits, 6 material-for-filter exchanges, 11 blended batches, 328 cr actual utility disposal wages, 304 cr remaining utility cash. The regression now enforces no unsuccessful food/water attempts, floor of 12 on both needs, four pump services, and no resident below 4 cr under this exact scenario. Rates and playability remain provisional pending a live multiplayer alpha.
+
+Evidence: [initial diagnostic CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50203002197), [revised CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50205649832).

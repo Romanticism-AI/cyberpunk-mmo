@@ -219,7 +219,7 @@ public final class EarnedDistrictEconomyTest{
     public static void main(String[] args)throws Exception{
         Pressure earned=run(12,true,4);
         System.out.println("ND_PAPER_EARNED_ECONOMY "+earned);
-        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0&&earned.freightRuns>0&&earned.mixedBatches>0&&earned.foodMisses<20&&earned.minHunger>=8);
+        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0&&earned.freightRuns==4&&earned.mixedBatches>0&&earned.foodMisses==0&&earned.waterMisses==0&&earned.minHunger>=12&&earned.minThirst>=12&&earned.pumpRepairs==4&&earned.publicRepairs>0&&earned.barters>0&&earned.poor==0);
         System.out.println("ND_PAPER_EARNED_ECONOMY_PASS checks="+checks);
     }
 }
