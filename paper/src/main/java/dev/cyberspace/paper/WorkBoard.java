@@ -37,7 +37,7 @@ final class WorkBoard {
             out.add(new Entry("Mesa de preparación privada","2 cuerpos de rata + 2 cr → 2 raciones selladas · "+food.privateStatus(tick,night)+" · sin cupo",
                 !shift&&!night?State.CLOSED:food.privateQuote(p,tick,night)!=null?State.READY:State.PREPARE,night?FOOD:IVO));
         if(e.career(p)==ResidentEconomy.Career.MECHANIC)
-            out.add(new Entry("Recambio de bomba auxiliar",utility.pumpStatus(tick)+" · 2 CH + 1 EL · 40 cr · 1 cupo",
+            out.add(new Entry("Recambio de bomba auxiliar",utility.pumpStatus(tick)+" · 2 CH + 1 EL · 40 cr con cupo o reintegro de materiales",
                 tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));
         var pizzaJob=pizza.job(p);
         if(pizzaJob!=null||e.career(p)==ResidentEconomy.Career.COOK)

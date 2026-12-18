@@ -36,6 +36,13 @@ public final class SupplyExpansionTest{
         check(c.privateQuote(cook,11599,false)==null&&c.preparePrivate(cook,c.privateQuote(cook,11600,false),11600,false));
         check(c.preparePrivate(cook,c.privateQuote(cook,18000,true),18000,true)&&c.privateQuote(cook,18600,true)==null);
         check(s.get(cook,Canteen.PACKED_KEY)==6&&s.get(cook,"rat_body")==0&&c.cash()==cash+6&&e.credits(cook)==balance-6&&c.rations()==r&&c.nightRations()==nr);
+        // A separate shortage fixture represents a mechanic who used all paid jobs
+        // before this active day. Only the original bid value is reimbursed.
+        int originalXp=e.xp(m),professional=e.professionalXp(m),jobs=e.completedJobs(m),wallet=e.credits(m);
+        check(s.transact(m,Map.of(),Map.of("quota_day",20,"ordinary",3),Map.of(),Map.of("draw_day",2,"draw_count",20,"utility_cash",UtilityService.PUMP_REIMBURSE)));
+        u=new UtilityService(s,e);var refund=u.pumpQuote(m,34000,20);
+        check(refund!=null&&!refund.paidJob()&&refund.pay()==UtilityService.PUMP_REIMBURSE&&u.servicePump(m,refund,34000,20));
+        check(e.credits(m)==wallet+UtilityService.PUMP_REIMBURSE&&e.xp(m)==originalXp&&e.professionalXp(m)==professional&&e.completedJobs(m)==jobs&&e.remaining(m,20)==0&&u.drawCapacity(1)==56&&s.global("utility_cash")==0);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_SUPPLY_EXPANSION_PASS checks="+checks);
     }
 }

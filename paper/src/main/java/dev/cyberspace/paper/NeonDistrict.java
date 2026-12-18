@@ -1214,7 +1214,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable"));
             q.inventory.setItem(32,icon(Material.WATER_BUCKET,"Proyecto del biofiltro",waterProject.status(clock.tick())));
             q.pump=utility.pumpQuote(id,clock.tick(),day());
-            q.inventory.setItem(31,icon(q.pump==null?Material.BARRIER:Material.PISTON,"Recambio de bomba auxiliar",utility.pumpStatus(clock.tick()),"Mecánico · 2 CH + 1 EL originales · 40 cr · 1 cupo","+24 extracciones de agua estancada hoy · no se trata el agua"));
+            q.inventory.setItem(31,icon(q.pump==null?Material.BARRIER:Material.PISTON,"Recambio de bomba auxiliar",utility.pumpStatus(clock.tick()),"Mecánico · 2 CH + 1 EL originales",q.pump==null?"40 cr con cupo · reintegro de materiales si no hay cupo":q.pump.pay()+" cr · "+(q.pump.paidJob()?"1 cupo · XP":"solo materiales · sin XP ni cupo"),"+24 extracciones de agua estancada hoy · no se trata el agua"));
             q.inventory.setItem(4,icon(Material.BREWING_STAND,"Biofiltro","Cargas "+store.global("filter_charges")+"/24 · demanda "+store.global("filter_demand")+"/12","Presupuesto "+store.global("utility_cash")+" cr","Repuesto instalado: "+(utility.queuedGrade()==0?"ninguno":"G"+utility.queuedGrade()+" · cambio al agotar cargas")));
             int slot=20;for(int grade=1;grade<=3;grade++)for(boolean retail:new boolean[]{false,true}){
                 var quote=utility.mediaQuote(id,grade,retail);

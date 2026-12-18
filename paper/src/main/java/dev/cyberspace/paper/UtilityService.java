@@ -18,41 +18,51 @@ public final class UtilityService{
     public int fee(){return PaperDomainAccess.filterFee(s.global("filter_charges"));}
     public int packs(){return s.global("cultivation_packs");}
     static final int BASE_DRAWS=32, AUX_DRAWS=24, PUMP_TRIGGER=20,PUMP_PAY=40;
+    static final int PUMP_REIMBURSE=2*ResidentEconomy.Material.SCRAP.bid()+ResidentEconomy.Material.COMPONENT.bid();
     public int drawCapacity(int day){return BASE_DRAWS+(day>=0&&s.global("aux_pump_day")==day+1?AUX_DRAWS:0);}
     public int usedDraws(int day){return s.global("draw_day")==day+1?s.global("draw_count"):0;}
     public int left(int day){return Math.max(0,drawCapacity(day)-usedDraws(day));}
     /** A serviced auxiliary intake draws more stagnant water from the same
      * cistern, not treated water. Replacement seals/contacts are consumed,
      * and the municipal filtration account pays a single mechanic. */
-    public record PumpQuote(UUID player,int districtDay,int cash,int draws,int scrap,int components,int credits){}
+    public record PumpQuote(UUID player,int districtDay,int cash,int draws,int scrap,int components,int credits,int pay,boolean paidJob){}
     public String pumpStatus(int tick){
         if(tick<0)return "Reloj no disponible";
         int day=tick/24000,hour=tick%24000;
         if(s.global("aux_pump_day")>day)return "Bomba auxiliar activa · "+left(day)+"/"+drawCapacity(day)+" extracciones restantes";
         if(hour<6000||hour>=23000)return "Mantenimiento 06–23";
         if(usedDraws(day)<PUMP_TRIGGER)return "Bomba principal · demanda "+usedDraws(day)+"/"+PUMP_TRIGGER;
-        return s.global("utility_cash")<PUMP_PAY?"Sin presupuesto de mantenimiento":"Demanda alta · recambio disponible";
+        return s.global("utility_cash")<PUMP_REIMBURSE?"Sin presupuesto de mantenimiento":"Demanda alta · recambio disponible";
     }
     public PumpQuote pumpQuote(UUID p,int tick,int today){
         synchronized(s){
             if(tick<0||today<0||today==Integer.MAX_VALUE||tick%24000<6000||tick%24000>=23000)return null;
             int day=tick/24000,cash=s.global("utility_cash"),draws=usedDraws(day),ch=s.get(p,"scrap"),el=s.get(p,"component"),credits=e.credits(p);
-            if(s.global("aux_pump_day")>day||draws<PUMP_TRIGGER||cash<PUMP_PAY||ch<2||el<1||credits>Integer.MAX_VALUE-PUMP_PAY||
-                e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.MECHANIC||!e.ordinaryAvailable(p,today))return null;
-            return new PumpQuote(p,day,cash,draws,ch,el,credits);
+            boolean paidJob=e.ordinaryAvailable(p,today)&&cash>=PUMP_PAY;
+            int pay=paidJob?PUMP_PAY:PUMP_REIMBURSE;
+            // Material-only reimbursement keeps infrastructure viable across
+            // multiple active district days within the same real UTC quota.
+            // It cannot settle an ordinary job or provide progression.
+            if(s.global("aux_pump_day")>day||draws<PUMP_TRIGGER||cash<pay||ch<2||el<1||credits>Integer.MAX_VALUE-pay||
+                e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.MECHANIC||e.kitchen(p)||e.chemicalBusy(p)||
+                e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0)return null;
+            return new PumpQuote(p,day,cash,draws,ch,el,credits,pay,paidJob);
         }
     }
     public boolean servicePump(UUID p,PumpQuote q,int tick,int today)throws IOException{
         synchronized(s){
             if(q==null||!q.equals(pumpQuote(p,tick,today)))return false;
-            int old=s.get(p,"quota_day"),used=s.get(p,"ordinary"),xp=e.xp(p);
-            Map<String,Integer> before=new HashMap<>(Map.of("credits",q.credits,"scrap",q.scrap,"component",q.components,"xp",xp,"quota_day",old,"ordinary",used));
-            Map<String,Integer> after=new HashMap<>(Map.of("credits",q.credits+PUMP_PAY,"scrap",q.scrap-2,"component",q.components-1,
-                "xp",PaperDomainAccess.jobXp(xp,65,1),"quota_day",Math.max(old,today),"ordinary",(today>old?0:used)+1));
-            e.recordJob(p,before,after);e.addProfession(p,today,48,before,after);
-            DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.MECHANIC,before,after);
+            Map<String,Integer> before=new HashMap<>(Map.of("credits",q.credits,"scrap",q.scrap,"component",q.components));
+            Map<String,Integer> after=new HashMap<>(Map.of("credits",q.credits+q.pay,"scrap",q.scrap-2,"component",q.components-1));
+            if(q.paidJob){
+                int old=s.get(p,"quota_day"),used=s.get(p,"ordinary"),xp=e.xp(p);
+                before.putAll(Map.of("xp",xp,"quota_day",old,"ordinary",used));
+                after.putAll(Map.of("xp",PaperDomainAccess.jobXp(xp,65,1),"quota_day",Math.max(old,today),"ordinary",(today>old?0:used)+1));
+                e.recordJob(p,before,after);e.addProfession(p,today,48,before,after);
+                DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.MECHANIC,before,after);
+            }
             return s.transact(p,before,after,Map.of("aux_pump_day",s.global("aux_pump_day"),"utility_cash",q.cash),
-                Map.of("aux_pump_day",q.districtDay+1,"utility_cash",q.cash-PUMP_PAY));
+                Map.of("aux_pump_day",q.districtDay+1,"utility_cash",q.cash-q.pay));
         }
     }
     public int freshRaw(){return s.global("fresh_raw");}

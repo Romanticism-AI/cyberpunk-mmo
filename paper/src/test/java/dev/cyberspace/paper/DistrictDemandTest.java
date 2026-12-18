@@ -10,8 +10,8 @@ public final class DistrictDemandTest{
     static int checks;
     static final int REAL_DAY=20;
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int privateServings){}
-    static Pressure run(int people,boolean expand)throws Exception{
+    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings){}
+    static Pressure run(int people,boolean expand,int days)throws Exception{
         Path dir=Files.createTempDirectory("nd-demand-"+people),file=dir.resolve("ledger");
         ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);
         UtilityService u=new UtilityService(s,e);SewerFood sewer=new SewerFood(s,e);
@@ -27,14 +27,14 @@ public final class DistrictDemandTest{
             UUID mechanic=ids.get(6);long now=1000;
             for(int i=0;e.count(mechanic,ResidentEconomy.Material.SCRAP,false)<6&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.SCRAP,"0",now,0,REAL_DAY)>0);now+=180000;}
             check(e.craftWrench(mechanic));
-            for(int i=0;e.count(mechanic,ResidentEconomy.Material.SCRAP,false)<6&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.SCRAP,"0",now,0,REAL_DAY)>0);now+=180000;}
-            for(int i=0;e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)<3&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.COMPONENT,"el0",now,0,REAL_DAY)>0);now+=180000;}
-            check(e.count(mechanic,ResidentEconomy.Material.SCRAP,false)>=6&&e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)>=3);
+            for(int i=0;e.count(mechanic,ResidentEconomy.Material.SCRAP,false)<2*days&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.SCRAP,"0",now,0,REAL_DAY)>0);now+=180000;}
+            for(int i=0;e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)<days&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.COMPONENT,"el0",now,0,REAL_DAY)>0);now+=180000;}
+            check(e.count(mechanic,ResidentEconomy.Material.SCRAP,false)>=2*days&&e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)>=days);
         }
-        int pumpRepairs=0,privateServings=0;
+        int pumpRepairs=0,reimbursedRepairs=0,privateServings=0;
         int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,waterMisses=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
         UUID hunter=ids.get(2),courier=ids.get(3);
-        for(int day=0;day<3;day++){
+        for(int day=0;day<days;day++){
             NightSupply supply=new NightSupply(s,e);UrbanServices urban=new UrbanServices(s,e);CivicGarden civic=new CivicGarden(s,e);
             int base=24000*day;
             for(int offset=0;offset<24000;offset+=100){
@@ -61,7 +61,7 @@ public final class DistrictDemandTest{
                 if(central)sewer.process(tick);else if(night)sewer.processNight(tick);
                 if(expand){
                     UUID mechanic=ids.get(6);var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
-                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;}
+                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;if(!pump.paidJob())reimbursedRepairs++;}
                     if((central||night)&&offset>=7200&&offset<=21600&&offset%2400==0){
                         UUID seller=ids.get(9+(offset/2400)%2),cook=ids.get(7+(offset/2400)%2);
                         for(int slot=8;slot<10;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(seller,slot,sewer.generation(slot),tick,REAL_DAY));
@@ -153,14 +153,15 @@ public final class DistrictDemandTest{
             for(UUID p:ids)check(e.credits(p)>=0&&e.used(p)<=e.capacity(p));
         }
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,privateServings);
+        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings);
     }
     public static void main(String[] args)throws Exception{
-        Pressure normal=run(6,false),overload=run(12,false),expanded=run(12,true);
-        System.out.println("ND_PAPER_DISTRICT_DEMAND normal="+normal+" overload="+overload+" expanded="+expanded);
+        Pressure normal=run(6,false,3),overload=run(12,false,3),expanded=run(12,true,3),extended=run(12,true,4);
+        System.out.println("ND_PAPER_DISTRICT_DEMAND normal="+normal+" overload="+overload+" expanded="+expanded+" extended="+extended);
         check(normal.minHunger>=8&&normal.minThirst>=8&&normal.crops>0&&normal.produced>0);
         check(overload.drawBlocks>0&&overload.waterMisses>normal.waterMisses&&overload.foodMisses>=normal.foodMisses);
         check(expanded.pumpRepairs==3&&expanded.privateServings>0&&expanded.waterMisses<overload.waterMisses&&expanded.foodMisses<overload.foodMisses);
+        check(extended.pumpRepairs==4&&extended.reimbursedRepairs==1&&extended.minHunger>=8&&extended.minThirst>=8);
         System.out.println("ND_PAPER_DISTRICT_DEMAND_PASS checks="+checks);
     }
 }
