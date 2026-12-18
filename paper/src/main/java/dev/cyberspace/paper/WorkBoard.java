@@ -38,8 +38,8 @@ final class WorkBoard {
         out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · lotes "+food.batches(tick)+"/"+Canteen.MAX_BATCHES+" · "+(food.rationsAt(tick)<=Canteen.CRITICAL_RATIONS?"escasez":"turno normal"),
             kitchen!=null?State.RESERVED:!shift&&!night?State.CLOSED:food.offer(p,day,tick)?State.READY:State.PREPARE,kitchen!=null?(nightJob?FOOD:IVO):night?FOOD:IVO));
         if(e.career(p)==ResidentEconomy.Career.COOK)
-            out.add(new Entry("Mesa de preparación privada","2 cuerpos de rata + 2 cr → 2 raciones selladas · "+food.privateStatus(tick,night)+" · sin cupo",
-                !shift&&!night?State.CLOSED:food.privateQuote(p,tick,night)!=null?State.READY:State.PREPARE,night?FOOD:IVO));
+            out.add(new Entry("Mesa de preparación privada","2 cuerpos + 2 cr → 2 raciones; añade 2 remolachas → 4 · "+food.privateStatus(tick,night)+" · sin cupo",
+                !shift&&!night?State.CLOSED:(food.privateQuote(p,tick,night)!=null||food.mixedQuote(p,tick,night)!=null)?State.READY:State.PREPARE,night?FOOD:IVO));
         if(e.career(p)==ResidentEconomy.Career.MECHANIC)
             out.add(new Entry("Recambio de bomba auxiliar",utility.pumpStatus(tick)+" · 2 CH + 1 EL · 40 cr con cupo o reintegro de materiales",
                 tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));

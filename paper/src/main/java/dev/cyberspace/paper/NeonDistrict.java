@@ -619,7 +619,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep;UtilityService.PumpQuote pump;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
+        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;UtilityService.PumpQuote pump;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
         final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
         final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
@@ -1188,6 +1188,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(20,materialOffer(Canteen.PACKED_KEY,q.packed!=null,"Ración sellada · 6 cr","Para llevar · +4 hambre","Hasta 2 en mochila al comprar · 2 raciones reservadas al comedor"));
             q.privatePrep=canteen.privateQuote(id,clock.tick(),false);
             q.inventory.setItem(21,materialOffer(Canteen.PACKED_KEY,q.privatePrep!=null,"Preparación privada · 2 raciones","Cocinero · 2 cuerpos de rata + 2 cr de servicio",canteen.privateStatus(clock.tick(),false),"Producto propio · puedes venderlo a residentes · sin XP ni cupo"));
+            q.privateMixed=canteen.mixedQuote(id,clock.tick(),false);
+            q.inventory.setItem(22,materialOffer(Canteen.PACKED_KEY,q.privateMixed!=null,"Preparación mixta · 4 raciones","2 cuerpos de rata + 2 remolachas de igual calidad + 2 cr",canteen.privateStatus(clock.tick(),false),q.privateMixed==null?"Sin ingredientes o mesa":"Consume calidad G"+q.privateMixed.grade(),"Producto para comercio · misma mesa · sin XP ni cupo"));
             q.kitStock=utility.packs();q.kitBalance=economy.credits(id);
             q.inventory.setItem(24,icon(Material.BEETROOT_SEEDS,"Kit básico de remolacha · 2 cr","Botella + semilla","Existencias "+q.kitStock));
             q.inventory.setItem(26,icon(Material.WHEAT_SEEDS,"Kit de grano · 2 cr","Botella + semilla","Existencias compartidas "+q.kitStock));
@@ -1291,6 +1293,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(34,materialOffer(Canteen.PACKED_KEY,q.packed!=null,"Ración sellada · 6 cr","Despensa nocturna · para llevar · +4 hambre","Hasta 2 en mochila al comprar · 2 reservas para comer aquí"));
                 q.privatePrep=staffed?canteen.privateQuote(id,clock.tick(),true):null;
                 q.inventory.setItem(35,materialOffer(Canteen.PACKED_KEY,q.privatePrep!=null,"Preparación privada · 2 raciones","Cocinero · 2 cuerpos de rata + 2 cr",canteen.privateStatus(clock.tick(),true),"Producto propio · sin XP ni cupo"));
+                q.privateMixed=staffed?canteen.mixedQuote(id,clock.tick(),true):null;
+                q.inventory.setItem(36,materialOffer(Canteen.PACKED_KEY,q.privateMixed!=null,"Preparación mixta · 4 raciones","2 cuerpos de rata + 2 remolachas de igual calidad + 2 cr",canteen.privateStatus(clock.tick(),true),q.privateMixed==null?"Sin ingredientes o mesa":"Consume calidad G"+q.privateMixed.grade()));
                 q.kitchenOffer=staffed&&canteen.offer(id,day(),clock.tick());
                 boolean nightJob=q.kitchen!=null&&Canteen.nightShift(q.kitchen.ready());
                 q.inventory.setItem(31,icon(nightJob||q.kitchenOffer?Material.FURNACE:Material.BARRIER,nightJob?"Finalizar lote nocturno":"Preparar lote nocturno de emergencia","Cocinero · 2 proteínas · 4 cr · 1 cupo","Lotes "+canteen.batches(clock.tick())+"/"+Canteen.MAX_BATCHES));
@@ -2043,7 +2047,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 else if(slot==32&&q.kitchen!=null&&Canteen.nightShift(q.kitchen.ready()))success=canteen.cancel(id,q.kitchen);
                 else if(slot==33)success=nightSupply.deliver(id,q.nightLot,clock.tick(),day());
                 else if(slot==34)success=canteen.pack(id,q.packed,clock.tick(),true);
-                else if(slot==35)success=canteen.preparePrivate(id,q.privatePrep,clock.tick(),true);
+                else if(slot==35||slot==36)success=canteen.preparePrivate(id,slot==35?q.privatePrep:q.privateMixed,clock.tick(),true);
             }
             else if(eventPage&&slot==31&&q.eventKind==UrbanServices.Kind.INDUSTRY&&urbanStaff(q.eventKind)){clock.flush();success=cooperation.settle(id,q.cooperationQuote,clock.tick(),day());}
             else if(eventPage&&slot==22){clock.flush();success=priorities.settle(id,q.priorityOrder,PriorityContracts.Kind.valueOf(q.eventKind.name()),clock.tick(),day());}
@@ -2081,7 +2085,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             else if(q.kind.equals("food")){
                 if(q.meals.containsKey(slot)){flushNeeds(id);if(!bound)return;clock.flush();success=canteen.consume(id,q.meals.get(slot),clock.day());if(success)applyNeeds(p);}
                 else if(slot==20){clock.flush();success=canteen.pack(id,q.packed,clock.tick(),false);}
-                else if(slot==21){clock.flush();success=canteen.preparePrivate(id,q.privatePrep,clock.tick(),false);}
+                else if(slot==21||slot==22){clock.flush();success=canteen.preparePrivate(id,slot==21?q.privatePrep:q.privateMixed,clock.tick(),false);}
                 else if(slot==30){clock.flush();success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):!Canteen.nightShift(q.kitchen.ready())&&canteen.finish(id,q.kitchen,day(),clock.tick());}
                 else if(slot==31&&q.kitchen!=null)success=canteen.cancel(id,q.kitchen);
                 else if(slot==23)success=sewer.sell(id,q.ratSale,day());

@@ -10,7 +10,7 @@ public final class EarnedDistrictEconomyTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int finalCash,int poor,int marketStock,int utilityCash){}
+    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
         String[] nodes=material==ResidentEconomy.Material.SCRAP?new String[]{"0","1","2","3","4","5"}:new String[]{"el0","el1","el2"};
@@ -33,7 +33,7 @@ public final class EarnedDistrictEconomyTest{
             check(u.recycleBottle(p,u.bottleQuote(p))&&s.get(p,"bottle")==1);
         }
         check(e.stock(ResidentEconomy.Material.SCRAP)==12&&s.global("welcome_repair")==18);
-        int marketIncome=0,wasteWages=0;
+        int marketIncome=0,wasteWages=0,freightRuns=0,freightWages=0,mixedBatches=0;
         for(UUID p:ids){var q=e.quote(p,ResidentEconomy.Material.SCRAP,false,false,1);check(q!=null&&e.trade(p,q));marketIncome+=q.total();}
         // Finish a real wrench and earn actual originals for the upcoming
         // repair work. Three additional workers can sell electronic salvage.
@@ -53,7 +53,7 @@ public final class EarnedDistrictEconomyTest{
             for(int offset=0;offset<24000;offset+=100){
                 int tick=base+offset;
                 boolean central=offset>=6000&&offset<18000,night=Canteen.nightShift(tick);
-                c.expire(tick);supply.expire(tick);e.expire(tick);var waste=u.waste();waste.expire(tick);
+                c.expire(tick);supply.expire(tick);e.expire(tick);var waste=u.waste();waste.expire(tick);var freight=e.surplus();freight.expire(tick);
                 if(offset==6000){
                     int n=e.deliveryOffer(courier,REAL_DAY);if(n>0&&e.reserveDelivery(courier,n,REAL_DAY,tick))check(e.pickup(courier,e.delivery(courier),tick));
                     for(int slot=0;slot<6;slot++){
@@ -63,6 +63,8 @@ public final class EarnedDistrictEconomyTest{
                     for(int i=4;i<6;i++){UUID p=ids.get(i);if(s.get(p,"seed")==0&&u.plot(i-4)==null&&e.credits(p)>=2&&u.packs()>0)check(u.buyKit(p,u.packs(),e.credits(p)));}
                 }
                 if(offset==6600&&e.delivery(courier)!=null)check(e.deliver(courier,e.delivery(courier),REAL_DAY,tick));
+                var freightLot=freight.custody(courier);if(freightLot!=null&&tick>=freightLot.ready()){check(freight.deliver(courier,freightLot,tick));freightRuns++;freightWages+=SurplusFreight.WAGE;}
+                if(central&&offset%600==0){var offer=freight.quote(courier,tick);if(offer!=null)check(freight.pickup(courier,offer,tick));}
                 if(offset==7200&&e.mechanicOffer(ids.get(6),REAL_DAY,tick))e.reserveMechanic(ids.get(6),REAL_DAY,tick);
                 var kit=e.mechanic(ids.get(6));if(kit!=null&&tick>=kit.ready())e.completeMechanic(ids.get(6),kit,REAL_DAY,tick);
                 if(central&&offset%1800==0){
@@ -94,14 +96,27 @@ public final class EarnedDistrictEconomyTest{
                     UUID mechanic=ids.get(6);var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
                     if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;if(!pump.paidJob())reimbursedRepairs++;}
                     if((central||night)&&offset>=7200&&offset<=21600&&offset%2400==0){
-                        UUID cook=ids.get(7+(offset/2400)%2),seller=e.credits(cook)>=10?ids.get(9+(offset/2400)%2):cook;
+                        List<UUID> cooks=List.of(ids.get(7),ids.get(8),ids.get(0),ids.get(1));
+                        UUID cook=ids.get(7+(offset/2400)%2);
+                        for(UUID candidate:cooks)if(c.job(candidate)==null&&s.get(candidate,Canteen.PACKED_KEY)<s.get(cook,Canteen.PACKED_KEY))cook=candidate;
+                        UUID seller=e.credits(cook)>=10?ids.get(9+(offset/2400)%2):cook;
                         for(int slot=8;slot<10;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(seller,slot,sewer.generation(slot),tick,REAL_DAY));
                         MaterialExchange trade=new MaterialExchange(s,e);
                         var offer=seller.equals(cook)?null:trade.offer(seller,cook,"rat_body",2,8,tick);
                         if(offer!=null)check(trade.accept(cook,offer,tick));
                         if(e.credits(cook)<2){var sale=sewer.quote(cook);if(sale!=null)check(sewer.sell(cook,sale,REAL_DAY));}
-                        var prep=c.privateQuote(cook,tick,night);
-                        if(prep!=null){check(c.preparePrivate(cook,prep,tick,night));produced+=2;privateServings+=2;}
+                        if(e.credits(cook)>=6&&s.get(cook,"rat_body")>=2&&c.mixedQuote(cook,tick,night)==null){
+                            for(int g=1;g<=3;g++){
+                                if(s.get(cook,"beet"+g)>=2)break;
+                                boolean bought=false;
+                                for(int j=4;j<6;j++){UUID grower=ids.get(j);if(s.get(grower,"beet"+g)<2)continue;
+                                    var veg=trade.offer(grower,cook,"beet"+g,2,4,tick);
+                                    if(veg!=null&&trade.accept(cook,veg,tick)){bought=true;break;}}
+                                if(bought)break;
+                            }
+                        }
+                        var prep=c.mixedQuote(cook,tick,night);if(prep==null)prep=c.privateQuote(cook,tick,night);
+                        if(prep!=null){check(c.preparePrivate(cook,prep,tick,night));produced+=prep.quantity();privateServings+=prep.quantity();if(prep.grade()>0)mixedBatches++;}
                     }
                 }
                 if(central||night){
@@ -163,8 +178,8 @@ public final class EarnedDistrictEconomyTest{
                                 }
                             }
                             if(!ate&&expand){
-                                for(int j=7;j<=8&&!ate;j++){
-                                    UUID cook=ids.get(j);if(cook.equals(p)||s.get(cook,Canteen.PACKED_KEY)<2)continue;
+                                for(int j:new int[]{7,8,0,1}){
+                                    if(ate)break;UUID cook=ids.get(j);if(cook.equals(p)||s.get(cook,Canteen.PACKED_KEY)<2)continue;
                                     MaterialExchange trade=new MaterialExchange(s,e);
                                     var offer=trade.offer(cook,p,Canteen.PACKED_KEY,1,6,tick);
                                     if(offer!=null&&trade.accept(p,offer,tick)&&c.eatPacked(p)){ate=true;meals++;}
@@ -188,19 +203,19 @@ public final class EarnedDistrictEconomyTest{
                 check(initial+produced==c.rations()+c.nightRations()+NightSupply.incomingRations(s)+held+meals+npcMeals);
                 check(c.cash()>=0&&c.rations()<=30&&c.nightRations()+NightSupply.incomingRations(s)<=NightSupply.RATION_CAP&&u.left(day)>=0);
             }
-            System.out.println("ND_EARNED_DAY "+day+" cash="+ids.stream().map(e::credits).toList()+" utility="+s.global("utility_cash")+" market="+e.stock(ResidentEconomy.Material.SCRAP)+"/"+e.stock(ResidentEconomy.Material.COMPONENT)+" misses="+foodMisses+"/"+waterMisses+" waste="+wasteWages);
+            System.out.println("ND_EARNED_DAY "+day+" cash="+ids.stream().map(e::credits).toList()+" utility="+s.global("utility_cash")+" market="+e.stock(ResidentEconomy.Material.SCRAP)+"/"+e.stock(ResidentEconomy.Material.COMPONENT)+" misses="+foodMisses+"/"+waterMisses+" waste="+wasteWages+" freight="+freightRuns+" mixed="+mixedBatches);
             s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);u=new UtilityService(s,e);sewer=new SewerFood(s,e);
             for(UUID p:ids)check(e.credits(p)>=0&&e.used(p)<=e.capacity(p));
         }
         int finalCash=ids.stream().mapToInt(e::credits).sum(),poor=0;for(UUID p:ids)if(e.credits(p)<4)poor++;
         int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash");
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,finalCash,poor,stock,utilityCash);
+        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(12,true,4);
         System.out.println("ND_PAPER_EARNED_ECONOMY "+earned);
-        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0);
+        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0&&earned.freightRuns>0);
         System.out.println("ND_PAPER_EARNED_ECONOMY_PASS checks="+checks);
     }
 }

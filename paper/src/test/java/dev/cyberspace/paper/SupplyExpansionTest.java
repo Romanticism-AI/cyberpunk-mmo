@@ -36,6 +36,14 @@ public final class SupplyExpansionTest{
         check(c.privateQuote(cook,11599,false)==null&&c.preparePrivate(cook,c.privateQuote(cook,11600,false),11600,false));
         check(c.preparePrivate(cook,c.privateQuote(cook,18000,true),18000,true)&&c.privateQuote(cook,18600,true)==null);
         check(s.get(cook,Canteen.PACKED_KEY)==6&&s.get(cook,"rat_body")==0&&c.cash()==cash+6&&e.credits(cook)==balance-6&&c.rations()==r&&c.nightRations()==nr);
+        // A mixed batch consumes exactly 2 same-grade vegetables and 2 bodies;
+        // no additional fee, XP or public supplies, and shares bench cooldown.
+        check(s.transact(cook,Map.of(),Map.of("rat_body",2,"beet1",1,"beet2",2),Map.of(),Map.of()));
+        var blended=c.mixedQuote(cook,19000,true);
+        check(blended!=null&&blended.grade()==2&&blended.quantity()==4&&!c.preparePrivate(other,blended,19000,true));
+        check(c.preparePrivate(cook,blended,19000,true)&&!c.preparePrivate(cook,blended,19001,true));
+        check(s.get(cook,"rat_body")==0&&s.get(cook,"beet1")==1&&s.get(cook,"beet2")==0&&s.get(cook,Canteen.PACKED_KEY)==10);
+        check(c.cash()==cash+8&&e.credits(cook)==balance-8&&c.rations()==r&&c.nightRations()==nr&&e.xp(cook)==xp&&e.remaining(cook,20)==quota&&c.privateQuote(cook,19599,true)==null);
         // A separate shortage fixture represents a mechanic who used all paid jobs
         // before this active day. Only the original bid value is reimbursed.
         int originalXp=e.xp(m),professional=e.professionalXp(m),jobs=e.completedJobs(m),wallet=e.credits(m);
