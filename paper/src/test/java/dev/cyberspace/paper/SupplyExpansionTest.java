@@ -1,0 +1,41 @@
+package dev.cyberspace.paper;
+import java.nio.file.*;
+import java.util.*;
+import static dev.cyberspace.paper.ResidentEconomy.Career.*;
+/** Controlled material fixture; actual repair, extraction, filtration and
+ * private prep settle against the ledger and survive restart. */
+public final class SupplyExpansionTest{
+    static int checks;
+    static void check(boolean b){if(!b)throw new AssertionError("check "+(checks+1));checks++;}
+    public static void main(String[] args)throws Exception{
+        Path dir=Files.createTempDirectory("nd-supply-expansion"),file=dir.resolve("ledger");
+        ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);UtilityService u=new UtilityService(s,e);
+        UUID m=new UUID(1,1),cook=new UUID(1,2),other=new UUID(1,3);
+        check(s.transact(m,Map.of(),Map.of("intro",3,"credits",20,"scrap",4,"component",2),Map.of(),Map.of())&&e.choose(m,MECHANIC));
+        check(s.transact(cook,Map.of(),Map.of("intro",3,"credits",100,"rat_body",6,"bottle",1),Map.of(),Map.of())&&e.choose(cook,COOK));
+        check(s.transact(other,Map.of(),Map.of("intro",3,"credits",100,"rat_body",2),Map.of(),Map.of())&&e.choose(other,RECOVERY));
+        check(u.drawCapacity(0)==32&&u.pumpQuote(m,7000,20)==null);
+        for(int i=0;i<20;i++){
+            c.advance(cook,60,60);check(u.draw(cook,0)&&u.filter(cook,u.fee())&&c.drinkBottle(cook,false,0,0).consumed());
+        }
+        int funds=s.global("utility_cash"),stock=c.waterStock();
+        var q=u.pumpQuote(m,10000,20);
+        check(q!=null&&!u.servicePump(other,q,10000,20)&&!u.servicePump(m,q,34000,20));
+        check(u.servicePump(m,q,10000,20)&&!u.servicePump(m,q,10001,20)&&u.drawCapacity(0)==56&&u.left(0)==36);
+        check(s.global("utility_cash")==funds-40&&e.credits(m)==60&&s.get(m,"scrap")==2&&s.get(m,"component")==1&&e.remaining(m,20)==2&&c.waterStock()==stock);
+        check(u.drawCapacity(1)==32&&u.left(1)==32);
+        s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);u=new UtilityService(s,e);
+        check(u.drawCapacity(0)==56&&u.left(0)==36&&u.pumpQuote(m,11000,20)==null);
+        int r=c.rations(),nr=c.nightRations(),cash=c.cash(),balance=e.credits(cook),xp=e.xp(cook),px=e.professionalXp(cook),quota=e.remaining(cook,20);
+        var meal=c.privateQuote(cook,11000,false);
+        check(meal!=null&&c.privateQuote(other,11000,false)==null&&!c.preparePrivate(other,meal,11000,false)&&!c.preparePrivate(cook,meal,18000,true));
+        check(c.preparePrivate(cook,meal,11000,false)&&!c.preparePrivate(cook,meal,11001,false)&&c.privateQuote(cook,11599,false)==null);
+        check(s.get(cook,"rat_body")==4&&s.get(cook,Canteen.PACKED_KEY)==2&&c.cash()==cash+2&&e.credits(cook)==balance-2);
+        check(c.rations()==r&&c.nightRations()==nr&&e.xp(cook)==xp&&e.professionalXp(cook)==px&&e.remaining(cook,20)==quota);
+        s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);
+        check(c.privateQuote(cook,11599,false)==null&&c.preparePrivate(cook,c.privateQuote(cook,11600,false),11600,false));
+        check(c.preparePrivate(cook,c.privateQuote(cook,18000,true),18000,true)&&c.privateQuote(cook,18600,true)==null);
+        check(s.get(cook,Canteen.PACKED_KEY)==6&&s.get(cook,"rat_body")==0&&c.cash()==cash+6&&e.credits(cook)==balance-6&&c.rations()==r&&c.nightRations()==nr);
+        Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_SUPPLY_EXPANSION_PASS checks="+checks);
+    }
+}

@@ -10,8 +10,8 @@ public final class DistrictDemandTest{
     static int checks;
     static final int REAL_DAY=20;
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst){}
-    static Pressure run(int people)throws Exception{
+    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int privateServings){}
+    static Pressure run(int people,boolean expand)throws Exception{
         Path dir=Files.createTempDirectory("nd-demand-"+people),file=dir.resolve("ledger");
         ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);
         UtilityService u=new UtilityService(s,e);SewerFood sewer=new SewerFood(s,e);
@@ -21,8 +21,17 @@ public final class DistrictDemandTest{
         // No later credits, food, materials, seeds or hydrating effects are injected.
         for(int i=0;i<people;i++){
             UUID p=new UUID(people,i+1);ids.add(p);
-            check(s.transact(p,Map.of(),Map.of("intro",3,"credits",150,"bottle",1),Map.of(),Map.of())&&e.choose(p,roles.get(i%roles.size())));
+            check(s.transact(p,Map.of(),Map.of("intro",3,"credits",150,"bottle",1),Map.of(),Map.of())&&e.choose(p,expand&&i>=6?List.of(MECHANIC,COOK,COOK,RECOVERY,RECOVERY,CHEMIST).get(i-6):roles.get(i%roles.size())));
         }
+        if(expand){
+            UUID mechanic=ids.get(6);long now=1000;
+            for(int i=0;e.count(mechanic,ResidentEconomy.Material.SCRAP,false)<6&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.SCRAP,"0",now,0,REAL_DAY)>0);now+=180000;}
+            check(e.craftWrench(mechanic));
+            for(int i=0;e.count(mechanic,ResidentEconomy.Material.SCRAP,false)<6&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.SCRAP,"0",now,0,REAL_DAY)>0);now+=180000;}
+            for(int i=0;e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)<3&&i<20;i++){check(e.recover(mechanic,ResidentEconomy.Material.COMPONENT,"el0",now,0,REAL_DAY)>0);now+=180000;}
+            check(e.count(mechanic,ResidentEconomy.Material.SCRAP,false)>=6&&e.count(mechanic,ResidentEconomy.Material.COMPONENT,false)>=3);
+        }
+        int pumpRepairs=0,privateServings=0;
         int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,waterMisses=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
         UUID hunter=ids.get(2),courier=ids.get(3);
         for(int day=0;day<3;day++){
@@ -50,6 +59,19 @@ public final class DistrictDemandTest{
                     var q=urban.quote(hunter,UrbanServices.Kind.FOOD,tick,REAL_DAY);if(q!=null)check(urban.settle(hunter,q,tick,REAL_DAY));
                 }
                 if(central)sewer.process(tick);else if(night)sewer.processNight(tick);
+                if(expand){
+                    UUID mechanic=ids.get(6);var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
+                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;}
+                    if((central||night)&&offset>=7200&&offset<=21600&&offset%2400==0){
+                        UUID seller=ids.get(9+(offset/2400)%2),cook=ids.get(7+(offset/2400)%2);
+                        for(int slot=8;slot<10;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(seller,slot,sewer.generation(slot),tick,REAL_DAY));
+                        MaterialExchange trade=new MaterialExchange(s,e);
+                        var offer=trade.offer(seller,cook,"rat_body",2,8,tick);
+                        if(offer!=null)check(trade.accept(cook,offer,tick));
+                        var prep=c.privateQuote(cook,tick,night);
+                        if(prep!=null){check(c.preparePrivate(cook,prep,tick,night));produced+=2;privateServings+=2;}
+                    }
+                }
                 if(central||night){
                     for(int i=0;i<2;i++){
                         UUID p=ids.get(i);var job=c.job(p);
@@ -104,6 +126,14 @@ public final class DistrictDemandTest{
                                     if(offer!=null&&trade.accept(p,offer,tick))ate=c.eatProduce(p,1);
                                 }
                             }
+                            if(!ate&&expand){
+                                for(int j=7;j<=8&&!ate;j++){
+                                    UUID cook=ids.get(j);if(cook.equals(p)||s.get(cook,Canteen.PACKED_KEY)<2)continue;
+                                    MaterialExchange trade=new MaterialExchange(s,e);
+                                    var offer=trade.offer(cook,p,Canteen.PACKED_KEY,1,6,tick);
+                                    if(offer!=null&&trade.accept(p,offer,tick)&&c.eatPacked(p)){ate=true;meals++;}
+                                }
+                            }
                             if(!ate&&(central||night)){
                                 var q=night?c.nightQuote(p,Canteen.Purchase.RATION,tick):c.quote(p,Canteen.Purchase.RATION,day);
                                 if(q!=null&&(night?c.consumeNight(p,q,tick):c.consume(p,q,day))){ate=true;meals++;}
@@ -123,13 +153,14 @@ public final class DistrictDemandTest{
             for(UUID p:ids)check(e.credits(p)>=0&&e.used(p)<=e.capacity(p));
         }
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst);
+        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,privateServings);
     }
     public static void main(String[] args)throws Exception{
-        Pressure normal=run(6),overload=run(12);
-        System.out.println("ND_PAPER_DISTRICT_DEMAND normal="+normal+" overload="+overload);
+        Pressure normal=run(6,false),overload=run(12,false),expanded=run(12,true);
+        System.out.println("ND_PAPER_DISTRICT_DEMAND normal="+normal+" overload="+overload+" expanded="+expanded);
         check(normal.minHunger>=8&&normal.minThirst>=8&&normal.crops>0&&normal.produced>0);
         check(overload.drawBlocks>0&&overload.waterMisses>normal.waterMisses&&overload.foodMisses>=normal.foodMisses);
+        check(expanded.pumpRepairs==3&&expanded.privateServings>0&&expanded.waterMisses<overload.waterMisses&&expanded.foodMisses<overload.foodMisses);
         System.out.println("ND_PAPER_DISTRICT_DEMAND_PASS checks="+checks);
     }
 }

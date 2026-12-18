@@ -131,6 +131,36 @@ public final class Canteen {
             return s.transact(p,before,after,Map.of(),Map.of());
         }
     }
+    /** Private prep bench: two actual original carcasses, a paid sanitation/
+     * heat service, two carried rations. No municipal food stock, wages,
+     * XP or ordinary quota. Local bench cooldown limits station occupancy. */
+    static final int PRIVATE_FEE=2,PRIVATE_REST=600;
+    public record PrivateQuote(UUID player,boolean night,int districtDay,int held,int packed,int credits,int cash,int next){}
+    private static String privateMarker(boolean night){return night?"night_private_prep_next":"central_private_prep_next";}
+    public String privateStatus(int tick,boolean night){
+        if(tick<0||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return "Mesa cerrada";
+        return tick<s.global(privateMarker(night))?"Mesa en limpieza · "+((s.global(privateMarker(night))-tick+19)/20)+" s":"Mesa disponible";
+    }
+    public PrivateQuote privateQuote(UUID p,int tick,boolean night){
+        synchronized(s){
+            if(tick<0||tick>Integer.MAX_VALUE-PRIVATE_REST||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return null;
+            int held=s.get(p,"rat_body"),packed=s.get(p,PACKED_KEY),balance=e.credits(p),cash=cash(),next=s.global(privateMarker(night));
+            if(tick<next||held<2||balance<PRIVATE_FEE||cash>Integer.MAX_VALUE-PRIVATE_FEE-PizzaKitchen.cashHeadroom(s)||
+                e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.COOK||e.kitchen(p)||
+                !e.extraExchange(p,Map.of("rat_body",-2,PACKED_KEY,2),new HashMap<>(),new HashMap<>()))return null;
+            return new PrivateQuote(p,night,tick/24000,held,packed,balance,cash,next);
+        }
+    }
+    public boolean preparePrivate(UUID p,PrivateQuote q,int tick,boolean night)throws IOException{
+        synchronized(s){
+            if(q==null||!q.equals(privateQuote(p,tick,night)))return false;
+            Map<String,Integer> before=new HashMap<>(Map.of("credits",q.credits)),after=new HashMap<>(Map.of("credits",q.credits-PRIVATE_FEE));
+            if(!e.extraExchange(p,Map.of("rat_body",-2,PACKED_KEY,2),before,after))return false;
+            String marker=privateMarker(night);
+            return s.transact(p,before,after,Map.of("food_cash",q.cash,marker,q.next),
+                Map.of("food_cash",q.cash+PRIVATE_FEE,marker,tick+PRIVATE_REST));
+        }
+    }
     /** Bottle exchange and survival state commit together, no native item cloning. */
     public record Drink(boolean consumed,boolean sick,boolean poison){}
     public Drink drinkBottle(UUID p,boolean dirty,int illnessRoll,int poisonRoll)throws IOException{

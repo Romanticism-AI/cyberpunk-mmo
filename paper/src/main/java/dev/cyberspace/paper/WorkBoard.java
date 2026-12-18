@@ -33,6 +33,12 @@ final class WorkBoard {
         var kitchen=food.job(p);boolean night=Canteen.nightShift(tick),nightJob=kitchen!=null&&Canteen.nightShift(kitchen.ready());
         out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · lotes "+food.batches(tick)+"/"+Canteen.MAX_BATCHES+" · "+(food.rationsAt(tick)<=Canteen.CRITICAL_RATIONS?"escasez":"turno normal"),
             kitchen!=null?State.RESERVED:!shift&&!night?State.CLOSED:food.offer(p,day,tick)?State.READY:State.PREPARE,kitchen!=null?(nightJob?FOOD:IVO):night?FOOD:IVO));
+        if(e.career(p)==ResidentEconomy.Career.COOK)
+            out.add(new Entry("Mesa de preparación privada","2 cuerpos de rata + 2 cr → 2 raciones selladas · "+food.privateStatus(tick,night)+" · sin cupo",
+                !shift&&!night?State.CLOSED:food.privateQuote(p,tick,night)!=null?State.READY:State.PREPARE,night?FOOD:IVO));
+        if(e.career(p)==ResidentEconomy.Career.MECHANIC)
+            out.add(new Entry("Recambio de bomba auxiliar",utility.pumpStatus(tick)+" · 2 CH + 1 EL · 40 cr · 1 cupo",
+                tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));
         var pizzaJob=pizza.job(p);
         if(pizzaJob!=null||e.career(p)==ResidentEconomy.Career.COOK)
             out.add(new Entry("Horno · pizza",pizzaJob!=null?(tick>=pizzaJob.ready()?"Listo · ":"En preparación · ")+seconds(pizzaJob.due(),tick):"3 cr · harina y proteína · especialización de cocina",
