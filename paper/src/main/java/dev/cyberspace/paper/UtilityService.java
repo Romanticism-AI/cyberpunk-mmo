@@ -17,27 +17,38 @@ public final class UtilityService{
     public int queuedGrade(){return s.global("filter_queued_grade");}
     public int fee(){return PaperDomainAccess.filterFee(s.global("filter_charges"));}
     public int packs(){return s.global("cultivation_packs");}
-    static final int BASE_DRAWS=32, AUX_DRAWS=24, PUMP_TRIGGER=20,PUMP_PAY=40,PUMP_LABOR=10,PUMP_PARTS_TRIGGER=16;
+    static final int BASE_DRAWS=32, AUX_DRAWS=24, PUMP_TRIGGER=20,PUMP_PAY=40,PUMP_LABOR=10,PUMP_PARTS_TRIGGER=16,MAX_PUMP_CYCLES=4,SHARED_DEMAND_CLIENTS=14;
     static final int PUMP_REIMBURSE=2*ResidentEconomy.Material.SCRAP.bid()+ResidentEconomy.Material.COMPONENT.bid();
-    public int drawCapacity(int day){return BASE_DRAWS+(day>=0&&s.global("aux_pump_day")==day+1?AUX_DRAWS:0);}
+    /** Each maintenance cycle renews a fixed hydraulic reserve. Large
+     * demand is observed through actual distinct claimed water users, never
+     * a player count setting or a repeated click on an empty cistern. */
+    public int pumpCycles(int day){
+        if(day<0||day==Integer.MAX_VALUE||s.global("aux_pump_day")!=day+1)return 0;
+        return Math.min(MAX_PUMP_CYCLES,Math.max(1,s.global("aux_pump_cycles"))); // legacy one-service ledger
+    }
+    public int drawCapacity(int day){return BASE_DRAWS+AUX_DRAWS*pumpCycles(day);}
+    public int drawClients(int day){return day>=0&&day<Integer.MAX_VALUE&&s.global("draw_day")==day+1?s.global("draw_clients"):0;}
+    private boolean cycleEligible(int day){int n=pumpCycles(day);return s.global("aux_pump_day")<=day+1&&n<MAX_PUMP_CYCLES&&(n==0||drawClients(day)>=SHARED_DEMAND_CLIENTS);}
+    public int partsTrigger(int day){return PUMP_PARTS_TRIGGER+AUX_DRAWS*pumpCycles(day);}
+    public int serviceTrigger(int day){return PUMP_TRIGGER+AUX_DRAWS*pumpCycles(day);}
     public int usedDraws(int day){return s.global("draw_day")==day+1?s.global("draw_count"):0;}
     public int left(int day){return Math.max(0,drawCapacity(day)-usedDraws(day));}
     /** A serviced auxiliary intake draws more stagnant water from the same
      * cistern, not treated water. Replacement seals/contacts are consumed,
      * and the municipal filtration account pays a single mechanic. */
-    public record PumpQuote(UUID player,int districtDay,int cash,int draws,int scrap,int components,int credits,int pay,boolean paidJob,boolean publicKit){}
+    public record PumpQuote(UUID player,int districtDay,int cash,int draws,int scrap,int components,int credits,int pay,boolean paidJob,boolean publicKit,int cycle){}
     /** Purchase one complete original salvage kit and reserve the mechanic's
      * fee at once. The sealed kit persists until consumed; no cash refund loop. */
-    public record PartsQuote(UUID player,int day,int cash,int scrap,int components,int credits){}
+    public record PartsQuote(UUID player,int day,int cash,int scrap,int components,int credits,int cycle){}
     public boolean pumpKit(){return s.global("pump_parts_kit")==1;}
     public PartsQuote partsQuote(UUID p,int tick){
         synchronized(s){
             if(tick<0||tick%24000<6000||tick%24000>=23000)return null;
             int day=tick/24000,cash=s.global("utility_cash"),ch=s.get(p,"scrap"),el=s.get(p,"component"),balance=e.credits(p);
-            if(s.global("aux_pump_day")>day||usedDraws(day)<PUMP_PARTS_TRIGGER||pumpKit()||s.global("pump_parts_escrow")!=0||
+            if(!cycleEligible(day)||usedDraws(day)<partsTrigger(day)||pumpKit()||s.global("pump_parts_escrow")!=0||
                 cash<PUMP_REIMBURSE+PUMP_LABOR||ch<2||el<1||balance>Integer.MAX_VALUE-PUMP_REIMBURSE||
                 e.intro(p)!=ResidentEconomy.CLAIMED||(e.career(p)!=ResidentEconomy.Career.RECOVERY&&e.career(p)!=ResidentEconomy.Career.TRADER))return null;
-            return new PartsQuote(p,day,cash,ch,el,balance);
+            return new PartsQuote(p,day,cash,ch,el,balance,pumpCycles(day));
         }
     }
     public boolean supplyParts(UUID p,PartsQuote q,int tick)throws IOException{
@@ -52,10 +63,13 @@ public final class UtilityService{
     public String pumpStatus(int tick){
         if(tick<0)return "Reloj no disponible";
         int day=tick/24000,hour=tick%24000;
-        if(s.global("aux_pump_day")>day)return "Bomba auxiliar activa · "+left(day)+"/"+drawCapacity(day)+" extracciones restantes";
-        if(hour<6000||hour>=23000)return "Mantenimiento 06–23";
-        if(usedDraws(day)<PUMP_TRIGGER)return "Bomba principal · demanda "+usedDraws(day)+"/"+PUMP_TRIGGER;
-        return pumpKit()?"Demanda alta · kit público sellado":"Demanda alta · "+(s.global("utility_cash")<PUMP_REIMBURSE?"sin presupuesto":"faltan piezas o use piezas propias");
+        int cycles=pumpCycles(day);
+        String capacity=left(day)+"/"+drawCapacity(day)+" extracciones · ciclo "+cycles+"/"+MAX_PUMP_CYCLES;
+        if(cycles==MAX_PUMP_CYCLES)return capacity+" · límite hidráulico";
+        if(hour<6000||hour>=23000)return capacity+" · mantenimiento 06–23";
+        if(cycles>0&&drawClients(day)<SHARED_DEMAND_CLIENTS)return capacity+" · "+drawClients(day)+"/"+SHARED_DEMAND_CLIENTS+" usuarios reales para ampliar";
+        if(usedDraws(day)<serviceTrigger(day))return capacity+" · próximo recambio "+usedDraws(day)+"/"+serviceTrigger(day);
+        return capacity+" · "+(pumpKit()?"kit público sellado":s.global("utility_cash")<PUMP_REIMBURSE?"sin presupuesto":"faltan piezas o use piezas propias");
     }
     public PumpQuote pumpQuote(UUID p,int tick,int today){
         synchronized(s){
@@ -67,10 +81,10 @@ public final class UtilityService{
             // Material-only reimbursement keeps infrastructure viable across
             // multiple active district days within the same real UTC quota.
             // It cannot settle an ordinary job or provide progression.
-            if(s.global("aux_pump_day")>day||draws<PUMP_TRIGGER||(publicKit?s.global("pump_parts_escrow")!=PUMP_LABOR:cash<pay||ch<2||el<1)||credits>Integer.MAX_VALUE-pay||
+            if(!cycleEligible(day)||draws<serviceTrigger(day)||(publicKit?s.global("pump_parts_escrow")!=PUMP_LABOR:cash<pay||ch<2||el<1)||credits>Integer.MAX_VALUE-pay||
                 e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.MECHANIC||e.kitchen(p)||e.chemicalBusy(p)||
                 e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"surplus_token")!=0)return null;
-            return new PumpQuote(p,day,cash,draws,ch,el,credits,pay,paidJob,publicKit);
+            return new PumpQuote(p,day,cash,draws,ch,el,credits,pay,paidJob,publicKit,pumpCycles(day));
         }
     }
     public boolean servicePump(UUID p,PumpQuote q,int tick,int today)throws IOException{
@@ -86,8 +100,8 @@ public final class UtilityService{
                 e.recordJob(p,before,after);e.addProfession(p,today,48,before,after);
                 DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.MECHANIC,before,after);
             }
-            Map<String,Integer> wb=new HashMap<>(Map.of("aux_pump_day",s.global("aux_pump_day"),"utility_cash",q.cash));
-            Map<String,Integer> wa=new HashMap<>(Map.of("aux_pump_day",q.districtDay+1,"utility_cash",q.publicKit?q.cash:q.cash-q.pay));
+            Map<String,Integer> wb=new HashMap<>(Map.of("aux_pump_day",s.global("aux_pump_day"),"aux_pump_cycles",s.global("aux_pump_cycles"),"utility_cash",q.cash));
+            Map<String,Integer> wa=new HashMap<>(Map.of("aux_pump_day",q.districtDay+1,"aux_pump_cycles",q.cycle+1,"utility_cash",q.publicKit?q.cash:q.cash-q.pay));
             if(q.publicKit){wb.putAll(Map.of("pump_parts_kit",1,"pump_parts_escrow",PUMP_LABOR));wa.putAll(Map.of("pump_parts_kit",0,"pump_parts_escrow",0));}
             return s.transact(p,before,after,wb,wa);
         }
@@ -124,7 +138,11 @@ public final class UtilityService{
             if(day<0||day==Integer.MAX_VALUE||marker>day+1||left(day)==0)return false;
             Map<String,Integer> prev=new HashMap<>(),next=new HashMap<>();
             if(!e.extraExchange(p,Map.of("bottle",-1,"raw_water",1),prev,next))return false;
-            return s.transact(p,prev,next,Map.of("draw_day",marker,"draw_count",used),Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1));
+            int clients=s.global("draw_clients"),seen=s.get(p,"draw_client_day");
+            boolean first=e.intro(p)==ResidentEconomy.CLAIMED&&seen<day+1;
+            if(first){prev.put("draw_client_day",seen);next.put("draw_client_day",day+1);}
+            return s.transact(p,prev,next,Map.of("draw_day",marker,"draw_count",used,"draw_clients",clients),
+                Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1,"draw_clients",(marker==day+1?clients:0)+(first?1:0)));
         }
     }
     /** Liquidity fallback, not free water: one original scrap worth 6 cr

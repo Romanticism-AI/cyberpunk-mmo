@@ -72,13 +72,16 @@ public final class PopulationPressureTest{
                 if(offset==7200&&e.mechanicOffer(mechanic,REAL_DAY,tick))e.reserveMechanic(mechanic,REAL_DAY,tick);
                 for(UUID worker:mechanics){var kit=e.mechanic(worker);if(kit!=null&&tick>=kit.ready())e.completeMechanic(worker,kit,REAL_DAY,tick);}
                 if(central&&offset%1800==0){
-                    int i=0;for(UUID p:poorest(ids,e)){if(i>=6)break;if(e.count(p,ResidentEconomy.Material.SCRAP,false)>=8)continue;String node=Integer.toString(i++);long real=sessionStart+(long)tick*50;check(e.recover(p,ResidentEconomy.Material.SCRAP,node,real,35,REAL_DAY)>0);}
+                    int i=0;List<UUID> candidates=new ArrayList<>();
+                    for(UUID p:poorest(suppliers,e))if(e.count(p,ResidentEconomy.Material.SCRAP,false)<2&&candidates.size()<2)candidates.add(p);
+                    for(UUID p:poorest(ids,e))if(!candidates.contains(p))candidates.add(p);
+                    for(UUID p:candidates){if(i>=6)break;if(e.count(p,ResidentEconomy.Material.SCRAP,false)>=8)continue;String node=Integer.toString(i++);long real=sessionStart+(long)tick*50;check(e.recover(p,ResidentEconomy.Material.SCRAP,node,real,35,REAL_DAY)>0);}
                 }
                 if(central&&offset%3600==0){int i=0;for(int j=0;j<electronicWorkers.size()&&i<3;j++){UUID p=electronicWorkers.get((day*3+offset/3600+j)%electronicWorkers.size());if(!e.wrenchEquipped(p)||e.count(p,ResidentEconomy.Material.COMPONENT,false)>=4)continue;String node="el"+(i++);long real=sessionStart+(long)tick*50;check(e.recover(p,ResidentEconomy.Material.COMPONENT,node,real,45,REAL_DAY)>0);}}
                 if(central&&offset%1200==600){
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;
                         for(var material:ResidentEconomy.Material.values()){
-                            if(mechanics.contains(p)&&e.count(p,material,false)<=(material==ResidentEconomy.Material.SCRAP?2:1))continue;
+                            if((mechanics.contains(p)||suppliers.contains(p))&&e.count(p,material,false)<=(material==ResidentEconomy.Material.SCRAP?2:1))continue;
                             var quote=e.quote(p,material,false,false,1);if(quote!=null){check(e.trade(p,quote));marketIncome+=quote.total();break;}
                         }
                     }
@@ -100,13 +103,14 @@ public final class PopulationPressureTest{
                 if(expand){
                     for(UUID supplier:poorest(suppliers,e)){
                         var parts=u.partsQuote(supplier,tick);if(parts!=null){check(u.supplyParts(supplier,parts,tick));partsPurchases++;break;}}
-                    var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
-                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;if(pump.publicKit())publicRepairs++;else if(!pump.paidJob())reimbursedRepairs++;}
-                    if((central||night)&&offset>=7200&&offset<=21600&&offset%1200==0){
+                    for(UUID worker:poorest(mechanics,e)){var pump=u.pumpQuote(worker,tick,REAL_DAY);
+                    if(pump!=null){check(u.servicePump(worker,pump,tick,REAL_DAY));pumpRepairs++;if(pump.publicKit())publicRepairs++;else if(!pump.paidJob())reimbursedRepairs++;break;}}
+                    if((central||night)&&offset>=7200&&offset<=22200&&offset%600==0){
                         UUID cook=cooks.get((day+offset/1200)%cooks.size());
                         for(UUID candidate:cooks)if(c.job(candidate)==null&&(c.job(cook)!=null||s.get(candidate,Canteen.PACKED_KEY)<s.get(cook,Canteen.PACKED_KEY)))cook=candidate;
                         UUID seller=e.credits(cook)>=10?poorest(hunters,e).get(0):cook;
-                        for(int slot=8;slot<10;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(seller,slot,sewer.generation(slot),tick,REAL_DAY));
+                        int first=(offset/600)%2==0?8:4;
+                        for(int slot=first;slot<first+2;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(seller,slot,sewer.generation(slot),tick,REAL_DAY));
                         MaterialExchange trade=new MaterialExchange(s,e);
                         var offer=seller.equals(cook)?null:trade.offer(seller,cook,"rat_body",2,8,tick);
                         if(offer!=null)check(trade.accept(cook,offer,tick));
