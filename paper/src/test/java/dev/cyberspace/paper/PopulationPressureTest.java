@@ -326,6 +326,8 @@ public final class PopulationPressureTest{
         check(earned.foodMisses<=10&&earned.waterMisses<=20&&earned.noDraw<=10);
         check(earned.minHunger>=10&&earned.minThirst>=10&&earned.poor<=8);
         check(earned.foodSupply>0&&earned.operatorWages>0&&earned.mixedBatches>0);
+        // Under this specific earned demand curve neither extension is needed.
+        check(earned.southDraws==0&&earned.southBatches==0&&earned.annexRations==0&&earned.annexCrops==0&&earned.coopDeliveries==0);
         System.out.println("ND_PAPER_POPULATION_PRESSURE_PASS checks="+checks);
     }
 }

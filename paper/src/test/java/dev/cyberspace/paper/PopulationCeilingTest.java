@@ -1,13 +1,27 @@
 package dev.cyberspace.paper;
-/** Boundary diagnosis, not a capacity promise. Reuses the same physical
- * resource sites without grants or expansion. Existing transaction and stock
- * conservation checks in PopulationPressureTest remain active. */
+/** Reproducible 36-account economic pressure boundary with shared real
+ * resource sites. This guards the observed recovery, not live capacity. 
+ * PopulationPressureTest also verifies conserved food, stock and withdrawals. */
 public final class PopulationCeilingTest{
     public static void main(String[] args)throws Exception{
         var diagnostic=PopulationPressureTest.run(36,true,4);
         System.out.println("ND_PAPER_POPULATION_CEILING "+diagnostic);
-        if(diagnostic.people()!=36||diagnostic.marketIncome()<=0||diagnostic.produced()<=0)
-            throw new AssertionError("diagnostic not exercised");
+        PopulationPressureTest.check(diagnostic.people()==36&&diagnostic.marketIncome()>0&&diagnostic.produced()>0);
+        // Preserve substantial improvement over the previous exhausted-site
+        // diagnostic (422 food and 317 water misses, both need floors zero).
+        // Headroom allows recipe, pricing and job scheduling adjustments.
+        PopulationPressureTest.check(diagnostic.foodMisses()<=130&&diagnostic.waterMisses()<=50);
+        PopulationPressureTest.check(diagnostic.foodNoStock()<=60&&diagnostic.noDraw()<=15);
+        PopulationPressureTest.check(diagnostic.minHunger()>=7&&diagnostic.minThirst()>=5);
+        // The new infrastructure must actually be worked and stocked rather
+        // than bypassed via implicit account-count resources or wallet grants.
+        PopulationPressureTest.check(diagnostic.southDraws()>0&&diagnostic.southBatches()>0&&diagnostic.southScreens()>0);
+        PopulationPressureTest.check(diagnostic.southDraws()<=diagnostic.southBatches()*SouthIntake.BATCH);
+        PopulationPressureTest.check(diagnostic.annexRations()>0&&diagnostic.annexCrops()>0);
+        PopulationPressureTest.check(diagnostic.coopDeliveries()>0&&diagnostic.coopDeliveries()<=4&&diagnostic.coopWages()==diagnostic.coopDeliveries()*FosaDispatch.COURIER_PAY);
+        PopulationPressureTest.check(diagnostic.pumpRepairs()>=12&&diagnostic.freightRuns()==8);
+        // Wallet poverty remains a separate unresolved balancing issue.
+        PopulationPressureTest.check(diagnostic.poor()<=12);
         System.out.println("ND_PAPER_POPULATION_CEILING_PASS checks="+PopulationPressureTest.checks);
     }
 }

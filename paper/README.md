@@ -306,3 +306,26 @@ Evidence: [south intake QA](https://github.com/Romanticism-AI/cyberpunk-mmo/acti
 ### Reservoir conservation across active days
 
 Unused paid/cleared runoff remains physically stored across midnight and restart. The south ledger now records the actual stock, capped at 96 bottles, plus independent daily capture batches and withdrawals. Procurement begins at 16 or fewer held draws; installation waits for 12 or fewer and continuing observed primary demand. At most three 32-unit capture batches per active day, still consuming each screen and reserved labor. The existing legacy counters migrate only their undrawn balance (batches × 32 − withdrawals), never the original capacity anew. The simulation asserts exact day-by-day stock conservation across restarts, and the dedicated suite exercises advance procurement, service gating, exhaustion, stale-day rejection and rollover.
+
+
+### Shared infrastructure pressure checkpoint — 36 earned residents
+
+All numbers below are measured in the same controlled four-active-day domain scenario with staggered zero-credit onboarding and genuine transactions. Failed attempts are repeated service attempts, not unique players. The original 24-account baseline remains separately enforced, including the absence of demand-triggered catchment/cooperative production in that fixture.
+
+| Metric | Original 36 | After catchment, cooperative, dispatch and stored runoff | Existing 24 |
+|---|---:|---:|---:|
+| Unmet food attempts | 422 | 100 | 2 |
+| Unmet water attempts | 317 | 22 | 7 |
+| Food failures counted with no stock | 370 | 36 | 0 |
+| Water failures counted with no available draw | 301 | 4 | 5 |
+| Lowest hunger / thirst (of 20) | 0 / 0 | 9 / 6 | 12 / 11 |
+| Actual southern raw draws / capture batches | 0 / 0 | 78 / 3 | 0 / 0 |
+| Cooperative portions / crop units | 0 / 0 | 50 / 30 | 0 / 0 |
+| Cooperative deliveries / wages | 0 / 0 | 2 / 12 cr | 0 / 0 |
+| Residents ending below 4 cr | 3* | 9 | 6 |
+
+*Original 36 low-wallet count is distorted by unavailable food/water preventing spending. Current balances remain inequitable: recovery 509 cr over nine residents, logistics 4 cr over three, trading 9 cr over three, cooks 103 cr over twelve, mechanics 92 cr over three, chemists 70 cr over six. All three logistics workers finish below 4 cr. Relief of physical scarcity is not resolution of sustainable employment. Next balance work must address real affordable supplies and revenue from actual freight/commerce, rather than unconditional salaries or subsidized stock.
+
+The 36-account regression now guards the measured improvement (at most 130 food failures, 50 water failures, no-stock and no-draw limits of 60 and 15, need floors of 7 and 5, real use of the new sites and settled dispatch, and conserved stock). The 24-account regression checks that the additional sites were not operated in its specific scenario. The 12-account established regression remains at 0/0 failures and need floors of 13/13. These limits are deliberately not claims of acceptable balance or simultaneous client performance, and they are not a substitute for physical map application, binding and live multiplayer verification.
+
+Evidence: [original ceiling](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50303896961), [dispatch](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50309600832), [stored runoff and full build](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50310091370).
