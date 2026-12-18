@@ -18,6 +18,7 @@ final class WorkBoard {
     }
     List<Entry> entries(UUID p,int tick,int day){
         List<Entry> out=new ArrayList<>();boolean shift=tick%24000>=6000&&tick%24000<18000;
+        var career=e.career(p);boolean unclaimed=e.intro(p)!=ResidentEconomy.CLAIMED;
         var cargo=e.delivery(p);int qty=e.deliveryOffer(p,day);
         out.add(new Entry("Transporte de mercancía",cargo!=null?"Custodia "+cargo.quantity()+" CH · "+seconds(cargo.deadline(),tick):qty>0?qty+" CH · "+(20+5*qty)+" cr · 1 cupo":"Sin lote, caja o cupo disponible",
             cargo!=null?State.RESERVED:!shift?State.CLOSED:qty>0?State.READY:State.PREPARE,cargo!=null&&cargo.phase()==2?TARO:NELA));
@@ -50,10 +51,14 @@ final class WorkBoard {
             out.add(new Entry("Reparto cooperativo",coopLot!=null?"4 raciones · 6 cr · "+seconds(coopLot.due(),tick):coop.status(tick),
                 coopLot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,coopLot!=null?IVO:FOSA_PREP));
         }
+        if(career==ResidentEconomy.Career.COOK)
+            out.add(new Entry("Consignar al comedor central","4 raciones propias · 17 cr · "+coop.status(tick),coop.producer(p,tick)!=null?State.READY:State.PREPARE,FOSA_PREP));
         var kit=e.mechanic(p);
+        if(kit!=null||unclaimed||career==ResidentEconomy.Career.MECHANIC)
         out.add(new Entry("Montaje de kit",kit!=null?(tick>=kit.ready()?"Listo · ":"En preparación · ")+seconds(kit.deadline(),tick):"14 cr · 1 cupo · requiere stock y oficio compatible",
             kit!=null?State.RESERVED:!shift?State.CLOSED:e.mechanicOffer(p,day,tick)?State.READY:State.PREPARE,TARO));
         var kitchen=food.job(p);boolean night=Canteen.nightShift(tick),nightJob=kitchen!=null&&Canteen.nightShift(kitchen.ready());
+        if(kitchen!=null||unclaimed||career==ResidentEconomy.Career.COOK)
         out.add(new Entry("Encargo de cocina",kitchen!=null?(tick>=kitchen.ready()?"Listo · ":"En preparación · ")+seconds(kitchen.due(),tick):"4 cr · 1 cupo · lotes "+food.batches(tick)+"/"+Canteen.MAX_BATCHES+" · "+(food.rationsAt(tick)<=Canteen.CRITICAL_RATIONS?"escasez":"turno normal"),
             kitchen!=null?State.RESERVED:!shift&&!night?State.CLOSED:food.offer(p,day,tick)?State.READY:State.PREPARE,kitchen!=null?(nightJob?FOOD:IVO):night?FOOD:IVO));
         if(e.career(p)==ResidentEconomy.Career.COOK)
@@ -87,9 +92,10 @@ final class WorkBoard {
             out.add(new Entry("Horno · pizza",pizzaJob!=null?(tick>=pizzaJob.ready()?"Listo · ":"En preparación · ")+seconds(pizzaJob.due(),tick):"3 cr · harina y proteína · especialización de cocina",
                 pizzaJob!=null?State.RESERVED:!shift?State.CLOSED:pizza.offer(p,tick,day)?State.READY:State.PREPARE,IVO));
         var job=chemical.job(p);
+        if(job!=null||career==ResidentEconomy.Career.CHEMIST)
         out.add(new Entry("Conversión química",job!=null?"Lote "+job.quantity()+" · "+seconds(job.due(),tick):"Prácticas químicas "+Integer.bitCount(utility.training(p))+"/2 · demanda de Selene",
             job!=null?State.RESERVED:chemical.offer(p,tick,day)?State.READY:State.PREPARE,CHEMICAL));
-        for(var m:ResidentEconomy.Material.values()){
+        if(career==ResidentEconomy.Career.TRADER)for(var m:ResidentEconomy.Material.values()){
             var quote=e.procurement(p,m,day,tick/24000);
             out.add(new Entry("Pedido · "+m.label,quote==null?"Comerciante · original · depende de demanda y cupo":quote.quantity()+" unidades · "+quote.total()+" cr · 1 cupo",
                 !shift?State.CLOSED:quote!=null?State.READY:State.PREPARE,NELA));
