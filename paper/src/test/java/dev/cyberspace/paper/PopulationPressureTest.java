@@ -249,6 +249,17 @@ public final class PopulationPressureTest{
         }
         int finalCash=ids.stream().mapToInt(e::credits).sum(),poor=0;for(UUID p:ids)if(e.credits(p)<4)poor++;
         int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash"),operatorWages=s.global("utility_operator_wages");
+        // A total wallet balance conceals the labor bottleneck. Report the
+        // distribution separately; this is diagnostic, not a salary grant.
+        final ResidentEconomy finalEconomy=e;
+        for(var role:ResidentEconomy.Career.values()){
+            var members=ids.stream().filter(id->finalEconomy.career(id)==role).toList();
+            if(members.isEmpty())continue;
+            var balances=members.stream().map(finalEconomy::credits).sorted().toList();
+            int cash=balances.stream().mapToInt(Integer::intValue).sum();
+            long low=balances.stream().filter(value->value<4).count();
+            System.out.println("ND_POPULATION_CAREER people="+people+" role="+role.name()+" count="+members.size()+" cash="+cash+" low="+low+" min="+balances.getFirst()+" max="+balances.getLast());
+        }
         Files.delete(file);Files.delete(dir);
         return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
     }
