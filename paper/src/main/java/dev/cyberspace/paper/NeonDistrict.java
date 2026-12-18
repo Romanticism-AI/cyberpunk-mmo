@@ -626,7 +626,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;Canteen.RationSupply rationSupply;Canteen.MealBarter mealBarter;NightLocker.Deposit lockerDeposit;NightLocker.Return lockerReturn;NightLocker.Sale lockerSale;SouthIntake.Screen southScreen;SouthIntake.Service southService;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.Operator filterOperator;UtilityService.BarterQuote filterBarter;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;PumpFreight.Order pumpOrder;PumpFreight.Offer pumpFreightOffer;PumpFreight.Lot pumpFreightLot;
+        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;Canteen.RationSupply rationSupply;Canteen.MealBarter mealBarter;NightLocker.Deposit lockerDeposit;NightLocker.Return lockerReturn;NightLocker.Sale lockerSale;NightLocker.Broker lockerBroker;SouthIntake.Screen southScreen;SouthIntake.Service southService;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.Operator filterOperator;UtilityService.BarterQuote filterBarter;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;PumpFreight.Order pumpOrder;PumpFreight.Offer pumpFreightOffer;PumpFreight.Lot pumpFreightLot;
         final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
         final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
@@ -1237,10 +1237,11 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(31,icon(q.fosaOffer!=null?Material.CHEST:Material.BARRIER,"Recoger lote sellado · 6 cr","Repartidor · destino Ivo · un lote/día","Recogida 06–16:48 · entrega antes de 18"));
             if(q.fosaLot!=null)q.inventory.setItem(32,icon(Material.BARRIER,"Devolver lote","Sin pago · conserva alimento y salario reservado"));
         }else if(kind.equals("nightlocker")){
-            var locker=canteen.locker();q.lockerDeposit=locker.deposit(id,clock.tick());q.lockerReturn=locker.reclaim(id,clock.tick());q.lockerSale=locker.quote(id,clock.tick());
+            var locker=canteen.locker();q.lockerDeposit=locker.deposit(id,clock.tick());q.lockerReturn=locker.reclaim(id,clock.tick());q.lockerSale=locker.quote(id,clock.tick());q.lockerBroker=locker.brokerQuote(id,clock.tick());
             q.inventory.setItem(4,icon(Material.DISPENSER,"Mercado · raciones nocturnas",locker.status(clock.tick()),"Existencias de comerciantes · sin reposición gratuita"));
-            q.inventory.setItem(13,materialOffer(Canteen.PACKED_KEY,q.lockerSale!=null,"Comprar ración sellada · "+NightLocker.PRICE+" cr","Venta 23–06 · "+NightLocker.SELLER_PAY+" cr al propietario · 1 cr al mantenimiento"));
-            if(economy.career(id)==ResidentEconomy.Career.TRADER)q.inventory.setItem(22,materialOffer(Canteen.PACKED_KEY,q.lockerDeposit!=null,"Depositar 2 raciones propias","06–18 · cobras solo si se venden · máximo un lote por día"));
+            q.inventory.setItem(13,materialOffer(Canteen.PACKED_KEY,q.lockerSale!=null,"Comprar ración sellada · "+NightLocker.PRICE+" cr","Venta 23–06 · "+NightLocker.SELLER_PAY+" cr al propietario · 1 cr al comerciante gestor o mantenimiento"));
+            if(economy.career(id)==ResidentEconomy.Career.TRADER||economy.career(id)==ResidentEconomy.Career.COOK)q.inventory.setItem(22,materialOffer(Canteen.PACKED_KEY,q.lockerDeposit!=null,"Depositar 2 raciones propias","06–18 · cobras solo si se venden · máximo un lote por día",economy.career(id)==ResidentEconomy.Career.COOK?"Necesita revisión de comerciante":"Venta propia directa"));
+            if(economy.career(id)==ResidentEconomy.Career.TRADER)q.inventory.setItem(23,icon(q.lockerBroker!=null?Material.BOOK:Material.BARRIER,"Revisar lote de cocinero · 1 cr por venta","Sin adelantar dinero · valida 2 raciones propias de otro jugador","Una revisión diaria · solo cobras al vender"));
             if(locker.lot(id)>0)q.inventory.setItem(31,icon(q.lockerReturn!=null?Material.CHEST:Material.BARRIER,"Retirar tu lote restante · "+locker.lot(id),"06–18 · sin cobro ni comisión · requiere espacio"));
         }else if(kind.equals("southintake")){
             var south=utility.south();q.southScreen=south.screenQuote(id,clock.tick());q.southService=south.serviceQuote(id,clock.tick());
@@ -2156,6 +2157,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 clock.flush();
                 if(q.kind.equals("nightlocker")&&slot==13)success=canteen.locker().buy(id,q.lockerSale,clock.tick());
                 else if(q.kind.equals("nightlocker")&&slot==22)success=canteen.locker().load(id,q.lockerDeposit,clock.tick());
+                else if(q.kind.equals("nightlocker")&&slot==23)success=canteen.locker().broker(id,q.lockerBroker,clock.tick());
                 else if(q.kind.equals("nightlocker")&&slot==31)success=canteen.locker().withdraw(id,q.lockerReturn,clock.tick());
                 else if(q.kind.equals("annexfood")&&(slot==13||slot==14))success=canteen.prepareAnnex(id,slot==13?q.privatePrep:q.privateMixed,clock.tick());
                 else if(q.kind.equals("annexfood")&&slot==22)success=canteen.dispatch().consign(id,q.fosaProducer,clock.tick());
