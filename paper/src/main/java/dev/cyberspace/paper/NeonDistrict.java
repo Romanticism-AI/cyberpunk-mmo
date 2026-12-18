@@ -830,7 +830,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 for(int grade=1;grade<=3;grade++){var offer=residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?waterProject.quote(id,WaterCooperation.Step.SUPPLY,grade,clock.tick(),day()):null;int slot=19+grade;
                     q.inventory.setItem(slot,icon(offer==null?Material.BARRIER:Material.BROWN_MUSHROOM,"Depositar sustrato original G"+grade,dev.cyberspace.workshop.PaperDomainAccess.filterPrice(grade)+" cr · Recolector/Comerciante R3"));if(offer!=null)q.waterQuotes.put(slot,offer);}
                 waterProjectOption(q,id,31,WaterCooperation.Step.PICKUP,"Recoger lote sellado","Repartidor R2 · luego Las Agujas");
-                q.surplusLot=economy.surplus().custody(id);q.inventory.setItem(33,icon(q.surplusLot!=null&&residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?Material.CHEST:Material.BARRIER,"Liquidar flete comercial","8 CH → comprador exterior · 12 cr al repartidor","Recepción Oren · tránsito mínimo 45 s"));
+                q.surplusLot=economy.surplus().custody(id);q.inventory.setItem(33,icon(q.surplusLot!=null&&residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?Material.CHEST:Material.BARRIER,"Liquidar flete comercial",q.surplusLot==null?"8 CH → comprador exterior":"8 CH → comprador exterior · "+q.surplusLot.wage()+" cr al repartidor","Recepción Oren · tránsito mínimo 45 s"));
             }else if(site.equals("inspection"))waterProjectOption(q,id,22,WaterCooperation.Step.INSPECT,"Verificar sello y manifiesto","Luego U02 · sin pago adicional");
             else if(site.equals("filter")){
                 waterProjectOption(q,id,21,WaterCooperation.Step.DELIVER,"Entregar lote verificado","8 cr · cupo ordinario");
@@ -1135,7 +1135,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 row++;
             }
             q.surplusOffer=economy.surplus().quote(id,clock.tick());q.surplusLot=economy.surplus().custody(id);
-            q.inventory.setItem(42,icon(q.surplusOffer!=null||q.surplusLot!=null?Material.CHEST:Material.BARRIER,"Flete de excedentes a Aduana","8 CH selladas · 12 cr · sin cupo",economy.surplus().status(clock.tick()),"Comprador exterior · no ocupa mochila"));
+            q.inventory.setItem(42,icon(q.surplusOffer!=null||q.surplusLot!=null?Material.CHEST:Material.BARRIER,"Flete de excedentes a Aduana","8 CH selladas · "+(q.surplusLot!=null?q.surplusLot.wage():q.surplusOffer!=null?q.surplusOffer.wage():SurplusFreight.WAGE)+" cr · sin cupo",economy.surplus().status(clock.tick()),"Comprador exterior · no ocupa mochila"));
             if(q.surplusLot!=null)q.inventory.setItem(39,icon(Material.BARRIER,"Devolver lote de exportación","Sin salario · reintegra stock"));
             if(q.cargo==null){
                 q.deliveryQty=economy.deliveryOffer(id,day());
@@ -1697,7 +1697,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             String site=q.kind.substring(13);int[] pos=site.equals("depot")?WaterCooperation.DEPOT:site.equals("inspection")?WaterCooperation.INSPECTION:FILTER;
             if(!visible(p,pos)||block(pos).getType()!=(site.equals("filter")?Material.BLAST_FURNACE:Material.LODESTONE))return;
             q.spent=true;release(id);
-            if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&(site.equals("depot")&&slot==33?economy.surplus().deliver(id,q.surplusLot,clock.tick()):waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day()));msg(p,ok?(site.equals("depot")&&slot==33?"Flete liquidado · +"+SurplusFreight.WAGE+" cr":"Proyecto actualizado"): "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
+            if(slot!=49)try{clock.flush();boolean ok=(!site.equals("depot")||residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK))&&(site.equals("depot")&&slot==33?economy.surplus().deliver(id,q.surplusLot,clock.tick()):waterProject.settle(id,q.waterQuotes.get(slot),clock.tick(),day()));msg(p,ok?(site.equals("depot")&&slot==33?"Flete liquidado · +"+q.surplusLot.wage()+" cr":"Proyecto actualizado"): "Oferta modificada o requisitos pendientes");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_WATER_PROJECT_HALTED");}
             Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==49?(site.equals("filter")?"filter":"link"):q.kind);});return;
         }
         if(q.kind.equals("link")&&slot==30){

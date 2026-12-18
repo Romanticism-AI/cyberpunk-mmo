@@ -30,9 +30,14 @@ public final class CommercialResupplyTest{
         var f=e.surplus();var one=f.quote(a,6000);check(one!=null&&f.pickup(a,one,6000)&&f.deliver(a,f.custody(a),6900)&&f.completed(0)==1&&e.stock(SCRAP)==22);
         check(f.quote(b,7000)==null&&f.quote(a,7000)==null);
         check(e.trade(trader,e.quote(trader,SCRAP,false,false,3))&&e.trade(trader,e.quote(trader,SCRAP,false,false,1))&&e.stock(SCRAP)==26);
-        check(f.quote(a,7000)==null&&f.pickup(b,f.quote(b,7000),7000));
+        check(f.quote(a,7000)==null&&f.quote(b,7000).wage()==18&&f.pickup(b,f.quote(b,7000),7000));
+        var reserved=f.custody(b);
+        check(reserved.wage()==18&&f.release(b,reserved)&&e.credits(b)==0&&e.stock(SCRAP)==26);
+        check(f.pickup(b,f.quote(b,7001),7001));
         s=new ResidentStore(file);e=new ResidentEconomy(s);f=e.surplus();
-        check(f.deliver(b,f.custody(b),7900)&&f.completed(0)==2&&e.stock(SCRAP)==18&&e.credits(a)==12&&e.credits(b)==12&&f.quote(a,8000)==null&&f.quote(b,8000)==null);
+        var persisted=f.custody(b);
+        check(persisted.wage()==18&&!f.deliver(b,new SurplusFreight.Lot(persisted.serial(),persisted.ready(),persisted.due(),persisted.day(),12),7901));
+        check(f.deliver(b,persisted,7901)&&f.completed(0)==2&&e.stock(SCRAP)==18&&e.credits(a)==12&&e.credits(b)==18&&f.quote(a,8000)==null&&f.quote(b,8000)==null);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_COMMERCIAL_RESUPPLY_PASS checks="+checks);
     }
 }

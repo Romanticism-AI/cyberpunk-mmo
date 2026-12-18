@@ -23,7 +23,7 @@ final class WorkBoard {
             cargo!=null?State.RESERVED:!shift?State.CLOSED:qty>0?State.READY:State.PREPARE,cargo!=null&&cargo.phase()==2?TARO:NELA));
         if(e.career(p)==ResidentEconomy.Career.LOGISTICS){
             var freight=e.surplus();var lot=freight.custody(p);var offer=freight.quote(p,tick);
-            out.add(new Entry("Flete de excedentes a Aduana",lot!=null?"8 CH · 12 cr · "+seconds(lot.due(),tick):freight.status(tick),lot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,lot!=null?WATER_DEPOT:NELA));
+            out.add(new Entry("Flete de excedentes a Aduana",lot!=null?"8 CH · "+lot.wage()+" cr · "+seconds(lot.due(),tick):freight.status(tick),lot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,lot!=null?WATER_DEPOT:NELA));
         }
         var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
         if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){

@@ -67,7 +67,7 @@ public final class PopulationPressureTest{
                     for(UUID p:growers){if(s.get(p,"seed")==0&&e.credits(p)>=2&&u.packs()>0){boolean owner=false;for(int k=0;k<2;k++)owner|=u.owns(p,k,u.plot(k));if(!owner)check(u.buyKit(p,u.packs(),e.credits(p)));}}
                 }
                 if(offset==6600&&e.delivery(courier)!=null)check(e.deliver(courier,e.delivery(courier),REAL_DAY,tick));
-                for(UUID driver:couriers){var freightLot=freight.custody(driver);if(freightLot!=null&&tick>=freightLot.ready()){check(freight.deliver(driver,freightLot,tick));freightRuns++;freightWages+=SurplusFreight.WAGE;}}
+                for(UUID driver:couriers){var freightLot=freight.custody(driver);if(freightLot!=null&&tick>=freightLot.ready()){check(freight.deliver(driver,freightLot,tick));freightRuns++;freightWages+=freightLot.wage();}}
                 if(central&&offset%600==0)for(UUID driver:poorest(couriers,e)){var offer=freight.quote(driver,tick);if(offer!=null){check(freight.pickup(driver,offer,tick));break;}}
                 if(offset==7200&&e.mechanicOffer(mechanic,REAL_DAY,tick))e.reserveMechanic(mechanic,REAL_DAY,tick);
                 for(UUID worker:mechanics){var kit=e.mechanic(worker);if(kit!=null&&tick>=kit.ready())e.completeMechanic(worker,kit,REAL_DAY,tick);}
