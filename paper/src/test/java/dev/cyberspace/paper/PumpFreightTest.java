@@ -44,6 +44,14 @@ public final class PumpFreightTest {
         check(f.custody(a)==null&&f.pending()&&e.credits(a)==0&&f.count(0)==2&&e.credits(broker2)==PumpFreight.BROKER&&s.global("pump_freight_escrow")==PumpFreight.COURIER+UtilityService.PUMP_LABOR);
         check(f.quote(b,30000)!=null&&f.pickup(b,f.quote(b,30000),30000)&&f.deliver(b,f.custody(b),30600));
         check(u.pumpKit()&&e.credits(b)==2*PumpFreight.COURIER&&!f.pending()&&s.global("pump_freight_escrow")==0&&e.stock(ResidentEconomy.Material.SCRAP)==24&&e.stock(ResidentEconomy.Material.COMPONENT)==8);
-        Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_PUMP_FREIGHT_PASS checks="+checks);
+        // Previous-day unique demand is retained only for the next active day.
+        Path history=dir.resolve("history");s=new ResidentStore(history);e=new ResidentEconomy(s);u=new UtilityService(s,e);
+        check(s.transact(trader,Map.of(),Map.of("intro",3,"career",TRADER.ordinal()+1),Map.of(),Map.of("market_scrap",28,"market_component",10,"utility_cash",500)));
+        for(int i=1;i<=26;i++){UUID p=new UUID(3,i);check(s.transact(p,Map.of(),Map.of("intro",3,"bottle",2),Map.of(),Map.of())&&u.draw(p,0));}
+        check(s.global("pump_high_demand_day")==1&&u.freight().recentDemand(1)&&!u.freight().recentDemand(2));
+        for(int i=1;i<=7;i++)check(u.draw(new UUID(3,i),1));
+        check(u.freight().order(trader,30000)==null&&u.draw(new UUID(3,8),1));
+        check(u.freight().order(trader,30000)!=null&&u.freight().order(trader,54000)==null&&u.usedDraws(1)==8);
+        Files.delete(history);Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_PUMP_FREIGHT_PASS checks="+checks);
     }
 }

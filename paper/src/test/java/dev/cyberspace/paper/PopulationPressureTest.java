@@ -312,6 +312,7 @@ public final class PopulationPressureTest{
             check(southStart+SouthIntake.BATCH*u.south().batches(day)==u.south().used(day)+u.south().left(day)&&u.south().batches(day)<=SouthIntake.MAX_BATCHES&&u.south().left(day)<=SouthIntake.MAX_STOCK);
             check(pumpDeliveries<=pumpOrders&&pumpOrders<=2*(day+1)&&pumpBrokerWages==pumpOrders*PumpFreight.BROKER&&pumpCourierWages==pumpDeliveries*PumpFreight.COURIER);
             check(pumpOrders-pumpDeliveries==(hydraulicPending(s)?1:0));
+            System.out.println("ND_POPULATION_HYDRAULIC day="+day+" clients="+u.drawClients(day)+" highMarker="+s.global("pump_high_demand_day")+" orders="+pumpOrders+" delivered="+pumpDeliveries+" pending="+hydraulicPending(s));
             System.out.println("ND_POPULATION_SOUTH day="+day+" batches="+u.south().batches(day)+" draws="+u.south().used(day));
             System.out.println("ND_POPULATION_DAY "+day+" cash="+ids.stream().map(e::credits).toList()+" utility="+s.global("utility_cash")+" market="+e.stock(ResidentEconomy.Material.SCRAP)+"/"+e.stock(ResidentEconomy.Material.COMPONENT)+" misses="+foodMisses+"/"+waterMisses+" waste="+wasteWages+" freight="+freightRuns+" mixed="+mixedBatches);
             s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);u=new UtilityService(s,e);sewer=new SewerFood(s,e);

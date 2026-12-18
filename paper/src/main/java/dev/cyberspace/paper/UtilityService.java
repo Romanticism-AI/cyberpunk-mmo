@@ -143,8 +143,15 @@ public final class UtilityService{
             int clients=s.global("draw_clients"),seen=s.get(p,"draw_client_day");
             boolean first=e.intro(p)==ResidentEconomy.CLAIMED&&seen<day+1;
             if(first){prev.put("draw_client_day",seen);next.put("draw_client_day",day+1);}
-            return s.transact(p,prev,next,Map.of("draw_day",marker,"draw_count",used,"draw_clients",clients),
-                Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1,"draw_clients",(marker==day+1?clients:0)+(first?1:0)));
+            int distinct=(marker==day+1?clients:0)+(first?1:0);
+            Map<String,Integer> wb=new HashMap<>(Map.of("draw_day",marker,"draw_count",used,"draw_clients",clients)),
+                wa=new HashMap<>(Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1,"draw_clients",distinct));
+            int high=s.global("pump_high_demand_day");
+            // Preserve yesterday's verified demand, including migration of
+            // the prior daily counter, before the first new-day draw.
+            int observed=distinct>=PumpFreight.CLIENTS?day+1:marker==day&&clients>=PumpFreight.CLIENTS?day:0;
+            if(observed>high){wb.put("pump_high_demand_day",high);wa.put("pump_high_demand_day",observed);}
+            return s.transact(p,prev,next,wb,wa);
         }
     }
     /** A registered, physically staffed filter shift. Only paid filtering by

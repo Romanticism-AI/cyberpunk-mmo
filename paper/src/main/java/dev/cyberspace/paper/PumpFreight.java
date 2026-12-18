@@ -21,7 +21,8 @@ final class PumpFreight {
     private boolean escrowValid(){return s.global("pump_freight_escrow")==COURIER+UtilityService.PUMP_LABOR;}
     private boolean marketShift(int tick){return tick>=0&&tick<=Integer.MAX_VALUE-TTL&&tick%24000>=6000&&tick%24000<17400;}
     private boolean receiptShift(int tick){return tick>=0&&tick%24000>=6000&&tick%24000<23000;}
-    private boolean demand(int day){return u.drawClients(day)>=CLIENTS&&u.pumpCycles(day)<UtilityService.MAX_PUMP_CYCLES&&u.usedDraws(day)>=u.partsTrigger(day);}
+    boolean recentDemand(int day){return u.drawClients(day)>=CLIENTS||day>0&&(s.global("pump_high_demand_day")==day||s.global("pump_high_demand_day")==day+1);}
+    private boolean demand(int day){return recentDemand(day)&&u.pumpCycles(day)<UtilityService.MAX_PUMP_CYCLES&&u.usedDraws(day)>=Math.max(8,u.partsTrigger(day)-8);}
     private boolean kitFree(){return !u.pumpKit()&&s.global("pump_parts_escrow")==0;}
     Order order(UUID p,int tick){
         synchronized(s){
@@ -91,7 +92,7 @@ final class PumpFreight {
         if(phase()==1)return kitFree()?"Kit sellado en Nela · espera repartidor":"Kit sellado · espera espacio en U02";
         if(!marketShift(tick))return "Mercado 06–17:24";
         int day=tick/24000;
-        if(!demand(day))return "Espera demanda hidráulica real · "+u.drawClients(day)+"/"+CLIENTS+" residentes";
+        if(!demand(day))return "Espera demanda hidráulica real · "+u.drawClients(day)+"/"+CLIENTS+" residentes (o demanda verificada ayer) · preparar desde "+Math.max(8,u.partsTrigger(day)-8)+" extracciones";
         if(!kitFree())return "Kit público ya disponible";
         if(count(day)>=MAX_DAILY)return "Pedidos de hoy liquidados · "+count(day)+"/"+MAX_DAILY;
         if(e.stock(ResidentEconomy.Material.SCRAP)<CH_TRIGGER||e.stock(ResidentEconomy.Material.COMPONENT)<EL_TRIGGER)return "Sin excedente comercial CH/EL";
