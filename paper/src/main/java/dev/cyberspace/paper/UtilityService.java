@@ -127,16 +127,39 @@ public final class UtilityService{
             return s.transact(p,prev,next,Map.of("draw_day",marker,"draw_count",used),Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1));
         }
     }
-    public boolean filter(UUID p,int expectedFee)throws IOException{
+    /** Liquidity fallback, not free water: one original scrap worth 6 cr
+     * is consumed as maintenance material instead of the normal cash fee.
+     * Same raw bottle and filter cycle, two exchanges per active day. */
+    static final int BARTER_LIMIT=2;
+    public record BarterQuote(UUID player,int day,int fee,int balance,int scrap,int raw,int used){}
+    public BarterQuote barterQuote(UUID p,int day){
+        synchronized(s){
+            if(day<0||day==Integer.MAX_VALUE||s.get(p,"filter_barter_day")>day+1)return null;
+            int used=s.get(p,"filter_barter_day")==day+1?s.get(p,"filter_barter_count"):0;
+            int balance=e.credits(p),scrap=s.get(p,"scrap"),raw=s.get(p,"raw_water"),cost=fee();
+            if(e.intro(p)!=ResidentEconomy.CLAIMED||balance>=cost||scrap<1||raw<1||used>=BARTER_LIMIT||
+                !e.extraExchange(p,Map.of("raw_water",-1,"clean_water",1),new HashMap<>(),new HashMap<>()))return null;
+            return new BarterQuote(p,day,cost,balance,scrap,raw,used);
+        }
+    }
+    public boolean filterBarter(UUID p,BarterQuote q,int day)throws IOException{
+        synchronized(s){return q!=null&&q.equals(barterQuote(p,day))&&filter(p,q.fee,q);}
+    }
+    public boolean filter(UUID p,int expectedFee)throws IOException{return filter(p,expectedFee,null);}
+    private boolean filter(UUID p,int expectedFee,BarterQuote barter)throws IOException{
         synchronized(s){
             int cost=fee(),cash=s.global("utility_cash"),balance=e.credits(p),charges=s.global("filter_charges"),demand=s.global("filter_demand");
-            int queued=queuedGrade();if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost-s.global("utility_waste_escrow")||queued>3||queued>0&&charges==0)return false;
-            Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-cost));
+            int queued=queuedGrade();if(expectedFee!=cost||barter==null&&(balance<cost||cash>Integer.MAX_VALUE-cost-s.global("utility_waste_escrow"))||queued>3||queued>0&&charges==0)return false;
+            Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",barter==null?balance-cost:balance));
             if(!e.extraExchange(p,Map.of("raw_water",-1,"clean_water",1),prev,next))return false;
+            if(barter!=null){
+                prev.putAll(Map.of("scrap",barter.scrap,"filter_barter_day",s.get(p,"filter_barter_day"),"filter_barter_count",s.get(p,"filter_barter_count")));
+                next.putAll(Map.of("scrap",barter.scrap-1,"filter_barter_day",barter.day+1,"filter_barter_count",barter.used+1));
+            }
             if(e.career(p)==ResidentEconomy.Career.CHEMIST){int t=training(p);prev.put("chemistry_training",t);next.put("chemistry_training",t|1);}
             boolean exchange=charges==1&&queued>0;
             Map<String,Integer> wb=new HashMap<>(Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",queued));
-            Map<String,Integer> wa=new HashMap<>(Map.of("utility_cash",cash+cost,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
+            Map<String,Integer> wa=new HashMap<>(Map.of("utility_cash",barter==null?cash+cost:cash,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
                     "filter_demand",exchange?0:PaperDomainAccess.filterDemand(charges,demand),"filter_queued_grade",exchange?0:queued));
             UtilityWaste.filtered(s,wb,wa);
             return s.transact(p,prev,next,wb,wa);

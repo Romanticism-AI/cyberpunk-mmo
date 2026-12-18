@@ -62,6 +62,15 @@ public final class SupplyExpansionTest{
         s=new ResidentStore(file);e=new ResidentEconomy(s);u=new UtilityService(s,e);int mw=e.credits(m);
         var publicPump=u.pumpQuote(m,59000,20);check(publicPump!=null&&publicPump.publicKit()&&!publicPump.paidJob()&&publicPump.pay()==10);
         check(u.servicePump(m,publicPump,59000,20)&&!u.servicePump(m,publicPump,59001,20)&&u.drawCapacity(2)==56&&!u.pumpKit()&&s.global("pump_parts_escrow")==0&&s.global("utility_cash")==60&&e.credits(m)==mw+10);
+        // Barter consumes the actual original metal and raw water instead
+        // of money. The resident cannot exceed two exchanges within a day.
+        UUID poor=new UUID(1,4);check(s.transact(poor,Map.of(),Map.of("intro",3,"scrap",3,"raw_water",3),Map.of(),Map.of()));
+        int uc=s.global("utility_cash");var barter=u.barterQuote(poor,2);
+        check(barter!=null&&!u.filterBarter(other,barter,2)&&!u.filterBarter(poor,barter,3)&&u.filterBarter(poor,barter,2)&&!u.filterBarter(poor,barter,2));
+        check(u.filterBarter(poor,u.barterQuote(poor,2),2)&&u.barterQuote(poor,2)==null&&u.barterQuote(poor,1)==null);
+        check(s.get(poor,"clean_water")==2&&s.get(poor,"raw_water")==1&&s.get(poor,"scrap")==1&&e.credits(poor)==0&&s.global("utility_cash")==uc);
+        s=new ResidentStore(file);e=new ResidentEconomy(s);u=new UtilityService(s,e);
+        check(u.barterQuote(poor,2)==null&&u.filterBarter(poor,u.barterQuote(poor,3),3)&&s.get(poor,"clean_water")==3&&s.get(poor,"scrap")==0&&s.global("utility_cash")==uc);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_SUPPLY_EXPANSION_PASS checks="+checks);
     }
 }

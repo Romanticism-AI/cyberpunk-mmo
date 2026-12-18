@@ -619,7 +619,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
+        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.BarterQuote filterBarter;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
         final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
         final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
@@ -1218,6 +1218,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("filter")){
             q.filterFee=utility.fee();
             q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable"));
+            q.filterBarter=utility.barterQuote(id,clock.day());
+            q.inventory.setItem(37,icon(q.filterBarter==null?Material.BARRIER:Material.IRON_NUGGET,"Tratar agua mediante trueque","1 chatarra original + 1 agua estancada","Solo cuando no puedes pagar la tarifa · máximo 2 por jornada","Mismo desgaste del filtro · sin créditos ni XP"));
             q.inventory.setItem(32,icon(Material.WATER_BUCKET,"Proyecto del biofiltro",waterProject.status(clock.tick())));
             q.bottle=utility.bottleQuote(id);q.wasteOffer=utility.waste().quote(id,clock.tick());q.wasteClaim=utility.waste().claim(id);
             q.inventory.setItem(33,materialOffer("bottle",q.bottle!=null,"Recuperar recipiente reutilizable","1 chatarra original · sin coste monetario","Solo sin recipiente ni agua en mochila"));
@@ -2102,6 +2104,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 clock.flush();
                 if(q.kind.equals("water")&&slot==13)success=utility.draw(id,clock.day());
                 else if(q.kind.equals("filter")&&slot==13)success=utility.filter(id,q.filterFee);
+                else if(q.kind.equals("filter")&&slot==37)success=utility.filterBarter(id,q.filterBarter,clock.day());
                 else if(q.kind.equals("filter")&&slot==31)success=utility.servicePump(id,q.pump,clock.tick(),day());
                 else if(q.kind.equals("filter")&&slot==36)success=utility.supplyParts(id,q.pumpParts,clock.tick());
                 else if(q.kind.equals("filter")&&slot==33)success=utility.recycleBottle(id,q.bottle);
