@@ -181,6 +181,32 @@
         200
       ],
       "purpose": "Captación pluvial industrial sin tratar; balsa de gravedad y mantenimiento de rejilla"
+    },
+    {
+      "id": "FOSA_COOPERATIVE",
+      "terminal": [
+        -10,
+        65,
+        59
+      ],
+      "approach": [
+        -10,
+        65,
+        58
+      ],
+      "plots": [
+        [
+          -9,
+          65,
+          53
+        ],
+        [
+          -7,
+          65,
+          53
+        ]
+      ],
+      "purpose": "Cultivo cooperativo y preparación propia de raciones, independiente de las despensas públicas"
     }
   ]
 }

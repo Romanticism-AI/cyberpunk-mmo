@@ -33,9 +33,11 @@ def audit(root,atlas_path=None):
     folder=root/"world/district_01/data/cyberspace_map/function"
     for layer in LAYERS:
         for line in (folder/(layer+".mcfunction")).read_text(encoding="utf-8").splitlines():
-            if line.startswith("# Drenaje Sur: sealed gravity catchment"):
-                retrofit=(folder/"south_intake_retrofit.mcfunction").read_text(encoding="utf-8")
+            if line.startswith(("# Drenaje Sur: sealed gravity catchment","# La Fosa: food cooperative")):
+                retrofit_name="south_intake_retrofit" if line.startswith("# Drenaje Sur") else "fosa_cooperative_retrofit"
+                retrofit=(folder/(retrofit_name+".mcfunction")).read_text(encoding="utf-8")
                 after=(folder/"urban_geometry.mcfunction").read_text(encoding="utf-8").split(line,1)[1]
+                if retrofit_name=="south_intake_retrofit":after=after.split("# La Fosa: food cooperative",1)[0]
                 assert retrofit.split(line,1)[1]==after,"Retrofit and new-world build differ"
                 for guard in retrofit.split(line,1)[0].splitlines():
                     v=guard.split()
@@ -121,6 +123,8 @@ def audit(root,atlas_path=None):
     interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
     assert block(20,65,199)=="water_cauldron" and (20,65,200) in public,"Unreachable south intake"
     assert block(24,65,197)=="water" and block(24,67,197)=="iron_bars","South intake basin incomplete"
+    for terminal,approach,material in (((-9,65,53),(-9,65,54),"composter"),((-7,65,53),(-7,65,54),"composter"),((-10,65,59),(-10,65,58),"smoker")):
+        assert block(*terminal)==material and approach in public,f"Unreachable cooperative station {terminal}"
     for name,(terminal,approach) in interiors.items():
         assert block(*terminal)=="lodestone" and approach in seen,f"Unreachable interior {name}"
     for point in ((46,70,27),(46,75,27),(46,80,27)):

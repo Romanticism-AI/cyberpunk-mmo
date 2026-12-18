@@ -179,37 +179,50 @@ public final class Canteen {
      * heat service, two carried rations. No municipal food stock, wages,
      * XP or ordinary quota. Local bench cooldown limits station occupancy. */
     static final int PRIVATE_FEE=2,PRIVATE_REST=600;
-    public record PrivateQuote(UUID player,boolean night,int districtDay,int held,int packed,int credits,int cash,int next,int grade,int produceHeld,int quantity){}
-    private static String privateMarker(boolean night){return night?"night_private_prep_next":"central_private_prep_next";}
+    public record PrivateQuote(UUID player,boolean night,int districtDay,int held,int packed,int credits,int cash,int next,int grade,int produceHeld,int quantity,boolean annex){}
+    private static String privateMarker(boolean night,boolean annex){if(annex)return "annex_private_prep_next";return night?"night_private_prep_next":"central_private_prep_next";}
     public String privateStatus(int tick,boolean night){
         if(tick<0||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return "Mesa cerrada";
-        return tick<s.global(privateMarker(night))?"Mesa en limpieza · "+((s.global(privateMarker(night))-tick+19)/20)+" s":"Mesa disponible";
+        return tick<s.global(privateMarker(night,false))?"Mesa en limpieza · "+((s.global(privateMarker(night,false))-tick+19)/20)+" s":"Mesa disponible";
     }
-    public PrivateQuote privateQuote(UUID p,int tick,boolean night){return privateQuote(p,tick,night,0);}
+    public PrivateQuote privateQuote(UUID p,int tick,boolean night){return privateQuote(p,tick,night,0,false);}
     /** A blended recipe links actual grower output to protein preparation.
      * Same shared bench and price; lowest available grade is consumed first. */
     public PrivateQuote mixedQuote(UUID p,int tick,boolean night){
-        synchronized(s){for(int grade=1;grade<=3;grade++){var q=privateQuote(p,tick,night,grade);if(q!=null)return q;}return null;}
+        synchronized(s){for(int grade=1;grade<=3;grade++){var q=privateQuote(p,tick,night,grade,false);if(q!=null)return q;}return null;}
     }
     private static Map<String,Integer> privateIngredients(int grade){
         return grade==0?Map.of("rat_body",-2,PACKED_KEY,2):Map.of("rat_body",-2,"beet"+grade,-2,PACKED_KEY,4);
     }
-    private PrivateQuote privateQuote(UUID p,int tick,boolean night,int grade){
+    static boolean annexShift(int tick){return tick>=0&&tick%24000>=6000&&tick%24000<18000;}
+    static final int[] ANNEX_BENCH={-10,65,59},ANNEX_APPROACH={-10,65,58};
+    public String annexStatus(int tick){
+        if(!annexShift(tick))return "Mesa cerrada · 06–18";
+        int next=s.global(privateMarker(false,true));
+        return tick<next?"Mesa en limpieza · "+((next-tick+19)/20)+" s":"Mesa disponible";
+    }
+    public PrivateQuote annexQuote(UUID p,int tick){return privateQuote(p,tick,false,0,true);}
+    public PrivateQuote annexMixedQuote(UUID p,int tick){
+        synchronized(s){for(int grade=1;grade<=3;grade++){var q=privateQuote(p,tick,false,grade,true);if(q!=null)return q;}return null;}
+    }
+    private PrivateQuote privateQuote(UUID p,int tick,boolean night,int grade,boolean annex){
         synchronized(s){
-            if(tick<0||tick>Integer.MAX_VALUE-PRIVATE_REST||night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000)))return null;
-            int held=s.get(p,"rat_body"),packed=s.get(p,PACKED_KEY),balance=e.credits(p),cash=cash(),next=s.global(privateMarker(night));
+            if(tick<0||tick>Integer.MAX_VALUE-PRIVATE_REST||(annex?!annexShift(tick):night!=nightShift(tick)||(!night&&(tick%24000<6000||tick%24000>=18000))))return null;
+            int held=s.get(p,"rat_body"),packed=s.get(p,PACKED_KEY),balance=e.credits(p),cash=cash(),next=s.global(privateMarker(night,annex));
             if(tick<next||held<2||balance<PRIVATE_FEE||cash>Integer.MAX_VALUE-PRIVATE_FEE-PizzaKitchen.cashHeadroom(s)||
                 e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.COOK||e.kitchen(p)||
                 !e.extraExchange(p,privateIngredients(grade),new HashMap<>(),new HashMap<>()))return null;
-            return new PrivateQuote(p,night,tick/24000,held,packed,balance,cash,next,grade,grade==0?0:s.get(p,"beet"+grade),grade==0?2:4);
+            return new PrivateQuote(p,night,tick/24000,held,packed,balance,cash,next,grade,grade==0?0:s.get(p,"beet"+grade),grade==0?2:4,annex);
         }
     }
-    public boolean preparePrivate(UUID p,PrivateQuote q,int tick,boolean night)throws IOException{
+    public boolean preparePrivate(UUID p,PrivateQuote q,int tick,boolean night)throws IOException{return preparePrivate(p,q,tick,night,false);}
+    public boolean prepareAnnex(UUID p,PrivateQuote q,int tick)throws IOException{return preparePrivate(p,q,tick,false,true);}
+    private boolean preparePrivate(UUID p,PrivateQuote q,int tick,boolean night,boolean annex)throws IOException{
         synchronized(s){
-            if(q==null||q.grade<0||q.grade>3||!q.equals(privateQuote(p,tick,night,q.grade)))return false;
+            if(q==null||q.grade<0||q.grade>3||!q.equals(privateQuote(p,tick,night,q.grade,annex)))return false;
             Map<String,Integer> before=new HashMap<>(Map.of("credits",q.credits)),after=new HashMap<>(Map.of("credits",q.credits-PRIVATE_FEE));
             if(!e.extraExchange(p,privateIngredients(q.grade),before,after))return false;
-            String marker=privateMarker(night);
+            String marker=privateMarker(night,annex);
             return s.transact(p,before,after,Map.of("food_cash",q.cash,marker,q.next),
                 Map.of("food_cash",q.cash+PRIVATE_FEE,marker,tick+PRIVATE_REST));
         }

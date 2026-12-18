@@ -287,10 +287,11 @@ public final class UtilityService{
             return s.transact(p,before,after,Map.of(),Map.of());
         }
     }
-    private String plotKey(int i,String suffix){if(i<0||i>3)throw new IllegalArgumentException("Plot");return "plot_"+i+"_"+suffix;}
+    private String plotKey(int i,String suffix){if(i<0||i>=6)throw new IllegalArgumentException("Plot");return "plot_"+i+"_"+suffix;}
     public record Plot(int serial,int ready,int grade,int yield,boolean grain,boolean raided){}
     public static boolean secure(int i){return i>=2&&i<4;}
-    public boolean authorized(UUID p,int i){return !secure(i)||e.career(p)==ResidentEconomy.Career.CHEMIST&&training(p)==3&&e.rank(p)>=2;}
+    public static boolean annex(int i){return i>=4&&i<6;}
+    public boolean authorized(UUID p,int i){if(annex(i))return e.intro(p)==ResidentEconomy.CLAIMED&&(e.career(p)==ResidentEconomy.Career.COOK||e.career(p)==ResidentEconomy.Career.CHEMIST);return !secure(i)||e.career(p)==ResidentEconomy.Career.CHEMIST&&training(p)==3&&e.rank(p)>=2;}
     public Plot plot(int i){int ready=s.global(plotKey(i,"ready"));return ready==0?null:new Plot(s.global(plotKey(i,"serial")),ready,s.global(plotKey(i,"grade")),Math.max(1,s.global(plotKey(i,"yield"))),s.global(plotKey(i,"grain"))==1,s.global(plotKey(i,"raided"))==1);}
     public boolean owns(UUID p,int i,Plot plot){return plot!=null&&s.get(p,plotKey(i,"owner"))==plot.serial;}
     public boolean plant(UUID p,int i,int tick,boolean serum,int roll)throws IOException{return plant(p,i,tick,serum?1:0,roll);}

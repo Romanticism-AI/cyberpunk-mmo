@@ -14,6 +14,8 @@ final class DistrictWayfinding {
         CLINIC("C01 · Matasanos",40,65,83),
         TRAUMA("C02 · Trauma Team",55,65,83),
         FOSA("La Fosa", -30,65,96),
+        FOSA_GROW("La Fosa · Cooperativa hidropónica",-9,65,54),
+        FOSA_PREP("La Fosa · Cocina cooperativa",-10,65,58),
         AGUJAS("Las Agujas",48,65,16),
         DRENAJE("Drenaje Sur",48,65,184),
         SOUTH_INTAKE("Drenaje · Captación de escorrentía",20,65,200),

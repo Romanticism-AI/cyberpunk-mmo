@@ -40,6 +40,9 @@ final class WorkBoard {
         if(e.career(p)==ResidentEconomy.Career.COOK)
             out.add(new Entry("Mesa de preparación privada","2 cuerpos + 2 cr → 2 raciones; añade 2 remolachas → 4 · "+food.privateStatus(tick,night)+" · sin cupo",
                 !shift&&!night?State.CLOSED:(food.privateQuote(p,tick,night)!=null||food.mixedQuote(p,tick,night)!=null)?State.READY:State.PREPARE,night?FOOD:IVO));
+        if(e.career(p)==ResidentEconomy.Career.COOK)
+            out.add(new Entry("Cocina cooperativa",food.annexStatus(tick)+" · propia · 2 cuerpos y 2 cr; mezcla 2 remolachas",
+                !Canteen.annexShift(tick)?State.CLOSED:food.annexQuote(p,tick)!=null||food.annexMixedQuote(p,tick)!=null?State.READY:State.PREPARE,FOSA_PREP));
         if(e.career(p)==ResidentEconomy.Career.COOK||e.career(p)==ResidentEconomy.Career.TRADER)
             out.add(new Entry("Abastecer comedor", "2 raciones propias · 10 cr · stock bajo",!shift&&!night?State.CLOSED:food.rationSupply(p,tick,night)!=null?State.READY:State.PREPARE,night?FOOD:IVO));
         if(e.career(p)==ResidentEconomy.Career.MECHANIC)
