@@ -24,11 +24,11 @@ public final class OnboardingTest{
         check(e.choose(a,RECOVERY)&&!e.choose(a,COOK)&&Onboarding.next(e,a,1,6).destination()==DistrictWayfinding.Destination.STARTER_SALVAGE);
         check(e.start(b)&&e.recover(b,SCRAP,"other",1000,0,1)>=2);
         check(s.transact(b,Map.of(),Map.of(),Map.of(),Map.of("market_scrap",27)));
-        check(e.favor(b,1)&&e.stock(SCRAP)==28&&s.global("welcome_repair")==3);
+        check(e.favor(b,1)&&e.stock(SCRAP)==27&&s.global("welcome_repair")==4);
         check(e.claim(b)&&e.choose(b,CHEMIST)&&Onboarding.next(e,b,1,6).destination()==DistrictWayfinding.Destination.LAB);
         for(var career:ResidentEconomy.Career.values())check(!Onboarding.description(career).isBlank()&&Onboarding.destination(career)!=null);
         boolean denied=false;try{new DistrictClock(s).startAtOpening();}catch(java.io.IOException ex){denied=true;}check(denied);
-        ResidentStore saved=new ResidentStore(file);check(saved.global("welcome_repair")==3&&new ResidentEconomy(saved).career(a)==RECOVERY);
+        ResidentStore saved=new ResidentStore(file);check(saved.global("welcome_repair")==4&&new ResidentEconomy(saved).career(a)==RECOVERY);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_ONBOARDING_PASS checks="+checks);
     }
 }

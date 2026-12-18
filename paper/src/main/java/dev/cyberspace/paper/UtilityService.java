@@ -45,7 +45,7 @@ public final class UtilityService{
             // It cannot settle an ordinary job or provide progression.
             if(s.global("aux_pump_day")>day||draws<PUMP_TRIGGER||cash<pay||ch<2||el<1||credits>Integer.MAX_VALUE-pay||
                 e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.MECHANIC||e.kitchen(p)||e.chemicalBusy(p)||
-                e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0)return null;
+                e.delivery(p)!=null||e.mechanic(p)!=null||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0)return null;
             return new PumpQuote(p,day,cash,draws,ch,el,credits,pay,paidJob);
         }
     }
@@ -64,6 +64,20 @@ public final class UtilityService{
             return s.transact(p,before,after,Map.of("aux_pump_day",s.global("aux_pump_day"),"utility_cash",q.cash),
                 Map.of("aux_pump_day",q.districtDay+1,"utility_cash",q.cash-q.pay));
         }
+    }
+    public UtilityWaste waste(){return new UtilityWaste(s,e);}
+    /** U02 salvages a usable container from an original metal offcut. No free
+     * bottle or extra stock; the applicant must not carry another vessel. */
+    public record BottleQuote(UUID player,int scrap,int used){}
+    public BottleQuote bottleQuote(UUID p){
+        synchronized(s){
+            int ch=s.get(p,"scrap"),used=e.used(p);
+            if(e.intro(p)!=ResidentEconomy.CLAIMED||ch<1||s.get(p,"bottle")>0||s.get(p,"raw_water")>0||s.get(p,"clean_water")>0||used-e.slots(ch)+e.slots(ch-1)+1>e.capacity(p))return null;
+            return new BottleQuote(p,ch,used);
+        }
+    }
+    public boolean recycleBottle(UUID p,BottleQuote q)throws IOException{
+        synchronized(s){return q!=null&&q.equals(bottleQuote(p))&&s.transact(p,Map.of("scrap",q.scrap,"bottle",0,"raw_water",0,"clean_water",0),Map.of("scrap",q.scrap-1,"bottle",1),Map.of(),Map.of());}
     }
     public int freshRaw(){return s.global("fresh_raw");}
     public int freshMeal(){return s.global("fresh_meal");}
@@ -89,14 +103,16 @@ public final class UtilityService{
     public boolean filter(UUID p,int expectedFee)throws IOException{
         synchronized(s){
             int cost=fee(),cash=s.global("utility_cash"),balance=e.credits(p),charges=s.global("filter_charges"),demand=s.global("filter_demand");
-            int queued=queuedGrade();if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost||queued>3||queued>0&&charges==0)return false;
+            int queued=queuedGrade();if(expectedFee!=cost||balance<cost||cash>Integer.MAX_VALUE-cost-s.global("utility_waste_escrow")||queued>3||queued>0&&charges==0)return false;
             Map<String,Integer> prev=new HashMap<>(Map.of("credits",balance)),next=new HashMap<>(Map.of("credits",balance-cost));
             if(!e.extraExchange(p,Map.of("raw_water",-1,"clean_water",1),prev,next))return false;
             if(e.career(p)==ResidentEconomy.Career.CHEMIST){int t=training(p);prev.put("chemistry_training",t);next.put("chemistry_training",t|1);}
             boolean exchange=charges==1&&queued>0;
-            return s.transact(p,prev,next,Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",queued),
-                Map.of("utility_cash",cash+cost,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
+            Map<String,Integer> wb=new HashMap<>(Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",queued));
+            Map<String,Integer> wa=new HashMap<>(Map.of("utility_cash",cash+cost,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
                     "filter_demand",exchange?0:PaperDomainAccess.filterDemand(charges,demand),"filter_queued_grade",exchange?0:queued));
+            UtilityWaste.filtered(s,wb,wa);
+            return s.transact(p,prev,next,wb,wa);
         }
     }
     public boolean serum(UUID p,int day)throws IOException{

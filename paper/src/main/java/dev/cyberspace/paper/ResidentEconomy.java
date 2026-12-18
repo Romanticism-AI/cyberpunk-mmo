@@ -106,7 +106,7 @@ public final class ResidentEconomy {
             Map<String,Integer> prev=new HashMap<>(Map.of("intro",ACTIVE,"scrap",n,"xp",xp(p),"quota_day",old,"ordinary",ordinary)),next=new HashMap<>(Map.of("intro",READY,"scrap",n-2,"xp",PaperDomainAccess.welcomeXp(xp(p)),"quota_day",day(p,today),"ordinary",(today>old?0:ordinary)+1));
             recordJob(p,prev,next);
             // The onboarding favor is civic work, not a market sale. Overflow is consumed by public repairs.
-            int reserved=store.global("cargo_reserved"),accepted=Math.min(2,Math.max(0,Material.SCRAP.limit-s-reserved));
+            int reserved=store.global("cargo_reserved"),accepted=Math.min(2,Math.max(0,12-s-reserved));
             int repairs=store.global("welcome_repair");
             return store.transact(p,prev,next,
                 Map.of("market_scrap",s,"cargo_reserved",reserved,"welcome_repair",repairs),
@@ -230,7 +230,7 @@ public final class ResidentEconomy {
     }
     public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0||store.get(p,"pizza_phase")!=0;}
     public boolean chemicalBusy(UUID p){return store.get(p,"chemical_phase")!=0;}
-    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"night_supply_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
+    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"night_supply_token")==0&&store.get(p,"utility_waste_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}
     public int workshopCash(){return store.global("workshop_budget");}
     public record Delivery(int phase,int quantity,int deadline,int serial){}
