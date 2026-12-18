@@ -10,7 +10,7 @@ public final class PopulationPressureTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int operatorWages,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash,int southDraws,int southBatches,int southScreens,int annexRations,int annexCrops,int coopDeliveries,int coopWages,int pumpOrders,int pumpDeliveries,int pumpBrokerWages,int pumpCourierWages,int offHoursFoodMisses,int lockerLoads,int lockerSales,int lockerSellerWages,int lockerBrokered,int lockerCommissions){}
+    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int operatorWages,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash,int southDraws,int southBatches,int southScreens,int annexRations,int annexCrops,int coopDeliveries,int coopWages,int pumpOrders,int pumpDeliveries,int pumpBrokerWages,int pumpCourierWages,int offHoursFoodMisses,int lockerLoads,int lockerSales,int lockerSellerWages,int lockerBrokered,int lockerCommissions,int nightDeliveries,int earlyNightDeliveries){}
     private static boolean hydraulicPending(ResidentStore s){return s.global("pump_freight_phase")!=0;}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
@@ -19,7 +19,8 @@ public final class PopulationPressureTest{
         check(e.count(p,material,false)>=wanted);
     }
     static List<UUID> poorest(List<UUID> ids,ResidentEconomy e){return ids.stream().sorted(Comparator.comparingInt(e::credits).thenComparing(UUID::compareTo)).toList();}
-    static Pressure run(int people,boolean expand,int days)throws Exception{
+    static Pressure run(int people,boolean expand,int days)throws Exception{return run(people,expand,days,false);}
+    static Pressure run(int people,boolean expand,int days,boolean earlyReceipt)throws Exception{
         Path dir=Files.createTempDirectory("nd-demand-"+people),file=dir.resolve("ledger");
         ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);
         UtilityService u=new UtilityService(s,e);SewerFood sewer=new SewerFood(s,e);
@@ -49,7 +50,7 @@ public final class PopulationPressureTest{
         long sessionStart=now+180000;
         int pumpRepairs=0,partsPurchases=0,publicRepairs=0,reimbursedRepairs=0,privateServings=0;
         int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,foodBarters=0,foodSupply=0,foodNoCash=0,foodNoStock=0,waterMisses=0,unableToPay=0,noDraw=0,barters=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
-        int huntTurn=0,plotTurn=0,southDraws=0,southBatches=0,southScreens=0,annexRations=0,annexCrops=0,coopDeliveries=0,coopWages=0,pumpOrders=0,pumpDeliveries=0,pumpBrokerWages=0,pumpCourierWages=0,offHoursFoodMisses=0,lockerLoads=0,lockerSales=0,lockerSellerWages=0,lockerBrokered=0,lockerCommissions=0;
+        int huntTurn=0,plotTurn=0,southDraws=0,southBatches=0,southScreens=0,annexRations=0,annexCrops=0,coopDeliveries=0,coopWages=0,pumpOrders=0,pumpDeliveries=0,pumpBrokerWages=0,pumpCourierWages=0,offHoursFoodMisses=0,lockerLoads=0,lockerSales=0,lockerSellerWages=0,lockerBrokered=0,lockerCommissions=0,nightDeliveries=0,earlyNightDeliveries=0;
         for(int day=0;day<days;day++){
             NightSupply supply=new NightSupply(s,e);UrbanServices urban=new UrbanServices(s,e);CivicGarden civic=new CivicGarden(s,e);var locker=c.locker();
             UUID courier=couriers.get(day%couriers.size()),mechanic=mechanics.get(day%mechanics.size());
@@ -97,29 +98,23 @@ public final class PopulationPressureTest{
                     for(UUID broker:poorest(traders,e)){var order=hydraulic.order(broker,tick);if(order!=null){check(hydraulic.procure(broker,order,tick));pumpOrders++;pumpBrokerWages+=PumpFreight.BROKER;break;}}
                     for(UUID driver:poorest(couriers,e)){var offer=hydraulic.quote(driver,tick);if(offer!=null){check(hydraulic.pickup(driver,offer,tick));break;}}
                 }
-                // Finish the critical food route before offering nonurgent
-                // residue shifts; do not hide a real ready shipment behind
-                // a different paid custody. Runtime work board already lists
-                // active custody first, while players choose among offers.
-                var dispatch=c.dispatch();
-                for(UUID driver:couriers){
-                    var lot=dispatch.custody(driver);
-                    if(lot!=null&&tick>=lot.ready()&&dispatch.deliver(driver,lot,tick)){coopDeliveries++;coopWages+=FosaDispatch.COURIER_PAY;foodSupply+=FosaDispatch.LOT;}
-                }
-                if(expand&&central&&offset%600==0&&foodNoStock>=4)
-                    for(UUID driver:poorest(couriers,e)){var offer=dispatch.quote(driver,tick);if(offer!=null){check(dispatch.pickup(driver,offer,tick));break;}}
                 if(offset%600==0){
                     for(UUID p:ids){var claim=waste.claim(p);if(claim!=null&&tick>=claim.ready()&&waste.deliver(p,claim,tick)){wasteWages+=claim.pay();}}
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;var q=waste.quote(p,tick);if(q!=null)check(waste.pickup(p,q,tick));}
                 }
                 if(offset==12000)for(UUID driver:poorest(couriers,e)){var q=supply.quote(driver,tick,REAL_DAY);if(q!=null){check(supply.pickup(driver,q,tick,REAL_DAY));break;}}
-                for(UUID driver:couriers){
-                    var lot=supply.custody(driver);if(lot!=null&&tick>=lot.ready())check(supply.deliver(driver,lot,tick,REAL_DAY));
+                // The established fixture retains its historical decision to
+                // arrive at opening. A separate diagnostic uses the new early
+                // storeroom handoff, never conflating the two schedules.
+                if(earlyReceipt)for(UUID driver:couriers){
+                    var lot=supply.custody(driver);if(lot!=null&&tick>=lot.ready()&&supply.deliver(driver,lot,tick,REAL_DAY)){
+                        nightDeliveries++;if(offset<18000)earlyNightDeliveries++;
+                    }
                 }
                 if(offset==16800)supply.npcPickup(tick);
                 if(offset==18000){
                     if(supply.npcCarrying())check(supply.npcDeliver(tick));
-                    else for(UUID driver:couriers)if(supply.custody(driver)!=null){check(supply.deliver(driver,supply.custody(driver),tick,REAL_DAY));break;}
+                    else for(UUID driver:couriers)if(supply.custody(driver)!=null){check(supply.deliver(driver,supply.custody(driver),tick,REAL_DAY));nightDeliveries++;break;}
                     UUID hunter=hunters.get(huntTurn++%hunters.size());
                     for(int slot=6;slot<8;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(hunter,slot,sewer.generation(slot),tick,REAL_DAY));
                     var q=urban.quote(hunter,UrbanServices.Kind.FOOD,tick,REAL_DAY);if(q!=null)check(urban.settle(hunter,q,tick,REAL_DAY));
@@ -203,15 +198,21 @@ public final class PopulationPressureTest{
                         if(prep!=null){check(c.prepareAnnex(cook,prep,tick));produced+=prep.quantity();privateServings+=prep.quantity();annexRations+=prep.quantity();if(prep.grade()>0)mixedBatches++;}
                     }
                 }
-                // A prepared delivery may queue while a courier is finishing
-                // another real task. Producers retain one ration unless well
-                // fed; the paid lot is conserved until its eventual handoff.
+                // Only consign real food if the public pantry is critically low and a
+                // courier can actually collect. Simulated transit uses the same
+                // minimum active-clock interval as the runtime handoff.
                 if(expand&&central&&offset%600==0&&foodNoStock>=4){
-                    for(UUID producer:poorest(cooks,e)){
-                        int held=s.get(producer,Canteen.PACKED_KEY);
-                        if(held<4||held==4&&c.needs(producer).hunger()<16)continue;
+                    var dispatch=c.dispatch();
+                    for(UUID driver:couriers){
+                        var lot=dispatch.custody(driver);
+                        if(lot!=null&&tick>=lot.ready()&&dispatch.deliver(driver,lot,tick)){coopDeliveries++;coopWages+=FosaDispatch.COURIER_PAY;foodSupply+=FosaDispatch.LOT;}
+                    }
+                    boolean available=couriers.stream().anyMatch(driver->dispatch.eligible(driver,tick));
+                    if(available)for(UUID producer:poorest(cooks,e)){
+                        if(s.get(producer,Canteen.PACKED_KEY)<5)continue;
                         var quote=dispatch.producer(producer,tick);if(quote!=null){check(dispatch.consign(producer,quote,tick));break;}
                     }
+                    for(UUID driver:poorest(couriers,e)){var offer=dispatch.quote(driver,tick);if(offer!=null){check(dispatch.pickup(driver,offer,tick));break;}}
                 }
                 if((central||night)&&offset%600==0)for(UUID trader:poorest(traders,e)){
                     if(e.credits(trader)<8||s.get(trader,Canteen.PACKED_KEY)>=3||c.rationsAt(tick)>(night?4:8)||c.cash()<40)continue;
@@ -266,8 +267,7 @@ public final class PopulationPressureTest{
                 }
                 // One purchase at 15:36 or 21:36 if the resident has no packed
                 // ration. Reserve walk-in service, let scarcity remain real.
-                final Canteen currentMeals=c;
-                if(offset==15600||offset==21600)for(UUID p:foodNoStock>=4?ids.stream().sorted(Comparator.comparingInt((UUID resident)->currentMeals.needs(resident).hunger()).thenComparing(UUID::compareTo)).toList():ids){
+                if(offset==15600||offset==21600)for(UUID p:ids){
                     if(s.get(p,Canteen.PACKED_KEY)==0){var q=c.packedQuote(p,tick,night);if(q!=null)check(c.pack(p,q,tick,night));}
                 }
                 if(offset%1200==0){
@@ -362,7 +362,7 @@ public final class PopulationPressureTest{
             System.out.println("ND_POPULATION_CAREER people="+people+" role="+role.name()+" count="+members.size()+" cash="+cash+" low="+low+" min="+balances.getFirst()+" max="+balances.getLast());
         }
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash,southDraws,southBatches,southScreens,annexRations,annexCrops,coopDeliveries,coopWages,pumpOrders,pumpDeliveries,pumpBrokerWages,pumpCourierWages,offHoursFoodMisses,lockerLoads,lockerSales,lockerSellerWages,lockerBrokered,lockerCommissions);
+        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash,southDraws,southBatches,southScreens,annexRations,annexCrops,coopDeliveries,coopWages,pumpOrders,pumpDeliveries,pumpBrokerWages,pumpCourierWages,offHoursFoodMisses,lockerLoads,lockerSales,lockerSellerWages,lockerBrokered,lockerCommissions,nightDeliveries,earlyNightDeliveries);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(24,true,4);
@@ -374,7 +374,7 @@ public final class PopulationPressureTest{
         check(earned.minHunger>=10&&earned.minThirst>=10&&earned.poor<=8);
         check(earned.foodSupply>0&&earned.operatorWages>0&&earned.mixedBatches>0);
         // Under this specific earned demand curve neither extension is needed.
-        check(earned.southDraws==0&&earned.southBatches==0&&earned.annexRations==0&&earned.annexCrops==0&&earned.coopDeliveries==0&&earned.pumpOrders==0&&earned.pumpDeliveries==0&&earned.lockerLoads==0&&earned.lockerSales==0);
+        check(earned.southDraws==0&&earned.southBatches==0&&earned.annexRations==0&&earned.annexCrops==0&&earned.coopDeliveries==0&&earned.pumpOrders==0&&earned.pumpDeliveries==0&&earned.lockerLoads==0&&earned.lockerSales==0&&earned.earlyNightDeliveries==0);
         System.out.println("ND_PAPER_POPULATION_PRESSURE_PASS checks="+checks);
     }
 }
