@@ -106,6 +106,7 @@ public final class UtilityService{
             return s.transact(p,before,after,wb,wa);
         }
     }
+    SouthIntake south(){return new SouthIntake(s,e,this);}
     public UtilityWaste waste(){return new UtilityWaste(s,e);}
     /** U02 salvages a usable container from an original metal offcut. No free
      * bottle or extra stock; the applicant must not carry another vessel. */

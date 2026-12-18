@@ -166,5 +166,21 @@
       65,
       116
     ]
+  ],
+  "serviceRetrofits": [
+    {
+      "id": "SOUTH_INTAKE",
+      "terminal": [
+        20,
+        65,
+        199
+      ],
+      "approach": [
+        20,
+        65,
+        200
+      ],
+      "purpose": "Captación pluvial industrial sin tratar; balsa de gravedad y mantenimiento de rejilla"
+    }
   ]
 }

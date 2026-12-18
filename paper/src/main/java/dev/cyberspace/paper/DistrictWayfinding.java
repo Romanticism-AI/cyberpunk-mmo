@@ -16,6 +16,7 @@ final class DistrictWayfinding {
         FOSA("La Fosa", -30,65,96),
         AGUJAS("Las Agujas",48,65,16),
         DRENAJE("Drenaje Sur",48,65,184),
+        SOUTH_INTAKE("Drenaje · Captación de escorrentía",20,65,200),
         ADUANA("Aduana Este",156,65,144),
         WATER("Blue Line Water Office",50,65,26),
         INDUSTRY("Foundry Dispatch",85,65,159),

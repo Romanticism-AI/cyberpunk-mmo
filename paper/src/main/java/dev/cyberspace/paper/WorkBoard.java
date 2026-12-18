@@ -47,6 +47,12 @@ final class WorkBoard {
                 tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));
         if(e.career(p)==ResidentEconomy.Career.RECOVERY||e.career(p)==ResidentEconomy.Career.TRADER)
             out.add(new Entry("Abastecer kit de bomba",utility.pumpKit()?"Kit sellado: esperar instalación":"2 CH + 1 EL originales · 30 cr · demanda real",utility.partsQuote(p,tick)!=null?State.READY:State.PREPARE,FILTER));
+        var south=utility.south();
+        if(south.demand(tick/24000)&&(e.career(p)==ResidentEconomy.Career.MECHANIC||e.career(p)==ResidentEconomy.Career.TRADER||e.career(p)==ResidentEconomy.Career.RECOVERY)){
+            boolean mechanic=e.career(p)==ResidentEconomy.Career.MECHANIC;
+            out.add(new Entry(mechanic?"Drenaje · abrir balsa":"Drenaje · suministrar rejilla",south.status(tick),
+                mechanic?south.serviceQuote(p,tick)!=null?State.READY:State.PREPARE:south.screenQuote(p,tick)!=null?State.READY:State.PREPARE,SOUTH_INTAKE));
+        }
         if(e.career(p)==ResidentEconomy.Career.CHEMIST){
             var operator=utility.currentOperator();
             out.add(new Entry("Turno de filtración",operator!=null&&operator.player().equals(p)?operator.served()+"/"+UtilityService.OPERATOR_LIMIT+" servicios · "+seconds(operator.due(),tick):"1 cr por filtración pagada de otro residente · presencia en U02",utility.operatorEligible(p,tick)?State.READY:operator!=null&&operator.player().equals(p)?State.RESERVED:State.PREPARE,FILTER));

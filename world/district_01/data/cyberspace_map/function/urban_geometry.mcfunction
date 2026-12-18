@@ -1279,3 +1279,18 @@ fill 87 65 63 91 65 63 minecraft:polished_deepslate_wall keep
 fill 96 65 63 127 65 63 minecraft:polished_deepslate_wall keep
 fill 127 65 32 127 65 42 minecraft:polished_deepslate_wall keep
 fill 127 65 48 127 65 62 minecraft:polished_deepslate_wall keep
+
+# Drenaje Sur: sealed gravity catchment in the western industrial shed.
+# No replacement of the shell, entrance or public lane.
+fill 23 65 196 27 67 196 minecraft:weathered_cut_copper keep
+fill 23 65 200 27 67 200 minecraft:weathered_cut_copper keep
+fill 23 65 197 23 67 199 minecraft:weathered_cut_copper keep
+fill 27 65 197 27 67 199 minecraft:weathered_cut_copper keep
+fill 24 65 197 26 66 199 minecraft:water keep
+fill 24 67 197 26 67 199 minecraft:iron_bars keep
+fill 21 67 199 22 67 199 minecraft:waxed_cut_copper keep
+setblock 21 66 199 minecraft:chiseled_copper keep
+setblock 20 65 199 minecraft:water_cauldron[level=3] keep
+setblock 19 65 198 minecraft:barrel keep
+setblock 19 66 198 minecraft:lantern keep
+setblock 20 65 197 minecraft:oak_sign[rotation=0]{front_text:{messages:['{"text":"DRENAJE SUR"}','{"text":"CAPTACION PLUVIAL"}','{"text":"NO POTABLE"}','{"text":"U02: TRATAR"}']}} keep

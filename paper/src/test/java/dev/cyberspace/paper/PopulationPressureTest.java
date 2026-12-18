@@ -10,7 +10,7 @@ public final class PopulationPressureTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int operatorWages,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
+    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int operatorWages,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash,int southDraws,int southBatches,int southScreens){}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
         String[] nodes=material==ResidentEconomy.Material.SCRAP?new String[]{"0","1","2","3","4","5"}:new String[]{"el0","el1","el2"};
@@ -48,7 +48,7 @@ public final class PopulationPressureTest{
         long sessionStart=now+180000;
         int pumpRepairs=0,partsPurchases=0,publicRepairs=0,reimbursedRepairs=0,privateServings=0;
         int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,foodBarters=0,foodSupply=0,foodNoCash=0,foodNoStock=0,waterMisses=0,unableToPay=0,noDraw=0,barters=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
-        int huntTurn=0,plotTurn=0;
+        int huntTurn=0,plotTurn=0,southDraws=0,southBatches=0,southScreens=0;
         for(int day=0;day<days;day++){
             NightSupply supply=new NightSupply(s,e);UrbanServices urban=new UrbanServices(s,e);CivicGarden civic=new CivicGarden(s,e);
             UUID courier=couriers.get(day%couriers.size()),mechanic=mechanics.get(day%mechanics.size());
@@ -101,6 +101,9 @@ public final class PopulationPressureTest{
                 }
                 if(central)sewer.process(tick);else if(night)sewer.processNight(tick);
                 if(expand){
+                    var south=u.south();
+                    for(UUID supplier:poorest(suppliers,e)){var screen=south.screenQuote(supplier,tick);if(screen!=null){check(south.supply(supplier,screen,tick));southScreens++;break;}}
+                    for(UUID worker:poorest(mechanics,e)){var service=south.serviceQuote(worker,tick);if(service!=null){check(south.service(worker,service,tick));break;}}
                     
                     // Brokers buy actual electronic originals at a negotiated price
                     // only while the market is oversupplied and a pump kit is needed.
@@ -172,7 +175,7 @@ public final class PopulationPressureTest{
                         if(plot!=null&&tick>=plot.ready())for(UUID p:growers)if(u.owns(p,i,plot)&&u.harvest(p,i,plot,tick,REAL_DAY)){crops+=plot.yield();break;}
                         if(u.plot(i)==null)for(int j=0;j<growers.size();j++){
                             UUID p=growers.get((plotTurn+j)%growers.size());
-                            if(s.get(p,"seed")>0&&e.credits(p)>=u.fee()&&u.left(day)>0&&u.draw(p,day)&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)){check(u.plant(p,i,tick,false,99));plotTurn=(plotTurn+j+1)%growers.size();break;}
+                            if(s.get(p,"seed")>0&&e.credits(p)>=u.fee()&&(u.left(day)>0||u.south().left(day)>0)&&(u.draw(p,day)||u.south().draw(p,tick))&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)){check(u.plant(p,i,tick,false,99));plotTurn=(plotTurn+j+1)%growers.size();break;}
                         }
                     }
                 }
@@ -188,8 +191,8 @@ public final class PopulationPressureTest{
                     for(UUID p:ids){
                         if(c.needs(p).thirst()<=12){
                             boolean drank=false;
-                            if(u.left(day)==0)drawBlocks++;
-                            if(s.get(p,"clean_water")>0||s.get(p,"raw_water")>0&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)||u.draw(p,day)&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick))
+                            if(u.left(day)==0&&u.south().left(day)==0)drawBlocks++;
+                            if(s.get(p,"clean_water")>0||s.get(p,"raw_water")>0&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)||(u.draw(p,day)||u.south().draw(p,tick))&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick))
                                 drank=c.drinkBottle(p,false,0,0).consumed();
                             if(!drank){var barter=u.barterQuote(p,day);if(barter!=null&&u.filterBarter(p,barter,day)){barters++;drank=c.drinkBottle(p,false,0,0).consumed();}}
                             if(!drank&&(central||night)){
@@ -200,7 +203,7 @@ public final class PopulationPressureTest{
                                 var q=night?c.nightQuote(p,Canteen.Purchase.RELIEF,tick):c.quote(p,Canteen.Purchase.RELIEF,day);
                                 if(q!=null&&q.drink()&&(night?c.consumeNight(p,q,tick):c.consume(p,q,day))){drank=true;if(q.food())meals++;}
                             }
-                            if(!drank){waterMisses++;if(e.credits(p)<u.fee())unableToPay++;if(u.left(day)==0&&s.get(p,"raw_water")==0&&s.get(p,"clean_water")==0)noDraw++;}
+                            if(!drank){waterMisses++;if(e.credits(p)<u.fee())unableToPay++;if(u.left(day)==0&&u.south().left(day)==0&&s.get(p,"raw_water")==0&&s.get(p,"clean_water")==0)noDraw++;}
                         }
                         if(c.needs(p).hunger()<=12){
                             boolean ate=false;
@@ -243,6 +246,9 @@ public final class PopulationPressureTest{
                 check(initial+produced==c.rations()+c.nightRations()+NightSupply.incomingRations(s)+held+meals+npcMeals);
                 check(c.cash()>=0&&c.rations()<=30&&c.nightRations()+NightSupply.incomingRations(s)<=NightSupply.RATION_CAP&&u.left(day)>=0);
             }
+            southDraws+=u.south().used(day);southBatches+=u.south().batches(day);
+            check(u.south().used(day)<=u.south().capacity(day)&&u.south().batches(day)<=SouthIntake.MAX_BATCHES);
+            System.out.println("ND_POPULATION_SOUTH day="+day+" batches="+u.south().batches(day)+" draws="+u.south().used(day));
             System.out.println("ND_POPULATION_DAY "+day+" cash="+ids.stream().map(e::credits).toList()+" utility="+s.global("utility_cash")+" market="+e.stock(ResidentEconomy.Material.SCRAP)+"/"+e.stock(ResidentEconomy.Material.COMPONENT)+" misses="+foodMisses+"/"+waterMisses+" waste="+wasteWages+" freight="+freightRuns+" mixed="+mixedBatches);
             s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);u=new UtilityService(s,e);sewer=new SewerFood(s,e);
             for(UUID p:ids)check(e.credits(p)>=0&&e.used(p)<=e.capacity(p));
@@ -261,7 +267,7 @@ public final class PopulationPressureTest{
             System.out.println("ND_POPULATION_CAREER people="+people+" role="+role.name()+" count="+members.size()+" cash="+cash+" low="+low+" min="+balances.getFirst()+" max="+balances.getLast());
         }
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
+        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash,southDraws,southBatches,southScreens);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(24,true,4);
