@@ -44,7 +44,7 @@ final class WorkBoard {
             out.add(new Entry("Recambio de bomba auxiliar",utility.pumpStatus(tick)+" · 2 CH + 1 EL · 40 cr con cupo o reintegro de materiales",
                 tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));
         var waste=utility.waste();var residue=waste.claim(p);var wasteOffer=waste.quote(p,tick);
-        out.add(new Entry("Retirada de residuos del biofiltro",waste.status(p,tick)+" · 8 cr · sin cupo",
+        out.add(new Entry("Retirada de residuos del biofiltro",waste.status(p,tick)+" · "+(waste.claim(p)!=null?waste.claim(p).pay():waste.wage())+" cr · sin cupo",
             residue!=null?State.RESERVED:wasteOffer!=null?State.READY:State.PREPARE,residue!=null?INCIDENT_WASTE:FILTER));
         var pizzaJob=pizza.job(p);
         if(pizzaJob!=null||e.career(p)==ResidentEconomy.Career.COOK)

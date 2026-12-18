@@ -10,7 +10,7 @@ public final class EarnedDistrictEconomyTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int waterMisses,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
+    record Pressure(int people,int foodMisses,int waterMisses,int unableToPay,int noDraw,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
         String[] nodes=material==ResidentEconomy.Material.SCRAP?new String[]{"0","1","2","3","4","5"}:new String[]{"el0","el1","el2"};
@@ -45,7 +45,7 @@ public final class EarnedDistrictEconomyTest{
         for(UUID p:poorest(ids,e)){if(p.equals(ids.get(6)))continue;var q=e.quote(p,ResidentEconomy.Material.COMPONENT,false,false,1);if(q!=null){check(e.trade(p,q));marketIncome+=q.total();}}
         long sessionStart=now+180000;
         int pumpRepairs=0,reimbursedRepairs=0,privateServings=0;
-        int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,waterMisses=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
+        int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,waterMisses=0,unableToPay=0,noDraw=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
         UUID hunter=ids.get(2),courier=ids.get(3);
         for(int day=0;day<days;day++){
             NightSupply supply=new NightSupply(s,e);UrbanServices urban=new UrbanServices(s,e);CivicGarden civic=new CivicGarden(s,e);
@@ -80,7 +80,7 @@ public final class EarnedDistrictEconomyTest{
                     }
                 }
                 if(offset%600==0){
-                    for(UUID p:ids){var claim=waste.claim(p);if(claim!=null&&tick>=claim.ready()&&waste.deliver(p,claim,tick)){wasteWages+=UtilityWaste.PAY;}}
+                    for(UUID p:ids){var claim=waste.claim(p);if(claim!=null&&tick>=claim.ready()&&waste.deliver(p,claim,tick)){wasteWages+=claim.pay();}}
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;var q=waste.quote(p,tick);if(q!=null)check(waste.pickup(p,q,tick));}
                 }
                 if(offset==12000){var q=supply.quote(courier,tick,REAL_DAY);if(q!=null)check(supply.pickup(courier,q,tick,REAL_DAY));}
@@ -163,7 +163,7 @@ public final class EarnedDistrictEconomyTest{
                                 var q=night?c.nightQuote(p,Canteen.Purchase.RELIEF,tick):c.quote(p,Canteen.Purchase.RELIEF,day);
                                 if(q!=null&&q.drink()&&(night?c.consumeNight(p,q,tick):c.consume(p,q,day))){drank=true;if(q.food())meals++;}
                             }
-                            if(!drank)waterMisses++;
+                            if(!drank){waterMisses++;if(e.credits(p)<u.fee())unableToPay++;if(u.left(day)==0&&s.get(p,"raw_water")==0&&s.get(p,"clean_water")==0)noDraw++;}
                         }
                         if(c.needs(p).hunger()<=12){
                             boolean ate=false;
@@ -210,12 +210,12 @@ public final class EarnedDistrictEconomyTest{
         int finalCash=ids.stream().mapToInt(e::credits).sum(),poor=0;for(UUID p:ids)if(e.credits(p)<4)poor++;
         int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash");
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,waterMisses,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
+        return new Pressure(people,foodMisses,waterMisses,unableToPay,noDraw,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(12,true,4);
         System.out.println("ND_PAPER_EARNED_ECONOMY "+earned);
-        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0&&earned.freightRuns>0);
+        check(earned.people==12&&earned.marketIncome>0&&earned.wasteWages>0&&earned.privateServings>0&&earned.freightRuns>0&&earned.mixedBatches>0&&earned.foodMisses<20&&earned.minHunger>=8);
         System.out.println("ND_PAPER_EARNED_ECONOMY_PASS checks="+checks);
     }
 }

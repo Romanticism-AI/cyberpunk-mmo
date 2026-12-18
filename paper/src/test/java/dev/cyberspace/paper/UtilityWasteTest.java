@@ -30,6 +30,15 @@ public final class UtilityWasteTest{
         check(w.quote(a,7601)==null&&w.carriers()==1&&s.global("utility_waste_escrow")==8);
         w.expire(13000);check(w.claim(b)==null&&w.ready()==4&&w.carriers()==0&&s.global("utility_waste_escrow")==0&&s.global("utility_cash")==72);
         check(w.pickup(b,w.quote(b,14000),14000)&&w.release(b,w.claim(b))&&w.ready()==4&&s.global("utility_cash")==72);
+        // A previously reserved 8-cr lot survives increased clearing rates.
+        check(w.pickup(b,w.quote(b,14000),14000));
+        check(s.transact(d,Map.of(),Map.of(),Map.of("utility_cash",64),Map.of("utility_cash",132)));
+        var high=w.quote(d,14000);check(high!=null&&high.pay()==12&&w.pickup(d,high,14000));
+        check(w.claim(b).pay()==8&&w.claim(d).pay()==12&&s.global("utility_waste_escrow")==20&&s.global("utility_cash")==120);
+        // Simulate a ledger created before the locked wage field existed.
+        check(s.transact(b,Map.of("utility_waste_pay",8),Map.of("utility_waste_pay",0),Map.of(),Map.of()));
+        s=new ResidentStore(file);e=new ResidentEconomy(s);u=new UtilityService(s,e);w=u.waste();
+        check(w.deliver(b,w.claim(b),14600)&&w.deliver(d,w.claim(d),14600)&&e.credits(d)==12&&w.carriers()==0&&s.global("utility_waste_escrow")==0);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_UTILITY_WASTE_PASS checks="+checks);
     }
 }
