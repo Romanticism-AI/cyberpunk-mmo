@@ -797,7 +797,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             }
             if(chemistry.job(id)!=null){q.inventory.setItem(33,icon(Material.BREWING_STAND,"Encargo químico activo","Clic: seguir a Selene"));q.destinations.put(33,DistrictWayfinding.Destination.CHEMICAL);}
             var nightLot=nightSupply.custody(id);
-            if(nightLot!=null){q.inventory.setItem(34,icon(Material.CHEST,"Reparto municipal a La Fosa",nightLot.rations()+" raciones + "+nightLot.water()+" aguas","Entrega 18–23 · 6 cr","Restan "+Math.max(0,(nightLot.deadline()-clock.tick()+19)/20)+" s activos"));q.destinations.put(34,DistrictWayfinding.Destination.FOOD);}
+            if(nightLot!=null){q.inventory.setItem(34,icon(Material.CHEST,"Reparto municipal a La Fosa",nightLot.rations()+" raciones + "+nightLot.water()+" aguas","Depósito 12–23 · 6 cr · mínimo 45 s","Restan "+Math.max(0,(nightLot.deadline()-clock.tick()+19)/20)+" s activos"));q.destinations.put(34,DistrictWayfinding.Destination.NIGHT_RECEIVER);}
             q.inventory.setItem(37,icon(Material.WATER_BUCKET,"Deuda bajo el asfalto",waterProject.status(clock.tick()),"Clic: seguir depósito"));q.destinations.put(37,DistrictWayfinding.Destination.WATER_DEPOT);
             q.inventory.setItem(38,icon(Material.CRAFTING_TABLE,"Proyecto industrial",cooperation.status(clock.tick()),"Clic: seguir recepción"));q.destinations.put(38,DistrictWayfinding.Destination.INDUSTRY);
             q.inventory.setItem(39,icon(Material.IRON_BARS,"Blackwater Works",containment.status(clock.tick()),campaign.permitted(id,DistrictCampaign.Zone.DEEP)?"Clic: seguir contención":"Requiere autorización"));if(campaign.permitted(id,DistrictCampaign.Zone.DEEP))q.destinations.put(39,DistrictWayfinding.Destination.BLACKWATER);

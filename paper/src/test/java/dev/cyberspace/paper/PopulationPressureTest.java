@@ -97,6 +97,17 @@ public final class PopulationPressureTest{
                     for(UUID broker:poorest(traders,e)){var order=hydraulic.order(broker,tick);if(order!=null){check(hydraulic.procure(broker,order,tick));pumpOrders++;pumpBrokerWages+=PumpFreight.BROKER;break;}}
                     for(UUID driver:poorest(couriers,e)){var offer=hydraulic.quote(driver,tick);if(offer!=null){check(hydraulic.pickup(driver,offer,tick));break;}}
                 }
+                // Finish the critical food route before offering nonurgent
+                // residue shifts; do not hide a real ready shipment behind
+                // a different paid custody. Runtime work board already lists
+                // active custody first, while players choose among offers.
+                var dispatch=c.dispatch();
+                for(UUID driver:couriers){
+                    var lot=dispatch.custody(driver);
+                    if(lot!=null&&tick>=lot.ready()&&dispatch.deliver(driver,lot,tick)){coopDeliveries++;coopWages+=FosaDispatch.COURIER_PAY;foodSupply+=FosaDispatch.LOT;}
+                }
+                if(expand&&central&&offset%600==0&&foodNoStock>=4)
+                    for(UUID driver:poorest(couriers,e)){var offer=dispatch.quote(driver,tick);if(offer!=null){check(dispatch.pickup(driver,offer,tick));break;}}
                 if(offset%600==0){
                     for(UUID p:ids){var claim=waste.claim(p);if(claim!=null&&tick>=claim.ready()&&waste.deliver(p,claim,tick)){wasteWages+=claim.pay();}}
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;var q=waste.quote(p,tick);if(q!=null)check(waste.pickup(p,q,tick));}
@@ -192,21 +203,15 @@ public final class PopulationPressureTest{
                         if(prep!=null){check(c.prepareAnnex(cook,prep,tick));produced+=prep.quantity();privateServings+=prep.quantity();annexRations+=prep.quantity();if(prep.grade()>0)mixedBatches++;}
                     }
                 }
-                // Only consign real food if the public pantry is critically low and a
-                // courier can actually collect. Simulated transit uses the same
-                // minimum active-clock interval as the runtime handoff.
+                // A prepared delivery may queue while a courier is finishing
+                // another real task. Producers retain one ration unless well
+                // fed; the paid lot is conserved until its eventual handoff.
                 if(expand&&central&&offset%600==0&&foodNoStock>=4){
-                    var dispatch=c.dispatch();
-                    for(UUID driver:couriers){
-                        var lot=dispatch.custody(driver);
-                        if(lot!=null&&tick>=lot.ready()&&dispatch.deliver(driver,lot,tick)){coopDeliveries++;coopWages+=FosaDispatch.COURIER_PAY;foodSupply+=FosaDispatch.LOT;}
-                    }
-                    boolean available=couriers.stream().anyMatch(driver->dispatch.eligible(driver,tick));
-                    if(available)for(UUID producer:poorest(cooks,e)){
-                        if(s.get(producer,Canteen.PACKED_KEY)<5)continue;
+                    for(UUID producer:poorest(cooks,e)){
+                        int held=s.get(producer,Canteen.PACKED_KEY);
+                        if(held<4||held==4&&c.needs(producer).hunger()<16)continue;
                         var quote=dispatch.producer(producer,tick);if(quote!=null){check(dispatch.consign(producer,quote,tick));break;}
                     }
-                    for(UUID driver:poorest(couriers,e)){var offer=dispatch.quote(driver,tick);if(offer!=null){check(dispatch.pickup(driver,offer,tick));break;}}
                 }
                 if((central||night)&&offset%600==0)for(UUID trader:poorest(traders,e)){
                     if(e.credits(trader)<8||s.get(trader,Canteen.PACKED_KEY)>=3||c.rationsAt(tick)>(night?4:8)||c.cash()<40)continue;
@@ -261,7 +266,8 @@ public final class PopulationPressureTest{
                 }
                 // One purchase at 15:36 or 21:36 if the resident has no packed
                 // ration. Reserve walk-in service, let scarcity remain real.
-                if(offset==15600||offset==21600)for(UUID p:ids){
+                final Canteen currentMeals=c;
+                if(offset==15600||offset==21600)for(UUID p:foodNoStock>=4?ids.stream().sorted(Comparator.comparingInt((UUID resident)->currentMeals.needs(resident).hunger()).thenComparing(UUID::compareTo)).toList():ids){
                     if(s.get(p,Canteen.PACKED_KEY)==0){var q=c.packedQuote(p,tick,night);if(q!=null)check(c.pack(p,q,tick,night));}
                 }
                 if(offset%1200==0){
