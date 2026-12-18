@@ -24,7 +24,7 @@ final class NightSupply{
      * exhausted. This is a paid transport, not another ordinary XP job. */
     private boolean eligible(UUID p,int day){
         return day>=0&&day<Integer.MAX_VALUE&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&
-            s.get(p,"night_supply_token")==0&&s.get(p,"utility_waste_token")==0&&s.get(p,"surplus_token")==0&&s.get(p,"water_project_custody")==0&&s.get(p,"cleanup_kind")==0&&
+            s.get(p,"fosa_dispatch_token")==0&&s.get(p,"night_supply_token")==0&&s.get(p,"utility_waste_token")==0&&s.get(p,"surplus_token")==0&&s.get(p,"water_project_custody")==0&&s.get(p,"cleanup_kind")==0&&
             !e.chemicalBusy(p)&&!e.kitchen(p)&&e.delivery(p)==null&&e.mechanic(p)==null;
     }
     Offer quote(UUID p,int tick,int day){

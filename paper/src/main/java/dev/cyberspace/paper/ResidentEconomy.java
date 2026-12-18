@@ -231,7 +231,7 @@ public final class ResidentEconomy {
     }
     public boolean kitchen(UUID p){return store.get(p,"kitchen_phase")!=0||store.get(p,"pizza_phase")!=0;}
     public boolean chemicalBusy(UUID p){return store.get(p,"chemical_phase")!=0;}
-    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"night_supply_token")==0&&store.get(p,"utility_waste_token")==0&&store.get(p,"surplus_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
+    public boolean ordinaryAvailable(UUID p,int day){return store.get(p,"fosa_dispatch_token")==0&&store.get(p,"night_supply_token")==0&&store.get(p,"utility_waste_token")==0&&store.get(p,"surplus_token")==0&&!chemicalBusy(p)&&!kitchen(p)&&delivery(p)==null&&mechanic(p)==null&&remaining(p,day)>0;}
     public int workshopStock(){return store.global("workshop_scrap");}
     public int workshopCash(){return store.global("workshop_budget");}
     public record Delivery(int phase,int quantity,int deadline,int serial){}

@@ -31,6 +31,12 @@ final class WorkBoard {
                 nightOffer!=null?nightOffer.rations()+" raciones + "+nightOffer.water()+" aguas · 6 cr · XP solo con cupo":nightSupply.status(tick),
                 nightLot!=null?State.RESERVED:nightOffer!=null?State.READY:tick%24000>=12000&&tick%24000<18000?State.PREPARE:State.CLOSED,nightLot!=null?FOOD:IVO));
         }
+        var coop=food.dispatch();var coopLot=coop.custody(p);
+        if(e.career(p)==ResidentEconomy.Career.LOGISTICS){
+            var offer=coop.quote(p,tick);
+            out.add(new Entry("Reparto cooperativo",coopLot!=null?"4 raciones · 6 cr · "+seconds(coopLot.due(),tick):coop.status(tick),
+                coopLot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,coopLot!=null?IVO:FOSA_PREP));
+        }
         var kit=e.mechanic(p);
         out.add(new Entry("Montaje de kit",kit!=null?(tick>=kit.ready()?"Listo · ":"En preparación · ")+seconds(kit.deadline(),tick):"14 cr · 1 cupo · requiere stock y oficio compatible",
             kit!=null?State.RESERVED:!shift?State.CLOSED:e.mechanicOffer(p,day,tick)?State.READY:State.PREPARE,TARO));

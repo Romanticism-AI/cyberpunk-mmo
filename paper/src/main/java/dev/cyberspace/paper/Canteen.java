@@ -15,6 +15,7 @@ public final class Canteen {
             throw new IOException("Food initialization");
         if(s.global("food_version")!=1)throw new IOException("Food schema");
     }
+    FosaDispatch dispatch(){return new FosaDispatch(s,e);}
     public int cash(){return s.global("food_cash");}
     public int rations(){return s.global("rations");}
     public int protein(){return s.global("protein");}
