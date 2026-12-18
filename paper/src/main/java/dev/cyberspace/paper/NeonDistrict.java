@@ -1314,7 +1314,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(31,icon(nightJob||q.kitchenOffer?Material.FURNACE:Material.BARRIER,nightJob?"Finalizar lote nocturno":"Preparar lote nocturno de emergencia","Cocinero · 2 proteínas · 4 cr · 1 cupo","Lotes "+canteen.batches(clock.tick())+"/"+Canteen.MAX_BATCHES));
                 if(nightJob)q.inventory.setItem(32,icon(Material.BARRIER,"Cancelar lote nocturno"));
                 q.nightLot=nightSupply.custody(id);
-                q.inventory.setItem(33,icon(q.nightLot==null?Material.BARRIER:Material.CHEST,"Entregar lote municipal",nightSupply.status(clock.tick()),"6 cr · un cupo · solo titular"));
+                q.inventory.setItem(33,icon(q.nightLot==null?Material.BARRIER:Material.CHEST,"Entregar lote municipal",nightSupply.status(clock.tick()),"6 cr · XP solo con cupo · solo titular"));
             }
         }else if(kind.equals("housing")){
             int home=housing.home(id),now=Housing.now();q.leaseDue=housing.due(id);

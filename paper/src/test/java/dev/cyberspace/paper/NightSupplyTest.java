@@ -31,6 +31,14 @@ public final class NightSupplyTest{
     supply.expire(overdue.deadline());check(supply.custody(a)==null&&NightSupply.escrow(s)==6&&e.credits(a)==0);
     check(supply.pickup(b,supply.quote(b,60000,22),60000,22)&&supply.deliver(b,supply.custody(b),66000,22));
     check(c.rations()+c.nightRations()==19&&c.waterStock()+c.nightWater()==3&&e.credits(b)==12&&c.cash()==88);
+    
+    // After the ordinary real-day quota is exhausted, a real sealed lot
+    // still pays transport labor, but never drops XP, new merit or a job.
+    check(s.transact(a,Map.of(),Map.of("quota_day",22,"ordinary",3),Map.of(),Map.of("rations",12,"night_rations",0,"drinking",4,"night_drinking",0)));
+    int xp=e.xp(a),px=e.professionalXp(a),jobs=e.completedJobs(a),balance=e.credits(a);
+    var extra=supply.quote(a,84000,22);check(extra!=null&&supply.pickup(a,extra,84000,22));
+    var third=supply.custody(a);check(supply.deliver(a,third,90000,22)&&!supply.deliver(a,third,90001,22));
+    check(e.credits(a)==balance+6&&e.xp(a)==xp&&e.professionalXp(a)==px&&e.completedJobs(a)==jobs&&e.remaining(a,22)==0&&c.rations()==8&&c.nightRations()==4&&c.waterStock()==2&&c.nightWater()==2);
     Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_NIGHT_SUPPLY_PASS checks="+checks);
  }
 }

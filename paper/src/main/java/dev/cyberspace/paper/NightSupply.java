@@ -20,7 +20,13 @@ final class NightSupply{
     Lot custody(UUID p){return phase()==2&&serial()>0&&s.get(p,"night_supply_token")==serial()?new Lot(serial(),r(),w(),s.global("night_supply_due")):null;}
     static int incomingRations(ResidentStore s){return s.global("night_supply_phase")==0?0:s.global("night_supply_rations");}
     static int escrow(ResidentStore s){return s.global("night_supply_phase")==0?0:PAY;}
-    private boolean eligible(UUID p,int day){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&e.ordinaryAvailable(p,day);}
+    /** Real municipal goods can still be moved after progression quota is
+     * exhausted. This is a paid transport, not another ordinary XP job. */
+    private boolean eligible(UUID p,int day){
+        return day>=0&&day<Integer.MAX_VALUE&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&
+            s.get(p,"night_supply_token")==0&&s.get(p,"utility_waste_token")==0&&s.get(p,"surplus_token")==0&&s.get(p,"water_project_custody")==0&&s.get(p,"cleanup_kind")==0&&
+            !e.chemicalBusy(p)&&!e.kitchen(p)&&e.delivery(p)==null&&e.mechanic(p)==null;
+    }
     Offer quote(UUID p,int tick,int day){
         synchronized(s){
             if(tick<0||tick>Integer.MAX_VALUE-WINDOW||tick%24000<12000||tick%24000>=18000||!eligible(p,day)||phase()>=2||serial()==Integer.MAX_VALUE)return null;
@@ -44,13 +50,17 @@ final class NightSupply{
     }
     boolean deliver(UUID p,Lot q,int tick,int day)throws IOException{
         synchronized(s){
-            if(q==null||!q.equals(custody(p))||tick>=q.deadline||!Canteen.nightShift(tick)||e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.LOGISTICS||e.remaining(p,day)==0||e.credits(p)>Integer.MAX_VALUE-PAY)return false;
+            if(q==null||!q.equals(custody(p))||tick>=q.deadline||!Canteen.nightShift(tick)||e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.LOGISTICS||day<0||day==Integer.MAX_VALUE||e.credits(p)>Integer.MAX_VALUE-PAY)return false;
             int nr=s.global("night_rations"),nw=s.global("night_drinking");
             if(nr+q.rations>RATION_CAP||nw+q.water>WATER_CAP)return false;
             int old=s.get(p,"quota_day"),used=s.get(p,"ordinary"),balance=e.credits(p);
-            Map<String,Integer> before=new HashMap<>(Map.of("night_supply_token",q.serial,"credits",balance,"quota_day",old,"ordinary",used,"xp",e.xp(p)));
-            Map<String,Integer> after=new HashMap<>(Map.of("night_supply_token",0,"credits",balance+PAY,"quota_day",Math.max(old,day),"ordinary",(day>old?0:used)+1,"xp",PaperDomainAccess.jobXp(e.xp(p),65,1)));
-            e.recordJob(p,before,after);e.addProfession(p,day,36,before,after);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.LOGISTICS,before,after);
+            Map<String,Integer> before=new HashMap<>(Map.of("night_supply_token",q.serial,"credits",balance));
+            Map<String,Integer> after=new HashMap<>(Map.of("night_supply_token",0,"credits",balance+PAY));
+            if(e.remaining(p,day)>0){
+                before.putAll(Map.of("quota_day",old,"ordinary",used,"xp",e.xp(p)));
+                after.putAll(Map.of("quota_day",Math.max(old,day),"ordinary",(day>old?0:used)+1,"xp",PaperDomainAccess.jobXp(e.xp(p),65,1)));
+                e.recordJob(p,before,after);e.addProfession(p,day,36,before,after);DistrictCampaign.proof(s,e,p,ResidentEconomy.Career.LOGISTICS,before,after);
+            }
             return s.transact(p,before,after,Map.of("night_supply_phase",2,"night_supply_serial",q.serial,"night_rations",nr,"night_drinking",nw),
                 Map.of("night_supply_phase",0,"night_supply_rations",0,"night_supply_water",0,"night_supply_due",0,"night_supply_day",tick/24000+1,"night_rations",nr+q.rations,"night_drinking",nw+q.water));
         }

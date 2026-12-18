@@ -22,7 +22,7 @@ public final class PopulationPressureTest{
         Path dir=Files.createTempDirectory("nd-demand-"+people),file=dir.resolve("ledger");
         ResidentStore s=new ResidentStore(file);ResidentEconomy e=new ResidentEconomy(s);Canteen c=new Canteen(s,e);
         UtilityService u=new UtilityService(s,e);SewerFood sewer=new SewerFood(s,e);
-        List<UUID> ids=new ArrayList<>(),cooks=new ArrayList<>(),hunters=new ArrayList<>(),couriers=new ArrayList<>(),mechanics=new ArrayList<>(),growers=new ArrayList<>(),suppliers=new ArrayList<>(),electronicWorkers=new ArrayList<>();
+        List<UUID> ids=new ArrayList<>(),cooks=new ArrayList<>(),hunters=new ArrayList<>(),couriers=new ArrayList<>(),mechanics=new ArrayList<>(),growers=new ArrayList<>(),traders=new ArrayList<>(),suppliers=new ArrayList<>(),electronicWorkers=new ArrayList<>();
         var roles=List.of(COOK,COOK,RECOVERY,LOGISTICS,CHEMIST,CHEMIST,MECHANIC,COOK,COOK,RECOVERY,RECOVERY,TRADER);
         // Staggered preparation from empty disk. No account or item grants.
         // The measured active session begins after onboarding; node cooldowns
@@ -31,7 +31,7 @@ public final class PopulationPressureTest{
             UUID p=new UUID(people,i+1);ids.add(p);
             check(e.credits(p)==0&&e.start(p));gather(e,p,ResidentEconomy.Material.SCRAP,4);
             var role=roles.get(i%roles.size());check(e.favor(p,REAL_DAY)&&e.claim(p)&&e.choose(p,role));
-            switch(role){case COOK->cooks.add(p);case RECOVERY->{hunters.add(p);suppliers.add(p);electronicWorkers.add(p);}case LOGISTICS->couriers.add(p);case MECHANIC->{mechanics.add(p);electronicWorkers.add(p);}case CHEMIST->growers.add(p);case TRADER->suppliers.add(p);default->throw new AssertionError("unexpected role");}
+            switch(role){case COOK->cooks.add(p);case RECOVERY->{hunters.add(p);suppliers.add(p);electronicWorkers.add(p);}case LOGISTICS->couriers.add(p);case MECHANIC->{mechanics.add(p);electronicWorkers.add(p);}case CHEMIST->growers.add(p);case TRADER->{suppliers.add(p);traders.add(p);}default->throw new AssertionError("unexpected role");}
             check(u.recycleBottle(p,u.bottleQuote(p))&&s.get(p,"bottle")==1);
         }
         check(e.stock(ResidentEconomy.Material.SCRAP)==12&&s.global("welcome_repair")==2*people-6);
@@ -81,7 +81,7 @@ public final class PopulationPressureTest{
                 if(central&&offset%1200==600){
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;
                         for(var material:ResidentEconomy.Material.values()){
-                            if((mechanics.contains(p)||suppliers.contains(p))&&e.count(p,material,false)<=(material==ResidentEconomy.Material.SCRAP?2:1))continue;
+                            if((mechanics.contains(p)||hunters.contains(p)||traders.contains(p)&&e.count(p,ResidentEconomy.Material.COMPONENT,false)>0)&&e.count(p,material,false)<=(material==ResidentEconomy.Material.SCRAP?2:1))continue;
                             var quote=e.quote(p,material,false,false,1);if(quote!=null){check(e.trade(p,quote));marketIncome+=quote.total();break;}
                         }
                     }
@@ -90,17 +90,29 @@ public final class PopulationPressureTest{
                     for(UUID p:ids){var claim=waste.claim(p);if(claim!=null&&tick>=claim.ready()&&waste.deliver(p,claim,tick)){wasteWages+=claim.pay();}}
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;var q=waste.quote(p,tick);if(q!=null)check(waste.pickup(p,q,tick));}
                 }
-                if(offset==12000){var q=supply.quote(courier,tick,REAL_DAY);if(q!=null)check(supply.pickup(courier,q,tick,REAL_DAY));}
+                if(offset==12000)for(UUID driver:poorest(couriers,e)){var q=supply.quote(driver,tick,REAL_DAY);if(q!=null){check(supply.pickup(driver,q,tick,REAL_DAY));break;}}
                 if(offset==16800)supply.npcPickup(tick);
                 if(offset==18000){
                     if(supply.npcCarrying())check(supply.npcDeliver(tick));
-                    else if(supply.custody(courier)!=null)check(supply.deliver(courier,supply.custody(courier),tick,REAL_DAY));
+                    else for(UUID driver:couriers)if(supply.custody(driver)!=null){check(supply.deliver(driver,supply.custody(driver),tick,REAL_DAY));break;}
                     UUID hunter=hunters.get(huntTurn++%hunters.size());
                     for(int slot=6;slot<8;slot++)check(sewer.admit(slot,tick,99)&&sewer.hunt(hunter,slot,sewer.generation(slot),tick,REAL_DAY));
                     var q=urban.quote(hunter,UrbanServices.Kind.FOOD,tick,REAL_DAY);if(q!=null)check(urban.settle(hunter,q,tick,REAL_DAY));
                 }
                 if(central)sewer.process(tick);else if(night)sewer.processNight(tick);
                 if(expand){
+                    
+                    // Brokers buy actual electronic originals at a negotiated price
+                    // only while the market is oversupplied and a pump kit is needed.
+                    if(offset%600==0&&!u.pumpKit()&&u.usedDraws(day)>=u.partsTrigger(day)&&u.pumpCycles(day)<UtilityService.MAX_PUMP_CYCLES&&s.global("utility_cash")>=40){
+                        for(UUID trader:poorest(traders,e)){
+                            if(e.count(trader,ResidentEconomy.Material.SCRAP,false)<2||e.count(trader,ResidentEconomy.Material.COMPONENT,false)>0||e.credits(trader)<15||e.stock(ResidentEconomy.Material.COMPONENT)<6)continue;
+                            MaterialExchange exchange=new MaterialExchange(s,e);
+                            for(UUID hunter:hunters)if(e.count(hunter,ResidentEconomy.Material.COMPONENT,false)>=2){
+                                var offer=exchange.offer(hunter,trader,"component",1,15,tick);if(offer!=null&&exchange.accept(trader,offer,tick))break;
+                            }
+                        }
+                    }
                     for(UUID supplier:poorest(suppliers,e)){
                         var parts=u.partsQuote(supplier,tick);if(parts!=null){check(u.supplyParts(supplier,parts,tick));partsPurchases++;break;}}
                     for(UUID worker:poorest(mechanics,e)){var pump=u.pumpQuote(worker,tick,REAL_DAY);
@@ -127,6 +139,13 @@ public final class PopulationPressureTest{
                         }
                         var prep=c.mixedQuote(cook,tick,night);if(prep==null)prep=c.privateQuote(cook,tick,night);
                         if(prep!=null){check(c.preparePrivate(cook,prep,tick,night));produced+=prep.quantity();privateServings+=prep.quantity();if(prep.grade()>0)mixedBatches++;}
+                    }
+                }
+                if((central||night)&&offset%600==0)for(UUID trader:poorest(traders,e)){
+                    if(e.credits(trader)<8||s.get(trader,Canteen.PACKED_KEY)>=3||c.rationsAt(tick)>(night?4:8)||c.cash()<40)continue;
+                    MaterialExchange exchange=new MaterialExchange(s,e);
+                    for(UUID cook:poorest(cooks,e))if(s.get(cook,Canteen.PACKED_KEY)>=4){
+                        var order=exchange.offer(cook,trader,Canteen.PACKED_KEY,2,8,tick);if(order!=null&&exchange.accept(trader,order,tick)){var resell=c.rationSupply(trader,tick,night);if(resell!=null){check(c.supplyRations(trader,resell,tick,night));foodSupply+=2;}break;}
                     }
                 }
                 if((central||night)&&offset%600==0)for(UUID p:poorest(cooks,e)){

@@ -28,7 +28,7 @@ final class WorkBoard {
         var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
         if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){
             out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · entrega 18–23":
-                nightOffer!=null?nightOffer.rations()+" raciones + "+nightOffer.water()+" aguas · 6 cr · 1 cupo":nightSupply.status(tick),
+                nightOffer!=null?nightOffer.rations()+" raciones + "+nightOffer.water()+" aguas · 6 cr · XP solo con cupo":nightSupply.status(tick),
                 nightLot!=null?State.RESERVED:nightOffer!=null?State.READY:tick%24000>=12000&&tick%24000<18000?State.PREPARE:State.CLOSED,nightLot!=null?FOOD:IVO));
         }
         var kit=e.mechanic(p);
