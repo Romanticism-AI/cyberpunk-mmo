@@ -51,6 +51,17 @@ public final class SupplyExpansionTest{
         u=new UtilityService(s,e);var refund=u.pumpQuote(m,34000,20);
         check(refund!=null&&!refund.paidJob()&&refund.pay()==UtilityService.PUMP_REIMBURSE&&u.servicePump(m,refund,34000,20));
         check(e.credits(m)==wallet+UtilityService.PUMP_REIMBURSE&&e.xp(m)==originalXp&&e.professionalXp(m)==professional&&e.completedJobs(m)==jobs&&e.remaining(m,20)==0&&u.drawCapacity(1)==56&&s.global("utility_cash")==0);
+        // Genuine purchase separates material supplier and mechanic. The
+        // wage is escrowed until the kit is consumed, even without daily quota.
+        check(s.transact(other,Map.of(),Map.of("scrap",2,"component",1),Map.of("utility_cash",0),Map.of("utility_cash",100,"draw_day",3,"draw_count",16)));
+        var parts=u.partsQuote(other,58000);int supplierWallet=e.credits(other);
+        check(parts!=null&&!u.supplyParts(m,parts,58000)&&u.supplyParts(other,parts,58000)&&!u.supplyParts(other,parts,58001));
+        check(e.credits(other)==supplierWallet+30&&s.get(other,"scrap")==0&&s.get(other,"component")==0&&s.global("utility_cash")==60&&u.pumpKit()&&s.global("pump_parts_escrow")==10);
+        check(u.pumpQuote(m,58000,20)==null);
+        check(s.transact(other,Map.of(),Map.of(),Map.of("draw_count",16),Map.of("draw_count",20)));
+        s=new ResidentStore(file);e=new ResidentEconomy(s);u=new UtilityService(s,e);int mw=e.credits(m);
+        var publicPump=u.pumpQuote(m,59000,20);check(publicPump!=null&&publicPump.publicKit()&&!publicPump.paidJob()&&publicPump.pay()==10);
+        check(u.servicePump(m,publicPump,59000,20)&&!u.servicePump(m,publicPump,59001,20)&&u.drawCapacity(2)==56&&!u.pumpKit()&&s.global("pump_parts_escrow")==0&&s.global("utility_cash")==60&&e.credits(m)==mw+10);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_SUPPLY_EXPANSION_PASS checks="+checks);
     }
 }

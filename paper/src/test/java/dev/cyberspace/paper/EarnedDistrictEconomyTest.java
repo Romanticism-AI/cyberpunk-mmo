@@ -10,7 +10,7 @@ public final class EarnedDistrictEconomyTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int waterMisses,int unableToPay,int noDraw,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
+    record Pressure(int people,int foodMisses,int waterMisses,int unableToPay,int noDraw,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
         String[] nodes=material==ResidentEconomy.Material.SCRAP?new String[]{"0","1","2","3","4","5"}:new String[]{"el0","el1","el2"};
@@ -44,7 +44,7 @@ public final class EarnedDistrictEconomyTest{
         }
         for(UUID p:poorest(ids,e)){if(p.equals(ids.get(6)))continue;var q=e.quote(p,ResidentEconomy.Material.COMPONENT,false,false,1);if(q!=null){check(e.trade(p,q));marketIncome+=q.total();}}
         long sessionStart=now+180000;
-        int pumpRepairs=0,reimbursedRepairs=0,privateServings=0;
+        int pumpRepairs=0,partsPurchases=0,publicRepairs=0,reimbursedRepairs=0,privateServings=0;
         int initial=c.rations(),produced=0,meals=0,npcMeals=0,foodMisses=0,waterMisses=0,unableToPay=0,noDraw=0,drawBlocks=0,crops=0,minHunger=20,minThirst=20;
         UUID hunter=ids.get(2),courier=ids.get(3);
         for(int day=0;day<days;day++){
@@ -93,8 +93,11 @@ public final class EarnedDistrictEconomyTest{
                 }
                 if(central)sewer.process(tick);else if(night)sewer.processNight(tick);
                 if(expand){
-                    UUID mechanic=ids.get(6);var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
-                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;if(!pump.paidJob())reimbursedRepairs++;}
+                    UUID mechanic=ids.get(6);
+                    for(UUID supplier:poorest(List.of(ids.get(2),ids.get(9),ids.get(10),ids.get(11)),e)){
+                        var parts=u.partsQuote(supplier,tick);if(parts!=null){check(u.supplyParts(supplier,parts,tick));partsPurchases++;break;}}
+                    var pump=u.pumpQuote(mechanic,tick,REAL_DAY);
+                    if(pump!=null){check(u.servicePump(mechanic,pump,tick,REAL_DAY));pumpRepairs++;if(pump.publicKit())publicRepairs++;else if(!pump.paidJob())reimbursedRepairs++;}
                     if((central||night)&&offset>=7200&&offset<=21600&&offset%2400==0){
                         List<UUID> cooks=List.of(ids.get(7),ids.get(8),ids.get(0),ids.get(1));
                         UUID cook=ids.get(7+(offset/2400)%2);
@@ -210,7 +213,7 @@ public final class EarnedDistrictEconomyTest{
         int finalCash=ids.stream().mapToInt(e::credits).sum(),poor=0;for(UUID p:ids)if(e.credits(p)<4)poor++;
         int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash");
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,waterMisses,unableToPay,noDraw,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
+        return new Pressure(people,foodMisses,waterMisses,unableToPay,noDraw,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(12,true,4);
