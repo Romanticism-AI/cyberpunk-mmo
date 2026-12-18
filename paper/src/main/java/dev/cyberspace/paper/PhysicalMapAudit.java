@@ -68,6 +68,7 @@ final class PhysicalMapAudit {
         for(int i=Housing.FIRST;i<=Housing.LAST;i++){var p=Housing.unit(i).entrance();if(!g.reached(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("home:"+i);}
         for(var landmark:DistrictDiscovery.Landmark.values())if(!g.reached(new WalkGraph.Point(landmark.x,landmark.y,landmark.z)))missing.add("discovery:"+landmark.name());
         for(var p:List.of(new WalkGraph.Point(-9,65,54),new WalkGraph.Point(-7,65,54),new WalkGraph.Point(-10,65,58)))if(!street.contains(p))missing.add("fosa_cooperative:"+p);
+        if(!street.contains(new WalkGraph.Point(NightSupply.APPROACH[0],NightSupply.APPROACH[1],NightSupply.APPROACH[2])))missing.add("night_supply:public_receiver");
         if(!street.contains(new WalkGraph.Point(NightLocker.APPROACH[0],NightLocker.APPROACH[1],NightLocker.APPROACH[2])))missing.add("night_locker:public_approach");
         if(!street.contains(new WalkGraph.Point(SouthIntake.APPROACH[0],SouthIntake.APPROACH[1],SouthIntake.APPROACH[2])))missing.add("south_intake:public_approach");
         for(var dest:DistrictWayfinding.Destination.values()){var p=dest.point;if(!g.near(new WalkGraph.Point(p.x(),p.y(),p.z())))missing.add("landmark:"+dest.name());}

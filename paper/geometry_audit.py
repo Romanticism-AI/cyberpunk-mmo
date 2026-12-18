@@ -122,6 +122,7 @@ def audit(root,atlas_path=None):
     for point in ((103,65,35),(103,65,49),(93,65,61),(91,70,53),(91,75,53),(94,80,54),(106,65,55)):
         assert point in seen,f"Unreachable Relay Commons route {point}"
     interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
+    assert block(-10,65,73)=="barrel" and (-11,65,73) in public,"Unreachable night supply receiver"
     assert block(36,65,74)=="dispenser" and (37,65,74) in public and (37,65,75) in public,"Unreachable night locker"
     assert block(20,65,199)=="water_cauldron" and (20,65,200) in public,"Unreachable south intake"
     assert block(24,65,197)=="water" and block(24,67,197)=="iron_bars","South intake basin incomplete"

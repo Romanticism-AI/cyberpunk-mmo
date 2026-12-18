@@ -40,9 +40,9 @@ final class WorkBoard {
                 hydraulicLot!=null?State.RESERVED:hydraulic.quote(p,tick)!=null?State.READY:State.PREPARE,hydraulicLot!=null?FILTER:NELA));
         var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
         if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){
-            out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · entrega 18–23":
+            out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · depósito 12–23 tras 45 s":
                 nightOffer!=null?nightOffer.rations()+" raciones + "+nightOffer.water()+" aguas · 6 cr · XP solo con cupo":nightSupply.status(tick),
-                nightLot!=null?State.RESERVED:nightOffer!=null?State.READY:tick%24000>=12000&&tick%24000<18000?State.PREPARE:State.CLOSED,nightLot!=null?FOOD:IVO));
+                nightLot!=null?State.RESERVED:nightOffer!=null?State.READY:tick%24000>=12000&&tick%24000<18000?State.PREPARE:State.CLOSED,nightLot!=null?NIGHT_RECEIVER:IVO));
         }
         var coop=food.dispatch();var coopLot=coop.custody(p);
         if(e.career(p)==ResidentEconomy.Career.LOGISTICS){

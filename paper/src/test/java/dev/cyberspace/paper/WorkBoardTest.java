@@ -46,7 +46,7 @@ public final class WorkBoardTest{
         check(find(board,l,"Reparto a La Fosa",shipmentTick).state()==WorkBoard.State.READY);
         check(ns.pickup(l,ns.quote(l,shipmentTick,20),shipmentTick,20));
         var shipment=find(board,l,"Reparto a La Fosa",shipmentTick+1);
-        check(shipment.state()==WorkBoard.State.RESERVED&&shipment.destination()==FOOD);
+        check(shipment.state()==WorkBoard.State.RESERVED&&shipment.destination()==NIGHT_RECEIVER);
         check(e.deliveryOffer(l,20)==0&&!e.ordinaryAvailable(l,20));
         check(ns.release(l,ns.custody(l)));
         byte[] before=Files.readAllBytes(file);

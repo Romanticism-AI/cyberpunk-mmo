@@ -14,7 +14,7 @@ public final class NightSupplyTest{
     var offer=supply.quote(a,12000,20);check(offer!=null&&offer.rations()==4&&offer.water()==2&&supply.pickup(a,offer,12000,20));
     var lot=supply.custody(a);check(lot!=null&&c.rations()==16&&c.waterStock()==2&&c.cash()==94&&NightSupply.escrow(s)==6&&!e.ordinaryAvailable(a,20));
     check(e.deliveryOffer(a,20)==0&&!e.reserveDelivery(a,4,20,13000));
-    check(!supply.deliver(a,lot,17999,20)&&!supply.deliver(b,lot,18000,20)&&supply.quote(b,13000,20)==null);
+    check(!supply.deliver(a,lot,12000+NightSupply.TRAVEL-1,20)&&!supply.deliver(b,lot,18000,20)&&supply.quote(b,13000,20)==null);
     check(supply.release(a,lot)&&!supply.release(a,lot)&&e.ordinaryAvailable(a,20));
     check(c.rations()==16&&c.waterStock()==2&&c.cash()==94);
     check(supply.pickup(b,supply.quote(b,13000,20),13000,20));
@@ -22,7 +22,8 @@ public final class NightSupplyTest{
     // Restart during transit; no second reservation or reward.
     s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);supply=new NightSupply(s,e);
     check(supply.custody(b).equals(second)&&!supply.deliver(b,lot,18000,20));
-    check(supply.deliver(b,second,18000,20)&&!supply.deliver(b,second,18001,20));
+    check(supply.deliver(b,second,13000+NightSupply.TRAVEL,20)&&!supply.deliver(b,second,18001,20));
+    check(c.nightQuote(b,Canteen.Purchase.RATION,13000+NightSupply.TRAVEL)==null);
     check(c.nightRations()==4&&c.nightWater()==2&&c.rations()==16&&c.waterStock()==2&&e.credits(b)==6&&e.remaining(b,20)==2&&NightSupply.escrow(s)==0);
     check(supply.quote(a,17999,20)==null);
     c.advance(b,60,60);var relief=c.nightQuote(b,Canteen.Purchase.RELIEF,18000);

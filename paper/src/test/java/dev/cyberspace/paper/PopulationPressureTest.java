@@ -102,6 +102,9 @@ public final class PopulationPressureTest{
                     for(UUID p:poorest(ids,e)){if(e.credits(p)>=30)continue;var q=waste.quote(p,tick);if(q!=null)check(waste.pickup(p,q,tick));}
                 }
                 if(offset==12000)for(UUID driver:poorest(couriers,e)){var q=supply.quote(driver,tick,REAL_DAY);if(q!=null){check(supply.pickup(driver,q,tick,REAL_DAY));break;}}
+                for(UUID driver:couriers){
+                    var lot=supply.custody(driver);if(lot!=null&&tick>=lot.ready())check(supply.deliver(driver,lot,tick,REAL_DAY));
+                }
                 if(offset==16800)supply.npcPickup(tick);
                 if(offset==18000){
                     if(supply.npcCarrying())check(supply.npcDeliver(tick));

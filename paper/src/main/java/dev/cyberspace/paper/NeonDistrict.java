@@ -211,6 +211,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         for(Node n:NODES)if(!loaded(n.pos)||block(n.pos).getType()!=n.marker)return false;
         for(var d:AdvancedRecovery.Deposit.values())if(!loaded(d.pos())||block(d.pos()).getType()!=advancedMarker(d))return false;
         if(!loaded(new int[]{90,65,121})||!loaded(new int[]{90,58,121})||block(new int[]{90,65,121}).getType()!=Material.LADDER||block(new int[]{90,58,121}).getType()!=Material.LADDER)return false;
+        if(!loaded(NightSupply.RECEIVER)||block(NightSupply.RECEIVER).getType()!=Material.BARREL||!walkable(NightSupply.APPROACH))return false;
         if(!loaded(NightLocker.TERMINAL)||block(NightLocker.TERMINAL).getType()!=Material.DISPENSER||!walkable(NightLocker.APPROACH))return false;
         if(!loaded(SouthIntake.TERMINAL)||block(SouthIntake.TERMINAL).getType()!=Material.WATER_CAULDRON||!walkable(SouthIntake.APPROACH))return false;
         if(!loaded(WATER)||block(WATER).getType()!=Material.WATER_CAULDRON||!loaded(FILTER)||block(FILTER).getType()!=Material.BLAST_FURNACE||!loaded(LAB)||block(LAB).getType()!=Material.BREWING_STAND)return false;
@@ -1225,7 +1226,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             q.inventory.setItem(30,q.kitchen!=null||q.kitchenOffer?DistrictArt.apply(kitchenIcon,DistrictArt.COOKING_POT):kitchenIcon);
             if(q.kitchen!=null)q.inventory.setItem(31,icon(Material.BARRIER,"Cancelar pedido"));
             q.nightOffer=nightSupply.quote(id,clock.tick(),day());q.nightLot=nightSupply.custody(id);
-            q.inventory.setItem(43,icon(q.nightOffer==null?Material.BARRIER:Material.CHEST,"Reparto a La Fosa",nightSupply.status(clock.tick()),q.nightOffer==null?"Repartidor · 6 cr":q.nightOffer.rations()+" raciones + "+q.nightOffer.water()+" aguas · 6 cr","Recogida 12–18 · entrega 18–23 · Lio puede cubrir urgencias desde 16:48"));
+            q.inventory.setItem(43,icon(q.nightOffer==null?Material.BARRIER:Material.CHEST,"Reparto a La Fosa",nightSupply.status(clock.tick()),q.nightOffer==null?"Repartidor · 6 cr":q.nightOffer.rations()+" raciones + "+q.nightOffer.water()+" aguas · 6 cr","Recogida 12–18 · depósito 12–23 tras 45 s · Lio cubre urgencias desde 16:48"));
             if(q.nightLot!=null)q.inventory.setItem(44,icon(Material.BARRIER,"Devolver custodia al depósito","No paga · conserva mercancía sellada"));
         }else if(kind.equals("annexfood")){
             q.privatePrep=canteen.annexQuote(id,clock.tick());q.privateMixed=canteen.annexMixedQuote(id,clock.tick());
@@ -1482,6 +1483,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         if(Arrays.equals(pos,CLINIC)&&b.getType()==Material.SMITHING_TABLE){service(p,"clinic");return;}
         if(Arrays.equals(pos,FOOD)&&b.getType()==Material.HAY_BLOCK){service(p,"food");return;}
         if(Arrays.equals(pos,Canteen.ANNEX_BENCH)&&b.getType()==Material.SMOKER){open(p,"annexfood");return;}
+        if(Arrays.equals(pos,NightSupply.RECEIVER)&&b.getType()==Material.BARREL){
+            try{clock.flush();var lot=nightSupply.custody(p.getUniqueId());boolean ok=nightSupply.deliver(p.getUniqueId(),lot,clock.tick(),day());msg(p,ok?"Lote recibido en depósito · +6 cr":"Depósito municipal · recoge en Ivo 12–18, entrega 12–23 tras 45 s de tránsito");}catch(IOException ex){bound=false;getLogger().severe("ND_PAPER_NIGHT_RECEIPT_HALTED");}return;
+        }
         if(Arrays.equals(pos,NightLocker.TERMINAL)&&b.getType()==Material.DISPENSER){open(p,"nightlocker");return;}
         if(Arrays.equals(pos,SouthIntake.TERMINAL)&&b.getType()==Material.WATER_CAULDRON){open(p,"southintake");return;}
         if(Arrays.equals(pos,WATER)&&b.getType()==Material.WATER_CAULDRON){open(p,"water");return;}
@@ -2088,7 +2092,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                     case OPEN->false;
                 };
             }else if(factionPage){clock.flush();if(slot==31)success=factions.join(id,q.side,clock.tick());else if(slot==32)success=factions.leave(id,q.side,clock.tick());else if(q.factionQuotes.containsKey(slot))success=factions.settle(id,q.factionQuotes.get(slot),clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==21)success=q.chemicalJob==null?q.chemicalOffer&&chemistry.reserve(id,clock.tick(),day(),q.chemicalQuantity):chemistry.finish(id,q.chemicalJob,clock.tick(),day());else if(q.side==Factions.Side.QUIMIOBARONES&&slot==22)success=chemistry.cancel(id,q.chemicalJob);}
-            else if(eventPage&&q.eventKind==UrbanServices.Kind.FOOD&&slot>=28&&slot<=35&&urbanStaff(q.eventKind)&&Canteen.nightShift(clock.tick())){
+            else if(eventPage&&q.eventKind==UrbanServices.Kind.FOOD&&slot>=28&&slot<=38&&urbanStaff(q.eventKind)&&Canteen.nightShift(clock.tick())){
                 clock.flush();
                 if(q.meals.containsKey(slot)){flushNeeds(id);if(!bound)return;success=canteen.consumeNight(id,q.meals.get(slot),clock.tick());if(success)applyNeeds(p);}
                 else if(slot==31)success=q.kitchen==null?q.kitchenOffer&&canteen.reserve(id,day(),clock.tick()):Canteen.nightShift(q.kitchen.ready())&&canteen.finish(id,q.kitchen,day(),clock.tick());
@@ -2147,7 +2151,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 else if(slot==23)success=sewer.sell(id,q.ratSale,day());
                 else if(slot==25)success=sewer.sell(id,q.ratLot,day());
                 else if(slot==40){clock.flush();success=utility.finishFresh(id,q.freshOrder,clock.tick(),day());}
-                else if(slot==43){clock.flush();success=nightSupply.pickup(id,q.nightOffer,clock.tick(),day());if(success){wayfinding.select(p,DistrictWayfinding.Destination.FOOD);msg(p,"Custodia municipal · entrega 18–23");}}
+                else if(slot==43){clock.flush();success=nightSupply.pickup(id,q.nightOffer,clock.tick(),day());if(success){wayfinding.select(p,DistrictWayfinding.Destination.NIGHT_RECEIVER);msg(p,"Custodia municipal · depósito 12–23 tras 45 s");}}
                 else if(slot==44){clock.flush();success=nightSupply.release(id,q.nightLot);}
                 else if(slot==42){flushNeeds(id);if(!bound)return;clock.flush();success=civic.serve(id,q.civicRelief,clock.tick());if(success)applyNeeds(p);}
                 else if(slot==39){flushNeeds(id);if(!bound)return;success=biology.settle(id,q.bioQuotes.get(slot),clock.tick(),day());if(success)applyNeeds(p);}

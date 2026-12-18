@@ -34,13 +34,13 @@ public final class NightLockerTest{
         check(portions==22&&l.stock()==4&&c.cash()==cash+3);
         // Cook stages actual goods; broker contributes no cash. No sale
         // before review, no self purchase, no payout on return.
-        UUID broker=traders.get(4);
+        UUID broker=new UUID(2,4);check(s.transact(broker,Map.of(),Map.of("intro",3,"credits",20),Map.of(),Map.of())&&e.choose(broker,TRADER));
         check(l.load(cook,l.deposit(cook,30000),30000)&&l.mode(cook)==1&&l.stock()==6&&l.ready()==4);
         var approval=l.brokerQuote(broker,30000);check(approval!=null&&approval.seller().equals(cook)&&l.broker(broker,approval,30000)&&!l.broker(broker,approval,30000)&&e.credits(broker)==20&&l.mode(cook)==2&&l.ready()==6);
         // Earlier direct lots sell first. Remove those actual items during
         // the day, then independently exercise all three payment accounts.
         for(UUID p:traders)if(l.lot(p)>0)check(l.withdraw(p,l.reclaim(p,30000),30000));
-        check(l.stock()==2&&l.quote(broker,47000)==null);
+        check(l.stock()==2&&l.quote(broker,47000)==null&&l.quote(cook,47000)==null);
         int ownerCash=e.credits(cook),brokerCash=e.credits(broker),buyerCash=e.credits(b),foodCash=c.cash();
         var brokered=l.quote(b,47000);check(brokered!=null&&brokered.broker().equals(broker)&&l.buy(b,brokered,47000)&&!l.buy(b,brokered,47000));
         check(e.credits(cook)==ownerCash+NightLocker.SELLER_PAY&&e.credits(broker)==brokerCash+NightLocker.COMMISSION&&e.credits(b)==buyerCash-NightLocker.PRICE&&c.cash()==foodCash&&l.stock()==1);
