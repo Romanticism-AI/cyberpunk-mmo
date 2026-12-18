@@ -40,6 +40,9 @@ public final class WorkBoardTest{
         check(find(board,l,"Deuda bajo el asfalto",6400).destination()==FILTER);
         // A sealed shipment has priority over ordinary offers and routes to La Fosa.
         NightSupply ns=new NightSupply(s,e);int shipmentTick=12000;
+        check(find(board,l,"Reparto a La Fosa",shipmentTick).state()!=WorkBoard.State.READY&&ns.quote(l,shipmentTick,20)==null);
+        // Finish the previous custody fixture before accepting a separate lot.
+        check(s.transact(l,Map.of("water_project_custody",5),Map.of("water_project_custody",0),Map.of(),Map.of("water_project_phase",WaterCooperation.Phase.DELIVERED.ordinal())));
         check(find(board,l,"Reparto a La Fosa",shipmentTick).state()==WorkBoard.State.READY);
         check(ns.pickup(l,ns.quote(l,shipmentTick,20),shipmentTick,20));
         var shipment=find(board,l,"Reparto a La Fosa",shipmentTick+1);

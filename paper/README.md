@@ -211,3 +211,31 @@ The controlled four-active-day scenario uses 12 accounts starting with zero wall
 Revised: 4 freight invoices, 3 publicly procured pump kits, 6 material-for-filter exchanges, 11 blended batches, 328 cr actual utility disposal wages, 304 cr remaining utility cash. The regression now enforces no unsuccessful food/water attempts, floor of 12 on both needs, four pump services, and no resident below 4 cr under this exact scenario. Rates and playability remain provisional pending a live multiplayer alpha.
 
 Evidence: [initial diagnostic CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50203002197), [revised CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50205649832).
+
+
+### Pressure checkpoint — 24 earned residents
+
+A second scenario doubles the preceding occupation cohort, not the number of public resource sites: six scrap points, three electronic points, ten rat habitats and two public plots remain shared. The four-active-day run starts with empty accounts, staggered authentic onboarding, and no balance fixture grants. Its pressure metrics count failed service attempts (not deaths or unique residents), and need floors are on the domain's 0–20 scale.
+
+- Pump: up to four demand-funded auxiliary cycles per active day (32+4×24 raw draws). After the first, a new kit requires both observed consumption by at least 14 distinct claimed residents and incremental actual draw thresholds; each consumes two original CH and one EL. One kit escrow at a time. No online-count scaling or free purified water.
+- Shared competition: simultaneous 24-account races for the last viable draw, market space, rat generation, public kit supply and pump repair, exactly one success per contested case, with persisted state checked.
+- Ration commerce: cooks and traders may supply two real packed portions for 10 cr from an actual pantry budget at low stock; a cash-poor resident may exchange a genuine CH for an existing meal, at most twice per active day shared across sites. No new portions or XP.
+- Freight: a second distinct courier may export another existing eight-unit lot only if CH stock recovers to at least 26; separate external payment, existing expiry/custody.
+- Filtration: an accredited chemist can staff the existing U02 service for five active minutes, up to twelve genuine paid filters, one remunerated shift per active day. Each qualifying payment shares 1 cr with the physically present operator when reserves permit, no self-payment or barter commission.
+- Night distribution: the sealed municipal shipment pays its existing 6 cr even when the ordinary progression quota is exhausted; no additional XP, job count, merit or profession credit. Concurrent incompatible custody is rejected, and the lot and wage remain bounded by the normal municipal stock and escrow.
+
+| Four-active-day metric | Initial 24-account pressure | Revised observed |
+|---|---:|---:|
+| Unmet food attempts | 553 | 2 |
+| Unmet water attempts | 1189 | 7 |
+| Lowest hunger / thirst (of 20) | 0 / 0 | 12 / 11 |
+| Funded or personal pump services | 4 | 15 |
+| Freight invoices | — | 8 |
+| Residents ending below 4 cr | 2* | 7 |
+| Private food portions | 104 | 226 |
+| Private/public food purchased into pantry (portions) | — | 44 |
+| Filter operator commissions | — | 184 cr |
+
+*The initial wallets cannot be compared as a success metric: most needs failed because the pump had no available draws, so many residents could not spend on drinking. Revised resident liquidity still remains uneven (7/24 under 4 cr); this is an outstanding balance and occupational-income issue, not certification of 24-player readiness. These service and economic tests are not a load test with actual clients, do not measure travel/latency, and do not supersede live closed-alpha acceptance. The tested cohort is deterministic. The established 12-resident zero-miss regression remains unchanged.
+
+Evidence: [initial pressure CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50207619342), [latest observed scenario output](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50210375993) (scenario passed; a separate board custody fixture required correction in the following commit).

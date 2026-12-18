@@ -255,7 +255,12 @@ public final class PopulationPressureTest{
     public static void main(String[] args)throws Exception{
         Pressure earned=run(24,true,4);
         System.out.println("ND_PAPER_POPULATION_PRESSURE "+earned);
-        check(earned.people==24&&earned.marketIncome>0&&earned.privateServings>0&&earned.freightRuns>0&&earned.pumpRepairs>0);
+        check(earned.people==24&&earned.marketIncome>0&&earned.privateServings>0&&earned.freightRuns==8&&earned.pumpRepairs>=12);
+        // Bounds from the earned-resident pressure run, not a claim of
+        // human-client capacity. Keep some headroom for legitimate tuning.
+        check(earned.foodMisses<=10&&earned.waterMisses<=20&&earned.noDraw<=10);
+        check(earned.minHunger>=10&&earned.minThirst>=10&&earned.poor<=8);
+        check(earned.foodSupply>0&&earned.operatorWages>0&&earned.mixedBatches>0);
         System.out.println("ND_PAPER_POPULATION_PRESSURE_PASS checks="+checks);
     }
 }
