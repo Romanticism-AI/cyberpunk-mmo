@@ -145,6 +145,55 @@ public final class UtilityService{
                 Map.of("draw_day",day+1,"draw_count",(marker==day+1?used:0)+1,"draw_clients",(marker==day+1?clients:0)+(first?1:0)));
         }
     }
+    /** A registered, physically staffed filter shift. Only paid filtering by
+     * a different account can earn a share of the existing fee. */
+    static final int OPERATOR_DURATION=6000,OPERATOR_LIMIT=12,OPERATOR_SHARE=1;
+    public record Operator(UUID player,int serial,int day,int start,int due,int served){}
+    public Operator currentOperator(){
+        synchronized(s){
+            int serial=s.global("utility_operator_active");if(serial==0)return null;
+            for(UUID p:s.accountsWith("utility_operator_token"))if(s.get(p,"utility_operator_token")==serial)
+                return new Operator(p,serial,s.get(p,"utility_operator_day"),s.get(p,"utility_operator_start"),s.get(p,"utility_operator_due"),s.get(p,"utility_operator_served"));
+            return null;
+        }
+    }
+    public Operator operator(int tick){
+        synchronized(s){var q=currentOperator();return q!=null&&tick>=q.start&&tick/24000==q.day&&tick<q.due&&q.served<OPERATOR_LIMIT?q:null;}
+    }
+    public boolean operatorEligible(UUID p,int tick){
+        synchronized(s){
+            return tick>=0&&tick<Integer.MAX_VALUE-24000&&s.global("utility_operator_active")==0&&s.global("utility_operator_serial")<Integer.MAX_VALUE&&
+                e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.CHEMIST&&(training(p)&1)!=0&&!e.chemicalBusy(p)&&
+                s.get(p,"utility_operator_paid_day")<=tick/24000&&s.get(p,"utility_operator_token")==0;
+        }
+    }
+    public boolean takeOperator(UUID p,int tick)throws IOException{
+        synchronized(s){
+            if(!operatorEligible(p,tick))return false;int serial=s.global("utility_operator_serial"),day=tick/24000;
+            return s.transact(p,Map.of("utility_operator_token",0),Map.of("utility_operator_token",serial+1,"utility_operator_day",day,"utility_operator_start",tick,"utility_operator_due",Math.min(tick+OPERATOR_DURATION,(day+1)*24000),"utility_operator_served",0),
+                Map.of("utility_operator_serial",serial,"utility_operator_active",0),Map.of("utility_operator_serial",serial+1,"utility_operator_active",serial+1));
+        }
+    }
+    public boolean releaseOperator(UUID p,Operator q)throws IOException{
+        synchronized(s){
+            if(q==null||!p.equals(q.player)||!q.equals(currentOperator()))return false;
+            return s.transact(p,Map.of("utility_operator_token",q.serial),Map.of("utility_operator_token",0,"utility_operator_day",0,"utility_operator_start",0,"utility_operator_due",0,"utility_operator_served",0),
+                Map.of("utility_operator_active",q.serial),Map.of("utility_operator_active",0));
+        }
+    }
+    public void expireOperator(int tick)throws IOException{
+        synchronized(s){var q=currentOperator();if(q!=null&&operator(tick)==null&&!releaseOperator(q.player,q))throw new IOException("Filter operator expiry");}
+    }
+    public boolean filterWithOperator(UUID p,int expectedFee,Operator offered,int tick)throws IOException{
+        synchronized(s){
+            Operator actual=operator(tick);
+            // The customer never pays more or loses access when an operator
+            // disconnects or a displayed offer is no longer current.
+            Operator pay=offered!=null&&offered.equals(actual)&&!p.equals(actual.player)&&s.global("utility_cash")>=UtilityWaste.RESERVE&&
+                expectedFee>OPERATOR_SHARE&&e.credits(actual.player)<Integer.MAX_VALUE?actual:null;
+            return filter(p,expectedFee,null,pay);
+        }
+    }
     /** Liquidity fallback, not free water: one original scrap worth 6 cr
      * is consumed as maintenance material instead of the normal cash fee.
      * Same raw bottle and filter cycle, two exchanges per active day. */
@@ -161,10 +210,10 @@ public final class UtilityService{
         }
     }
     public boolean filterBarter(UUID p,BarterQuote q,int day)throws IOException{
-        synchronized(s){return q!=null&&q.equals(barterQuote(p,day))&&filter(p,q.fee,q);}
+        synchronized(s){return q!=null&&q.equals(barterQuote(p,day))&&filter(p,q.fee,q,null);}
     }
-    public boolean filter(UUID p,int expectedFee)throws IOException{return filter(p,expectedFee,null);}
-    private boolean filter(UUID p,int expectedFee,BarterQuote barter)throws IOException{
+    public boolean filter(UUID p,int expectedFee)throws IOException{return filter(p,expectedFee,null,null);}
+    private boolean filter(UUID p,int expectedFee,BarterQuote barter,Operator operator)throws IOException{
         synchronized(s){
             int cost=fee(),cash=s.global("utility_cash"),balance=e.credits(p),charges=s.global("filter_charges"),demand=s.global("filter_demand");
             int queued=queuedGrade();if(expectedFee!=cost||barter==null&&(balance<cost||cash>Integer.MAX_VALUE-cost-s.global("utility_waste_escrow"))||queued>3||queued>0&&charges==0)return false;
@@ -177,9 +226,16 @@ public final class UtilityService{
             if(e.career(p)==ResidentEconomy.Career.CHEMIST){int t=training(p);prev.put("chemistry_training",t);next.put("chemistry_training",t|1);}
             boolean exchange=charges==1&&queued>0;
             Map<String,Integer> wb=new HashMap<>(Map.of("utility_cash",cash,"filter_charges",charges,"filter_demand",demand,"filter_queued_grade",queued));
-            Map<String,Integer> wa=new HashMap<>(Map.of("utility_cash",barter==null?cash+cost:cash,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
+            Map<String,Integer> wa=new HashMap<>(Map.of("utility_cash",barter==null?cash+cost-(operator==null?0:OPERATOR_SHARE):cash,"filter_charges",exchange?PaperDomainAccess.filterCharges(queued):Math.max(0,charges-1),
                     "filter_demand",exchange?0:PaperDomainAccess.filterDemand(charges,demand),"filter_queued_grade",exchange?0:queued));
             UtilityWaste.filtered(s,wb,wa);
+            if(operator!=null){
+                UUID worker=operator.player;int wage=e.credits(worker),marker=s.get(worker,"utility_operator_paid_day"),total=s.global("utility_operator_wages");
+                wb.put("utility_operator_active",operator.serial);wb.put("utility_operator_wages",total);
+                wa.put("utility_operator_wages",total>Integer.MAX_VALUE-OPERATOR_SHARE?Integer.MAX_VALUE:total+OPERATOR_SHARE);
+                return s.transactPair(p,prev,next,worker,Map.of("credits",wage,"utility_operator_token",operator.serial,"utility_operator_served",operator.served,"utility_operator_paid_day",marker),
+                    Map.of("credits",wage+OPERATOR_SHARE,"utility_operator_served",operator.served+1,"utility_operator_paid_day",operator.day+1),wb,wa);
+            }
             return s.transact(p,prev,next,wb,wa);
         }
     }

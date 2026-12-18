@@ -47,6 +47,10 @@ final class WorkBoard {
                 tick%24000<6000||tick%24000>=23000?State.CLOSED:utility.pumpQuote(p,tick,day)!=null?State.READY:State.PREPARE,FILTER));
         if(e.career(p)==ResidentEconomy.Career.RECOVERY||e.career(p)==ResidentEconomy.Career.TRADER)
             out.add(new Entry("Abastecer kit de bomba",utility.pumpKit()?"Kit sellado: esperar instalación":"2 CH + 1 EL originales · 30 cr · demanda real",utility.partsQuote(p,tick)!=null?State.READY:State.PREPARE,FILTER));
+        if(e.career(p)==ResidentEconomy.Career.CHEMIST){
+            var operator=utility.currentOperator();
+            out.add(new Entry("Turno de filtración",operator!=null&&operator.player().equals(p)?operator.served()+"/"+UtilityService.OPERATOR_LIMIT+" servicios · "+seconds(operator.due(),tick):"1 cr por filtración pagada de otro residente · presencia en U02",utility.operatorEligible(p,tick)?State.READY:operator!=null&&operator.player().equals(p)?State.RESERVED:State.PREPARE,FILTER));
+        }
         var waste=utility.waste();var residue=waste.claim(p);var wasteOffer=waste.quote(p,tick);
         out.add(new Entry("Retirada de residuos del biofiltro",waste.status(p,tick)+" · "+(waste.claim(p)!=null?waste.claim(p).pay():waste.wage())+" cr · sin cupo",
             residue!=null?State.RESERVED:wasteOffer!=null?State.READY:State.PREPARE,residue!=null?INCIDENT_WASTE:FILTER));

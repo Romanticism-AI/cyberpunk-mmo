@@ -189,6 +189,10 @@ public class NeonDistrict extends JavaPlugin implements Listener {
     private boolean at(Player p,int[] pos){return p.getWorld()==world&&p.getEyeLocation().distanceSquared(location(pos))<=25;}
     private Block block(int[] pos){return world.getBlockAt(pos[0],pos[1],pos[2]);}
     private boolean loaded(int[] pos){return world.isChunkLoaded(pos[0]>>4,pos[2]>>4);}
+    private UtilityService.Operator presentFilterOperator(){
+        var q=utility.operator(clock.tick());if(q==null)return null;Player worker=Bukkit.getPlayer(q.player());
+        return worker!=null&&visible(worker,FILTER)&&block(FILTER).getType()==Material.BLAST_FURNACE?q:null;
+    }
     private boolean visible(Player p,int[] pos){
         if(!admitted(p)||!routePolicy(p).allowedPosition(pos[0]+.5,pos[1]+.5,pos[2]+.5)||!loaded(pos)||!at(p,pos))return false;
         Location eye=p.getEyeLocation();var direction=location(pos).toVector().subtract(eye.toVector());
@@ -619,7 +623,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         ResidentEconomy.Delivery cargo;ResidentEconomy.Mechanic mechanic;MechanicInspection.Question inspection;int deliveryQty;boolean toolOwned,mechanicOffer;int toolDur,workEl,workCash,heldEl;
         Inventory inventory;boolean spent;int introStage;
         final Map<Integer,Canteen.Quote> meals=new HashMap<>();
-        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;Canteen.RationSupply rationSupply;Canteen.MealBarter mealBarter;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.BarterQuote filterBarter;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
+        Canteen.PackedQuote packed;Canteen.PrivateQuote privatePrep,privateMixed;Canteen.RationSupply rationSupply;Canteen.MealBarter mealBarter;UtilityService.PumpQuote pump;UtilityService.PartsQuote pumpParts;UtilityService.Operator filterOperator;UtilityService.BarterQuote filterBarter;UtilityService.BottleQuote bottle;UtilityWaste.Offer wasteOffer;UtilityWaste.Claim wasteClaim;SurplusFreight.Offer surplusOffer;SurplusFreight.Lot surplusLot;
         final Map<Integer,Clinic.Quote> implants=new HashMap<>(),cooperativeImplants=new HashMap<>();
         final Map<Integer,UUID> clinicalOperators=new HashMap<>();Clinic.Quote clinicalPreview;
         UrbanServices.Kind eventKind;UrbanServices.Offer eventOffer;IndustrialCooperation.Quote cooperationQuote;
@@ -1219,8 +1223,9 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         }else if(kind.equals("water")){
             q.inventory.setItem(13,icon(Material.GLASS_BOTTLE,"Recoger agua estancada","1 botella vacía","Extracciones restantes "+utility.left(clock.day())+"/"+utility.drawCapacity(clock.day()),utility.pumpStatus(clock.tick())));
         }else if(kind.equals("filter")){
-            q.filterFee=utility.fee();
-            q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable"));
+            q.filterFee=utility.fee();q.filterOperator=utility.currentOperator();
+            q.inventory.setItem(13,icon(Material.POTION,"Tratar agua · "+q.filterFee+" cr","1 agua estancada → 1 potable",presentFilterOperator()==null?"Autoservicio":"Alquimista de turno · misma tarifa"));
+            q.inventory.setItem(38,icon(utility.operatorEligible(id,clock.tick())||q.filterOperator!=null&&q.filterOperator.player().equals(id)?Material.BREWING_STAND:Material.BARRIER,"Turno de filtración","Alquimista formado · 1 cr por servicio de otro residente","Máximo 12 servicios remunerados · 5 min · presencia física","No se paga autoservicio, trueque ni falta de reserva pública",q.filterOperator==null?"Puesto libre":q.filterOperator.player().equals(id)?"Terminar mi turno":"Puesto ocupado"));
             q.filterBarter=utility.barterQuote(id,clock.day());
             q.inventory.setItem(37,icon(q.filterBarter==null?Material.BARRIER:Material.IRON_NUGGET,"Tratar agua mediante trueque","1 chatarra original + 1 agua estancada","Solo cuando no puedes pagar la tarifa · máximo 2 por jornada","Mismo desgaste del filtro · sin créditos ni XP"));
             q.inventory.setItem(32,icon(Material.WATER_BUCKET,"Proyecto del biofiltro",waterProject.status(clock.tick())));
@@ -1579,7 +1584,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 focusStates.keySet().retainAll(presentIds);
                 neuralLocks.keySet().retainAll(presentIds);
                 if(clock.tick()%20==0){discoveryTick(present);relayLights();residents.tick(clock,present);crops.tick(clock.tick(),present);}
-                if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());economy.surplus().expire(clock.tick());utility.waste().expire(clock.tick());priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());nightSupply.expire(clock.tick());containment.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());if(canteen.civilianCookDue(clock.tick())){clock.flush();canteen.civilianCook(clock.tick());}}
+                if(clock.tick()%100==0){if(campaign.stage()==DistrictCampaign.Stage.RELAY){clock.flush();campaign.expire(clock.tick());}if(residents.staffed(ResidentRoutine.Role.BRONCE)){clock.flush();factions.processSalvage(clock.tick());}economy.expire(clock.tick());economy.surplus().expire(clock.tick());utility.waste().expire(clock.tick());utility.expireOperator(clock.tick());var operator=utility.currentOperator();if(operator!=null&&presentFilterOperator()==null){clock.flush();utility.releaseOperator(operator.player(),operator);}priorities.monitor(clock.tick());interventions.monitor(clock.tick());cleanupTick();waterProject.expire(clock.tick());nightSupply.expire(clock.tick());containment.expire(clock.tick());canteen.expire(clock.tick());pizza.expire(clock.tick());chemistry.expire(clock.tick());equipment.expire(clock.tick());if(residents.staffed(ResidentRoutine.Role.SELENE)&&clock.hour()>=9&&clock.hour()<12){clock.flush();chemistry.prepare(clock.tick());}if(clock.workHours()&&residents.staffed(ResidentRoutine.Role.IVO)){if(!biology.process(clock.tick()))sewer.process(clock.tick());if(clock.hour()>=15)utility.prepareFresh(clock.tick());if(canteen.civilianCookDue(clock.tick())){clock.flush();canteen.civilianCook(clock.tick());}}
                     else if(Canteen.nightShift(clock.tick())&&residents.staffed(ResidentRoutine.Role.NIGHT_COOK)){clock.flush();sewer.processNight(clock.tick());canteen.civilianCook(clock.tick());}}
                 interventionActors.tick(clock.tick(),present);blackwaterActor.tick(clock.tick(),present,p->!trauma.grace(p.getUniqueId(),clock.tick()));
                 if(clock.tick()%20==0){sewerActors.tick(clock.tick(),this::admitted);for(int i=0;i<2;i++)if(sewerActors.nearPlot(location(PLOTS[i])))utility.raid(i,clock.tick());wildlifeActors.tick(clock.tick(),day(),this::admitted,a->presentation.hand(a,PresentationPolicy.ADVANCED),a->admitted(a)&&!trauma.grace(a.getUniqueId(),clock.tick()));}
@@ -2113,7 +2118,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             }else if(utilityPage){
                 clock.flush();
                 if(q.kind.equals("water")&&slot==13)success=utility.draw(id,clock.day());
-                else if(q.kind.equals("filter")&&slot==13)success=utility.filter(id,q.filterFee);
+                else if(q.kind.equals("filter")&&slot==13)success=utility.filterWithOperator(id,q.filterFee,presentFilterOperator(),clock.tick());
+                else if(q.kind.equals("filter")&&slot==38)success=q.filterOperator==null?utility.takeOperator(id,clock.tick()):utility.releaseOperator(id,q.filterOperator);
                 else if(q.kind.equals("filter")&&slot==37)success=utility.filterBarter(id,q.filterBarter,clock.day());
                 else if(q.kind.equals("filter")&&slot==31)success=utility.servicePump(id,q.pump,clock.tick(),day());
                 else if(q.kind.equals("filter")&&slot==36)success=utility.supplyParts(id,q.pumpParts,clock.tick());

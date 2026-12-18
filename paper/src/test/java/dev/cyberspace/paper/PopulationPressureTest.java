@@ -10,7 +10,7 @@ public final class PopulationPressureTest{
     static int checks;
     static final int REAL_DAY=(int)Math.floorDiv(System.currentTimeMillis(),86_400_000L);
     static void check(boolean ok){if(!ok)throw new AssertionError("check "+(checks+1));checks++;}
-    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
+    record Pressure(int people,int foodMisses,int foodBarters,int foodSupply,int foodNoCash,int foodNoStock,int waterMisses,int unableToPay,int noDraw,int barters,int operatorWages,int drawBlocks,int meals,int crops,int produced,int npcMeals,int minHunger,int minThirst,int pumpRepairs,int partsPurchases,int publicRepairs,int reimbursedRepairs,int privateServings,int wasteWages,int marketIncome,int freightRuns,int freightWages,int mixedBatches,int finalCash,int poor,int marketStock,int utilityCash){}
     static long now=1000;static int cursor;
     static void gather(ResidentEconomy e,UUID p,ResidentEconomy.Material material,int wanted)throws Exception{
         String[] nodes=material==ResidentEconomy.Material.SCRAP?new String[]{"0","1","2","3","4","5"}:new String[]{"el0","el1","el2"};
@@ -56,7 +56,7 @@ public final class PopulationPressureTest{
             for(int offset=0;offset<24000;offset+=100){
                 int tick=base+offset;
                 boolean central=offset>=6000&&offset<18000,night=Canteen.nightShift(tick);
-                c.expire(tick);supply.expire(tick);e.expire(tick);var waste=u.waste();waste.expire(tick);var freight=e.surplus();freight.expire(tick);
+                c.expire(tick);u.expireOperator(tick);if(offset%600==0&&u.operator(tick)==null)for(UUID p:poorest(growers,e))if(u.operatorEligible(p,tick)){check(u.takeOperator(p,tick));break;}supply.expire(tick);e.expire(tick);var waste=u.waste();waste.expire(tick);var freight=e.surplus();freight.expire(tick);
                 if(offset==6000){
                     int n=e.deliveryOffer(courier,REAL_DAY);if(n>0&&e.reserveDelivery(courier,n,REAL_DAY,tick))check(e.pickup(courier,e.delivery(courier),tick));
                     for(int slot=0;slot<6;slot++){
@@ -153,7 +153,7 @@ public final class PopulationPressureTest{
                         if(plot!=null&&tick>=plot.ready())for(UUID p:growers)if(u.owns(p,i,plot)&&u.harvest(p,i,plot,tick,REAL_DAY)){crops+=plot.yield();break;}
                         if(u.plot(i)==null)for(int j=0;j<growers.size();j++){
                             UUID p=growers.get((plotTurn+j)%growers.size());
-                            if(s.get(p,"seed")>0&&e.credits(p)>=u.fee()&&u.left(day)>0&&u.draw(p,day)&&u.filter(p,u.fee())){check(u.plant(p,i,tick,false,99));plotTurn=(plotTurn+j+1)%growers.size();break;}
+                            if(s.get(p,"seed")>0&&e.credits(p)>=u.fee()&&u.left(day)>0&&u.draw(p,day)&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)){check(u.plant(p,i,tick,false,99));plotTurn=(plotTurn+j+1)%growers.size();break;}
                         }
                     }
                 }
@@ -170,7 +170,7 @@ public final class PopulationPressureTest{
                         if(c.needs(p).thirst()<=12){
                             boolean drank=false;
                             if(u.left(day)==0)drawBlocks++;
-                            if(s.get(p,"clean_water")>0||s.get(p,"raw_water")>0&&u.filter(p,u.fee())||u.draw(p,day)&&u.filter(p,u.fee()))
+                            if(s.get(p,"clean_water")>0||s.get(p,"raw_water")>0&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick)||u.draw(p,day)&&u.filterWithOperator(p,u.fee(),u.operator(tick),tick))
                                 drank=c.drinkBottle(p,false,0,0).consumed();
                             if(!drank){var barter=u.barterQuote(p,day);if(barter!=null&&u.filterBarter(p,barter,day)){barters++;drank=c.drinkBottle(p,false,0,0).consumed();}}
                             if(!drank&&(central||night)){
@@ -229,9 +229,9 @@ public final class PopulationPressureTest{
             for(UUID p:ids)check(e.credits(p)>=0&&e.used(p)<=e.capacity(p));
         }
         int finalCash=ids.stream().mapToInt(e::credits).sum(),poor=0;for(UUID p:ids)if(e.credits(p)<4)poor++;
-        int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash");
+        int stock=e.stock(ResidentEconomy.Material.SCRAP),utilityCash=s.global("utility_cash"),operatorWages=s.global("utility_operator_wages");
         Files.delete(file);Files.delete(dir);
-        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
+        return new Pressure(people,foodMisses,foodBarters,foodSupply,foodNoCash,foodNoStock,waterMisses,unableToPay,noDraw,barters,operatorWages,drawBlocks,meals,crops,produced,npcMeals,minHunger,minThirst,pumpRepairs,partsPurchases,publicRepairs,reimbursedRepairs,privateServings,wasteWages,marketIncome,freightRuns,freightWages,mixedBatches,finalCash,poor,stock,utilityCash);
     }
     public static void main(String[] args)throws Exception{
         Pressure earned=run(24,true,4);
