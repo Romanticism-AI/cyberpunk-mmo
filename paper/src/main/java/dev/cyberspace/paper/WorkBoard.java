@@ -25,6 +25,11 @@ final class WorkBoard {
             var freight=e.surplus();var lot=freight.custody(p);var offer=freight.quote(p,tick);
             out.add(new Entry("Flete de excedentes a Aduana",lot!=null?"8 CH · "+lot.wage()+" cr · "+seconds(lot.due(),tick):freight.status(tick),lot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,lot!=null?WATER_DEPOT:NELA));
         }
+        var locker=food.locker();
+        if(e.career(p)==ResidentEconomy.Career.TRADER||locker.lot(p)>0)
+            out.add(new Entry("Consignar raciones nocturnas",locker.status(tick)+" · "+NightLocker.SELLER_PAY+" cr al vender cada ración · propias: "+locker.lot(p),locker.deposit(p,tick)!=null||locker.reclaim(p,tick)!=null?State.READY:State.PREPARE,NIGHT_LOCKER));
+        if(NightLocker.salesShift(tick))
+            out.add(new Entry("Comprar ración nocturna",locker.status(tick)+" · "+NightLocker.PRICE+" cr",locker.quote(p,tick)!=null?State.READY:State.PREPARE,NIGHT_LOCKER));
         var hydraulic=utility.freight();var hydraulicLot=hydraulic.custody(p);
         if(e.career(p)==ResidentEconomy.Career.TRADER)
             out.add(new Entry("Pedido hidráulico en Nela",hydraulic.status(tick)+" · "+PumpFreight.BROKER+" cr de gestión",hydraulic.order(p,tick)!=null?State.READY:State.PREPARE,NELA));

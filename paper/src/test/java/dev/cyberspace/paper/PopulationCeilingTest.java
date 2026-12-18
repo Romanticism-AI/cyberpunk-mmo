@@ -20,6 +20,7 @@ public final class PopulationCeilingTest{
         PopulationPressureTest.check(diagnostic.annexRations()>0&&diagnostic.annexCrops()>0);
         PopulationPressureTest.check(diagnostic.coopDeliveries()>0&&diagnostic.coopDeliveries()<=4&&diagnostic.coopWages()==diagnostic.coopDeliveries()*FosaDispatch.COURIER_PAY);
         PopulationPressureTest.check(diagnostic.pumpRepairs()>=12&&diagnostic.freightRuns()==8);
+        PopulationPressureTest.check(diagnostic.pumpOrders()>0&&diagnostic.pumpDeliveries()>0&&diagnostic.pumpBrokerWages()==diagnostic.pumpOrders()*PumpFreight.BROKER&&diagnostic.pumpCourierWages()==diagnostic.pumpDeliveries()*PumpFreight.COURIER);
         // Wallet poverty remains a separate unresolved balancing issue.
         PopulationPressureTest.check(diagnostic.poor()<=12);
         System.out.println("ND_PAPER_POPULATION_CEILING_PASS checks="+PopulationPressureTest.checks);

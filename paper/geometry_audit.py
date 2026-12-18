@@ -33,17 +33,18 @@ def audit(root,atlas_path=None):
     folder=root/"world/district_01/data/cyberspace_map/function"
     for layer in LAYERS:
         for line in (folder/(layer+".mcfunction")).read_text(encoding="utf-8").splitlines():
-            if line.startswith(("# Drenaje Sur: sealed gravity catchment","# La Fosa: food cooperative")):
-                retrofit_name="south_intake_retrofit" if line.startswith("# Drenaje Sur") else "fosa_cooperative_retrofit"
+            if line.startswith(("# Drenaje Sur: sealed gravity catchment","# La Fosa: food cooperative","# Mercado: automated overnight ration locker")):
+                retrofit_name="south_intake_retrofit" if line.startswith("# Drenaje Sur") else "fosa_cooperative_retrofit" if line.startswith("# La Fosa") else "night_locker_retrofit"
                 retrofit=(folder/(retrofit_name+".mcfunction")).read_text(encoding="utf-8")
                 after=(folder/"urban_geometry.mcfunction").read_text(encoding="utf-8").split(line,1)[1]
                 if retrofit_name=="south_intake_retrofit":after=after.split("# La Fosa: food cooperative",1)[0]
-                assert retrofit.split(line,1)[1]==after,"Retrofit and new-world build differ"
+                if retrofit_name=="fosa_cooperative_retrofit":after=after.split("# Mercado: automated overnight ration locker",1)[0]
+                assert retrofit.split(line,1)[1].strip()==after.strip(),"Retrofit and new-world build differ"
                 for guard in retrofit.split(line,1)[0].splitlines():
                     v=guard.split()
                     if v[:3]!=["execute","unless","block"]:continue
                     x,y,z=map(int,v[3:6])
-                    assert block(x,y,z)==base(v[6]),f"Invalid south retrofit preflight {(x,y,z)}: {block(x,y,z)}"
+                    assert block(x,y,z)==base(v[6]),f"Invalid retrofit preflight {(x,y,z)}: {block(x,y,z)}"
             words=line.split()
             if not words or words[0].startswith("#") or words[0]=="tellraw":continue
             if words[0]=="setblock":
@@ -121,6 +122,7 @@ def audit(root,atlas_path=None):
     for point in ((103,65,35),(103,65,49),(93,65,61),(91,70,53),(91,75,53),(94,80,54),(106,65,55)):
         assert point in seen,f"Unreachable Relay Commons route {point}"
     interiors={"blue_line":((50,65,26),(50,65,27)),"foundry":((85,65,159),(84,65,160)),"night_kitchen":((-12,65,73),(-12,65,74))}
+    assert block(36,65,74)=="dispenser" and (37,65,74) in public and (37,65,75) in public,"Unreachable night locker"
     assert block(20,65,199)=="water_cauldron" and (20,65,200) in public,"Unreachable south intake"
     assert block(24,65,197)=="water" and block(24,67,197)=="iron_bars","South intake basin incomplete"
     for terminal,approach,material in (((-9,65,53),(-9,65,54),"composter"),((-7,65,53),(-7,65,54),"composter"),((-10,65,59),(-10,65,58),"smoker")):

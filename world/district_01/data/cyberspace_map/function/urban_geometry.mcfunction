@@ -1316,3 +1316,11 @@ setblock -12 65 59 minecraft:barrel keep
 setblock -8 65 59 minecraft:cauldron keep
 setblock -12 66 60 minecraft:lantern keep
 setblock -14 65 57 minecraft:oak_sign[rotation=12]{front_text:{messages:['{"text":"COOPERATIVA"}','{"text":"CULTIVO / COCINA"}','{"text":"06-18 MESA"}','{"text":"PRODUCCION PROPIA"}']}} keep
+
+# Mercado: automated overnight ration locker
+setblock 36 65 74 minecraft:dispenser[facing=east]
+setblock 36 65 75 minecraft:iron_block
+setblock 36 66 74 minecraft:cyan_stained_glass
+setblock 36 66 75 minecraft:sea_lantern
+setblock 36 67 74 minecraft:waxed_cut_copper
+setblock 36 67 75 minecraft:waxed_cut_copper

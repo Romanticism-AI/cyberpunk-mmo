@@ -8,6 +8,7 @@ final class DistrictWayfinding {
         CROSSROADS("Central Crossroads",48,65,96),
         MARA("Mara · encargos",48,65,70),
         NELA("Nela · mercado",42,65,76),
+        NIGHT_LOCKER("Mercado · máquina nocturna",37,65,74),
         IVO("Ivo · comedor",54,65,76),
         TARO("Taro · taller",43,65,111),
         VERA("Vera · viviendas",15,65,81),
