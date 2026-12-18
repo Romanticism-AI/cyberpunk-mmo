@@ -25,7 +25,7 @@ public final class ResidentEconomy {
     public static final int NEW=0,ACTIVE=1,READY=2,CLAIMED=3;
     private static final UUID SYSTEM=new UUID(0,0);
     private static final int STACK=64;
-    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","grain_seed","grain1","grain2","grain3","fortified1","fortified2","fortified3","flour1","flour2","flour3","effort_cell","kinetic_charge","pulse_cell","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
+    static final List<String> EXTRA=java.util.stream.Stream.concat(java.util.stream.Stream.of("rat_body","rat_dung","bottle","raw_water","clean_water","serum","seed","beet1","beet2","beet3","grain_seed","grain1","grain2","grain3","fortified1","fortified2","fortified3","flour1","flour2","flour3","effort_cell","kinetic_charge","pulse_cell","bat_body","bat_meat","guano_dirty","guano_clean","mutant_meat","serum_t2","serum_t3","packed_ration"),java.util.stream.Stream.concat(AdvancedRecovery.resourceKeys().stream(),AdvancedMarket.retailKeys().stream())).toList();
     private final ResidentStore store;
     public ResidentEconomy(ResidentStore store)throws IOException {
         this.store=Objects.requireNonNull(store);

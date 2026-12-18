@@ -17,7 +17,7 @@ public final class ProduceConsumptionTest{
         check(u.plant(p,0,6000,false,99));
         var plot=u.plot(0);check(u.harvest(p,0,plot,10800,20)&&s.get(p,"beet1")==3);
         check(!c.eatProduce(p,1)&&!c.eatProduce(p,0)&&!c.eatProduce(p,4));
-        c.advance(p,60,60);c.advance(p,60,60);
+        c.advance(p,60,60);c.advance(p,60,60);c.advance(p,60,60);
         int hunger=c.needs(p).hunger(),thirst=c.needs(p).thirst(),balance=e.credits(p),xp=e.xp(p),profession=e.professionalXp(p),cash=c.cash(),rations=c.rations();
         check(!c.eatProduce(p,2)&&c.eatProduce(p,1)&&s.get(p,"beet1")==2&&c.needs(p).hunger()==Math.min(20,hunger+2));
         check(c.needs(p).thirst()==thirst&&c.needs(p).foodTime()==0&&e.credits(p)==balance&&e.xp(p)==xp&&e.professionalXp(p)==profession&&c.cash()==cash&&c.rations()==rations);

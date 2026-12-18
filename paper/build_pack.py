@@ -95,7 +95,7 @@ def payload():
     from material_art import append_materials
     append_materials(out,overrides,js,HERE)
     overrides.sort(key=lambda entry:entry["predicate"]["custom_model_data"])
-    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==215
+    assert len({entry["predicate"]["custom_model_data"] for entry in overrides})==216
     out["assets/minecraft/models/item/paper.json"] = js({"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/paper"},"overrides":overrides})
     return out
 
@@ -128,4 +128,4 @@ if __name__ == "__main__":
     print("ND_PAPER_RESIDENT_MODELS_PASS identities=31 poses=93")
     print("ND_PAPER_DEPOSIT_MODELS_PASS models=8")
     print("ND_PAPER_IMPLANT_MODELS_PASS models=12")
-    print("ND_PAPER_MATERIAL_SPRITES_PASS models=64 textures=64")
+    print("ND_PAPER_MATERIAL_SPRITES_PASS models=65 textures=65")

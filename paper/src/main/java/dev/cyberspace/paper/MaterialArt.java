@@ -2,7 +2,7 @@ package dev.cyberspace.paper;
 import java.util.*;
 /** Fixed model IDs for every carried/stored material. No inventory authority. */
 final class MaterialArt {
-    static final int FIRST=727001,LAST=727064;
+    static final int FIRST=727001,LAST=727065;
     static final List<String> KEYS=List.of(
         "scrap",
         "scrap_retail",
@@ -67,7 +67,8 @@ final class MaterialArt {
         "substrate_t3_g2",
         "substrate_t3_g2_retail",
         "substrate_t3_g3",
-        "substrate_t3_g3_retail"
+        "substrate_t3_g3_retail",
+        "packed_ration"
     );
     static int model(String key){int i=KEYS.indexOf(key);return i<0?0:FIRST+i;}
     private MaterialArt(){}

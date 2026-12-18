@@ -59,7 +59,7 @@ public final class PizzaKitchen{
     public boolean eat(UUID p,Meal q)throws IOException{
         synchronized(s){
             if(q==null||!q.equals(quote(p)))return false;
-            return s.transact(p,Map.of("credits",q.balance,"hunger",q.hunger,"food_time",s.get(p,"food_time")),Map.of("credits",q.balance-15,"hunger",Math.min(20,q.hunger+5),"food_time",0),
+            return s.transact(p,Map.of("credits",q.balance,"hunger",q.hunger,"food_time",s.get(p,"food_time")),Map.of("credits",q.balance-15,"hunger",Math.min(20,q.hunger+7),"food_time",0),
                 Map.of("pizza_stock",q.stock,"food_cash",q.cash),Map.of("pizza_stock",q.stock-1,"food_cash",q.cash+15));
         }
     }

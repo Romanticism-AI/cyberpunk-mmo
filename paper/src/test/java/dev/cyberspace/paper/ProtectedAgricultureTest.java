@@ -16,7 +16,7 @@ public final class ProtectedAgricultureTest{
   check(s.transact(q,Map.of(),Map.of("intro",3,"profession_xp",600,"xp",5000,"needs_init",1,"hunger",10,"thirst",20,"credits",20),Map.of(),Map.of())&&e.choose(q,ResidentEconomy.Career.COOK)&&sp.unlock(q,COOK_SUPPLY));
   check(pizza.reserve(q,30000,21)&&e.kitchen(q)&&c.job(q)==null&&!c.offer(q,21,30000)&&pizza.flour()==0&&c.protein()==2&&PizzaKitchen.reservedGoods(s)==1&&pizza.cancel(q,pizza.job(q))&&pizza.flour()==1&&c.protein()==4);
   check(pizza.reserve(q,30000,21)&&!pizza.finish(q,pizza.job(q),30099,21)&&pizza.finish(q,pizza.job(q),30100,21)&&pizza.stock()==1&&pizza.flour()==0&&c.protein()==2&&PizzaKitchen.reservedGoods(s)==0);
-  var meal=pizza.quote(q);check(meal!=null&&pizza.eat(q,meal)&&!pizza.eat(q,meal)&&s.get(q,"hunger")==15&&e.credits(q)==8);
+  var meal=pizza.quote(q);check(meal!=null&&pizza.eat(q,meal)&&!pizza.eat(q,meal)&&s.get(q,"hunger")==17&&e.credits(q)==8);
   Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_PROTECTED_AGRICULTURE_PASS checks="+checks);
  }
 }

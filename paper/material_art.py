@@ -116,6 +116,18 @@ def flour():
     s=Sprite();s.poly([(5,3),(10,3),(10,5),(13,8),(12,13),(10,14),(5,14),(3,12),(3,8),(6,5)],"w")
     s.poly([(5,6),(10,6),(12,9),(11,12),(5,12),(4,9)],"e")
     s.rect(6,4,9,4,"a");s.rect(6,8,9,11,"W");s.line([(7,8),(8,8),(8,9),(7,10),(8,11)],"E");return s
+def packed_ration():
+    # Folded thermal wrapper with a visible pressed-protein bar and municipal seal.
+    s=Sprite()
+    s.poly([(2,5),(5,3),(13,3),(14,5),(14,11),(11,13),(3,13),(1,10)],"d")
+    s.poly([(3,5),(12,4),(13,6),(12,10),(10,12),(3,11)],"w")
+    s.poly([(4,6),(11,5),(12,7),(10,9),(4,10)],"R")
+    s.line([(5,6),(6,6),(7,6),(8,5),(9,5)],"a")
+    s.poly([(2,5),(4,4),(5,11),(3,12),(1,10)],"l")
+    s.poly([(10,4),(13,3),(14,5),(14,11),(11,13),(10,9)],"m")
+    s.rect(10,7,12,9,"e");s.rect(11,7,11,9,"g");s.dot(12,8,"n")
+    s.line([(4,12),(6,12),(8,12),(10,12)],"h")
+    return s
 def cell(kind):
     s=Sprite();s.poly([(4,4),(6,2),(10,2),(12,4),(12,12),(10,14),(6,14),(4,12)],"d")
     s.rect(5,4,10,11,"m");s.rect(6,5,9,10,{"effort":"G","kinetic":"a","pulse":"V"}[kind]);s.rect(6,5,6,9,"h")
@@ -145,6 +157,7 @@ def sprite(kind,tier):
     if kind=="beet":return beet()
     if kind in ("grain","fortified"):return grain(kind=="fortified")
     if kind=="flour":return flour()
+    if kind=="packed_ration":return packed_ration()
     if kind in ("effort_cell","kinetic_charge","pulse_cell"):return cell(kind.split("_")[0])
     raise ValueError("Unknown material family: "+kind)
 def png32(s,tier,grade,retail):
@@ -168,7 +181,7 @@ def png32(s,tier,grade,retail):
 def append_materials(out,overrides,js,root):
     java=(root/"src/main/java/dev/cyberspace/paper/MaterialArt.java").read_text(encoding="utf-8")
     keys=re.findall(r'"([a-z0-9_]+)"',java)
-    assert len(keys)==64 and len(set(keys))==64 and "FIRST=727001,LAST=727064" in java
+    assert len(keys)==65 and len(set(keys))==65 and "FIRST=727001,LAST=727065" in java
     textures=set()
     for i,key in enumerate(keys):
         mid=727001+i
