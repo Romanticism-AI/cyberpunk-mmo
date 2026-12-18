@@ -239,3 +239,39 @@ A second scenario doubles the preceding occupation cohort, not the number of pub
 *The initial wallets cannot be compared as a success metric: most needs failed because the pump had no available draws, so many residents could not spend on drinking. Revised resident liquidity still remains uneven (7/24 under 4 cr); this is an outstanding balance and occupational-income issue, not certification of 24-player readiness. These service and economic tests are not a load test with actual clients, do not measure travel/latency, and do not supersede live closed-alpha acceptance. The tested cohort is deterministic. The established 12-resident zero-miss regression remains unchanged.
 
 Evidence: [initial pressure CI](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50207619342), [latest observed scenario output](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50210375993) (scenario passed; a separate board custody fixture required correction in the following commit).
+
+
+### Occupational liquidity and upper-bound probe
+
+The second actual saturated-market shipment carries a separately accepted external freight fee of **18 cr** (first shipment remains 12 cr). Its accepted rate is persisted in custody; legacy lots without that field retain 12 cr. The same eight genuine CH, one in-flight lot, distinct courier, maximum two daily invoices, minimum transit, staffed delivery and expiry/return protection apply. Returned lots do not pay, and quoted wage cannot be changed by the player. No salary is granted just for profession or presence.
+
+Final four-active-day domain observations on `d9afcbf4`:
+
+| Metric | 12 established | 24 pressure | 36 ceiling diagnostic |
+|---|---:|---:|---:|
+| Unmet food attempts | 0 | 2 | 422 |
+| Unmet water attempts | 0 | 7 | 317 |
+| No available raw draw (subset) | 0 | 5 | 301 |
+| Lowest hunger / thirst (of 20) | 13 / 13 | 12 / 11 | 0 / 0 |
+| Residents below 4 cr | 0 | 6 | 3* |
+| Actual pump services | 4 | 15 | 16 |
+| Actual freight invoices | 4 | 8 | 8 |
+| Freight wages | 48 | 120 | 120 |
+| Filter operator wages | n/a | 184 | 266 |
+
+*The 36-resident wallet distribution is distorted by unsuccessful purchase attempts; a lower count below 4 cr is not improvement when survival fails. Four active days with 36 residents used the same sites and recipes, not scaled resources. The run remains a diagnostic, enforcing resource conservation rather than any survival pass. The 24-resident regression enforces at most 10 food and 20 water failures, at most 10 unavailable draws, need floors of 10, two invoices per day, at least 12 pump services, active food commerce and filtration wage circulation, and at most 8 low wallets.
+
+24-resident occupational ending wallets:
+
+| Career | Residents | Credits before second freight premium | Credits after | Below 4 cr after |
+|---|---:|---:|---:|---:|
+| Recovery | 6 | 656 | 668 | 0 |
+| Logistics | 2 | 2 | 14 | 1 |
+| Trader | 2 | 4 | 4 | 1 |
+| Cook | 8 | 52 | 56 | 4 |
+| Mechanic | 2 | 80 | 80 | 0 |
+| Chemist | 4 | 45 | 51 | 0 |
+
+This cohort contains six careers, not the clinical specialty; it is not a comprehensive seven-career employment certification. The large share held by recovery workers and low cash among cooks/traders still requires work on actual demand and occupational throughput. For 36, 370 food failures were no-stock and 301 water failures were no-draw; new capacity should have explicit world locations, resource flow, labor and travel rather than arbitrary higher capacity or grants. Client travel, visual verification, performance and adversarial real-player behavior remain separate acceptance tasks.
+
+Evidence: [36 diagnostic before wage tuning](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50303608839), [final 89-suite QA and packaged candidate](https://github.com/Romanticism-AI/cyberpunk-mmo/actions/runs/50303896961). Artifact `nd-paper-closed-alpha-d9afcbf43f983e378f50dc5d0777c1594faa1787`.
