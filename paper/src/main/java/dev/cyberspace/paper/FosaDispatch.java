@@ -35,7 +35,7 @@ final class FosaDispatch{
         }
     }
     boolean eligible(UUID p,int tick){
-        return shift(tick)&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&s.get(p,"fosa_dispatch_token")==0&&
+        return shift(tick)&&e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.LOGISTICS&&s.get(p,"pump_freight_token")==0&&s.get(p,"fosa_dispatch_token")==0&&
             s.get(p,"night_supply_token")==0&&s.get(p,"surplus_token")==0&&s.get(p,"utility_waste_token")==0&&s.get(p,"water_project_custody")==0&&s.get(p,"cleanup_kind")==0&&
             !e.chemicalBusy(p)&&!e.kitchen(p)&&e.delivery(p)==null&&e.mechanic(p)==null&&e.credits(p)<=Integer.MAX_VALUE-COURIER_PAY;
     }

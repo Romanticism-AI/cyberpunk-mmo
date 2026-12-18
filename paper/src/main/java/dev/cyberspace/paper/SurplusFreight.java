@@ -31,7 +31,7 @@ final class SurplusFreight{
             int stock=e.stock(ResidentEconomy.Material.SCRAP),serial=s.global("surplus_serial"),day=tick/24000;
             if(tick<0||tick>Integer.MAX_VALUE-TTL||tick%24000<6000||tick%24000>=15600||stock<trigger(day)||reserved()!=0||
                 serial==Integer.MAX_VALUE||s.global("surplus_done")>day+1||legacyCompleted(day)||completed(day)>=MAX_INVOICES||s.get(p,"surplus_paid_day")>day||e.intro(p)!=ResidentEconomy.CLAIMED||e.career(p)!=ResidentEconomy.Career.LOGISTICS||
-                custody(p)!=null||e.delivery(p)!=null||e.mechanic(p)!=null||e.kitchen(p)||e.chemicalBusy(p)||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"water_project_custody")!=0||s.get(p,"cleanup_kind")!=0||e.treasury()>Integer.MAX_VALUE-LOT*ResidentEconomy.Material.SCRAP.bid()-(e.rookCargo()?32:0)||
+                custody(p)!=null||e.delivery(p)!=null||e.mechanic(p)!=null||e.kitchen(p)||e.chemicalBusy(p)||s.get(p,"pump_freight_token")!=0||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"night_supply_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"water_project_custody")!=0||s.get(p,"cleanup_kind")!=0||e.treasury()>Integer.MAX_VALUE-LOT*ResidentEconomy.Material.SCRAP.bid()-(e.rookCargo()?32:0)||
                 e.credits(p)>Integer.MAX_VALUE-(completed(day)==0?WAGE:SECOND_WAGE))return null;
             return new Offer(p,day,stock,serial,completed(day));
         }

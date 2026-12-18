@@ -38,7 +38,7 @@ final class Sanitation {
     boolean eligible(UUID p,Kind k){return e.intro(p)==ResidentEconomy.CLAIMED&&e.career(p)==ResidentEconomy.Career.RECOVERY&&e.rank(p)>=k.rank;}
     boolean accept(UUID p,Job expected,int tick)throws IOException{
         synchronized(s){
-            if(expected==null||!expected.equals(job(expected.kind))||expected.left<=0||expected.claimed!=0||claim(p)!=null||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"surplus_token")!=0||!eligible(p,expected.kind)||tick<0||tick>Integer.MAX_VALUE-24000)return false;
+            if(expected==null||!expected.equals(job(expected.kind))||expected.left<=0||expected.claimed!=0||claim(p)!=null||s.get(p,"pump_freight_token")!=0||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"utility_waste_token")!=0||s.get(p,"surplus_token")!=0||!eligible(p,expected.kind)||tick<0||tick>Integer.MAX_VALUE-24000)return false;
             Kind k=expected.kind;
             return s.transact(p,Map.of("cleanup_kind",0),Map.of("cleanup_kind",k.ordinal()+1,"cleanup_source",expected.source,"cleanup_due",tick+24000),
                 Map.of(k.key("claimed"),0,k.key("source"),expected.source,k.key("left"),expected.left),Map.of(k.key("claimed"),1));

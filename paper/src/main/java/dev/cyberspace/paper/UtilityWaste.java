@@ -53,7 +53,7 @@ final class UtilityWaste{
             if(tick<0||tick>Integer.MAX_VALUE-TTL||ready()<1||carriers()>=MAX_CARRIERS||
                 s.global("utility_cash")<RESERVE+PAY||s.global("utility_waste_serial")==Integer.MAX_VALUE||
                 e.intro(p)!=ResidentEconomy.CLAIMED||s.get(p,"utility_waste_paid_day")>tick/24000||claim(p)!=null||
-                e.kitchen(p)||e.chemicalBusy(p)||e.mechanic(p)!=null||e.delivery(p)!=null||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"night_supply_token")!=0||s.get(p,"surplus_token")!=0||s.get(p,"water_project_custody")!=0||s.get(p,"cleanup_kind")!=0||e.credits(p)>Integer.MAX_VALUE-wage())return null;
+                e.kitchen(p)||e.chemicalBusy(p)||e.mechanic(p)!=null||e.delivery(p)!=null||s.get(p,"pump_freight_token")!=0||s.get(p,"fosa_dispatch_token")!=0||s.get(p,"night_supply_token")!=0||s.get(p,"surplus_token")!=0||s.get(p,"water_project_custody")!=0||s.get(p,"cleanup_kind")!=0||e.credits(p)>Integer.MAX_VALUE-wage())return null;
             return new Offer(p,tick/24000,ready(),s.global("utility_cash"),carriers(),s.global("utility_waste_serial"),wage());
         }
     }

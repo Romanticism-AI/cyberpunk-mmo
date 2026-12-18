@@ -25,6 +25,12 @@ final class WorkBoard {
             var freight=e.surplus();var lot=freight.custody(p);var offer=freight.quote(p,tick);
             out.add(new Entry("Flete de excedentes a Aduana",lot!=null?"8 CH · "+lot.wage()+" cr · "+seconds(lot.due(),tick):freight.status(tick),lot!=null?State.RESERVED:offer!=null?State.READY:State.PREPARE,lot!=null?WATER_DEPOT:NELA));
         }
+        var hydraulic=utility.freight();var hydraulicLot=hydraulic.custody(p);
+        if(e.career(p)==ResidentEconomy.Career.TRADER)
+            out.add(new Entry("Pedido hidráulico en Nela",hydraulic.status(tick)+" · "+PumpFreight.BROKER+" cr de gestión",hydraulic.order(p,tick)!=null?State.READY:State.PREPARE,NELA));
+        if(e.career(p)==ResidentEconomy.Career.LOGISTICS)
+            out.add(new Entry("Transporte de kit hidráulico",hydraulicLot!=null?"2 CH + 1 EL · "+PumpFreight.COURIER+" cr · "+seconds(hydraulicLot.due(),tick):hydraulic.status(tick),
+                hydraulicLot!=null?State.RESERVED:hydraulic.quote(p,tick)!=null?State.READY:State.PREPARE,hydraulicLot!=null?FILTER:NELA));
         var nightLot=nightSupply.custody(p);var nightOffer=nightSupply.quote(p,tick,day);
         if(nightLot!=null||e.career(p)==ResidentEconomy.Career.LOGISTICS){
             out.add(new Entry("Reparto a La Fosa",nightLot!=null?nightLot.rations()+" raciones + "+nightLot.water()+" aguas · "+seconds(nightLot.deadline(),tick)+" · entrega 18–23":
