@@ -29,13 +29,23 @@ public final class SouthIntakeTest {
         var job=south.serviceQuote(mechanic,6700);check(job!=null&&south.service(mechanic,job,6700)&&!south.service(mechanic,job,6700));
         check(e.credits(mechanic)==SouthIntake.LABOR&&south.left(0)==32&&south.batches(0)==1&&u.usedDraws(0)==28&&!south.kit());
         check(south.screenQuote(seller,6800)==null);
-        for(int i=0;i<24;i++)check(south.draw(users.get(i),6800));
-        check(south.left(0)==8&&south.screenQuote(seller,6800)!=null);
-        for(int i=0;i<8;i++)check(south.draw(users.get(i),6900));
-        check(south.used(0)==32&&south.left(0)==0&&!south.draw(users.get(3),7000)&&u.usedDraws(0)==28&&s.get(users.get(3),"raw_water")>=2);
-        var next=south.screenQuote(seller,7000);check(next!=null&&south.supply(seller,next,7000));
+        for(int i=0;i<16;i++)check(south.draw(users.get(i),6800));
+        check(south.left(0)==16&&south.screenQuote(seller,6800)!=null);
+        var next=south.screenQuote(seller,6800);check(next!=null&&south.supply(seller,next,6800));
+        check(south.serviceQuote(mechanic,7400)==null);
+        for(int i=16;i<24;i++)check(south.draw(users.get(i),7400));
+        check(south.left(0)==8&&south.serviceQuote(mechanic,7400)!=null);
+        for(int i=0;i<8;i++)check(south.draw(users.get(i),7500));
+        check(south.used(0)==32&&south.left(0)==0&&!south.draw(users.get(3),7500)&&u.usedDraws(0)==28&&s.get(users.get(3),"raw_water")>=2);
+        check(south.screenQuote(seller,7500)==null);
         var nextJob=south.serviceQuote(mechanic,7600);check(nextJob!=null&&south.service(mechanic,nextJob,7600)&&south.left(0)==32&&south.capacity(0)==64);
-        check(south.left(1)==0&&!south.draw(users.get(3),24000)&&south.screenQuote(seller,30000)==null);
+        check(south.left(1)==32&&south.used(1)==0&&south.batches(1)==0&&south.screenQuote(seller,30000)==null);
+        check(south.draw(users.get(3),24000)&&south.left(1)==31&&south.used(1)==1&&south.batches(1)==0&&!south.draw(users.get(4),23000));
+        s=new ResidentStore(file);e=new ResidentEconomy(s);u=new UtilityService(s,e);south=u.south();
+        check(south.left(1)==31&&south.used(1)==1&&south.capacity(1)==32);
+        // Legacy counters retain exactly their funded but undrawn remainder.
+        check(s.transact(sys,Map.of(),Map.of(),Map.of(),Map.of("south_version",0,"south_stock",0,"south_day",2,"south_batches",2,"south_used",50)));
+        check(south.left(2)==14&&south.draw(users.get(8),48000)&&south.left(2)==13&&s.global("south_version")==1&&south.used(2)==1);
         Files.delete(file);Files.delete(dir);System.out.println("ND_PAPER_SOUTH_INTAKE_PASS checks="+checks);
     }
 }

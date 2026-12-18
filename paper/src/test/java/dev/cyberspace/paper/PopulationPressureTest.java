@@ -52,7 +52,7 @@ public final class PopulationPressureTest{
         for(int day=0;day<days;day++){
             NightSupply supply=new NightSupply(s,e);UrbanServices urban=new UrbanServices(s,e);CivicGarden civic=new CivicGarden(s,e);
             UUID courier=couriers.get(day%couriers.size()),mechanic=mechanics.get(day%mechanics.size());
-            int base=24000*day;
+            int base=24000*day,southStart=u.south().left(day);
             for(int offset=0;offset<24000;offset+=100){
                 int tick=base+offset;
                 boolean central=offset>=6000&&offset<18000,night=Canteen.nightShift(tick);
@@ -295,7 +295,7 @@ public final class PopulationPressureTest{
                 check(c.cash()>=0&&c.rations()<=30&&c.nightRations()+NightSupply.incomingRations(s)<=NightSupply.RATION_CAP&&u.left(day)>=0);
             }
             southDraws+=u.south().used(day);southBatches+=u.south().batches(day);
-            check(u.south().used(day)<=u.south().capacity(day)&&u.south().batches(day)<=SouthIntake.MAX_BATCHES);
+            check(southStart+SouthIntake.BATCH*u.south().batches(day)==u.south().used(day)+u.south().left(day)&&u.south().batches(day)<=SouthIntake.MAX_BATCHES&&u.south().left(day)<=SouthIntake.MAX_STOCK);
             System.out.println("ND_POPULATION_SOUTH day="+day+" batches="+u.south().batches(day)+" draws="+u.south().used(day));
             System.out.println("ND_POPULATION_DAY "+day+" cash="+ids.stream().map(e::credits).toList()+" utility="+s.global("utility_cash")+" market="+e.stock(ResidentEconomy.Material.SCRAP)+"/"+e.stock(ResidentEconomy.Material.COMPONENT)+" misses="+foodMisses+"/"+waterMisses+" waste="+wasteWages+" freight="+freightRuns+" mixed="+mixedBatches);
             s=new ResidentStore(file);e=new ResidentEconomy(s);c=new Canteen(s,e);u=new UtilityService(s,e);sewer=new SewerFood(s,e);
