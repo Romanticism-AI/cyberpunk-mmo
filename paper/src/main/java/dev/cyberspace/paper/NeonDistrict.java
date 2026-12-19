@@ -620,6 +620,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
     private ItemStack materialIcon(String key,String name,String... lore){int model=MaterialArt.model(key);return model==0?icon(Material.PAPER,name,lore):modelIcon(model,name,lore);}
     private ItemStack materialOffer(String key,boolean available,String name,String... lore){return available?materialIcon(key,name,lore):icon(Material.BARRIER,name,lore);}
     private static final class Page implements InventoryHolder {
+        int directoryIndex;
         final UUID player;final String kind;final long expiry=System.nanoTime()+30_000_000_000L;
         final Map<Integer,ResidentEconomy.Quote> quotes=new HashMap<>();
         final Map<Integer,ResidentEconomy.Procurement> procurements=new HashMap<>();
@@ -691,6 +692,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         var quote=step==WaterCooperation.Step.PICKUP&&!residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?null:waterProject.quote(id,step,0,clock.tick(),day());q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.CHEST,name,detail));if(quote!=null)q.waterQuotes.put(slot,quote);
     }
     private void directoryControls(Page q,int page,int size){
+        q.directoryIndex=page;
         if(page>0)q.inventory.setItem(45,icon(Material.ARROW,"Página anterior"));
         if(page+1<DirectoryPage.pages(size))q.inventory.setItem(53,icon(Material.ARROW,"Página siguiente"));
         q.inventory.setItem(46,icon(Material.PAPER,"Página "+(page+1)+"/"+DirectoryPage.pages(size)));
@@ -698,7 +700,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
     private boolean directoryClick(Player p,Page q,int slot,String base){
         if(slot!=45&&slot!=53)return false;
         if(q.inventory.getItem(slot)==null)return true;
-        int page=DirectoryPage.requested(q.kind)+(slot==45?-1:1);
+        int page=q.directoryIndex+(slot==45?-1:1);
         q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,base+":"+Math.max(0,page));});return true;
     }
     private void open(Player p,String kind){
@@ -1828,7 +1830,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             if(directoryClick(p,q,slot,"route"))return;
             if(slot==48){wayfinding.clear(id);q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
             if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"link");});return;}
-            var dest=q.destinations.get(slot);if(dest!=null){q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});}return;
+            var dest=q.destinations.get(slot);if(dest!=null){var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))return;q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});}return;
         }
         if(q.kind.equals("link")&&slot==39){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"route");});return;}
         if(q.kind.equals("link")&&slot==37){msg(p,"Trauma Team · terminal C02, 53 / 84 · servicio permanente");return;}
