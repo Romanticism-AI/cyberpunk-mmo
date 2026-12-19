@@ -49,6 +49,19 @@ public final class WorkBoardTest{
         check(shipment.state()==WorkBoard.State.RESERVED&&shipment.destination()==NIGHT_RECEIVER);
         check(e.deliveryOffer(l,20)==0&&!e.ordinaryAvailable(l,20));
         check(ns.release(l,ns.custody(l)));
+        UUID cook=UUID.randomUUID(),trader=UUID.randomUUID(),chemist=UUID.randomUUID();
+        resident(s,e,cook,COOK);resident(s,e,trader,TRADER);resident(s,e,chemist,CHEMIST);
+        check(find(board,cook,"Consignar al comedor central",6000).destination()==FOSA_PREP);
+        check(find(board,cook,"Encargo de cocina",6000).destination()==IVO);
+        check(find(board,m,"Montaje de kit",6000).destination()==TARO);
+        check(find(board,chemist,"Conversión química",6000).destination()==CHEMICAL);
+        for(UUID p:List.of(m,l,doc,cook,trader,chemist)){
+            var labels=board.entries(p,6000,20).stream().map(WorkBoard.Entry::label).toList();
+            check(labels.contains("Montaje de kit")==p.equals(m));
+            check(labels.contains("Encargo de cocina")==p.equals(cook));
+            check(labels.contains("Conversión química")==p.equals(chemist));
+            check(labels.stream().anyMatch(x->x.startsWith("Pedido · "))==p.equals(trader));
+        }
         byte[] before=Files.readAllBytes(file);
         for(UUID p:List.of(m,l,doc))for(int tick:List.of(6000,10000,18000)){
             var entries=board.entries(p,tick,20);check(entries.size()<=36&&entries.stream().map(WorkBoard.Entry::label).distinct().count()==entries.size());
