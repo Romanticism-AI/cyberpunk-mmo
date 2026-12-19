@@ -690,6 +690,17 @@ public class NeonDistrict extends JavaPlugin implements Listener {
     private void waterProjectOption(Page q,UUID id,int slot,WaterCooperation.Step step,String name,String detail){
         var quote=step==WaterCooperation.Step.PICKUP&&!residents.staffed(ResidentRoutine.Role.CUSTOMS_CLERK)?null:waterProject.quote(id,step,0,clock.tick(),day());q.inventory.setItem(slot,icon(quote==null?Material.BARRIER:Material.CHEST,name,detail));if(quote!=null)q.waterQuotes.put(slot,quote);
     }
+    private void directoryControls(Page q,int page,int size){
+        if(page>0)q.inventory.setItem(45,icon(Material.ARROW,"Página anterior"));
+        if(page+1<DirectoryPage.pages(size))q.inventory.setItem(53,icon(Material.ARROW,"Página siguiente"));
+        q.inventory.setItem(46,icon(Material.PAPER,"Página "+(page+1)+"/"+DirectoryPage.pages(size)));
+    }
+    private boolean directoryClick(Player p,Page q,int slot,String base){
+        if(slot!=45&&slot!=53)return false;
+        if(q.inventory.getItem(slot)==null)return true;
+        int page=DirectoryPage.requested(q.kind)+(slot==45?-1:1);
+        q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,base+":"+Math.max(0,page));});return true;
+    }
     private void open(Player p,String kind){
         UUID id=p.getUniqueId();Page q=new Page(id,kind);
         q.inventory=Bukkit.createInventory(q,54,Component.text("ND // "+kind.toUpperCase(Locale.ROOT)));
@@ -841,9 +852,10 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 waterProjectOption(q,id,23,WaterCooperation.Step.INSTALL,"Instalar medio filtrante","Alquimista R3 acreditado · 10 cr · cupo ordinario · reserva sin desperdicio");
             }
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
-        }else if(kind.equals("workboard")){
+        }else if(kind.equals("workboard")||kind.startsWith("workboard:")){
             q.inventory.setItem(4,icon(Material.WRITABLE_BOOK,"Tablón de trabajo · "+clock.hour()+":00","Ordinarios "+economy.remaining(id,day())+"/3 · extraordinario "+priorities.remaining(id,day())+"/1","Consulta informativa · no reserva ni paga a distancia"));
-            int slot=9;for(var item:workBoard.entries(id,clock.tick(),day())){
+            var entries=workBoard.entries(id,clock.tick(),day());int page=DirectoryPage.index(kind,entries.size());
+            int slot=9;for(var item:DirectoryPage.slice(entries,page)){
                 if(slot>=45)break;
                 Material color=switch(item.state()){case READY->Material.LIME_DYE;case RESERVED->Material.GOLD_NUGGET;case PREPARE->Material.PAPER;case CLOSED->Material.GRAY_DYE;};
                 String state=switch(item.state()){case READY->"Requisitos de registro cumplidos";case RESERVED->"Custodia activa";case PREPARE->"Preparar materiales/requisitos";case CLOSED->"Fuera de turno";};
@@ -851,6 +863,7 @@ public class NeonDistrict extends JavaPlugin implements Listener {
                 q.inventory.setItem(slot,icon(color,item.label(),state,item.detail(),item.destination().label,permitted?"Clic: seguir ruta · verifica servicio local":"Acceso restringido"));
                 if(permitted)q.destinations.put(slot,item.destination());slot++;
             }
+            directoryControls(q,page,entries.size());
             q.inventory.setItem(47,icon(Material.COMPOSTER,"Encargos de sanidad","Consultar reservas y residuos"));
             q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
             q.inventory.setItem(50,icon(Material.COMPASS,"Actualizar"));
@@ -862,12 +875,14 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             }
             if(q.cleanupClaim!=null){var k=q.cleanupClaim.kind();q.inventory.setItem(31,icon(Material.CHEST,"Custodia activa · "+k.label,"Recoge con mano vacía · "+k.x+" / "+k.z));q.inventory.setItem(32,icon(Material.BARRIER,"Cerrar o abandonar encargo","Conserva pagos ya cobrados; libera residuos restantes"));}
             q.inventory.setItem(49,icon(Material.PAPER,"Volver"));
-        }else if(kind.equals("route")){
+        }else if(kind.equals("route")||kind.startsWith("route:")){
             q.inventory.setItem(4,icon(Material.COMPASS,"District Link · navegación","Ruta por geometría auditada · respeta permisos","No sustituye colisiones reales ni autorización"));
-            int slot=9;var policy=routePolicy(p);for(var dest:DistrictWayfinding.Destination.values()){
-                var point=dest.point;if(!policy.allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))continue;
+            var policy=routePolicy(p);var entries=Arrays.stream(DistrictWayfinding.Destination.values()).filter(dest->{var point=dest.point;return policy.allowed(new WalkGraph.Point(point.x(),point.y(),point.z()));}).toList();
+            int page=DirectoryPage.index(kind,entries.size()),slot=9;for(var dest:DirectoryPage.slice(entries,page)){
+                var point=dest.point;
                 q.destinations.put(slot,dest);q.inventory.setItem(slot++,icon(Material.MAP,dest.label,point.x()+" / "+point.y()+" / "+point.z(),"Activar seguimiento"));
             }
+            directoryControls(q,page,entries.size());
             q.inventory.setItem(48,icon(Material.BARRIER,"Desactivar seguimiento"));q.inventory.setItem(49,icon(Material.PAPER,"Volver a District Link"));
         }else if(kind.equals("advancedmarket2")||kind.equals("advancedmarket3")){
             int tier=kind.endsWith("2")?2:3;
@@ -1741,7 +1756,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
         if(q.kind.equals("link")&&slot==30){
             q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"workboard");});return;
         }
-        if(q.kind.equals("workboard")){
+        if(q.kind.equals("workboard")||q.kind.startsWith("workboard:")){
+            if(directoryClick(p,q,slot,"workboard"))return;
             if(slot==47||slot==49||slot==50){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,slot==47?"missions":slot==49?"link":"workboard");});return;}
             var dest=q.destinations.get(slot);if(dest==null)return;
             var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z())))return;
@@ -1808,7 +1824,8 @@ public class NeonDistrict extends JavaPlugin implements Listener {
             var point=dest.point;if(!routePolicy(p).allowed(new WalkGraph.Point(point.x(),point.y(),point.z()))){msg(p,"Acceso restringido");return;}
             q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;
         }
-        if(q.kind.equals("route")){
+        if(q.kind.equals("route")||q.kind.startsWith("route:")){
+            if(directoryClick(p,q,slot,"route"))return;
             if(slot==48){wayfinding.clear(id);q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});return;}
             if(slot==49){q.spent=true;Bukkit.getScheduler().runTask(this,()->{if(admitted(p)&&p.getOpenInventory().getTopInventory()==q.inventory)open(p,"link");});return;}
             var dest=q.destinations.get(slot);if(dest!=null){q.spent=true;wayfinding.select(p,dest);Bukkit.getScheduler().runTask(this,()->{if(p.getOpenInventory().getTopInventory()==q.inventory)p.closeInventory();});}return;
